@@ -78,6 +78,23 @@ Claude Code and OpenCode: `/mycelium-extra:<skill>`. Codex: `$mycelium-extra:<sk
 | `ask-extra` (you) | Names the skills that fit your situation. Starts none. |
 | `handoff-resume` (you) | Writes the handoff, arms a marker; type `/clear` and any message to resume. |
 | `idea` | Parks an idea in one line. The model can invoke it. |
+
+## Mycelium skills
+
+These ten come from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors and ship in [`mycelium/`](https://github.com/mdmanurung/mycelium-extra/tree/main/mycelium). They use the same `/mycelium-extra:<skill>` form. Mycelium's `harden` is merged into the `harden` above.
+
+| Skill | What it does |
+|---|---|
+| `core` | Sets up and maintains a living repository: `.living/`, manifests, conventions, decisions. `migrate` moves an older project to this plugin. |
+| `analyze` | Runs an analysis with the repository's datasets, conventions and validation rules. |
+| `review` | Reviews analysis code and statistics, and checks stated results against output tables. |
+| `report` | Writes a report from finished analyses. |
+| `ingest` | Adds files or datasets with metadata, provenance and a manifest entry. |
+| `ideas` | Brainstorms research ideas with personas. |
+| `transfer` | Carries learnings across sibling projects. |
+| `codex-review` | Answers Codex review comments on a pull request. |
+| `develop` | For changing the Mycelium code itself. A maintainer tool. |
+| `lifecycle-audit` | Smoke-tests the Mycelium hooks in a real host session. A maintainer tool. |
 | `idea-triage` (you) | Ranks parked ideas. |
 | `questionnaire` (you) | Turns questions only someone else can answer into a questionnaire. |
 | `grill-visual` (you) | Shows a grill's open decisions as a slide deck with saved figures and the consequences of each option; you paste the answers back. Claude Code only. |

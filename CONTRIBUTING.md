@@ -1,5 +1,7 @@
 # Contributing
 
+The `mycelium/` folder is [Mycelium](https://github.com/arjunrajlaboratory/mycelium) under its own MIT notice. Keep that notice, and see [development](docs/development.md#working-on-the-mycelium-subtree) before changing it.
+
 Read [docs/development.md](docs/development.md) before you change anything. It has the test commands and the release steps.
 
 ## Where to look

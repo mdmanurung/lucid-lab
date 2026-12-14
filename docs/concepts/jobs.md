@@ -24,7 +24,7 @@ Release reviews record each function's job beside its score on the seven promise
 
 ## Skills
 
-All 36 skills, one row each. "control-only" means the skill is part of the mechanism and serves no job by itself. "Neither" means setup or maintenance that serves no decision, check or record.
+All 36 Extra skills, one row each. The ten bundled Mycelium skills are on the [commands page](../commands.md#mycelium-skills) and are not mapped to jobs. "control-only" means the skill is part of the mechanism and serves no job by itself. "Neither" means setup or maintenance that serves no decision, check or record.
 
 | Skill | Job | What it shows or does |
 |---|---|---|

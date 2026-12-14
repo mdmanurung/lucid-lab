@@ -1,6 +1,6 @@
 # With Mycelium, or in a plain repository
 
-Mycelium Extra works in both. With Mycelium it reads the project's records; without, it starts from your README, docs, tests, config and code.
+The Mycelium skills ship inside this plugin, so "with Mycelium" means a repository they set up (it has `.living/`). Mycelium Extra works in both. With Mycelium it reads the project's records; without, it starts from your README, docs, tests, config and code.
 
 ![A Mycelium repository provides project decisions, findings and memory. A plain repository provides its README, documentation, configuration and code. Both use explicit approvals; project-specific tools remain different.](../figures/repository-context.svg)
 

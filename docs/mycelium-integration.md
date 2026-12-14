@@ -54,14 +54,14 @@ shapes; native host trust and dispatch still require a fresh live session.
 
 | Task | Use |
 |---|---|
-| Set up a new repository | Mycelium's `core` init, through Extra's `repo-setup`, which then adds the gate and lucid-coder's style |
-| Read existing decisions and plan the next analysis | Extra's `grill` |
-| Create an analysis folder with a plan and tracker | Extra's `new-analysis` |
-| Approve covered execution and record receipts | Extra's approval gate |
-| Implement and execute the analysis | Your normal runner or Mycelium's `analyze` |
-| Check the approved plan against the execution record | Extra's `verify` |
-| Review code and statistics before the final freeze; produce a report | Mycelium's `review` and `report` |
-| Maintain decisions, learnings, and findings | Mycelium's normal lifecycle |
+| Set up a new repository | `core` init, through `repo-setup`, which then adds the gate and lucid-coder's style |
+| Read existing decisions and plan the next analysis | `grill` |
+| Create an analysis folder with a plan and tracker | `new-analysis` |
+| Approve covered execution and record receipts | The approval gate |
+| Implement and execute the analysis | Your normal runner or `analyze` |
+| Check the approved plan against the execution record | `verify` |
+| Review code and statistics before the final freeze; produce a report | `review` and `report` |
+| Maintain decisions, learnings, and findings | `core` and the Mycelium hooks |
 
 ## Use an existing Mycelium project
 
@@ -70,7 +70,7 @@ analysis docs, and conventions before planning. Use `new-analysis` only when
 you need a new folder. After approval, `mycelium-extra:analyze` continues that folder.
 For reportable work, freeze the finished code in a run plan, run it, and verify.
 
-Ask Mycelium's `review` to check the methods and code against the approved plan
+Ask `review` to check the methods and code against the approved plan
 before the final freeze (see [Two checkpoints](guides/full-workflow.md#two-checkpoints)). After
 saving provenance, ask for another review only if `verify` leaves findings
 unresolved or a result needs a closer look; it can use
@@ -79,8 +79,10 @@ status through Mycelium's normal memory updates.
 
 ## What Extra reads from Mycelium
 
+The table was written when Mycelium was a separate plugin. The bundled copy under `mycelium/` is 0.11.0.
+
 This is everything the shipped code reads, plus what its skills tell the agent to
-read. Upstream paths are in [Mycelium](https://github.com/arjunrajlaboratory/mycelium)
+read. Paths such as `skills/core/...` are now under `mycelium/`. They were checked in upstream [Mycelium](https://github.com/arjunrajlaboratory/mycelium)
 (checked at commit `8f8b167`, plugin version 0.9.1; the versions in this guide are
 two different checks: 0.9.3 and 0.11.0 are the versions Extra's hooks are tested against
 (`tests/test_mycelium_integration.py` with `MYCELIUM_UPSTREAM`), and 0.9.1 is the upstream the lineage format and this

@@ -1,6 +1,6 @@
 # Full analysis workflow
 
-A reportable analysis from question to report, with Mycelium Extra and Mycelium. In an ordinary repository, use your own implementation, review and reporting tools in place of the `mycelium-extra:*` commands. This is the long path; [usage tiers](../usage.md) show shorter ones.
+A reportable analysis from question to report, with Mycelium Extra, including its bundled Mycelium skills. In an ordinary repository, use your own implementation, review and reporting tools in place of the `mycelium-extra:*` commands. This is the long path; [usage tiers](../usage.md) show shorter ones.
 
 **Solid arrows show the main path; dotted arrows show optional steps or revisions.**
 
