@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
 title: "Mycelium Extra"
-version: 1.0.0-rc.1
+version: 2.0.0
 abstract: >-
   Mycelium Extra keeps analysis decisions with the researcher. Before a run it
   shows each consequential choice with its source. After a run it shows where
@@ -15,3 +15,13 @@ authors:
 license: MIT
 repository-code: "https://github.com/mdmanurung/mycelium-extra"
 # TODO-DOI (Zenodo concept DOI)
+references:
+  # Shipped inside this repository under mycelium/ (MIT, Copyright (c) 2024 Mycelium Contributors).
+  - type: software
+    title: "Mycelium"
+    version: 0.11.0
+    commit: 53772de118c8df9c79dd6bc282efd7eb9fec13b4
+    authors:
+      - name: "Mycelium Contributors, Arjun Raj Laboratory"
+    license: MIT
+    repository-code: "https://github.com/arjunrajlaboratory/mycelium"

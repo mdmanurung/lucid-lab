@@ -4,7 +4,15 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 
 ## [Unreleased]
 
-The 1.0.0 release is tagged from `release/1.0`; what follows is for 1.1.0.
+## [2.0.0] - 2026-12-14
+
+The 1.0.0 release is still tagged from `release/1.0`. This version is one plugin that includes [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (MIT).
+
+### Breaking
+
+- Mycelium 0.11.0 ships in `mycelium/`. Uninstall the separate `mycelium@mycelium` plugin, after running `/mycelium-extra:core init` in each repository that used it. See [installation](docs/installation.md#mycelium-is-included).
+- Every `/mycelium:<skill>` is now `/mycelium-extra:<skill>`. Update `AGENTS.md`, `CLAUDE.md` and habits that name the old form.
+- The two `harden` skills are one. It keeps the fix ladder and takes Mycelium's candidate filter and red-run rules.
 
 ### Removed
 

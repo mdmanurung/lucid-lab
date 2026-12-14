@@ -31,7 +31,8 @@ Answers from the 1.0.0 plan's decision tables, copied with their ids.
 - **UD-62** (2026-12-01): ratify the schemas.md proposal and freeze all 8 unlisted state files. Effect: backward-read fixtures for all. The ratified column is in [State files](reference/state-files.md).
 - **UD-63** (2026-12-01): an integer `schema_version` in records that lack a marker. Effect: a second convention beside the existing string `schema`; both are documented in [Schema registry](reference/schemas.md).
 - **UD-65** (2026-12-01): freeze machine-read tokens only (`Plan status:`, `Verify status:`, status words, parsed headings). Effect: pin tests.
-- **The study stays on `v1.0.0-rc.1`; 1.0.0 is tagged from branch `release/1.0`** (2026-12-08, the user's choice). `main` heads to 1.1.0. Never tag 1.0.0 from `main`.
+- **The study stays on `v1.0.0-rc.1`; 1.0.0 is tagged from branch `release/1.0`** (2026-12-08, the user's choice). `main` heads to 2.0.0 (changed 2026-12-14: the Mycelium merge breaks skill names). Never tag 1.0.0 from `main`.
+- **Mycelium is part of this plugin** (2026-12-14, the user's choice). It lives in `mycelium/` with its history; take upstream changes with `git merge -X subtree=mycelium`. The paper describes one system built on Mycelium.
 - **UD-66** (2026-12-01): version `1.0.0-rc.1` in all four manifests on `main`, tag `v1.0.0-rc.1`, set at release time. Effect: `tests/test_versions.py` and the host install must accept a pre-release string.
 - **UD-67, UD-F11** (2026-12-01): the one sealed held-out look is taken at the rc tag, by the user. The confirmatory run pins `v1.0.0-rc.1`, so the sealed look is at the rc = study tag. Final 1.0.0 gets no second sealed look.
 - **UD-10** (2026-12-01): allow `-n` dry-run flags (`run.sh -n`, `snakemake -n`) without a plan. Effect: gate change with new tests, a gate-diff expected update and docs.
