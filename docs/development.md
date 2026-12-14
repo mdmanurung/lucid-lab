@@ -27,11 +27,12 @@ minutes) and `python3 tests/test_fixture_data.py`. The 17 ablations in
 cases actually depend on them; each ablation must turn its named test red, and a new guard gets one. See the [fixture design](archive/design/c1-fixture-project.md).
 
 Two more files under `tests/` cover the edges of the checks. `tests/test_contract_compatibility.py`
-runs a fixed corpus of small tables through Extra's data-contract checker and, when a Mycelium
-checkout is available, through Mycelium's `skills/core/scripts/data_contract_check.py`; set
-`MYCELIUM_UPSTREAM` to that checkout (the default is a local path, so on CI only the local half runs).
-Each case must give the same pass, gap, or block outcome in both, and the test never writes into the
-checkout. `tests/test_eval_score.py` tests the scorer and leakage rules of the evaluation scaffold in
+runs a fixed corpus of small tables through Extra's data-contract checker and through the bundled
+`mycelium/skills/core/scripts/data_contract_check.py`; `MYCELIUM_UPSTREAM` names another copy. A
+missing checker fails the test. Each case must give the same pass, gap, or block outcome in both, and
+the test never writes into the checkout. The other seam tests (`tests/test_mycelium_integration.py`,
+`tests/test_mycelium_detector.py`, `skills/data-contract-check/tests/test_dispatch.py`) use the same
+bundled copy. `tests/test_eval_score.py` tests the scorer and leakage rules of the evaluation scaffold in
 `tests/eval/`, using synthetic adjudications only; it checks the scorer, not the product.
 `hooks/tests/test_gate_diff.py` checks that the gate-comparison oracle rejects a missing, new, or
 changed difference.
@@ -202,7 +203,7 @@ A skill only a human types is user-invoked in both hosts, and the two flags stay
 1. Work in a worktree and land on `main`; do not edit `hooks/` in a tree that live sessions run from.
 2. Run the whole CI set with `python3.12`: every `hooks/tests/test_*.py`, `skills/*/tests/test_*.py` and `tests/test_*.py`, `python3.12 tests/e2e/ablate.py`, `python3.12 tests/adversarial_audit.py --output /tmp/audit.json`, `python3.12 tests/check_links.py $(git ls-files '*.md')`, `node --test opencode/tests/gate.test.js`, and the Sphinx build in [Documentation website](#documentation-website). With a gate change, add the `gate_diff` commands above. `tests/run_suite.py` sets `MYCELIUM_EXTRA_TEST_HOOK_SCALE=3`, which triples the hooks' watchdog limits in tests only, so a loaded machine does not fail `LauncherTest` or ablation A-10; a host session never sets it.
 3. One feature, two commits: the change, then the version bump. Bump `version` in the four manifests and `CITATION.cff` together and add the `CHANGELOG.md` entry in the same commit; `python3.12 tests/test_versions.py` checks they agree.
-4. Run `python3.12 tests/run_suite.py release --verdict release-verdict.json --tag vX.Y.Z` on the commit to tag. It runs every stage, checks versions and the tag, and writes the verdict file; quote it in the release notes.
+4. Require a green CI run on the commit to tag: its `mycelium` job is the only run of Mycelium's own tests, which the suite runner leaves out. Run `python3.12 tests/run_suite.py release --verdict release-verdict.json --tag vX.Y.Z` on the commit to tag. It runs every stage, checks versions and the tag, and writes the verdict file; quote it in the release notes.
 5. Push and tag only on request. The installed plugin follows `origin/main`, so a push is a release.
 6. 1.0.0 is tagged from branch `release/1.0` (at `v1.0.0-rc.1`), where `hooks/`, `skills/` and `opencode/` must match the study tag. `main` heads to 2.0.0.
 

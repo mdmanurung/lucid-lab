@@ -31,10 +31,10 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL = os.path.join(HERE, "..", "skills", "data-contract-check", "scripts", "data_contract_check.py")
+# the bundled copy; MYCELIUM_UPSTREAM names another one. A missing checker fails, it does not skip.
 UPSTREAM = os.path.join(
-    os.environ.get("MYCELIUM_UPSTREAM", ""),
-    "skills", "core", "scripts", "data_contract_check.py") if os.environ.get("MYCELIUM_UPSTREAM") else ""
-NO_UPSTREAM = "no Mycelium checkout (set MYCELIUM_UPSTREAM to one, for example the commit this repo was last aligned to)"
+    os.environ.get("MYCELIUM_UPSTREAM") or os.path.join(HERE, "..", "mycelium"),
+    "skills", "core", "scripts", "data_contract_check.py")
 
 
 def load(name, path):
@@ -91,7 +91,7 @@ class CompatibilityTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.local = load("extra_data_contract_check", LOCAL)
-        cls.upstream = load("upstream_data_contract_check", UPSTREAM) if UPSTREAM and os.path.isfile(UPSTREAM) else None
+        cls.upstream = load("upstream_data_contract_check", UPSTREAM)
 
     def test_local_expectations(self):
         for name, table, content, checks, expected in CORPUS:
@@ -100,8 +100,6 @@ class CompatibilityTest(unittest.TestCase):
             self.assertEqual(outcomes(self.local, name, content, checks, table), [local], name)
 
     def test_upstream_agrees(self):
-        if self.upstream is None:
-            self.skipTest(NO_UPSTREAM)
         for name, table, content, checks, expected in CORPUS:
             self.assertEqual(outcomes(self.upstream, name, content, checks, table), [expected],
                              "upstream differs on " + name)
@@ -111,8 +109,6 @@ class CompatibilityTest(unittest.TestCase):
     def test_alert_namespaces_differ_on_purpose(self):
         self.assertEqual(self.local.SCHEMA, "mycelium-extra.data_contract.v1")
         self.assertEqual(self.local.ALERT_SCHEMA, "mycelium-extra.contract_alert.v1")
-        if self.upstream is None:
-            self.skipTest(NO_UPSTREAM)
         self.assertEqual(self.upstream.ALERT_SCHEMA, "mycelium.contract_alert.v1")
         self.assertIn(self.local.SCHEMA, self.upstream.ACCEPTED_SCHEMAS)
 

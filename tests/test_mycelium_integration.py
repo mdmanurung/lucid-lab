@@ -1,4 +1,4 @@
-"""Real upstream helpers in disposable projects; set MYCELIUM_UPSTREAM to a checkout.
+"""The bundled Mycelium's real helpers in disposable projects; MYCELIUM_UPSTREAM names another copy.
 
 These checks exercise file interfaces, not native host dispatch or model behavior.
 """
@@ -14,11 +14,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
-UPSTREAM = Path(os.environ.get('MYCELIUM_UPSTREAM', '/nonexistent-mycelium-checkout'))
+UPSTREAM = Path(os.environ.get('MYCELIUM_UPSTREAM') or ROOT / 'mycelium')
 PACK = ROOT / 'plans/sc-conventions-revised/network/conventions/single-cell-analysis'
 
 
-@unittest.skipUnless((UPSTREAM / 'skills/core/scripts').is_dir(), 'local-only: set MYCELIUM_UPSTREAM to a Mycelium checkout to test its real helpers')
 class MyceliumInterfaces(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

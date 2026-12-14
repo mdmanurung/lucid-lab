@@ -18,11 +18,11 @@ parity and update the registry and project guidance. These checks do not extend
 the native-host hook qualification above. See the
 [compatibility and simulation report](archive/plans/2026-10-21-mycelium-compatibility.md).
 
-To repeat the upstream checks against a checkout you have inspected:
+These tests use the bundled `mycelium/` and fail if it is missing. To run them against another checkout you have inspected:
 
 ```bash
-MYCELIUM_UPSTREAM=$PWD/mycelium python3.12 tests/test_contract_compatibility.py
-MYCELIUM_UPSTREAM=$PWD/mycelium python3.12 tests/test_mycelium_integration.py
+MYCELIUM_UPSTREAM=/path/to/mycelium python3.12 tests/test_contract_compatibility.py
+MYCELIUM_UPSTREAM=/path/to/mycelium python3.12 tests/test_mycelium_integration.py
 ```
 
 The installer check also needs the local reviewed pack at
@@ -90,8 +90,7 @@ table were read from; the fixture project follows 0.8.1). Extra never imports My
 place it runs any is `idea`, which calls Mycelium's `upsert_table_row.py` as a
 subprocess; the one test that imports it,
 `tests/test_contract_compatibility.py`, loads upstream's `data_contract_check.py`
-read-only from the checkout named by `MYCELIUM_UPSTREAM` and skips that half when
-there is none.
+read-only from the bundled `mycelium/`, or from the checkout named by `MYCELIUM_UPSTREAM`.
 
 | Record | Upstream path | Read by | Used for | When absent |
 |---|---|---|---|---|

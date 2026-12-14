@@ -5,11 +5,7 @@ Mycelium's PostToolUse hook asks its detector (`extract_data_lineage_event.py
 cycle opens. This test asks the real detector about each form Extra uses or
 could use, so a change in Mycelium shows up here.
 
-The detector comes from the installed Mycelium plugin. Set MYCELIUM_UPSTREAM
-to a checkout or a cache directory to use another copy. The test skips when
-none is found. Tested against Mycelium 0.9.3.
-
-Run: python3 tests/test_mycelium_detector.py
+The detector is the bundled copy under mycelium/; MYCELIUM_UPSTREAM names another one.
 """
 import glob
 import os
@@ -25,28 +21,17 @@ ROOT = Path(__file__).resolve().parents[1]
 RELATIVE = "skills/core/scripts/extract_data_lineage_event.py"
 
 
-def version_key(path):
-    """Sort key of a cache path by the numbers of its version folder, so 0.10.0 sorts after 0.9.3."""
-    folder = os.path.basename(path[:-len(RELATIVE) - 1])
-    return [int(n) for n in re.findall(r"\d+", folder)]
-
-
 def find_detector():
-    env = os.environ.get("MYCELIUM_UPSTREAM")
-    if env:
-        path = Path(env) / RELATIVE
-        return path if path.is_file() else None
-    pattern = os.path.expanduser("~/.claude/plugins/cache/mycelium/mycelium/*/" + RELATIVE)
-    found = sorted(glob.glob(pattern), key=version_key)  # 0.10.0 after 0.9.3, not before
-    return Path(found[-1]) if found else None
+    root = os.environ.get("MYCELIUM_UPSTREAM") or Path(__file__).resolve().parents[1] / "mycelium"
+    return Path(root) / RELATIVE
 
 
 DETECTOR = find_detector()
 
 
-@unittest.skipUnless(DETECTOR, "Mycelium is not installed; set MYCELIUM_UPSTREAM to test its detector")
 class PostActionDetector(unittest.TestCase):
     def setUp(self):
+        self.assertTrue(DETECTOR.is_file(), DETECTOR)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.project = Path(self.temp.name)

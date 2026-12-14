@@ -13,7 +13,10 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "..", "scripts", "data_contract_check.py")
 FIXTURES = os.path.join(HERE, "fixtures")
-MYCELIUM = "/home/mdmanurung/.claude/plugins/cache/mycelium/mycelium/0.11.0"
+# the bundled copy; MYCELIUM_UPSTREAM names another one
+MYCELIUM = os.environ.get("MYCELIUM_UPSTREAM") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "mycelium"))
+with open(os.path.join(MYCELIUM, ".claude-plugin", "plugin.json"), encoding="utf-8") as _manifest:
+    MYCELIUM_VERSION = json.load(_manifest)["version"]
 UNIQUE = {"schema": "mycelium-extra.data_contract.v1", "table": "samples.tsv",
           "checks": [{"kind": "unique", "columns": ["sample"]}]}
 SCHEMA_ONLY = {"schema": "mycelium-extra.data_contract.v1", "table": "samples.tsv",
@@ -52,14 +55,12 @@ class DispatchTest(unittest.TestCase):
                                   stdin=source, cwd=self.project, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, universal_newlines=True)
 
-    @unittest.skipUnless(os.path.isfile(MYCELIUM + "/skills/core/scripts/data_contract_check.py"),
-                         "Mycelium 0.11.0 is not installed here")
     def test_unique_check_runs_through_mycelium(self):
         self.point_at(MYCELIUM)
         proc = self.run_checker(UNIQUE)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("Mycelium", proc.stderr)
-        self.assertIn("0.11.0", proc.stderr)
+        self.assertIn(MYCELIUM_VERSION, proc.stderr)
         self.assertIn("PASS", proc.stdout)
 
     def test_dispatch_hands_the_contract_to_mycelium_checker(self):
