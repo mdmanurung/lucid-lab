@@ -433,7 +433,7 @@ search, coverage and presentation/export invariance checks honestly.
 - Its release gate is in `mycelium/docs/release-process.md`; its review checklist is in `mycelium/docs/cross-host-review-checklist.md`.
 - This repository is public: keep personal paths, names and machine details out of committed files.
 
-Its tests are not in this repository's CI yet. Run them by hand, in an environment with `pytest pytest-xdist pyyaml pandas jsonschema h5py`:
+The `mycelium` job in CI runs its tests. To run the Python ones by hand, use an environment with `pytest pytest-xdist pyyaml pandas jsonschema h5py`:
 
 ```bash
 cd mycelium && python3 -m pytest skills/core/scripts tools -q -n 8

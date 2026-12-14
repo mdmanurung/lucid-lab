@@ -89,3 +89,113 @@ jobs:
         run: |
           MX_REQUIRE_NODE=1 python3 skills/track-changes/tests/test_track_changes.py
           MX_REQUIRE_NODE=1 python3 skills/track-changes/tests/test_journal.py
+
+  mycelium:
+    # The bundled Mycelium's own suite, following its upstream Linux job (mycelium/.github/workflows,
+    # which GitHub does not run from a subfolder). Not carried over: its macOS shards and markdown lint.
+    name: Mycelium tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mycelium
+    env:
+      # The provenance schema test must run, never skip.
+      MYCELIUM_REQUIRE_JSONSCHEMA: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          # pandas and jsonschema for the lineage tests, h5py for the data-contract tests,
+          # playwright, poppler and scitexlintr for the HTML report tests (they skip without them).
+          pip install pytest pytest-xdist pyyaml pandas jsonschema h5py playwright "scitexlintr>=0.2"
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y poppler-utils
+      - name: Validate shared skill frontmatter and Codex metadata
+        run: |
+          python -c "
+          import yaml
+          from pathlib import Path
+
+          skill_files = sorted(Path('skills').glob('*/SKILL.md'))
+          assert skill_files, 'no shared skills found'
+          for skill_file in skill_files:
+              with open(skill_file) as f:
+                  content = f.read()
+              parts = content.split('---', 2)
+              if len(parts) < 3:
+                  raise ValueError(f'{skill_file} missing YAML frontmatter')
+              meta = yaml.safe_load(parts[1])
+              assert set(meta) == {'name', 'description'}, f'{skill_file} frontmatter fields: {set(meta)}'
+              assert meta['name'] == skill_file.parent.name, f'{skill_file} name/folder mismatch'
+              agent_meta = skill_file.parent / 'agents' / 'openai.yaml'
+              assert agent_meta.exists(), f'{skill_file} missing agents/openai.yaml'
+              yaml.safe_load(agent_meta.read_text())
+              print(f'{skill_file} valid: {meta[\"description\"][:60]}...')
+          "
+      - name: Validate Claude and Codex plugin manifests
+        run: |
+          python -c "
+          import json
+          import re
+          from pathlib import Path
+          claude = json.loads(Path('.claude-plugin/plugin.json').read_text())
+          codex = json.loads(Path('.codex-plugin/plugin.json').read_text())
+          assert claude['name'] == codex['name'] == 'mycelium'
+          codex_base, separator, cachebuster = codex['version'].partition('+')
+          assert claude['version'] == codex_base
+          if separator:
+              assert re.fullmatch(r'codex\.[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*', cachebuster)
+          assert claude['skills'] == codex['skills'] == './skills/'
+          assert codex['interface']['displayName'] == 'Mycelium'
+          "
+      - name: Validate convention pack YAML files
+        run: |
+          python -c "
+          import yaml
+          from pathlib import Path
+
+          required_fields = ['name', 'version', 'description', 'author', 'tags']
+          conventions_dir = Path('network/conventions')
+
+          for pack_dir in sorted(conventions_dir.iterdir()):
+              if not pack_dir.is_dir():
+                  continue
+              yaml_path = pack_dir / 'CONVENTION_PACK.yaml'
+              if not yaml_path.exists():
+                  print(f'WARNING: {pack_dir.name}/ has no CONVENTION_PACK.yaml')
+                  continue
+              with open(yaml_path) as f:
+                  content = f.read()
+              # Handle YAML frontmatter format
+              if content.startswith('---'):
+                  parts = content.split('---', 2)
+                  meta = yaml.safe_load(parts[1])
+              else:
+                  meta = yaml.safe_load(content)
+              for field in required_fields:
+                  assert field in meta, f'{pack_dir.name}/CONVENTION_PACK.yaml missing: {field}'
+              print(f'{pack_dir.name} CONVENTION_PACK.yaml valid (v{meta[\"version\"]})')
+          "
+      - name: Test init and validate scripts
+        run: |
+          tmpdir=$(mktemp -d)
+          python skills/core/scripts/init_repo.py --target-dir "$tmpdir"
+          python skills/core/scripts/validate_structure.py --target-dir "$tmpdir"
+          test -f "$tmpdir/MYCELIUM.md"
+          test -f "$tmpdir/AGENTS.md"
+          test ! -f "$tmpdir/.codex/hooks.json"
+          test -f hooks/hooks.json
+          test -x hooks/mycelium-codex-dispatch.sh
+      - name: Python tests
+        run: pytest -q -n auto --dist worksteal skills/core/scripts --ignore=skills/core/scripts/knowledge_map
+      - name: Hook tests
+        run: |
+          bash skills/core/hooks/test_stop_hook.sh
+          bash skills/core/hooks/test_hooks_stress.sh
+          bash skills/core/tests/test_integration_stress.sh
+      - name: Release-gate tool tests
+        run: pytest -q tools
