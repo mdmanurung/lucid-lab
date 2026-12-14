@@ -187,35 +187,45 @@ function requestedDir(event, input, place) {
 
 /** One command per skill folder, mirroring `/mycelium-extra:<skill>` in Claude Code. The
  *  description is the skill's own first sentence, so the command list reads like the skills. */
+// Extra's skills and the Mycelium skills it ships, mirroring the two folders in plugin.json.
+const SKILL_DIRS = [["skills"], ["mycelium", "skills"]]
+
+function skillDir(root, id) {
+  const found = SKILL_DIRS.map((parts) => join(root, ...parts, id))
+    .find((folder) => existsSync(join(folder, "SKILL.md")))
+  return found || join(root, "skills", id)
+}
+
 function skillCommands(root) {
-  const dir = join(root, "skills")
-  let entries = []
-  try {
-    entries = readdirSync(dir, { withFileTypes: true })
-  } catch {
-    return []
-  }
-  return entries
-    .filter((entry) => entry.isDirectory() && existsSync(join(dir, entry.name, "SKILL.md")))
-    .map((entry) => {
-      let description = "Run the mycelium-extra " + entry.name + " skill"
+  const ids = SKILL_DIRS.flatMap((parts) => {
+    try {
+      return readdirSync(join(root, ...parts), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && existsSync(join(root, ...parts, entry.name, "SKILL.md")))
+        .map((entry) => entry.name)
+    } catch {
+      return []
+    }
+  })
+  return ids
+    .map((id) => {
+      let description = "Run the mycelium-extra " + id + " skill"
       try {
-        const match = /^description:[ \t]*(.+)$/m.exec(readFileSync(join(dir, entry.name, "SKILL.md"), "utf8"))
+        const match = /^description:[ \t]*(.+)$/m.exec(readFileSync(join(skillDir(root, id), "SKILL.md"), "utf8"))
         if (match) {
           const first = match[1].trim().replace(/^["']|["']$/g, "").split(". ")[0]
-          if (first) description = first.slice(0, 150)
+          if (first && !/^[>|]-?$/.test(first)) description = first.slice(0, 150)
         }
       } catch {
         // the folder stays listed with the fallback description
       }
-      return { id: entry.name, description }
+      return { id, description }
     })
     .sort((a, b) => a.id.localeCompare(b.id))
 }
 
 function commandText(root, id, arguments_) {
   return "Load the mycelium-extra skill `" + id + "` with the skill tool (its folder is " +
-    join(root, "skills", id) + "), then carry it out for this request:\n\n" + (arguments_ || "")
+    skillDir(root, id) + "), then carry it out for this request:\n\n" + (arguments_ || "")
 }
 
 /** V2 server events carry their payload under `data`; older shapes were flat. */

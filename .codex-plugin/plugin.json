@@ -7,7 +7,7 @@
   },
   "license": "MIT",
   "keywords": ["research", "analysis", "planning", "scoping"],
-  "skills": "./skills/",
+  "skills": ["./skills/", "./mycelium/skills/"],
   "hooks": "./hooks/codex.json",
   "interface": {
     "displayName": "Mycelium Extra",

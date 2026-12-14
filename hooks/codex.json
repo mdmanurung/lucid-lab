@@ -31,6 +31,24 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then PLUGIN_ROOT=\"${PLUGIN_ROOT}/mycelium\" \"${PLUGIN_ROOT}/mycelium/hooks/mycelium-codex-dispatch.sh\" mycelium-io-observer.sh; fi"
+          }
+        ]
+      },
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then PLUGIN_ROOT=\"${PLUGIN_ROOT}/mycelium\" \"${PLUGIN_ROOT}/mycelium/hooks/mycelium-codex-dispatch.sh\" mycelium-io-observer.sh; fi"
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -53,6 +71,32 @@
             "timeout": 20
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then PLUGIN_ROOT=\"${PLUGIN_ROOT}/mycelium\" \"${PLUGIN_ROOT}/mycelium/hooks/mycelium-codex-dispatch.sh\" mycelium-post-action.sh; fi"
+          },
+          {
+            "type": "command",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then PLUGIN_ROOT=\"${PLUGIN_ROOT}/mycelium\" \"${PLUGIN_ROOT}/mycelium/hooks/mycelium-codex-dispatch.sh\" mycelium-data-tracker.sh; fi"
+          }
+        ]
+      },
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then PLUGIN_ROOT=\"${PLUGIN_ROOT}/mycelium\" \"${PLUGIN_ROOT}/mycelium/hooks/mycelium-codex-dispatch.sh\" mycelium-activity-tracker.sh; fi"
+          },
+          {
+            "type": "command",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then PLUGIN_ROOT=\"${PLUGIN_ROOT}/mycelium\" \"${PLUGIN_ROOT}/mycelium/hooks/mycelium-codex-dispatch.sh\" mycelium-io-observer.sh; fi"
+          }
+        ]
       }
     ],
     "Stop": [
@@ -67,6 +111,25 @@
             "type": "command",
             "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/loop_guard.py\" --host codex stop; fi",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then PLUGIN_ROOT=\"${PLUGIN_ROOT}/mycelium\" \"${PLUGIN_ROOT}/mycelium/hooks/mycelium-codex-dispatch.sh\" mycelium-stop-check.sh; fi"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then PLUGIN_ROOT=\"${PLUGIN_ROOT}/mycelium\" \"${PLUGIN_ROOT}/mycelium/hooks/mycelium-codex-dispatch.sh\" mycelium-health.sh; fi"
           }
         ]
       }

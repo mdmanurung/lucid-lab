@@ -460,7 +460,7 @@ Quick checks an agent or human can run to confirm mycelium is wired correctly:
 | Check | Command / location | Expected |
 |-------|--------------------|----------|
 | Claude hooks installed | `cat .claude/settings.local.json` | SessionStart, PreToolUse, PostToolUse, PostToolUseFailure, and Stop registrations present |
-| Codex hooks bundled | Inspect the installed plugin's `hooks/hooks.json` | Eight `PLUGIN_ROOT`-based SessionStart, PreToolUse, PostToolUse, and Stop command hooks present |
+| Codex hooks bundled | Inspect the installed plugin's `hooks/codex.json` (mycelium-extra) | `PLUGIN_ROOT`-based SessionStart, PreToolUse, PostToolUse and Stop command hooks that call `mycelium-codex-dispatch.sh` |
 | Codex hooks trusted | Send `hooks/list` to `codex app-server` (terminal `/hooks` can show hooks as active while they are skipped) | Every `mycelium@mycelium` hook reports `trustStatus` `trusted`; recheck after every plugin upgrade or reinstall |
 | Hooks dispatching | Start a fresh root task in the project | Its context contains a `SESSION HANDOFF PATH:` line from SessionStart |
 | INDEX.md has knowledge summary | `grep "BEGIN KNOWLEDGE SUMMARY" .living/INDEX.md` | Match present |
