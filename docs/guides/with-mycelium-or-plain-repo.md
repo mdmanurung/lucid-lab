@@ -23,7 +23,7 @@ Both routes use the same explicit approval method. Mycelium-specific records and
 
    run with its `--diagnose` option reports the effective config, hook registrations, the Mycelium version, and which optional tools are present. A registration does not prove the host trusts the hooks; check `/hooks` and restart.
 3. **Plan.** In a Mycelium repository `grill` reads decisions, findings and conventions first. In a plain repository it reads the README, docs, tests, config and code.
-4. **Run.** Use Mycelium's `analyze` (`/mycelium:analyze` in Claude Code, `$mycelium:analyze` in Codex), or your own workflow in a plain repository. The gate applies either way.
+4. **Run.** Use Mycelium's `analyze` (`/mycelium-extra:analyze` in Claude Code, `$mycelium-extra:analyze` in Codex), or your own workflow in a plain repository. The gate applies either way.
 5. **Review before the freeze.** Use Mycelium's `review`, or your own. Extra does not check that a review happened.
 6. **Record.** `verify write` saves provenance in the analysis folder. In Mycelium, record the verify status and the plan's "Decisions to record" through Mycelium's normal logging.
 
@@ -32,7 +32,7 @@ Both routes use the same explicit approval method. Mycelium-specific records and
 | Decisions and learnings | `.living/decisions.md`, `learnings.md` | `decision-status` and `harden` say so and stop |
 | Plan sources | `.living/`, manifests, findings | README, docs, code |
 | Data lineage | Extra's `verify` reads it for gaps | none, no message |
-| Implement, review, report | `mycelium:analyze`, `review`, `report` | your own tools |
+| Implement, review, report | `mycelium-extra:analyze`, `review`, `report` | your own tools |
 
 ## Worked example
 

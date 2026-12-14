@@ -33,7 +33,7 @@ The full list is in [what it does not guarantee](../concepts/not-guaranteed.md).
 
 ## How it relates to Mycelium
 
-[Mycelium](https://github.com/arjunrajlaboratory/mycelium) manages project memory, conventions, review and reports. Mycelium Extra plans, gates and verifies runs, and never overrides Mycelium. It reads Mycelium's `.living/` records when they exist and works in an ordinary repository without them.
+Mycelium Extra includes [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory). The Mycelium skills manage project memory, conventions, review and reports. The Extra skills plan, gate and verify runs. It reads Mycelium's `.living/` records when they exist and works in an ordinary repository without them.
 
 ## Next
 

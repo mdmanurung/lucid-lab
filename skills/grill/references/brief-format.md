@@ -115,7 +115,7 @@ Terms the plan settled, one bullet each, in the glossary's format: `**Donor**: t
 
 ## Next action
 
-Approve or edit the plan, then the execution route: in a Mycelium repository, Mycelium's analyze skill (`/mycelium:analyze` in Claude Code, `$mycelium:analyze` in Codex); otherwise the repository's normal workflow.
+Approve or edit the plan, then the execution route: in a Mycelium repository, Mycelium's analyze skill (`/mycelium-extra:analyze` in Claude Code, `$mycelium-extra:analyze` in Codex); otherwise the repository's normal workflow.
 
 ## Status line
 

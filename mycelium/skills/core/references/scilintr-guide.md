@@ -1,6 +1,6 @@
 # scilintr — Scientific Linting for Analysis Code
 
-`scilintr` is the static analysis linter you run after writing or modifying any analysis code. It is fast, cheap, and complementary to (not a replacement for) `/mycelium:review`: review catches things linting cannot, and linting catches things review tends to miss.
+`scilintr` is the static analysis linter you run after writing or modifying any analysis code. It is fast, cheap, and complementary to (not a replacement for) `/mycelium-extra:review`: review catches things linting cannot, and linting catches things review tends to miss.
 
 **Repo:** https://github.com/arjunrajlaboratory/scilintr
 
@@ -236,9 +236,9 @@ A YAML or JSON config loaded and used without a schema check. Fix: validate (pyd
 
 Some rules behave differently depending on the analysis stage of a file (blind QC vs. selection vs. plotting). The linter supports a YAML config that declares which files belong to which stage. For most analyses, the default is fine; consult the canonical spec when you need stage-aware tuning.
 
-## Relationship to `/mycelium:review`
+## Relationship to `/mycelium-extra:review`
 
-| | scilintr | /mycelium:review |
+| | scilintr | /mycelium-extra:review |
 |---|---|---|
 | Speed | sub-second | minutes |
 | Cost | near zero | non-trivial (multi-agent) |

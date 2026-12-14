@@ -123,5 +123,5 @@ retain failing lifecycle state when it is needed to reproduce a retry bug.
 
 Do not repair failures during the audit. Diagnose first so the observed state is
 not contaminated. If a fix is requested afterward, switch to
-`$mycelium:develop`, add a red regression test, and repeat the black-box audit on
+`$mycelium-extra:develop`, add a red regression test, and repeat the black-box audit on
 the new installed artifact.

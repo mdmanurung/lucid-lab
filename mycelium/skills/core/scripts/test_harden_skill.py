@@ -99,7 +99,7 @@ def test_harden_keeps_tests_out_of_analysis_code() -> None:
 def test_core_never_marks_an_unshipped_candidate_structural() -> None:
     core = _flat(CORE)
     assert "if you can name a concrete test or invariant, upgrade the entry" not in core
-    assert "$mycelium:harden" in core
+    assert "$mycelium-extra:harden" in core
     # Only an unshipped test candidate waits at ambient-awareness; a learning
     # already enforced by a conventions.md entry keeps `convention`.
     assert "otherwise `convention` if a `.living/conventions.md` entry covers it" in core

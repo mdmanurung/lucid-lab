@@ -44,7 +44,7 @@ For a skill edit, show the diff text only. Never edit a skill under `plugins/cac
 
 Needs `.living/learnings.md`. Without it, print the entries in chat and stop.
 
-1. Read the template `skills/core/templates/learning-entry.md` of the installed Mycelium plugin. Match its fields: category, what happened, why it matters, resolution, tags, `mitigation_type`.
+1. Read the template `mycelium/skills/core/templates/learning-entry.md` of this plugin. Match its fields: category, what happened, why it matters, resolution, tags, `mitigation_type`.
 2. Set `mitigation_type: ambient-awareness`. It becomes `structural` only after `harden` ships a test.
 3. Run `<skill-dir>/../../hooks/mxpy <skill-dir>/../../hooks/confirm_write.py prepare --kind reflect --target .living/learnings.md`. Show the `confirm write <id>` line. With `confirm_writes` on in `.mycelium-extra/gate.json`, the gate denies the write until you type it. Without it, this step is the agent's own instruction.
 4. Append the accepted entries to the end of `.living/learnings.md`. Never edit, reorder or delete an earlier entry.

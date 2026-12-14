@@ -136,4 +136,4 @@ date -u +"%Y-%m-%dT%H:%M:%SZ" > {meta-project}/.living/outputs/knowledge-transfe
 ## When this runs
 
 - **Automatic**: Dispatched as a background capable subagent at session start when >24h since last run (triggered by `mycelium-health.sh` checking `.last-run`)
-- **Manual**: User invokes `/mycelium:transfer` or says "transfer knowledge", "cross-pollinate", "sync learnings", or "knowledge transfer"
+- **Manual**: User invokes `/mycelium-extra:transfer` or says "transfer knowledge", "cross-pollinate", "sync learnings", or "knowledge transfer"

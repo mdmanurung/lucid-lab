@@ -97,7 +97,7 @@ exit status or use a fail-fast runner.
 
 ### 6. Exercise real hosts when the boundary changed
 
-Use `$mycelium:lifecycle-audit` when changes touch plugin installation,
+Use `$mycelium-extra:lifecycle-audit` when changes touch plugin installation,
 discovery, dispatch, lifecycle hooks, lineage, or host payloads. Unit tests that
 invoke hook scripts directly do not prove automatic host dispatch.
 
@@ -136,7 +136,7 @@ its results mean anything, and every step has been got wrong at least once:
    branch — see pattern 35 before stacking anything.
 2. **Refresh and hash-verify the install.** Pattern 1's refresh, then the hash
    comparison. Skipping this makes every later step certify the wrong tree.
-3. **Host audits, after the refresh.** `$mycelium:lifecycle-audit` on both
+3. **Host audits, after the refresh.** `$mycelium-extra:lifecycle-audit` on both
    hosts. The gate requires evidence for Claude *and* Codex, or
    `--waive-host-audits REASON` for both — it rejects one-sided evidence.
 4. **Run the gate from a clean disposable clone.** It refuses a dirty or

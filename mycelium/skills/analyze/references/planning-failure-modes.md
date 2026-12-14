@@ -28,7 +28,7 @@ What the Check column means:
   shipped check covers a whole mode: these checks read the sample table or the
   code statically, not what the analysis did. The plan's guard covers the rest,
   and the plan must not cite the check for more.
-- `review: <checklist>`: a `$mycelium:review` checklist looks for it after the
+- `review: <checklist>`: a `$mycelium-extra:review` checklist looks for it after the
   code is written. It is not an automatic check, so the plan still names its own
   guard.
 - `cross-ref: <decision point>`: the analysis-decisions row of that name covers

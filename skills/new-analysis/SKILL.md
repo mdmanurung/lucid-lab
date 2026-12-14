@@ -85,7 +85,7 @@ The analysis doc comes from Mycelium's `skills/core/templates/analysis-readme.md
 
 Use Edit; the files already exist.
 
-Read [../plot-first/SKILL.md](../plot-first/SKILL.md) for analysis outputs and conclusions. Carry its figure deliverables into `PLAN.md` and the analysis doc. Keep this rule in the analysis doc so `/mycelium:analyze` reads it when continuing.
+Read [../plot-first/SKILL.md](../plot-first/SKILL.md) for analysis outputs and conclusions. Carry its figure deliverables into `PLAN.md` and the analysis doc. Keep this rule in the analysis doc so `/mycelium-extra:analyze` reads it when continuing.
 
 - **`<NAME>.md`.** Write the Purpose from section 2: the user's words quoted verbatim and tagged `[human-stated]`, the claim they hope to make beside the aim, also `[human-stated]`, then the confirmed aim, then its assumptions with their status. Write the "Does" column of the Steps table.
 - **`plans/PLAN.md` Objective.** Without an approved brief, put the confirmed aim there too.
@@ -100,7 +100,7 @@ Read [../plot-first/SKILL.md](../plot-first/SKILL.md) for analysis outputs and c
 - **`<NAME>.md`** is Mycelium's entry point.
   - It holds the purpose, status, datasets, steps, open questions, and outputs.
   - **Key Findings** is where results go: each conclusion links its inspected plot and panel, gives its `.living/findings` ID once crystallized, and ends with ``[agent-derived: `outputs/<file>`]`` naming the file behind it; `verify` counts these tags. An interpretive table needs an explicit fallback reason.
-  - `/mycelium:analyze` reads this file, and its post-action hook updates it.
+  - `/mycelium-extra:analyze` reads this file, and its post-action hook updates it.
 - **`plans/PLAN.md`** is the one plan. Revise it in place and log each change in `TRACKER.md`. Never start a second plan file.
 - **`plans/TRACKER.md`** holds each item's status and a dated log. Project-wide todos stay in `todo/`.
 - **`code/theme.R` and `theme.py`** set the plot theme, hold `PALETTE` keyed by label and fail on a label it lacks, and `save_panel(p, dir, stem)` writes PDF (cairo) and PNG at 89 by 70 mm. Add every plotted label to `PALETTE`.
@@ -132,7 +132,7 @@ Read [../plot-first/SKILL.md](../plot-first/SKILL.md) for analysis outputs and c
 - Tell the user that each R step opens with a `scilintr stage` line: replacing it with `# STAGE: <stage>` (`blind_qc`, `selection`, `evaluation`, `library`) turns on scilintr's label and stage rules for that file. The scaffold sets no stage; that choice is the user's.
 - Next steps for the user:
   1. Plan the work with `/mycelium-extra:grill`. It quotes the aim recorded in `<NAME>.md` instead of asking again. A plan whose table names this folder's scripts or its `run.sh` lets the approval gate pass them.
-  2. Run `/mycelium:analyze <name>`. It continues the existing folder, adds the manifest entry (the script printed a suggested one), and records decisions.
+  2. Run `/mycelium-extra:analyze <name>`. It continues the existing folder, adds the manifest entry (the script printed a suggested one), and records decisions.
   3. For a reportable run, once the code is written and linted, grill a run plan that freezes it (grill's `references/run-plans.md`): it revises this `plans/PLAN.md` in place and shows the job list from `bash run.sh -n`, run under the first plan's approval.
 - **Dry run.** `bash run.sh -n` passes the gate without a plan ([approval gate](../../docs/approval-gate.md)). A Snakefile is Python, so its top-level code still runs, and the receipt names no approved plan. `--dry-run` still needs one.
 - **Interpreters.** When `lucid-coder.yaml` at the repository root names `env.r` and `env.python` (written by `/lucid-coder:align`), the Snakefile's `RSCRIPT`, `PYTHON` and `JUPYTER` default to those paths, each only if the file exists; otherwise they stay the names on PATH and the script says so. A pixi repository set up by `/lucid-coder:align` has only `manager`, `name` and `prefix`: the interpreters are then `<prefix>/bin/Rscript` and `<prefix>/bin/python` (a pixi env with no prefix is looked up in `.pixi/envs/<name>`). If the env has no Rscript or python, the name on PATH stays, and the script tells you to run `pixi run -e <name> bash run.sh`. `--config rscript=...` still overrides per run.

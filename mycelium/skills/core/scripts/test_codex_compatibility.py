@@ -133,7 +133,7 @@ def test_all_skills_have_codex_metadata():
         default_prompt = yaml.safe_load(agent_meta.read_text())["interface"][
             "default_prompt"
         ]
-        assert f"$mycelium:{skill_dir.name}" in default_prompt
+        assert f"$mycelium-extra:{skill_dir.name}" in default_prompt
 
 
 def test_development_skills_encode_cross_host_regression_workflow():
@@ -167,7 +167,7 @@ def test_development_skills_encode_cross_host_regression_workflow():
         "Reproduce with a red test",
         "Generalize the defect pattern",
         "Preflight every source and destination",
-        "$mycelium:lifecycle-audit",
+        "$mycelium-extra:lifecycle-audit",
     ):
         assert required in develop
     for required in (
@@ -194,7 +194,7 @@ def test_development_skills_encode_cross_host_regression_workflow():
         "Artifact identity",
         "Host dispatch",
         "Agent compliance",
-        "$mycelium:develop",
+        "$mycelium-extra:develop",
     ):
         assert required in audit
     for required in (
@@ -325,7 +325,7 @@ def test_readme_documents_codex_install_update_and_migration():
     assert "codex plugin add mycelium@mycelium" in readme
     assert "codex plugin marketplace upgrade mycelium" in readme
     assert "codex plugin list --json" in readme
-    assert "Use `$mycelium:core` to migrate" in readme
+    assert "Use `$mycelium-extra:core` to migrate" in readme
     assert "Migration is idempotent" in readme
     assert "open `/hooks`" in readme
     assert "trust all eight Mycelium command hooks" in normalized

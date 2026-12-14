@@ -482,7 +482,7 @@ Add persona-guided review. Expected improvements over Condition 2:
    - skill-bridge (new, from this work)
 
 3. Ingest the PBMC 3k dataset:
-   /mycelium:ingest → downloads and registers in DATA_MANIFEST.md
+   /mycelium-extra:ingest → downloads and registers in DATA_MANIFEST.md
 
 4. Run Condition 1 (skills only):
    - Use only scanpy skill directly, no convention loading

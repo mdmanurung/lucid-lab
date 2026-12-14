@@ -37,8 +37,8 @@ After the chosen convention pack's flow completes (or after a fallback draft is 
 
 ## What this skill is NOT for
 
-- Running the analysis itself — that is `/mycelium:analyze`.
-- Reviewing existing code or analysis decisions — that is `/mycelium:review`.
-- Open-ended idea generation — that is `/mycelium:ideas`.
-- Repo initialisation — that is `/mycelium:core init`.
+- Running the analysis itself — that is `/mycelium-extra:analyze`.
+- Reviewing existing code or analysis decisions — that is `/mycelium-extra:review`.
+- Open-ended idea generation — that is `/mycelium-extra:ideas`.
+- Repo initialisation — that is `/mycelium-extra:core init`.
 - Quick chat-based summaries — answer those conversationally without invoking this skill.

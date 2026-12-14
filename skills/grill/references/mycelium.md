@@ -64,5 +64,5 @@ Track explicit supersession (for example "supersedes", "invalidated", "ADDENDUM"
 
 ## Hand off
 
-- **Execution:** Mycelium's analyze skill (`/mycelium:analyze` in Claude Code, `$mycelium:analyze` in Codex). It reads manifests, creates `analysis/<name>/` with its `UPPER_SNAKE_CASE.md` doc, routes to active conventions, and runs the post-action protocol. The approved plan belongs in that doc, and the brief's "Decisions to record" reach `.living/decisions.md` through that protocol.
-- **Neighbours:** interrogating an existing analysis or diff is `/mycelium:review grill`; a full parallel review is `/mycelium:review`. This skill is the pre-execution counterpart and does not replace either.
+- **Execution:** Mycelium's analyze skill (`/mycelium-extra:analyze` in Claude Code, `$mycelium-extra:analyze` in Codex). It reads manifests, creates `analysis/<name>/` with its `UPPER_SNAKE_CASE.md` doc, routes to active conventions, and runs the post-action protocol. The approved plan belongs in that doc, and the brief's "Decisions to record" reach `.living/decisions.md` through that protocol.
+- **Neighbours:** interrogating an existing analysis or diff is `/mycelium-extra:review grill`; a full parallel review is `/mycelium-extra:review`. This skill is the pre-execution counterpart and does not replace either.

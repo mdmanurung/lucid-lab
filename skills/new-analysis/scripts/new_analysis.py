@@ -1645,9 +1645,9 @@ def scaffold(args):
             print("note: Mycelium names analyses in lowercase-with-hyphens (e.g. dose-response-v2).")
         for link in data_links:
             if not inside(link["target"], os.path.join(root, "data")):
-                print("note: {} is not under data/; register it with /mycelium:ingest so it has a "
+                print("note: {} is not under data/; register it with /mycelium-extra:ingest so it has a "
                       "data/DATA_MANIFEST.md entry.".format(display(link["target"], root)))
-        print("suggested analysis/ANALYSIS_MANIFEST.md entry, for /mycelium:analyze to add:")
+        print("suggested analysis/ANALYSIS_MANIFEST.md entry, for /mycelium-extra:analyze to add:")
         print("\n".join("  " + line for line in [
             "### " + name, "```yaml", "name: " + name, "status: draft", "created: " + today,
             "last_updated: " + today,

@@ -4,7 +4,7 @@ How convention packs work and how to use them.
 
 ## What Are Convention Packs?
 
-Convention packs are collections of conventions, templates, and checklists that layer on top of mycelium's core references. They are reference material consumed by mycelium's action skills (`/mycelium:analyze`, `/mycelium:report`, `/mycelium:ideas`). There are two types:
+Convention packs are collections of conventions, templates, and checklists that layer on top of mycelium's core references. They are reference material consumed by mycelium's action skills (`/mycelium-extra:analyze`, `/mycelium-extra:report`, `/mycelium-extra:ideas`). There are two types:
 
 - **Core packs** (`core: true` in `CONVENTION_PACK.yaml`): Auto-installed during `mycelium init`. These provide batteries-included practices every analysis repo should have. Currently: `robust-analysis` (defensive execution, validation, sensitivity sweeps), `report-generator` (structured LaTeX PDF reports), and `idea-generator` (persona-based creative ideation).
 - **Domain packs**: Opt-in specializations for specific fields (e.g., bioinformatics, image analysis). Installed manually via the `install-convention` mode.

@@ -159,7 +159,7 @@ To also export a Process Run RO-Crate of a written bundle, ask the same confirma
 - Give the review command, which checks the code against the frozen plan, when a finding or result is unresolved or the user asks for a deeper review. Do not prescribe it again after an unchanged final run whose code was already reviewed before the freeze; follow the user's instructions and the project's conventions.
 
   ```
-  /mycelium:review <folder> — check the code against the approved plan in <folder>/provenance/plan-<hash>.md
+  /mycelium-extra:review <folder> — check the code against the approved plan in <folder>/provenance/plan-<hash>.md
   ```
 
 - End with one line: the status and the next action.

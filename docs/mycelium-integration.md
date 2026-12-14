@@ -1,17 +1,14 @@
-# Using Mycelium together with Extra
+# The Mycelium skills inside Extra
 
-**Mycelium manages the project. Extra plans and verifies its runs.**
+**One plugin. The Mycelium skills manage the project; the Extra skills plan and verify its runs.**
 
-You can use Extra in an ordinary repository. Add
-[Mycelium](https://github.com/arjunrajlaboratory/mycelium) when you want its
-project memory, analysis conventions, code review, and reports.
+Since 2.0.0, [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory) ships in `mycelium/`, with its history and its
+[MIT notice](https://github.com/mdmanurung/mycelium-extra/blob/main/mycelium/LICENSE).
+You can still use Extra in an ordinary repository: run `/mycelium-extra:core init` only when you want
+project memory, analysis conventions, code review and reports.
 
-**Tested with Mycelium 0.9.3 and 0.11.0 (checked 2026-12-01).** Extra's hook and file checks (for example, that a
-script piped through stdin is not counted as a post-action run, and that `Status` in
-`decisions.md` is read as body text) were checked against those versions. `/mycelium-extra:init`
-reads the version that `.mycelium/plugin-root` points at and prints one line when it is another
-version, or cannot be read. It never writes Mycelium's files, and says nothing in a repository
-without Mycelium.
+`/mycelium-extra:init` reads the version that `.mycelium/plugin-root` points at. It prints one line when a
+project still points at another, untested Mycelium; run `/mycelium-extra:core init` there to move it.
 
 **File interfaces checked against Mycelium 0.9.2 (`2c9d7a4`) on 2026-10-21.**
 The data-contract corpus passes, and disposable projects exercise the real upstream
@@ -24,8 +21,8 @@ the native-host hook qualification above. See the
 To repeat the upstream checks against a checkout you have inspected:
 
 ```bash
-MYCELIUM_UPSTREAM=/path/to/mycelium python3.12 tests/test_contract_compatibility.py
-MYCELIUM_UPSTREAM=/path/to/mycelium python3.12 tests/test_mycelium_integration.py
+MYCELIUM_UPSTREAM=$PWD/mycelium python3.12 tests/test_contract_compatibility.py
+MYCELIUM_UPSTREAM=$PWD/mycelium python3.12 tests/test_mycelium_integration.py
 ```
 
 The installer check also needs the local reviewed pack at
@@ -34,10 +31,10 @@ Missing upstream or pack inputs produce explicit test skips.
 
 Extra ships one convention pack, `manuscript-reproducibility`, at
 `network/conventions/`. It is guidance only and stays inactive until a project
-installs it with Mycelium's own installer:
+installs it with the bundled Mycelium installer:
 
 ```bash
-python3 /path/to/mycelium/skills/core/scripts/install_convention.py \
+python3 mycelium/skills/core/scripts/install_convention.py \
   --name manuscript-reproducibility \
   --network-dir /path/to/mycelium-extra/network/conventions \
   --target-dir /path/to/project
@@ -70,7 +67,7 @@ shapes; native host trust and dispatch still require a fresh live session.
 
 Follow [Usage tiers](usage.md); Extra reads the project's `.living/` records,
 analysis docs, and conventions before planning. Use `new-analysis` only when
-you need a new folder. After approval, `mycelium:analyze` continues that folder.
+you need a new folder. After approval, `mycelium-extra:analyze` continues that folder.
 For reportable work, freeze the finished code in a run plan, run it, and verify.
 
 Ask Mycelium's `review` to check the methods and code against the approved plan

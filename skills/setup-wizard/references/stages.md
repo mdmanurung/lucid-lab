@@ -25,7 +25,7 @@ Read this when mapping stages (step 2). Each recipe says what to ask the user an
 - Check: `verify_checksums <manifest> <dir>`. Without a manifest, log `no provider checksum` and the sha256 you computed, and say so.
 - Never delete or overwrite existing data. A re-download goes to a new folder.
 - Log: accession, date, path, checksum result, access decision.
-- Follow-up to suggest: `/mycelium:ingest` to register the data.
+- Follow-up to suggest: `/mycelium-extra:ingest` to register the data.
 
 ## API keys
 
@@ -48,4 +48,4 @@ Read this when mapping stages (step 2). Each recipe says what to ask the user an
 
 ## Register data in Mycelium
 
-- Suggest `/mycelium:ingest` as the last stage. The wizard does not run it and does not write to `.living/`.
+- Suggest `/mycelium-extra:ingest` as the last stage. The wizard does not run it and does not write to `.living/`.

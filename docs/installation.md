@@ -113,11 +113,16 @@ Extra's markers map to lucid-writer's when text moves from a record into a deliv
 
 Keep the Extra marker in the record. Use the lucid-writer marker only in the deliverable. A choice the decision log does not show is not reported as a method; a decision row with no plan row blocks `verify`, so it is fixed before the text moves.
 
-## With Mycelium
+## Mycelium is included
 
-Mycelium is optional. Extra is tested against Mycelium 0.9.3 and 0.11.0 and complements it: it writes no file under `.living/` without your confirmation; of Mycelium's own files, it only adds rows to `todo/TODO_REGISTRY.md` (task tracker and `idea`).
+Since 2.0.0 this one plugin ships [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 in `mycelium/`. Its skills are `/mycelium-extra:core`, `analyze`, `review`, `report`, `ideas`, `ingest`, `transfer`, `develop`, `codex-review` and `lifecycle-audit`.
 
-Mycelium 0.9.x adopted four skills that began in Extra: grill planning, decision-status, harden and data-contract-check. Extra's versions are the gated ones, because they tie to the approval gate and its plan hash. Use Extra's when you want the gate to check the result. See [Mycelium integration](mycelium-integration.md).
+If you installed the separate Mycelium plugin before, move each project across, then remove it:
+
+1. In every Mycelium repository, run `/mycelium-extra:core init` again. It points `.mycelium/plugin-root` and the hooks in `.claude/settings.local.json` at this plugin. A hook command you edited by hand is kept; change its path yourself.
+2. Uninstall the old plugin: `claude plugin uninstall mycelium@mycelium`, and `codex plugin remove mycelium@mycelium` on Codex.
+
+Do step 1 before step 2. A project that still points at a removed plugin has hooks that fail.
 
 ## The task tracker is on after install
 

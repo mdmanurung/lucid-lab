@@ -6,7 +6,7 @@ description: Fill the Quarto report new-analysis scaffolds in reports/ after a r
 
 # Mycelium Extra: Analysis report
 
-Fill `analysis/<name>/reports/<name>.qmd` after a run. The file is the literate record of the analysis: what each step does, the lines that do it, and the figures that support each conclusion. It is not a rerun of the analysis: `engine: markdown` executes nothing, code blocks are quotations, and figures are files already under `outputs/`. Mycelium's `/mycelium:report` writes the manuscript-grade LaTeX PDF in the same `reports/` folder under a different name; this report is the working one you render after each run.
+Fill `analysis/<name>/reports/<name>.qmd` after a run. The file is the literate record of the analysis: what each step does, the lines that do it, and the figures that support each conclusion. It is not a rerun of the analysis: `engine: markdown` executes nothing, code blocks are quotations, and figures are files already under `outputs/`. Mycelium's `/mycelium-extra:report` writes the manuscript-grade LaTeX PDF in the same `reports/` folder under a different name; this report is the working one you render after each run.
 
 Invoke with `/mycelium-extra:analysis-report <folder>`. The folder need not come from `new-analysis`: the scanner reads what is there (steps at the root, in `code/` or in `scripts/`, one Snakefile or several, dated runs under `outputs/`).
 
@@ -55,7 +55,7 @@ After a render, record it with the script, not by hand (same stdin form as step 
 <skill-dir>/../../hooks/mxpy - --dest=<folder> --templates=<skill-dir>/../new-analysis/templates --outputs-row < <skill-dir>/scripts/analysis_report.py
 ```
 
-It adds `| reports/<name>.html | Quarto report (rendered <date>, run <run>) |` to the `## Outputs` table of the analysis doc, once per render: a row for the same path is replaced, never doubled. The run is the date and hash in the newest `logs/CHANGES.md` heading, or, for a legacy run, the label in the current run's `RUN.txt`. A flat `outputs/` has no run name, so the row reads `run: not labelled (flat layout)`. When `reports/README.md` exists, it also sets the run cell of the `<name>.qmd` and `<name>.html` rows. Mycelium's `analysis/ANALYSIS_MANIFEST.md` has a `report:` field; suggest the HTML path for it and let `/mycelium:analyze` or the user write it.
+It adds `| reports/<name>.html | Quarto report (rendered <date>, run <run>) |` to the `## Outputs` table of the analysis doc, once per render: a row for the same path is replaced, never doubled. The run is the date and hash in the newest `logs/CHANGES.md` heading, or, for a legacy run, the label in the current run's `RUN.txt`. A flat `outputs/` has no run name, so the row reads `run: not labelled (flat layout)`. When `reports/README.md` exists, it also sets the run cell of the `<name>.qmd` and `<name>.html` rows. Mycelium's `analysis/ANALYSIS_MANIFEST.md` has a `report:` field; suggest the HTML path for it and let `/mycelium-extra:analyze` or the user write it.
 
 ## 4. Hand off
 

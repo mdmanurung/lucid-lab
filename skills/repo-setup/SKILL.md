@@ -22,7 +22,7 @@ Also note the folder, and an analysis name if the user gave one.
 **Analysis repository.**
 
 1. If the folder is not a git repository, show `git init` and run it on yes.
-2. Run Mycelium's init: `/mycelium:core init`. Mycelium owns `.living/`, `MYCELIUM.md`, `CLAUDE.md`, `AGENTS.md`, `data/` and `analysis/`; this skill writes none of them.
+2. Run Mycelium's init: `/mycelium-extra:core init`. Mycelium owns `.living/`, `MYCELIUM.md`, `CLAUDE.md`, `AGENTS.md`, `data/` and `analysis/`; this skill writes none of them.
 3. Ask the user to type `/mycelium-extra:init` to turn on the approval gate. Only the user can start it (`disable-model-invocation`); wait until it has run.
 
 **Python package.** Before running, say four things: it needs network access and `cookiecutter` (`pip install cookiecutter` or `pixi global install cookiecutter`); it asks for `project_name` and `short_description`; it reads your name and email from `git config` and your GitHub user from `gh`; and its post-generation hook runs `git init`, installs the pixi environment and pre-commit hooks, and makes a first commit. On yes:

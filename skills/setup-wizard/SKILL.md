@@ -51,7 +51,7 @@ Do not run the wizard. It blocks on a human. Trace it by reading: each captured 
 
 Tell the user the command: `bash setup/<topic>.sh`, run from the project root on a login node. Say it is safe to stop and re-run. Say `MX_WIZARD_YES=1` is for tests only and must not be set in a real run.
 
-Suggest, do not run, the follow-ups that fit: `/lucid-coder:align` after a `lucid-coder.yaml` stage, `/mycelium:ingest` to register downloaded data. Ask whether to commit the script or keep it scratch.
+Suggest, do not run, the follow-ups that fit: `/lucid-coder:align` after a `lucid-coder.yaml` stage, `/mycelium-extra:ingest` to register downloaded data. Ask whether to commit the script or keep it scratch.
 
 **Done when** the user has the run command and the list of follow-ups.
 

@@ -176,9 +176,9 @@ place. Otherwise no logging is needed.
 ## What this skill is NOT for
 
 - A general analysis-aware code review with no Codex comment in play — use
-  `/mycelium:review`.
-- Writing new analysis code (`/mycelium:analyze`) or reports
-  (`/mycelium:report`).
+  `/mycelium-extra:review`.
+- Writing new analysis code (`/mycelium-extra:analyze`) or reports
+  (`/mycelium-extra:report`).
 - Posting to GitHub without the user's confirmation — the reply is always shown
   and confirmed first.
 - Force-fitting a fix when the Codex comment is wrong. Codex can be mistaken; if

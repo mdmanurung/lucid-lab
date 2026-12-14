@@ -446,7 +446,7 @@ class Assumption:
 
 @dataclass
 class FindingLink:
-    """Explicitly bound `/mycelium:review` finding attached to a claim."""
+    """Explicitly bound `/mycelium-extra:review` finding attached to a claim."""
 
     id: str
     summary: str
@@ -1852,7 +1852,7 @@ def plan_review(
     analysis_dir: str | None = None,
     full_pass_threshold: float = 0.70,
 ) -> dict[str, Any]:
-    """Compute dirty blast radius and emit the recommended `/mycelium:review` command."""
+    """Compute dirty blast radius and emit the recommended `/mycelium-extra:review` command."""
     ev = evaluate_ledger(ledger, repo_root)
     topo_rank = {cid: idx for idx, cid in enumerate(ev.topo_order)}
 
@@ -1889,18 +1889,18 @@ def plan_review(
     if not dirty:
         if full_pass_due:
             mode = "full_report_pass"
-            cmd: str | None = f"/mycelium:review {target_dir}"
+            cmd: str | None = f"/mycelium-extra:review {target_dir}"
         else:
             mode = "clean"
             cmd = None
     elif active_total > 0 and (len(dirty) / active_total) >= full_pass_threshold:
         mode = "full_report_pass"
-        cmd = f"/mycelium:review {target_dir}"
+        cmd = f"/mycelium-extra:review {target_dir}"
     else:
         mode = "scoped"
         focus_arg = ",".join(dirty)
         cleared_arg = f" --cleared {','.join(cleared)}" if cleared else ""
-        cmd = f"/mycelium:review {target_dir} --focus {focus_arg}{cleared_arg}"
+        cmd = f"/mycelium-extra:review {target_dir} --focus {focus_arg}{cleared_arg}"
 
     return {
         "mode": mode,
@@ -2934,7 +2934,7 @@ def main(argv: list[str] | None = None) -> int:
     p_gate.add_argument("--json", action="store_true")
     p_gate.set_defaults(func=_cmd_gate_crystallize)
 
-    p_plan = sub.add_parser("plan-review", help="compute dirty claims and emit `/mycelium:review --focus` command")
+    p_plan = sub.add_parser("plan-review", help="compute dirty claims and emit `/mycelium-extra:review --focus` command")
     _add_common_flags(p_plan)
     p_plan.add_argument("--analysis-dir", help="analysis directory for the recommended review command")
     p_plan.add_argument("--full-threshold", type=float, default=0.70)
@@ -2942,7 +2942,7 @@ def main(argv: list[str] | None = None) -> int:
     p_plan.add_argument("--json", action="store_true")
     p_plan.set_defaults(func=_cmd_plan_review)
 
-    p_ing = sub.add_parser("ingest-review", help="validate and bind findings from a `/mycelium:review` report and stamp cleared hashes")
+    p_ing = sub.add_parser("ingest-review", help="validate and bind findings from a `/mycelium-extra:review` report and stamp cleared hashes")
     p_ing.add_argument("review", help="repo-relative path to validated Mycelium review report")
     _add_common_flags(p_ing)
     p_ing.add_argument("--bind", action="append", default=[], help="F_ID=C1,C2:epistemic|hygiene[:refutes=ASSUMP_ID]")

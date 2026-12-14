@@ -4,7 +4,7 @@
 
 Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested.
 
-It is a plugin for Claude Code, Codex and OpenCode. It works alongside [Mycelium](https://github.com/arjunrajlaboratory/mycelium) or in an ordinary repository.
+It is a plugin for Claude Code, Codex and OpenCode. It includes [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory): project memory, analysis, review and reports. It also works in an ordinary repository.
 
 ## The loop
 
@@ -55,4 +55,4 @@ Citation metadata is in `CITATION.cff`. DOI: `TODO-DOI`.
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). MIT, see [LICENSE](LICENSE). The bundled analysis template keeps Mycelium's MIT notice in [MYCELIUM_LICENSE](skills/new-analysis/templates/MYCELIUM_LICENSE). Skills adapted from Matt Pocock's MIT-licensed skills carry his notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). MIT, see [LICENSE](LICENSE). The `mycelium/` folder is [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory), MIT, with its history; its notice is in [mycelium/LICENSE](mycelium/LICENSE). The bundled analysis template keeps Mycelium's MIT notice in [MYCELIUM_LICENSE](skills/new-analysis/templates/MYCELIUM_LICENSE). Skills adapted from Matt Pocock's MIT-licensed skills carry his notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

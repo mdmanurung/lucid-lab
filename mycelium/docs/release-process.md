@@ -40,7 +40,7 @@ What it enforces, in order (fail-fast):
    smoke can never silently exercise a stale artifact. Without the flag the
    summary records the step as SKIPPED.
 6. **Host audits** — natural-dispatch lifecycle audits
-   (`$mycelium:lifecycle-audit`) on both Claude Code and Codex are a
+   (`$mycelium-extra:lifecycle-audit`) on both Claude Code and Codex are a
    required release step: pass both evidence files, or explicitly
    `--waive-host-audits "reason"`; the choice is recorded in the evidence
    summary.

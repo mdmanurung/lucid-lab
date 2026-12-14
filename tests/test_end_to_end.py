@@ -415,9 +415,9 @@ class RealUse(unittest.TestCase):
         self.assertEqual(self.prompt(p, ask), "", "hints must be off by default")
         self.assertIn("command hints on for this repository", self.prompt(p, "hints on"))
         self.assertEqual(self.prompt(p, ask), "mycelium-extra hint: this fits /mycelium-extra:grill")
-        self.assertEqual(self.prompt(p, "review the code"), "mycelium-extra hint: this fits /mycelium:review")
+        self.assertEqual(self.prompt(p, "review the code"), "mycelium-extra hint: this fits /mycelium-extra:review")
         self.assertEqual(self.prompt(p, "run mycelium analyze on this"), "")
-        self.assertEqual(self.prompt(p, "/mycelium:analyze differential"), "")
+        self.assertEqual(self.prompt(p, "/mycelium-extra:analyze differential"), "")
         digest = p.approve(harness.plan_text())[0]
         self.assertEqual(self.prompt(p, ask), "", "no grill hint while a plan is approved")
         p.run_step(SCRIPTS[0])

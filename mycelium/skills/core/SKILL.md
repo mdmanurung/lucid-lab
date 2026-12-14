@@ -23,13 +23,13 @@ repository.
 When invoked, determine which mode the user needs based on their request, then follow the corresponding protocol.
 
 For analysis, report generation, idea brainstorming, and code review, direct the user to the dedicated skills:
-- `/mycelium:analyze` or `$mycelium:analyze` — start or continue an analysis
-- `/mycelium:report` or `$mycelium:report` — generate a structured report
-- `/mycelium:ideas` or `$mycelium:ideas` — brainstorm with disciplinary personas
-- `/mycelium:transfer` or `$mycelium:transfer` — cross-pollinate learnings across sibling projects
-- `/mycelium:harden` or `$mycelium:harden` — turn one learning's `structural_mitigation_candidate` into a test that fails when the problem is present and passes on current code, then mark the learning `structural`
-- `/mycelium:review` or `$mycelium:review` — review code/analysis changes (PR, commit, or diff) for the kinds of mistakes that matter in scientific work; supports `grill` mode for conversational interrogation of analytical decisions
-- `/mycelium:codex-review` or `$mycelium:codex-review` — respond to Codex review comments on a PR: fix the flagged instance and audit the whole branch for other instances of the same error pattern, with an access-gated `@codex review` re-trigger
+- `/mycelium-extra:analyze` or `$mycelium-extra:analyze` — start or continue an analysis
+- `/mycelium-extra:report` or `$mycelium-extra:report` — generate a structured report
+- `/mycelium-extra:ideas` or `$mycelium-extra:ideas` — brainstorm with disciplinary personas
+- `/mycelium-extra:transfer` or `$mycelium-extra:transfer` — cross-pollinate learnings across sibling projects
+- `/mycelium-extra:harden` or `$mycelium-extra:harden` — turn one learning's `structural_mitigation_candidate` into a test that fails when the problem is present and passes on current code, then mark the learning `structural`
+- `/mycelium-extra:review` or `$mycelium-extra:review` — review code/analysis changes (PR, commit, or diff) for the kinds of mistakes that matter in scientific work; supports `grill` mode for conversational interrogation of analytical decisions
+- `/mycelium-extra:codex-review` or `$mycelium-extra:codex-review` — respond to Codex review comments on a PR: fix the flagged instance and audit the whole branch for other instances of the same error pattern, with an access-gated `@codex review` re-trigger
 
 ---
 
@@ -190,7 +190,7 @@ knowledge and optional domain steps below after the base scaffold succeeds.
 
 **When this runs**:
 - **Automatic**: `mycelium-health.sh` checks `.living/outputs/knowledge-transfers/.last-run` at session start. If >24h old, missing, unreadable (line 1 must be a `YYYY-MM-DDTHH:MM:SSZ` UTC stamp), or in the future, it emits a directive to dispatch the transfer as a background subagent.
-- **Manual**: User invokes `/mycelium:transfer` or says "transfer knowledge", "cross-pollinate".
+- **Manual**: User invokes `/mycelium-extra:transfer` or says "transfer knowledge", "cross-pollinate".
 
 **Lifecycle position**: This phase sits between crystallization (patterns → conventions) and contribution (conventions → network). Crystallize extracts patterns within a project; transfer propagates relevant patterns across projects; contribute shares generalized patterns with the network.
 
@@ -361,7 +361,7 @@ The session log the post-action hook names (`.living/log/<date>-<nnn>-<project>.
 1. **Update manifests**: Update the relevant manifest (`ANALYSIS_MANIFEST.md`, `DATA_MANIFEST.md`, etc.) with new/changed entries.
 2. **Update documentation**: Update or create the UPPER_SNAKE_CASE.md file in the affected subfolder with current status, key findings, open questions.
 3. **Log decisions**: If a non-obvious choice was made, append to `.living/decisions.md` using the decision log template. Set `**Status**:`. If the choice replaces an earlier entry, name that entry in `**Supersedes**:` by date and exact heading title, never by a positional `D-N` ID; never edit the earlier entry. If entries on the choice disagree, settle them with the `decision-status` mode first.
-4. **Log learnings**: If something unexpected was learned (gotcha, edge case, failure), append to `.living/learnings.md` using the learning entry template. **Required field**: set `mitigation_type` to one of `structural | convention | ambient-awareness` (see template comments for definitions). Also fill `structural_mitigation_candidate` with the concrete test or invariant that would catch it. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`. A candidate that has not shipped does not count; `$mycelium:harden` ships the test and then marks the entry `structural`. **Knowledge promotion**: If the learning is transferable (would help in any project), also append to the matching global domain file in `~/.mycelium/knowledge/{domain}.md` with `status: unreviewed`. Use the structured entry template with a `when_useful` trigger condition.
+4. **Log learnings**: If something unexpected was learned (gotcha, edge case, failure), append to `.living/learnings.md` using the learning entry template. **Required field**: set `mitigation_type` to one of `structural | convention | ambient-awareness` (see template comments for definitions). Also fill `structural_mitigation_candidate` with the concrete test or invariant that would catch it. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`. A candidate that has not shipped does not count; `$mycelium-extra:harden` ships the test and then marks the entry `structural`. **Knowledge promotion**: If the learning is transferable (would help in any project), also append to the matching global domain file in `~/.mycelium/knowledge/{domain}.md` with `status: unreviewed`. Use the structured entry template with a `when_useful` trigger condition.
 5. **Log todos**: If future work is identified during the action, create detailed `todo/[item].md` files as needed and mutate `todo/TODO_REGISTRY.md` only through `skills/core/scripts/upsert_table_row.py` so concurrent rows are preserved.
 6. **Validate**: Run `skills/core/scripts/validate_structure.py` to confirm repo still conforms.
 7. **Crystallize conventions**: Review `.living/learnings.md` for recurring patterns (3+ related entries on the same topic). If found, check whether an equivalent convention already exists in `.living/conventions.md` — if so, append new `Source:` citations and refine the text only if materially improved. If no equivalent exists, add a new convention with `Source:` citations linking to the originating learnings. Then, for each newly cited learning: Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`. Do not create near-duplicate conventions.

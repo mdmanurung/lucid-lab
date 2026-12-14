@@ -11,7 +11,7 @@ You type this skill; the agent does not start it on its own (`disable-model-invo
 ## What it does
 
 1. Asks once whether the repository is an analysis repository or a Python package, unless your message says.
-2. Analysis repository: `git init` when needed, `/mycelium:core init`, then `/mycelium-extra:init`. Python package: `cookiecutter gh:ericmjl/cookiecutter-python-project`, after saying that it needs network, `cookiecutter` and `gh`, and that its post-generation hook runs `git init`, installs the pixi environment and pre-commit hooks, and commits.
+2. Analysis repository: `git init` when needed, `/mycelium-extra:core init`, then `/mycelium-extra:init`. Python package: `cookiecutter gh:ericmjl/cookiecutter-python-project`, after saying that it needs network, `cookiecutter` and `gh`, and that its post-generation hook runs `git init`, installs the pixi environment and pre-commit hooks, and commits.
 3. Runs `/lucid-coder:align` when lucid-coder is installed, which writes `lucid-coder.yaml`: the environment manager, its name, and the `Rscript` and `python` paths. [new-analysis](new-analysis.md) and [grill](grill.md) read it.
 4. Optionally writes `step_format` to `.mycelium-extra/gate.json` and scaffolds a first analysis with `new-analysis`.
 5. Reports what each step wrote and the next commands.

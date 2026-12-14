@@ -28,7 +28,7 @@ Run it from the project root on a login node. It is safe to stop and re-run: fin
 | API keys | Reads the key hidden and stores it at mode 600 outside the repository |
 | `lucid-coder.yaml` | Checks the file; suggests `/lucid-coder:align` for you to run |
 | First-time git and GitHub auth | Walks the key setup; you type passphrases |
-| Data in Mycelium | Suggests `/mycelium:ingest`; does not run it |
+| Data in Mycelium | Suggests `/mycelium-extra:ingest`; does not run it |
 
 ## Helpers in the script
 

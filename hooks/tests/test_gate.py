@@ -1955,7 +1955,7 @@ class GateTest(unittest.TestCase):
         self.assertIn(":new-analysis", ask("create a new analysis folder")["systemMessage"])
         self.assertIsNone(ask("write the report"))  # Mycelium-only without .living/
         os.makedirs(os.path.join(self.root, ".living"))
-        self.assertIn("/mycelium:report", ask("write the report")["systemMessage"])
+        self.assertIn("/mycelium-extra:report", ask("write the report")["systemMessage"])
         for skipped in ("/mycelium-extra:grill analyze it", "run mycelium analyze", "fix the typo"):
             self.assertIsNone(ask(skipped), skipped)
         self.approve()

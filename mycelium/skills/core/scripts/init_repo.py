@@ -1658,7 +1658,7 @@ def main():
     print("  1. Review MYCELIUM.md, CLAUDE.md, and AGENTS.md")
     print(
         "  2. Install domain conventions if needed "
-        "(/mycelium:core or $mycelium:core)"
+        "(/mycelium-extra:core or $mycelium-extra:core)"
     )
     print(
         "  3. Choose the scientific linters (ask the user; recommend yes): "

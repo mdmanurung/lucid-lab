@@ -19,7 +19,7 @@ You type this skill; the agent does not start it on its own (`disable-model-invo
 
 The skill writes only `.living/learnings.md`, and only after you confirm. It runs `hooks/confirm_write.py prepare --kind reflect` first. With `confirm_writes` on in `gate.json`, the gate denies the write until you type `confirm write <id>`. With it off, the confirmation is the agent's instruction.
 
-Entries follow the template in the installed Mycelium plugin (`skills/core/templates/learning-entry.md`) and carry `mitigation_type: ambient-awareness`. A learning becomes `structural` only when [harden](harden.md) ships its test. The skill never writes conventions. When three or more entries share a theme, it offers Mycelium's `crystallize` mode and runs it only if you say yes.
+Entries follow the template in the bundled Mycelium (`mycelium/skills/core/templates/learning-entry.md`) and carry `mitigation_type: ambient-awareness`. A learning becomes `structural` only when [harden](harden.md) ships its test. The skill never writes conventions. When three or more entries share a theme, it offers Mycelium's `crystallize` mode and runs it only if you say yes.
 
 ## Skill edits
 
