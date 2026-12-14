@@ -122,6 +122,7 @@ Since 2.0.0 this one plugin ships [Mycelium](https://github.com/arjunrajlaborato
 If you installed the separate Mycelium plugin before, move each project across, then remove it:
 
 1. In every Mycelium repository, run `/mycelium-extra:core migrate` (`init` stops on a repository that already has `.living/`). It points `.mycelium/plugin-root` and the hooks in `.claude/settings.local.json` at this plugin. A hook command you edited by hand is kept; change its path yourself.
+   If it ends with `Refusing symlinked managed path: …/.claude`, your project is already migrated: only the last, global memory step failed. It happens when `~/.claude` is a symlink; the script's `--skip-memory` option leaves that step out.
 2. Uninstall the old plugin: `claude plugin uninstall mycelium@mycelium`, and `codex plugin remove mycelium@mycelium` on Codex.
 
 Do step 1 before step 2. A project that still points at a removed plugin has hooks that fail.

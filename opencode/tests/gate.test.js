@@ -290,9 +290,10 @@ test("an open focus line reaches the prompt even beside a hint", () => {
   assert.equal(__test__.promptMessage({ systemMessage: "m", hookSpecificOutput: { additionalContext: "no focus here" } }), "m")
 })
 
-test("skill commands come from the skills folder", () => {
+test("skill commands come from both skills folders", () => {
   const skills = __test__.skillCommands(ROOT)
-  const onDisk = readdirSync(join(ROOT, "skills")).filter((name) => existsSync(join(ROOT, "skills", name, "SKILL.md")))
+  const onDisk = [["skills"], ["mycelium", "skills"]].flatMap((parts) =>
+    readdirSync(join(ROOT, ...parts)).filter((name) => existsSync(join(ROOT, ...parts, name, "SKILL.md"))))
   assert.equal(skills.length, onDisk.length)
   const ids = skills.map((skill) => skill.id)
   for (const id of ["grill", "init", "verify", "handoff", "plan-review", "focus", "track-changes", "plot-first"]) assert.ok(ids.includes(id), id)
