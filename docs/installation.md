@@ -115,6 +115,8 @@ Keep the Extra marker in the record. Use the lucid-writer marker only in the del
 
 ## Mycelium is included
 
+Extra is tested against Mycelium 0.9.3 and 0.11.0; 0.11.0 is the copy it ships.
+
 Since 2.0.0 this one plugin ships [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 in `mycelium/`. Its skills are `/mycelium-extra:core`, `analyze`, `review`, `report`, `ideas`, `ingest`, `transfer`, `develop`, `codex-review` and `lifecycle-audit`.
 
 If you installed the separate Mycelium plugin before, move each project across, then remove it:

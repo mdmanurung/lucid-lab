@@ -59,4 +59,4 @@ Core packs include `core: true` in their `CONVENTION_PACK.yaml`. See existing pa
 
 ## Requesting a New Domain
 
-Don't see your domain? [File a new-domain-request issue](../../../issues/new?template=new-domain-request.md) describing what you need.
+Don't see your domain? [File a new-domain-request issue](https://github.com/arjunrajlaboratory/mycelium/issues/new?template=new-domain-request.md) describing what you need.

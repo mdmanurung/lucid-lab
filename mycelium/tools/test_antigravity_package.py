@@ -155,9 +155,9 @@ def test_native_package_contains_all_base_skills_and_no_personal_coordination(tm
     package.install(target, python=Path(sys.executable))
     report = package.doctor(target)
     assert report["ok"]
-    assert report["skills"] == 11
+    assert report["skills"] == 10  # harden lives one level up, in mycelium-extra
     assert sorted(p.parent.name for p in (target / "skills").glob("*/SKILL.md")) == [
-        "analyze", "codex-review", "core", "develop", "harden", "ideas",
+        "analyze", "codex-review", "core", "develop", "ideas",
         "ingest", "lifecycle-audit", "report", "review", "transfer",
     ]
     assert not (target / "coordination").exists()
