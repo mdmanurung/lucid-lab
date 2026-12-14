@@ -12,7 +12,8 @@ from pathlib import Path
 import detect_recurrence
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]
-HARDEN = PLUGIN_ROOT / "skills" / "harden" / "SKILL.md"
+# harden is merged into mycelium-extra's skill, one level above this subtree.
+HARDEN = PLUGIN_ROOT.parent / "skills" / "harden" / "SKILL.md"
 TEMPLATE = PLUGIN_ROOT / "skills" / "core" / "templates" / "learning-entry.md"
 CORE = PLUGIN_ROOT / "skills" / "core" / "SKILL.md"
 GUIDE = PLUGIN_ROOT / "skills" / "core" / "references" / "skill-generation-guide.md"
@@ -83,15 +84,15 @@ def test_harden_red_run_matches_the_kind_of_check() -> None:
     assert "copy the new test into it" in harden
     assert "targeted assertion" in harden
     # The copied test leaves the worktree dirty; remove it, metadata included.
-    assert "git worktree remove --force" in harden
+    assert "git worktree remove <path>" in harden
+    assert "--force" not in harden
     assert "pass on the current code" in harden.lower()
 
 
 def test_harden_keeps_tests_out_of_analysis_code() -> None:
     harden = _flat(HARDEN)
     assert "Never edit analysis code" in harden
-    # The source skill referenced mycelium-extra's approval gate; we ship none.
-    assert ".mycelium-extra" not in harden
+    assert ".mycelium-extra/gate.json" in harden  # the gate ships in the merged plugin
     assert "Mikhael Manurung" in harden
 
 

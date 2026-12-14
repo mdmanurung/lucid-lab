@@ -423,3 +423,19 @@ and the portable `journal-demo/` fixture with
 `python3.12 tests/e2e/make_journal_example.py`. Keep Journal browser acceptance
 separate from DOM-only smoke tests; record viewport, zoom, keyboard, navigation,
 search, coverage and presentation/export invariance checks honestly.
+
+## Working on the Mycelium subtree
+
+`mycelium/` holds [Mycelium](https://github.com/arjunrajlaboratory/mycelium) with its history. Edit it like any other folder.
+
+- Use the `develop` skill (`mycelium/skills/develop/SKILL.md`) for its shared skills, hooks, installers, lineage and cross-host behaviour.
+- Before live-testing on a host, debugging its hooks or releasing, read `mycelium/docs/maintainer-runbook.md`.
+- Its release gate is in `mycelium/docs/release-process.md`; its review checklist is in `mycelium/docs/cross-host-review-checklist.md`.
+- This repository is public: keep personal paths, names and machine details out of committed files.
+
+Take later upstream changes with:
+
+```bash
+git fetch mycelium
+git merge -X subtree=mycelium mycelium/main
+```

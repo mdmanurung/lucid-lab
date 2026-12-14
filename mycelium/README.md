@@ -1,6 +1,6 @@
-<p align="center">
-  <img src="docs/figures/mycelium-logo.png" alt="Mycelium" width="600"/>
-</p>
+> This is Mycelium 0.11.0 by the Mycelium Contributors, shipped inside
+> [mycelium-extra](../README.md). Install mycelium-extra, not this folder: the install steps
+> below describe the upstream plugin.
 
 <!-- Badges -->
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -23,10 +23,6 @@ Mycelium is named after the underground fungal networks that connect trees in a 
 - **The network shares nutrients.** Domain-specific best practices (bioinformatics, image analysis, and more) are packaged as convention packs that any project can install. When one project discovers something generally useful, it can contribute back.
 
 ## Mycelium in practice
-
-<p align="center">
-  <img src="docs/figures/panel-a-workflow.png" alt="Mycelium workflow" width="900"/>
-</p>
 
 <em>Mycelium ingests research output, crystallizes it into structured learnings, decisions, and findings, and re-surfaces it to inform downstream work via the mycelial network. Knowledge that would otherwise evaporate between sessions compounds across them.</em>
 

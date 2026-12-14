@@ -4,6 +4,13 @@ disable-model-invocation: true
 description: Ship one Mycelium learning's structural_mitigation_candidate as a real test, then mark the learning structural.
 ---
 
+<!--
+Merges two skills, both MIT licensed: harden from Mycelium 0.11.0
+(https://github.com/arjunrajlaboratory/mycelium@53772de, Copyright (c) 2024
+Mycelium Contributors) and mycelium-extra's own harden, Copyright (c) 2026
+Mikhael Manurung, which Mycelium's version was adapted from.
+-->
+
 # Mycelium Extra: Harden
 
 Turn a learning the project keeps having to remember into a test that remembers it. Mycelium counts a learning as `structural` only once its check has shipped; until then it stays `ambient-awareness`, the weakest kind. This skill ships the check. One learning per run.
@@ -11,8 +18,8 @@ Turn a learning the project keeps having to remember into a test that remembers 
 ## 1. Find a candidate
 
 - Requires `.living/learnings.md`. Without it, say so and stop.
-- `rg -n 'structural_mitigation_candidate' .living/learnings.md`, then read each matching entry (it starts at the `### [YYYY-MM-DD]` heading above the match).
-- Keep entries whose `mitigation_type` is not `structural` and whose candidate names a concrete check: a function, file, column, or assertion. Skip the template placeholder and vague candidates ("be careful with X").
+- `rg -n 'structural_mitigation_candidate' .living/learnings.md`, then read each matching entry (it starts at the `### [YYYY-MM-DD]` heading above the match; older projects may use a legacy `## [YYYY-MM-DD]` heading).
+- Keep entries whose `mitigation_type` is `ambient-awareness` and whose candidate names a concrete check: a function, file, column, or assertion. Skip the template placeholder and vague candidates ("be careful with X"). Leave `convention` entries and entries with no `mitigation_type` alone: a convention entry is already enforced, and an untyped entry needs its type derived first. An entry marked `structural` whose check never shipped re-derives to `ambient-awareness`, which makes it a candidate. The type follows the rule in `mycelium/skills/core/templates/learning-entry.md`.
 - A candidate that places its check in analysis code ("In `analysis/.../x.py`, assert ...") still qualifies when the check reads a file a test can read too: show it with "(check moves to a test)". If it checks a value only the running script holds, skip it and say why: it belongs to a grill plan and a re-run.
 - Show at most five, newest first: date, title, the candidate in one line. The user picks one. If none qualifies, say so and stop.
 
@@ -34,21 +41,23 @@ The learning becomes `structural` only for a level 1 to 4 fix that ships and is 
 
 ## 2. Place the test
 
-- Follow the repository's test setup: `pytest.ini`, `[tool.pytest]` in `pyproject.toml`, `tests/testthat/`, or existing `test_*.py` files and how they are run (check `README`, `AGENTS.md`, `CLAUDE.md`).
+- Follow the repository's test setup: `pytest.ini`, `[tool.pytest]` in `pyproject.toml`, `tests/testthat/`, or existing `test_*.py` files and how they are run (check `README`, `MYCELIUM.md`, `AGENTS.md`, `CLAUDE.md`).
 - With no setup, create `tests/test_<slug>.py` (stdlib `assert`, runnable with `python3`) or `tests/testthat/test-<slug>.R`.
-- Never place the test under the approval gate's gated paths (`gated_paths` in `.mycelium-extra/gate.json`; default `analysis/**`, `nbs/**`), and never edit analysis code. A check inside analysis code changes what ran, so it belongs to a grill plan and a re-run, not to this skill. For a candidate placed in analysis code, write the same assertion in the test, reading the file the analysis reads or writes, and leave the script as it is.
+- Never place the test under the approval gate's gated paths (`gated_paths` in `.mycelium-extra/gate.json`; default `analysis/**`, `nbs/**`) or any path listed in `ANALYSIS_MANIFEST.md`. Never edit analysis code. A check inside analysis code changes what ran, so it belongs to a grill plan and a re-run, not to this skill. For a candidate placed in analysis code, write the same assertion in the test, reading the file the analysis reads or writes, and leave the script as it is.
 - Name the test after the learning and cite it in a one-line comment: `# Guards learning "<title>" (.living/learnings.md, <date>).`
 
 ## 3. Prove it guards something
 
 Do not write the test file yet. Show the user the proposed test (path and body) and the reproduction it will use, and ask whether that reproduction really is the problem the learning describes: you chose it, and a wrong reproduction makes a worthless test. Write the file only after the user says yes; if they correct the reproduction, revise and ask again.
 
-Then run the test twice and show both results:
+A test guards something only if it fails when the learning's problem is present and passes now. How to make the problem present depends on what the test checks:
 
-1. Against a minimal inline reproduction of the original problem (a small fixture built in the test, or a parameter that recreates the bad input). It must **fail**.
-2. Against the current code or data. It must **pass**.
+- **A data check** (a column, a sample count, a file format) asserts a property of a file. Its red run feeds the same assertion a small fixture, built in the test or a temporary file, that recreates the bad data.
+- **A code check** (a function's behaviour) passes on the problematic input once the fix is in. Its red run is against the unmitigated implementation: the commit before the fix, checked out in a temporary `git worktree` (it holds only tracked files, so copy the new test into it), or the fix monkeypatched out inside a throwaway run. It must fail on its targeted assertion: a missing test, import error or collection failure is not a red run. Then delete the copied test and remove the worktree with `git worktree remove <path>`. Never edit the repository's code to stage the red run, and never keep a test that fails on the input it is meant to handle.
 
-If it cannot be made to fail on the reproduction, it guards nothing: delete the test file you wrote, stop, and leave the entry `ambient-awareness`. If it fails on the current code, the problem is live: report it, and do not mark the learning structural.
+Then the green run: the test must pass on the current code or data. Show both runs.
+
+If it cannot be made to fail in its red run, it guards nothing: delete the test file you wrote, stop, and leave the entry `ambient-awareness`. If it fails on the current code, the problem is live: report it, and do not mark the learning structural.
 
 For a data learning (a column, a sample count, a file format), the test may read the repository's data file. If that file is large or git-ignored, say the test only runs where the data exists.
 
