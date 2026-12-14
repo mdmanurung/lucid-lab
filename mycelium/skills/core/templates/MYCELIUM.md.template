@@ -125,7 +125,7 @@ Codex requires approval for each plugin command hook, and it binds that
 approval to the installed plugin's contents. After every Mycelium install,
 upgrade, or reinstall, review and trust all eight Mycelium hooks in this order:
 fully quit the Codex desktop app if it is running and open it again, trust only
-the `mycelium@mycelium` hooks, then
+the `mycelium-extra@mycelium-extra` hooks, then
 fully exit and reopen it and start a fresh task. Until approval, Codex skips the
 plugin-bundled commands without any warning inside the task. The order matters
 because, on Codex 0.169.0, the first desktop-app start after a
@@ -146,7 +146,7 @@ enforcement. Tell the user before starting work. (Hooks can also run without
 this line: when the host supplies no session identity, or when a task begun
 under a pre-0.7 Mycelium build still owns the flat `.mycelium/` transaction.)
 On Codex, the usual cause is that every Mycelium install, upgrade, or reinstall
-that changes the installed files resets hook approval: have the user trust the `mycelium@mycelium` hooks again
+that changes the installed files resets hook approval: have the user trust the `mycelium-extra@mycelium-extra` hooks again
 in the order above (desktop app freshly started, then trust, then exit and
 reopen). On Claude Code, re-run
 Mycelium initialization so the project's hook registrations are restored, and

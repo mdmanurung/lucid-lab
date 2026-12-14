@@ -178,8 +178,13 @@ def topup_hooks(repo_path: Path, dry_run: bool = False) -> bool:
             if ir._hook_basename(handler.get("command", ""))
             in ir.ALL_MYCELIUM_HOOK_BASENAMES
         ]
+        hooks_dir = ir.find_mycelium_hooks_dir()
         return (
             len(all_mycelium_commands) != len(ir.CLAUDE_HOOK_SPECS)
+            or any(
+                hooks_dir and ir._is_superseded_install(command, str(hooks_dir / ir._hook_basename(command)))
+                for command in all_mycelium_commands
+            )
             or any(
                 ir._hook_basename(command) in ir.LEGACY_MYCELIUM_HOOK_BASENAMES
                 for command in all_mycelium_commands

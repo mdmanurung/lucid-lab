@@ -8,7 +8,7 @@ You can still use Extra in an ordinary repository: run `/mycelium-extra:core ini
 project memory, analysis conventions, code review and reports.
 
 `/mycelium-extra:init` reads the version that `.mycelium/plugin-root` points at. It prints one line when a
-project still points at another, untested Mycelium; run `/mycelium-extra:core init` there to move it.
+project still points at another, untested Mycelium; run `/mycelium-extra:core migrate` there to move it.
 
 **File interfaces checked against Mycelium 0.9.2 (`2c9d7a4`) on 2026-10-21.**
 The data-contract corpus passes, and disposable projects exercise the real upstream
@@ -98,7 +98,7 @@ there is none.
 | Registered values | `analysis/<name>/outputs/numbers.json`, written by `skills/core/scripts/register_value.py` | `verify`, only when a `<!-- claims -->` line names the file | The claimed number is compared with that cell, read as ordinary JSON: dotted keys, and list entries by position (the fragment's `values` list is not looked up by `key`) | The claim is a gap ("unverified"), not a pass |
 | Pointer to the Mycelium install | `.mycelium/plugin-root` | `init` (version notice, `--diagnose`), `new-analysis`, `idea` (to find the helper) | A one-line note when the version is outside the tested range; Mycelium's `skills/core/templates/analysis-readme.md` for the analysis doc | No note; `new-analysis` uses its bundled copy of the 0.7.2 template |
 | `.living/` folder | `.living/` | `gate`, `new-analysis` | Whether the repository is a Mycelium project: the unignored-state warning, post-run reminders to follow Mycelium's post-action protocol, the `UPPER_SNAKE_CASE.md` analysis-doc name | Treated as an ordinary repository |
-| Todo registry | `todo/TODO_REGISTRY.md` and `todo/<slug>.md`, rows written with Mycelium's `skills/core/scripts/upsert_table_row.py` (found through `.mycelium/plugin-root`, else `~/.claude/plugins/installed_plugins.json`) | `idea` (writes), `idea-triage` (reads, annotates, sets a picked item's Status) | A parked idea in Mycelium's own todo format; the next idea to work on | `idea` creates `todo/` and the registry; `idea-triage` says there is nothing to triage |
+| Todo registry | `todo/TODO_REGISTRY.md` and `todo/<slug>.md`, rows written with Mycelium's `skills/core/scripts/upsert_table_row.py` (found through `.mycelium/plugin-root`, else the copy bundled under `mycelium/`) | `idea` (writes), `idea-triage` (reads, annotates, sets a picked item's Status) | A parked idea in Mycelium's own todo format; the next idea to work on | `idea` creates `todo/` and the registry; `idea-triage` says there is nothing to triage |
 | Decisions and learnings | `.living/decisions.md`, `.living/learnings.md` | `decision-status` script (`learnings.md` only with `--include-learnings`); `harden` (instructions) | Which decision still binds; the learning to harden | The skill says so and stops |
 | Project memory for planning | `MYCELIUM.md` or the Mycelium block in `CLAUDE.md`/`AGENTS.md`, `.living/INDEX.md`, the manifests, `.living/findings/`, conventions, `.living/outputs/reviews/`, `.living/log/LOG_REGISTRY.md`, `~/.mycelium/knowledge/` | `grill` and `plan-review` (instructions in [`references/mycelium.md`](https://github.com/mdmanurung/mycelium-extra/blob/main/skills/grill/references/mycelium.md)); no code parses these | The plan's sources | Missing manifests, index or findings are treated as normal partial states |
 

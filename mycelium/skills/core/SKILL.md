@@ -80,7 +80,7 @@ knowledge and optional domain steps below after the base scaffold succeeds.
     incomplete approval (the hooks show as trusted but are still skipped);
     only approvals made while the Codex desktop app was running were complete,
     so point the user to the desktop app for now (Settings → Hooks, Mycelium
-    under From Plugins; approve only the `mycelium@mycelium` hooks, not other
+    under From Plugins; approve only the `mycelium-extra@mycelium-extra` hooks, not other
     pending ones). Also on 0.169.0, the first desktop-app start after a GitHub-marketplace
     install or upgrade changed the installed plugin and voided earlier
     approval, so the user should fully quit the app if it is running and open
@@ -420,7 +420,7 @@ Codex requires each exact plugin command hook to be reviewed and trusted, and
 it binds each approval to the installed plugin's contents, so after first
 install and after every plugin upgrade or reinstall, approve all eight Mycelium
 hooks in order: fully quit the desktop app if it is running and start it again,
-trust only the `mycelium@mycelium`
+trust only the `mycelium-extra@mycelium-extra`
 hooks, then fully exit and restart it (on 0.169.0 the first start after a
 GitHub-marketplace install changed the plugin and voided earlier approval). Until then Codex skips the hooks
 without any warning inside the task. On Codex 0.169.0 (observed on one machine),
@@ -461,7 +461,7 @@ Quick checks an agent or human can run to confirm mycelium is wired correctly:
 |-------|--------------------|----------|
 | Claude hooks installed | `cat .claude/settings.local.json` | SessionStart, PreToolUse, PostToolUse, PostToolUseFailure, and Stop registrations present |
 | Codex hooks bundled | Inspect the installed plugin's `hooks/codex.json` (mycelium-extra) | `PLUGIN_ROOT`-based SessionStart, PreToolUse, PostToolUse and Stop command hooks that call `mycelium-codex-dispatch.sh` |
-| Codex hooks trusted | Send `hooks/list` to `codex app-server` (terminal `/hooks` can show hooks as active while they are skipped) | Every `mycelium@mycelium` hook reports `trustStatus` `trusted`; recheck after every plugin upgrade or reinstall |
+| Codex hooks trusted | Send `hooks/list` to `codex app-server` (terminal `/hooks` can show hooks as active while they are skipped) | Every `mycelium-extra@mycelium-extra` hook reports `trustStatus` `trusted`; recheck after every plugin upgrade or reinstall |
 | Hooks dispatching | Start a fresh root task in the project | Its context contains a `SESSION HANDOFF PATH:` line from SessionStart |
 | INDEX.md has knowledge summary | `grep "BEGIN KNOWLEDGE SUMMARY" .living/INDEX.md` | Match present |
 | Read-access being logged | `tail .mycelium/mycelium-read-access.log` | Entries appearing when Claude reads `.living/` files |

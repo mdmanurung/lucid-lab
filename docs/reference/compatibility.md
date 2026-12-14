@@ -181,6 +181,10 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `hooks/codex.json` | `PostToolUse` | `Bash\|exec_command\|shell_command\|shell` |
 | `hooks/codex.json` | `PostToolUse` | `apply_patch` |
 | `hooks/codex.json` | `Stop` | (none) |
+| `hooks/codex.json` | `PreToolUse` | `Bash` |
+| `hooks/codex.json` | `PreToolUse` | `apply_patch` |
+| `hooks/codex.json` | `PostToolUse` | `Bash` |
+| `hooks/codex.json` | `SessionStart` | `startup\|resume\|clear\|compact` |
 
 ### (i) OpenCode events and tools
 

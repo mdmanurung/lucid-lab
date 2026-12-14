@@ -54,7 +54,7 @@ These recipes are for development checks. The release lifecycle audit
 - **Skills without installing.** Skills come from the plugin, not the project.
   Freeze the candidate (`git worktree add --detach <scratch>/cand <sha>`) and run
   `claude -p ... --plugin-dir <scratch>/cand --settings
-  '{"enabledPlugins":{"mycelium@mycelium":false}}'` so the installed copy cannot
+  '{"enabledPlugins":{"mycelium-extra@mycelium-extra":false}}'` so the installed copy cannot
   answer instead. Prove which copy ran from the trace (the agent reads files
   under `<scratch>/cand`).
 - **An uncommitted candidate** can be tried the same way from a copy:
@@ -98,7 +98,7 @@ These recipes are for development checks. The release lifecycle audit
   the Codex audit recipe in `skills/develop/SKILL.md`, the single source for it:
   a `git archive` export with a fresh `+codex.<timestamp>`, a temporary
   marketplace switch, hashes before and after each app launch, approval of only
-  the `mycelium@mycelium` hooks in the desktop app, and the `codex app-server`
+  the `mycelium-extra@mycelium-extra` hooks in the desktop app, and the `codex app-server`
   `hooks/list` check. Never install from a working checkout: a local
   marketplace source copies uncommitted files.
 - **Hook trust is a content hash** over every file in the installed bundle
@@ -109,7 +109,7 @@ These recipes are for development checks. The release lifecycle audit
   audit.
 - On Codex CLI 0.172.0 (one machine, 2026-11-28), launching the desktop app
   after a reinstall rewrote every `trusted_content_hash` for the already
-  approved `mycelium@mycelium` hooks, with nobody approving: `hooks/list` went
+  approved `mycelium-extra@mycelium-extra` hooks, with nobody approving: `hooks/list` went
   from `modified` to `trusted` across the launch. Don't rely on it. Check
   `hooks/list` after the launch and ask for approval only if it still says
   `modified`.
@@ -253,7 +253,7 @@ These recipes are for development checks. The release lifecycle audit
   instead of blocking.
 - **Live-testing changes to `/mycelium-extra:review` itself.** Run
   `claude -p "/mycelium-extra:review <scope> --no-tripwires" --plugin-dir <frozen
-  candidate> --settings '{"enabledPlugins":{"mycelium@mycelium":false}}'
+  candidate> --settings '{"enabledPlugins":{"mycelium-extra@mycelium-extra":false}}'
   --output-format stream-json --verbose` in a disposable repository whose
   `.mycelium/plugin-root` points at the same frozen candidate, so every
   helper the run resolves through it, not only the report validator, comes
@@ -353,7 +353,7 @@ Follow `docs/release-process.md`. Lessons from past releases:
   not refresh content, so an unchanged version keeps serving a stale artifact
   while reporting the right label. Hash the installed tree against the source
   (the gate's `--installed-root` check). Refresh with `claude plugin marketplace
-  update` then `claude plugin update mycelium@mycelium --scope user`, or remove
+  update` then `claude plugin update mycelium-extra@mycelium-extra --scope user`, or remove
   the version directory and reinstall.
 - **Run the gate from a fresh clone** of the merged bump commit, not a working
   checkout. Delete any `.pytest_cache` left by earlier test runs in that clone.

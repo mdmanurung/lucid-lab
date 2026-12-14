@@ -28,7 +28,7 @@ The reply is one line, `Parked: <title> → todo/<slug>.md`, with ` (plan <hash>
 
 ## Reads
 
-The Mycelium helper (found through `.mycelium/plugin-root`, else `~/.claude/plugins/installed_plugins.json`), git branch and user name.
+The Mycelium helper (found through `.mycelium/plugin-root`, else the copy bundled under `mycelium/`), git branch and user name.
 
 ## Default on or off
 

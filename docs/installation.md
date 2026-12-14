@@ -29,7 +29,7 @@ codex plugin marketplace add mdmanurung/mycelium-extra
 codex plugin add mycelium-extra@mycelium-extra
 ```
 
-Then open `/hooks`, trust every Mycelium Extra hook (seven entries on four events), fully exit Codex and start a new task. Run `$mycelium-extra:grill <task>`. `/hooks` is a CLI command; the desktop app has no such trust step.
+Then open `/hooks`, trust every Mycelium Extra hook (fifteen entries on five events), fully exit Codex and start a new task. Run `$mycelium-extra:grill <task>`. `/hooks` is a CLI command; the desktop app has no such trust step.
 
 Update with `codex plugin marketplace upgrade mycelium-extra` and `codex plugin add mycelium-extra@mycelium-extra`, then trust the hooks again: the plugin path and its trust record can change.
 
@@ -44,7 +44,7 @@ OpenCode V2 loads skills and plugins from configured folders, so point both at a
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": ["/absolute/path/to/mycelium-extra/opencode"],
-  "skills": ["/absolute/path/to/mycelium-extra/skills"]
+  "skills": ["/absolute/path/to/mycelium-extra/skills", "/absolute/path/to/mycelium-extra/mycelium/skills"]
 }
 ```
 
@@ -119,7 +119,7 @@ Since 2.0.0 this one plugin ships [Mycelium](https://github.com/arjunrajlaborato
 
 If you installed the separate Mycelium plugin before, move each project across, then remove it:
 
-1. In every Mycelium repository, run `/mycelium-extra:core init` again. It points `.mycelium/plugin-root` and the hooks in `.claude/settings.local.json` at this plugin. A hook command you edited by hand is kept; change its path yourself.
+1. In every Mycelium repository, run `/mycelium-extra:core migrate` (`init` stops on a repository that already has `.living/`). It points `.mycelium/plugin-root` and the hooks in `.claude/settings.local.json` at this plugin. A hook command you edited by hand is kept; change its path yourself.
 2. Uninstall the old plugin: `claude plugin uninstall mycelium@mycelium`, and `codex plugin remove mycelium@mycelium` on Codex.
 
 Do step 1 before step 2. A project that still points at a removed plugin has hooks that fail.

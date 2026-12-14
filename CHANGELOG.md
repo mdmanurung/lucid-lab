@@ -10,7 +10,7 @@ The 1.0.0 release is still tagged from `release/1.0`. This version is one plugin
 
 ### Breaking
 
-- Mycelium 0.11.0 ships in `mycelium/`. Uninstall the separate `mycelium@mycelium` plugin, after running `/mycelium-extra:core init` in each repository that used it. See [installation](docs/installation.md#mycelium-is-included).
+- Mycelium 0.11.0 ships in `mycelium/`. Uninstall the separate `mycelium@mycelium` plugin, after running `/mycelium-extra:core migrate` in each repository that used it. See [installation](docs/installation.md#mycelium-is-included).
 - Every `/mycelium:<skill>` is now `/mycelium-extra:<skill>`. Update `AGENTS.md`, `CLAUDE.md` and habits that name the old form.
 - The two `harden` skills are one. It keeps the fix ladder and takes Mycelium's candidate filter and red-run rules.
 

@@ -48,7 +48,8 @@ def untraced_items(text):
 def codex_counts(text):
     """(entries, events) named by the sentence 'seven entries on four events' in installation.md."""
     words = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
-             "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
+             "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+             "sixteen": 16}
     found = re.search(r"\((\w+) entries on (\w+) events\)", " ".join(text.split()))
     return words[found.group(1)], words[found.group(2)]
 
@@ -117,7 +118,7 @@ class CodexHookCount(unittest.TestCase):
         self.assertEqual(codex_counts(read("docs", "installation.md")), actual)
 
     def test_planted_wrong_count_fails(self):
-        planted = read("docs", "installation.md").replace("seven entries", "five entries", 1)
+        planted = read("docs", "installation.md").replace("fifteen entries", "five entries", 1)
         with open(os.path.join(REPO, "hooks", "codex.json"), encoding="utf-8") as handle:
             actual = codex_actual(json.load(handle))
         self.assertNotEqual(codex_counts(planted), actual)
