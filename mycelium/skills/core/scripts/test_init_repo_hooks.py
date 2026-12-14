@@ -326,9 +326,11 @@ class TestInstallClaudeHooksIdempotent:
         ]
         assert stop_commands == [ir.find_mycelium_hooks_dir() / "mycelium-stop-check.sh"]
 
-    def test_basename_match_prevents_double_install(self, tmp_path: Path) -> None:
+    def test_basename_match_prevents_double_install(self, tmp_path: Path, monkeypatch) -> None:
         """If a hook is already registered at any path, don't add another
         entry pointing at a different path."""
+        # Upstream's standalone rule; inside mycelium-extra such installs are replaced instead.
+        monkeypatch.setattr(ir, "_ships_in_mycelium_extra", lambda path: False)
         marketplace = _make_hook_dir(tmp_path, "marketplace")
         repo = tmp_path / "repo"
         (repo / ".claude").mkdir(parents=True)
@@ -392,12 +394,13 @@ class TestInstallClaudeHooksIdempotent:
         )
 
     def test_consolidates_existing_duplicates_then_installs_missing(
-        self, tmp_path: Path
-    ) -> None:
+        self, tmp_path: Path, monkeypatch) -> None:
         """The SNP-tree scenario: pre-existing marketplace+dev duplicates for
         3 hooks, missing activity-tracker and read-tracker entirely.
         Expected: duplicates collapse to marketplace path; missing ones get
         installed at the script's hooks_dir."""
+        # Upstream's standalone rule; inside mycelium-extra such installs are replaced instead.
+        monkeypatch.setattr(ir, "_ships_in_mycelium_extra", lambda path: False)
         marketplace = _make_hook_dir(tmp_path, "marketplace")
         dev_dir = _make_hook_dir(tmp_path, "dev")
 
@@ -512,3 +515,32 @@ class TestInstallClaudeHooksIdempotent:
         health_entries = [c for c in cmds if Path(c).name == "mycelium-health.sh"]
         assert len(health_entries) == 1
         assert Path(health_entries[0]).exists()
+
+
+def test_replaces_hooks_from_superseded_plugin_installs(tmp_path: Path) -> None:
+    """A lab repo wired to the standalone Mycelium plugin moves to the running
+    install, even while the old script still exists on disk. A hand-edited
+    command (env prefix) is kept."""
+    old_dir = tmp_path / "plugins" / "cache" / "mycelium" / "mycelium" / "0.11.0" / "skills" / "core" / "hooks"
+    extra = tmp_path / "mycelium-extra"
+    new_dir = extra / "mycelium" / "skills" / "core" / "hooks"
+    (extra / ".claude-plugin").mkdir(parents=True)
+    (extra / ".claude-plugin" / "plugin.json").write_text('{"name": "mycelium-extra"}')
+    for folder in (old_dir, new_dir):
+        folder.mkdir(parents=True)
+        for name in ("mycelium-health.sh", "mycelium-stop-check.sh"):
+            (folder / name).write_text("#!/bin/sh\n")
+    edited = f"X=1 {old_dir / 'mycelium-stop-check.sh'}"
+    hooks = {
+        "SessionStart": [{"matcher": "", "hooks": [{"type": "command", "command": str(old_dir / "mycelium-health.sh")}]}],
+        "Stop": [{"matcher": "", "hooks": [{"type": "command", "command": edited}]}],
+    }
+    removed, _ = ir._consolidate_duplicate_hooks(
+        hooks,
+        valid_replacement_for={
+            name: str(new_dir / name) for name in ("mycelium-health.sh", "mycelium-stop-check.sh")
+        },
+    )
+    assert removed == 1
+    assert hooks["SessionStart"][0]["hooks"] == []
+    assert [h["command"] for h in hooks["Stop"][0]["hooks"]] == [edited]

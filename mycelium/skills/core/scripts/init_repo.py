@@ -12,6 +12,7 @@ Usage:
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -848,6 +849,36 @@ def _remove_gitignore_entry(path: Path, entry: str) -> bool:
     return True
 
 
+# Installs that this one supersedes: the standalone Mycelium plugin and older
+# mycelium-extra versions, in either host's plugin cache or marketplace clone.
+_PLUGIN_INSTALL_PATH = re.compile(r"/plugins/(?:cache|marketplaces)/mycelium(?:-extra)?/")
+
+
+def _ships_in_mycelium_extra(hook_path: str) -> bool:
+    """Is this hook script part of a mycelium-extra bundle (<extra>/mycelium/skills/core/hooks)?"""
+    parents = Path(hook_path).parents
+    if len(parents) < 5:
+        return False
+    try:
+        manifest = json.loads((parents[3] / ".." / ".claude-plugin" / "plugin.json").resolve().read_text("utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(manifest, dict) and manifest.get("name") == "mycelium-extra"
+
+
+def _is_superseded_install(command: str, replacement: str | None) -> bool:
+    """A bare hook path into another plugin install than the one now running.
+
+    A command with anything besides the path was edited by hand and is kept."""
+    if not replacement or command == replacement or not _ships_in_mycelium_extra(replacement):
+        return False
+    try:
+        parts = shlex.split(command)
+    except ValueError:
+        return False
+    return len(parts) == 1 and bool(_PLUGIN_INSTALL_PATH.search(parts[0]))
+
+
 def _consolidate_duplicate_hooks(
     hooks: dict,
     valid_replacement_for: dict[str, str] | None = None,
@@ -890,8 +921,12 @@ def _consolidate_duplicate_hooks(
             canonical: dict[str, str] = {}
             droppable_stale: set[str] = set()
             for bn, cmds in basename_to_cmds.items():
-                live = [c for c in cmds if _hook_command_path(c).exists()]
-                stale = [c for c in cmds if not _hook_command_path(c).exists()]
+                replacement = valid_replacement_for.get(bn)
+                stale = [
+                    c for c in cmds
+                    if not _hook_command_path(c).exists() or _is_superseded_install(c, replacement)
+                ]
+                live = [c for c in cmds if c not in stale]
 
                 if live:
                     marketplace = [c for c in live if "/marketplaces/" in c]
