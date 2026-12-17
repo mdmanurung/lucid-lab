@@ -24,7 +24,7 @@ Focus supplies context, not ownership or approval. Open one observation to inspe
    focus end
    ```
 
-   The folder must exist. A plan is linked only if you name it, and only if its table names a path inside the folder. `/lucid-lab:focus` lists the folders you can name.
+   The folder must exist. A plan is linked only if you name it, and only if its table names a path inside the folder. `/lucid-lab:where` lists the folders you can name.
 2. Run `track-changes` on the folder:
 
    ```text

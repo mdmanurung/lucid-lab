@@ -64,7 +64,7 @@ agy plugin install /absolute/path/to/lucid-lab
 ```
 
 - Project-local install: add `--workspace` (installs under `.agents/plugins/lucid-lab`). For Antigravity App or IDE, place or symlink the checkout at `.agents/plugins/lucid-lab` (workspace) or `~/.gemini/config/plugins/lucid-lab` (global), or register it in `plugins.json`.
-- Check the manifest with `agy plugin validate /absolute/path/to/lucid-lab`. (Omit `--strict`: it reports non-error warnings for Claude Code's `hooks/hooks.json` and four long `SKILL.md` files.)
+- Check the manifest with `agy plugin validate /absolute/path/to/lucid-lab`. (Omit `--strict`: it reports non-error warnings for Claude Code's `hooks/hooks.json` and two long `SKILL.md` files.)
 - Start a new session and run `grill <task>`.
 :::
 
@@ -174,4 +174,4 @@ Codex's post hook gives the command's output without an exit code. The gate reco
 - **Skills missing:** confirm the plugin is enabled and restart the host.
 - **A hook names a missing cache path:** refresh the installation and restart. Do not paste a cache path into a project.
 - **A run is blocked:** read the pending plan and approve its displayed hash. If pinned inputs changed, check them and show a revised plan. See [the approval gate](approval-gate.md).
-- **Verification gaps:** read the report's missing evidence before re-running anything. See [Skills](skills.md#verify).
+- **Verification gaps:** read the report's missing evidence before re-running anything. See [verify reference](reference/skills/verify.md).

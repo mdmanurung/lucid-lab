@@ -1,10 +1,10 @@
-# idea
+# ideas
 
-Parks a passing idea in one line, with no questions, so the main work keeps its flow. Guide: [Stay oriented](../../guides/stay-oriented.md). Mycelium's own `todo-idea` mode asks up to six questions first; `idea` is the no-question path into the same registry.
+Parks passing ideas in one line (`todo/`), triages open ideas in `todo/TODO_REGISTRY.md`, or brainstorms research directions using Mycelium persona conventions. Guide: [Stay oriented](../../guides/stay-oriented.md).
 
 ## Synopsis
 
-`/lucid-lab:idea <idea>`, or say "idea:", "park this", "note this for later". The skill runs:
+`/lucid-lab:ideas <idea>`, say `"idea:"` / `"park this"`, or ask to triage/brainstorm ideas. The capture helper runs via `hooks/ll ideas` or stdin:
 
 ```bash
 <skill-dir>/../../hooks/llpy - --plugin-root=<plugin> --root=<project> --helper=<upsert_table_row.py> --python=<Mycelium Python> (--text-file=<file> | --recover) [--context=<text>] < <skill-dir>/scripts/capture.py

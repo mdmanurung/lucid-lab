@@ -6,6 +6,8 @@ After the approved steps have run, `verify` compares what ran with what you appr
 /lucid-lab:verify 84bb5fce
 ```
 
+For manuscripts, `/lucid-lab:verify manuscript` (`hooks/ll verify manuscript`) runs a read-only audit of claimed numbers, provenance links, and citations.
+
 ## What you get
 
 A report that ends in one of three statuses. This one is from the [walkthrough](walkthrough.md):

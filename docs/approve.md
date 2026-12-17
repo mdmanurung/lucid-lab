@@ -2,7 +2,7 @@
 
 When grill finishes, a card appears: a one-screen summary of the plan. You read it and type `approve`. Until you do, the gate denies the runs the plan covers.
 
-The gate is a hook that checks each command the agent tries to run. Turn it on once per repository with `/lucid-lab:init`.
+The gate is a hook that checks each command the agent tries to run. Turn it on once per repository with `/lucid-lab:init` (presets in `gate.json`: `"standard"`, `"strict"`, or `"minimal"`).
 
 ## The card
 
@@ -41,7 +41,7 @@ Only the exact words count. "approve it" or "sounds good" approves nothing. To d
 | You type | What it does |
 |---|---|
 | `freeze <hash>` | Shows every script changed since approval, with diffs. Approve it to make the reviewed code the pinned code. |
-| `allow explore` | Lets the agent try things this session. Explore runs are marked, so they never pass as results. |
+| `allow explore`, `explore on` | Lets the agent try things this session. Explore runs are marked, so they never pass as results (`stop explore` / `explore off` ends it). |
 | `gate off` | Switches the gate off in this repository. The gate checks and records nothing until `gate on`. The task tracker keeps running. |
 
 ## What it does not do

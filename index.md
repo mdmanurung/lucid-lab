@@ -57,7 +57,7 @@ OpenCode: point both settings at a checkout, in `~/.config/opencode/opencode.jso
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": ["/absolute/path/to/lucid-lab/opencode"],
-  "skills": ["/absolute/path/to/lucid-lab/skills"]
+  "skills": ["/absolute/path/to/lucid-lab/skills", "/absolute/path/to/lucid-lab/mycelium/skills"]
 }
 ```
 
@@ -71,11 +71,22 @@ agy plugin install /absolute/path/to/lucid-lab
 
 On Claude Code and Antigravity, a task tracker is on from the start. In any git or Mycelium project it files requests that change files into `todo/` and keeps a lab notebook in `labbook/`. Type `tracker off` to stop it in a project.
 
+### Migrating from Mycelium or `mycelium-extra`
+
+If a repository was initialized under `mycelium` or `mycelium-extra`, upgrade it in place with:
+
+```bash
+./hooks/ll migrate --repo . --dry-run
+./hooks/ll migrate --repo .
+```
+
+Pass `--scan <parent-dir>` to migrate all repositories under a folder.
+
 ## Your first ten minutes
 
-Claude Code and OpenCode use `/lucid-lab:<skill>`. Codex uses `$lucid-lab:<skill>`.
+Claude Code, OpenCode and Antigravity use `/lucid-lab:<skill>`. Codex uses `$lucid-lab:<skill>`. Script-backed subcommands also run via `./hooks/ll <command>`.
 
-1. Run `/lucid-lab:init` once in your repository. It turns on the gate by writing one file, `.lucid-lab/gate.json`, and changes nothing else.
+1. Run `/lucid-lab:init` once in your repository (optionally with `--preset standard|strict|minimal`). It turns on the gate by writing `.lucid-lab/gate.json`, and changes nothing else.
 2. Run `/lucid-lab:grill <your question>`. Answer its questions; it ends with a plan and a card.
 3. Type `approve` as your whole message.
 4. Ask the agent to run the plan, for example `Run steps 1 to 3 of the approved plan.` If a run is denied, the message says why; ask grill for a changed plan rather than working around it.

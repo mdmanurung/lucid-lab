@@ -26,7 +26,7 @@ The plugin is one way to keep these habits. You can keep them with plain files:
 | Write the question before any code | `grill` quotes your question; you add the claim if you like | Two lines at the top of `PLAN.md` |
 | Show each choice and its source | the plan table | A table: step, choice, who decided, why |
 | Approve explicitly | `approve`; the gate denies other runs | Commit the plan with a sign-off line |
-| Keep quick tries apart from results | `allow explore`; explore runs are flagged | A `scratch/` folder you never cite |
+| Keep quick tries apart from results | `allow explore` / `explore on`; explore runs are flagged | A `scratch/` folder you never cite |
 | Check what ran against the plan | receipts, then `verify` | Log command, inputs and exit status; compare by hand |
 | Hand off in writing | `handoff` | A short file: goal, next step, decisions, dead ends |
 

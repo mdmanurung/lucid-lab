@@ -1,13 +1,15 @@
-# analysis-report
+# report
 
-Fills the Quarto report that [new-analysis](new-analysis.md) scaffolds at `analysis/<name>/reports/<name>.qmd`. It is the working, literate record of one analysis: narrative, quoted script excerpts, a diagram of the step chain, and the inspected figures behind each conclusion. It is not Mycelium's `report`, which writes the manuscript-grade LaTeX PDF (`<name>-report.tex`) in the same folder.
+Fills the Quarto report that [new-analysis](new-analysis.md) scaffolds at `analysis/<name>/reports/<name>.qmd`, or routes a shareable Mycelium LaTeX/HTML report with `.living/claims.json` claim-ledger checks. It is the working, literate record of one analysis: narrative, quoted script excerpts, a diagram of the step chain, and the inspected figures behind each conclusion.
 
 ## Synopsis
 
 You type this skill; the agent does not start it on its own (`disable-model-invocation: true`, and Codex's `allow_implicit_invocation: false`).
 
 ```
-/lucid-lab:analysis-report <folder>
+/lucid-lab:report <folder>
+# or directly via unified CLI:
+hooks/ll report --dest=<folder> --templates=skills/new-analysis/templates [--overwrite] [--dry-run]
 ```
 
 ```bash

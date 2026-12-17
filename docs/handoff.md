@@ -18,14 +18,14 @@ A new session knows only what is written down. `handoff` writes it down, in one 
 
 The file points to paths and commits; it does not copy code or logs. The agent is told to replace secrets and personal identifiers with a name or a count. Check the file before you share it.
 
-To resume, start a fresh session and say: `Read HANDOFF.md, run its Check first, then <next action>.`
+To resume, start a fresh session and say: `Read HANDOFF.md, run its Check first, then <next action>.` Or use `handoff resume` (`hooks/ll handoff request` and `hooks/ll handoff arm`) so the next session receives `HANDOFF.md` automatically.
 
 ## Staying oriented during a session
 
 | You type | What you get |
 |---|---|
 | `focus <folder>` | Tells the agent which analysis this session works on. `track-changes` can then show edits made elsewhere. |
-| `where` | A short card for the focused analysis: aim, where it stands, what to do next. Typed as a message it needs the gate on; otherwise use `/lucid-lab:where`. |
+| `where` | A short card for the focused analysis: aim, where it stands, what to do next (works both before and after `init`, or via `/lucid-lab:where`). |
 | `/lucid-lab:track-changes` | What changed against the approved plan, read-only. |
 
 ## Check that the handoff works

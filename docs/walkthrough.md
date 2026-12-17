@@ -142,7 +142,7 @@ The record agrees with the plan, but two points rest on nothing checked. The Val
 
 ## 6. Report and hand off
 
-After the check, two commands record the work. `/lucid-lab:analysis-report` fills the Quarto report after a run. Its `artifact <folder>` form builds a checked, private evaluation page in `.lucid-lab-artifacts/`, and publishing asks first. `/lucid-lab:handoff` writes a short `HANDOFF.md` with suggested skills, so a fresh session can resume. Both are listed on the [commands page](commands.md).
+After the check, two commands record the work. `/lucid-lab:report` fills the Quarto report after a run (its `artifact <folder>` form builds a checked, private evaluation page in `.lucid-lab-artifacts/`). `/lucid-lab:handoff` writes a short `HANDOFF.md` with suggested skills, so a fresh session can resume. Both are listed on the [commands page](commands.md).
 
 ## What you just saw
 
@@ -157,7 +157,7 @@ After the check, two commands record the work. `/lucid-lab:analysis-report` fill
 Redraw every figure and number on this site from the fixture. It needs any Python 3.12 or later, here `python3.12`:
 
 ```bash
-git clone https://github.com/mdmanurung/mycelium-extra
+git clone https://github.com/mdmanurung/mycelium-extra lucid-lab
 cd lucid-lab
 python3.12 docs/scenario/make_figures.py
 ```

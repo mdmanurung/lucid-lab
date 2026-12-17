@@ -1,15 +1,16 @@
 # init
 
-Turns the approval gate on in a repository. Guide: [Approve and run](../../guides/approve-and-run.md).
+Turns the approval gate on in a repository (`--preset standard|strict|minimal`), lays out new analysis or Python repositories (`repo` mode), generates interactive cluster setup bash wizards (`wizard` mode), or upgrades legacy `mycelium` / `mycelium-extra` repositories (`hooks/ll migrate`). Guide: [Approve and run](../../guides/approve-and-run.md).
 
 ## Synopsis
 
 You type this skill; the agent does not start it on its own (`disable-model-invocation: true`, and Codex's `allow_implicit_invocation: false`).
 
 ```bash
-<skill-dir>/../../hooks/llpy - [--root DIR] [--paths GLOB ...] [--commands CMD ...] [--hours N] [--dry-run] < <skill-dir>/scripts/gate_init.py
-<skill-dir>/../../hooks/llpy - --tools [--scilintr PATH] [--rscript PATH] < <skill-dir>/scripts/gate_init.py
-<skill-dir>/../../hooks/llpy - --diagnose [--root DIR] [--plugin-root DIR] < <skill-dir>/scripts/gate_init.py
+hooks/ll init [--root DIR] [--preset standard|strict|minimal] [--paths GLOB ...] [--commands CMD ...] [--hours N] [--dry-run]
+hooks/ll init --tools [--scilintr PATH] [--rscript PATH]
+hooks/ll init --diagnose [--root DIR] [--plugin-root DIR]
+hooks/ll migrate [--repo DIR | --scan PARENT_DIR] [--dry-run]
 ```
 
 Invoke with `/lucid-lab:init` (Claude Code, OpenCode) or `$lucid-lab:init` (Codex). Run the script from stdin, never by path.

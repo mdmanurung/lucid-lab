@@ -45,7 +45,7 @@ You can question the plan without changing it:
 - `challenge row 2` argues against it.
 - Say `socratic` while grill is asking, and each question gets one neutral probe, such as what you would expect to see. The options and the recommendation stay.
 
-None of these approves or edits anything. To change the plan, say what to change; grill writes a new one.
+None of these approves or edits anything. To change the plan, say what to change; grill writes a new one. For open impactful choices or multi-stage plans, `grill` also includes `visual` (a self-contained HTML decision deck), `map` (`MAP.md` stage tickets), and `questionnaire` modes.
 
 ## What it does not do
 

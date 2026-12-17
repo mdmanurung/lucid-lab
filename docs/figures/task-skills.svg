@@ -13,8 +13,8 @@
 <text x="240" y="223">init; new-analysis; plan-review</text>
 <rect class="box" x="20" y="279" width="440" height="93" rx="8"/>
 <text x="240" y="311" class="head">Inspect the record</text>
-<text x="240" y="342">verify; focus; track-changes</text>
+<text x="240" y="342">verify; where; track-changes</text>
 <rect class="box" x="20" y="398" width="440" height="93" rx="8"/>
 <text x="240" y="430" class="head">Continue and retain lessons</text>
-<text x="240" y="461">handoff; idea; idea-triage; harden</text>
+<text x="240" y="461">handoff; ideas; report; harden</text>
 </g></svg>
