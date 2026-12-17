@@ -15,7 +15,7 @@ def exit_status(event):
 
     A non-zero integer exit code in the tool response wins (source "response"); the OpenCode launcher maps the
     shell result's `metadata.exit` to `exit_code` for this. A zero there is believed unless the event is a failure,
-    was interrupted or only started a background command. Codex and OpenCode post events can name no exit status,
+    was interrupted or only started a background command. Codex, OpenCode and Antigravity post events can name no exit status,
     so without a code they are "unknown". Then the event decides: PostToolUse runs only after a tool completes
     successfully, so a foreground run gets 0 (source "event"). PostToolUseFailure's `error` starts with
     `Exit code N` when the command ran and exited (source "error"); with no such line the shell did not start or
@@ -33,7 +33,7 @@ def exit_status(event):
         if is_background(event):
             return "unknown", None, {"background": True}
         return 0, "response", {}
-    if found is None and event.get("host") in ("codex", "opencode"):
+    if found is None and event.get("host") in ("codex", "opencode", "antigravity"):
         # A post event whose response carries no code (a background task, a tool error) is a gap, never an
         # inferred success. The launcher maps OpenCode's `metadata.exit` in.
         return "unknown", None, {}

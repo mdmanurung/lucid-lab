@@ -1,6 +1,6 @@
 """Run: python3 tests/test_versions.py
 
-The four plugin manifests carry the same version, and the newest released heading in
+The five plugin manifests carry the same version, and the newest released heading in
 CHANGELOG.md names it, so a bump that misses a file fails here.
 """
 
@@ -27,6 +27,7 @@ def find_version_mismatch(root):
         ".claude-plugin/marketplace.json":
             json.loads(read(".claude-plugin/marketplace.json", root))["metadata"]["version"],
         "opencode/package.json": json.loads(read("opencode/package.json", root))["version"],
+        "plugin.json": json.loads(read("plugin.json", root))["version"],
         "CITATION.cff": re.search(r"^version:\s*\"?([^\s\"#]+)", read("CITATION.cff", root), re.M).group(1),
         # a `## [Unreleased]` heading has no digit first, so the pattern skips it
         "CHANGELOG.md": re.search(r"^## \[(\d[^\]]*)\]", read("CHANGELOG.md", root), re.M).group(1),
@@ -46,10 +47,10 @@ class VersionsTest(unittest.TestCase):
 
     def test_a_planted_version_mismatch_fails_and_names_the_file(self):
         names = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/marketplace.json",
-                 "opencode/package.json", "CITATION.cff", "CHANGELOG.md")
+                 "opencode/package.json", "plugin.json", "CITATION.cff", "CHANGELOG.md")
         with tempfile.TemporaryDirectory() as root:
             for rel in names:
-                os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+                os.makedirs(os.path.dirname(os.path.join(root, rel)) or root, exist_ok=True)
                 shutil.copy(os.path.join(REPO, rel), os.path.join(root, rel))
             self.assertEqual(find_version_mismatch(root)[1], [])  # the copy is a faithful control
             path = os.path.join(root, ".codex-plugin/plugin.json")
@@ -63,7 +64,7 @@ class VersionsTest(unittest.TestCase):
 
     def test_a_pre_release_version_is_accepted(self):
         names = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/marketplace.json",
-                 "opencode/package.json", "CITATION.cff", "CHANGELOG.md")
+                 "opencode/package.json", "plugin.json", "CITATION.cff", "CHANGELOG.md")
         current = find_version_mismatch(REPO)[0]["CITATION.cff"]
         with tempfile.TemporaryDirectory() as root:
             for rel in names:
@@ -86,10 +87,10 @@ class VersionsTest(unittest.TestCase):
 
     def test_the_changelog_pattern_skips_an_unreleased_heading(self):
         names = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/marketplace.json",
-                 "opencode/package.json", "CITATION.cff", "CHANGELOG.md")
+                 "opencode/package.json", "plugin.json", "CITATION.cff", "CHANGELOG.md")
         with tempfile.TemporaryDirectory() as root:
             for rel in names:
-                os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+                os.makedirs(os.path.dirname(os.path.join(root, rel)) or root, exist_ok=True)
                 shutil.copy(os.path.join(REPO, rel), os.path.join(root, rel))
             path = os.path.join(root, "CHANGELOG.md")
             with open(path, "w", encoding="utf-8") as handle:
@@ -102,11 +103,13 @@ class VersionsTest(unittest.TestCase):
         market = json.loads(read(".claude-plugin/marketplace.json"))
         codex = json.loads(read(".codex-plugin/plugin.json"))
         opencode = json.loads(read("opencode/package.json"))
+        antigravity = json.loads(read("plugin.json"))
         entry = market["plugins"][0]
         descriptions = {claude["description"], market["metadata"]["description"], entry["description"],
-                        codex["description"]}
+                        codex["description"], antigravity["description"]}
         self.assertEqual(len(descriptions), 1, descriptions)
-        for name, manifest in (("claude", claude), ("marketplace entry", entry), ("codex", codex), ("opencode", opencode)):
+        for name, manifest in (("claude", claude), ("marketplace entry", entry), ("codex", codex),
+                               ("opencode", opencode), ("antigravity", antigravity)):
             self.assertEqual(manifest.get("license"), "MIT", name)
 
     def test_the_third_party_notice_names_every_adapted_skill(self):

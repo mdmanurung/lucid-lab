@@ -45,6 +45,7 @@ class Base(unittest.TestCase):
         self.addCleanup(shutil.rmtree, home)
         os.environ["HOME"] = home
         os.environ["CLAUDE_CODE_SESSION_ID"] = "s1"  # the session the hooks below act as
+        os.environ.pop("ANTIGRAVITY_CONVERSATION_ID", None)
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
         os.makedirs(os.path.join(self.root, ".mycelium-extra"))
@@ -1041,10 +1042,12 @@ class SafetyTest(Base):
         self.hook("prompt", {"prompt": "focus analysis/b"}, "s2")
         self.assertIn("track-changes analysis/a", self.cli("--no-write"))  # $CLAUDE_CODE_SESSION_ID is s1
         self.assertIn("track-changes analysis/b", self.cli("--session", "s2", "--no-write"))
-        bare = {k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_SESSION_ID"}
+        bare = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID")}
         message = self.cli("--no-write", fail=True, env=bare)
         self.assertIn("no session id", message)
         self.assertIn("pass --analysis", message)
+        agy_env = dict(bare, ANTIGRAVITY_CONVERSATION_ID="s2")
+        self.assertIn("track-changes analysis/b", self.cli("--no-write", env=agy_env))
 
     def test_a_focus_left_open_by_an_earlier_session_is_not_this_sessions(self):  # F06
         self.hook("prompt", {"prompt": "focus analysis/b"}, "old-session")  # never ended

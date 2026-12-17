@@ -185,7 +185,7 @@ class ReleaseTest(unittest.TestCase):
     """The release stage: version agreement, the tag, and the verdict file."""
 
     FILES = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".claude-plugin/marketplace.json",
-             "opencode/package.json", "CITATION.cff", "CHANGELOG.md")
+             "opencode/package.json", "plugin.json", "CITATION.cff", "CHANGELOG.md")
 
     def setUp(self):
         self.runner = load_runner()

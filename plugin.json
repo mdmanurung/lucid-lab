@@ -1,0 +1,15 @@
+{
+  "name": "mycelium-extra",
+  "version": "2.0.0",
+  "description": "Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap.",
+  "author": {
+    "name": "Mikhael Manurung"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/mdmanurung/mycelium-extra",
+  "homepage": "https://mdmanurung.github.io/mycelium-extra/",
+  "skills": [
+    "./skills",
+    "./mycelium/skills"
+  ]
+}

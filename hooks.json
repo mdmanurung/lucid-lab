@@ -1,0 +1,56 @@
+{
+  "mycelium-extra": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "sh \"${PLUGIN_ROOT:-.}/hooks/py.sh\" --hook \"${PLUGIN_ROOT:-.}/hooks/antigravity.py\" SessionStart",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "sh \"${PLUGIN_ROOT:-.}/hooks/py.sh\" --hook \"${PLUGIN_ROOT:-.}/hooks/antigravity.py\" PreInvocation",
+        "timeout": 15
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT:-.}/hooks/py.sh\" --hook \"${PLUGIN_ROOT:-.}/hooks/antigravity.py\" PreToolUse",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command|read_file|view_file|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT:-.}/hooks/py.sh\" --hook \"${PLUGIN_ROOT:-.}/hooks/antigravity.py\" PostToolUse",
+            "timeout": 25
+          }
+        ]
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "sh \"${PLUGIN_ROOT:-.}/hooks/py.sh\" --hook \"${PLUGIN_ROOT:-.}/hooks/antigravity.py\" PostInvocation",
+        "timeout": 35
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "sh \"${PLUGIN_ROOT:-.}/hooks/py.sh\" --hook \"${PLUGIN_ROOT:-.}/hooks/antigravity.py\" Stop",
+        "timeout": 45
+      }
+    ]
+  }
+}

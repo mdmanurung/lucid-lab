@@ -39,7 +39,7 @@ def hermetic(test):
     """Hide the host's env variables and ~/.conda from the gate and verify for one test."""
     saved = dict(os.environ)
     test.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
-    for key in gate.HOOK_ENV + ("CLAUDE_CODE_SESSION_ID",):
+    for key in gate.HOOK_ENV + ("CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
         os.environ.pop(key, None)
     home = tempfile.mkdtemp()
     test.addCleanup(shutil.rmtree, home)

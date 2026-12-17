@@ -12,7 +12,7 @@ the adversarial audit, the link check and the gate diff against the pinned base.
 Each shard prints one line with its seconds. Failed shards print the tail of their
 output, then one summary line. Exit code 0 means every shard passed, 1 means not.
 
-The `release` stage is not part of `all`. It runs stage `all`, checks that the four
+The `release` stage is not part of `all`. It runs stage `all`, checks that the five
 manifests, CITATION.cff and the newest CHANGELOG heading agree on one version and that
 the tag is `v` plus that version, and writes a JSON verdict. No person or agent types
 the verdict: quote the file in the release notes.
@@ -76,6 +76,7 @@ MANIFEST_VERSIONS = (
     (".codex-plugin/plugin.json", ("version",)),
     (".claude-plugin/marketplace.json", ("metadata", "version")),
     ("opencode/package.json", ("version",)),
+    ("plugin.json", ("version",)),
 )
 TAIL_LINES = 40
 UNKNOWN_SECONDS = 30.0  # estimate for a shard never timed: start it early

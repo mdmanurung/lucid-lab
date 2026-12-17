@@ -5,7 +5,7 @@
 Mycelium Extra sits between a plan and its execution. A small change to command
 recognition or a hook payload can change which runs are allowed, so development
 starts with the behavior you intend to change and the checks that demonstrate
-it. The shared gate should keep the same meaning in Claude Code, Codex, and OpenCode.
+it. The shared gate should keep the same meaning in Claude Code, Codex, OpenCode, and Antigravity.
 
 ## Testing a change
 
@@ -17,7 +17,7 @@ python3 hooks/tests/test_gate.py
 ```
 
 For the OpenCode adapter (`opencode/index.js`), run `python3 hooks/tests/test_opencode_gate.py` and
-`node --test opencode/tests/gate.test.js` (CI uses Node 22; `package.json` has no `test` script). The
+`node --test opencode/tests/gate.test.js` (CI uses Node 22; `package.json` has no `test` script). For the Antigravity adapter (`hooks/antigravity.py`), run `python3.12 hooks/tests/test_antigravity_gate.py` and `agy plugin validate .`. The
 adapter spawns `hooks/py.sh`, so the Node tests need Python 3.12 or later on `PATH` or in
 `MYCELIUM_EXTRA_PYTHON`, and their spawn cases skip without it.
 

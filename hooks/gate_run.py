@@ -45,12 +45,15 @@ def find_root(cwd):  # gate.find_root, copied so the gate need not load; a test 
 def targets(event):
     """The paths a tool call names, so its gate root can be found when the event cwd has none."""
     data = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    call = event.get("toolCall") if isinstance(event.get("toolCall"), dict) else {}
+    args = call.get("args") if isinstance(call.get("args"), dict) else {}
     found = []
-    for key in ("file_path", "path", "notebook_path"):
-        value = data.get(key)
-        if isinstance(value, str) and value:
-            found.append(value)
-    command = data.get("command") or data.get("cmd") or ""
+    for source in (data, args):
+        for key in ("file_path", "path", "notebook_path", "Path", "TargetFile", "AbsolutePath", "Cwd"):
+            value = source.get(key)
+            if isinstance(value, str) and value:
+                found.append(value)
+    command = data.get("command") or data.get("cmd") or args.get("CommandLine") or ""
     if isinstance(command, list):
         command = " ".join(str(word) for word in command)
     if isinstance(command, str):
@@ -107,14 +110,21 @@ def event_root(event):
         root = find_root(path if os.path.isdir(path) else os.path.dirname(path))
         if root is not None:
             return root
+    for workspace in event.get("workspacePaths") if isinstance(event.get("workspacePaths"), list) else []:
+        if isinstance(workspace, str) and workspace:
+            root = find_root(workspace)
+            if root is not None:
+                return root
     return None
 
 
 def identity(event, host=None):
     """Who and which call an error belongs to, as far as the event can be decoded; None for what it cannot."""
     event = event if isinstance(event, dict) else {}
-    found = {"host": host or event.get("host"), "session_id": event.get("session_id") or event.get("thread_id"),
-             "call_id": event.get("tool_use_id") or event.get("tool_call_id") or event.get("call_id")}
+    call = event.get("toolCall") if isinstance(event.get("toolCall"), dict) else {}
+    found = {"host": host or event.get("host"),
+             "session_id": event.get("session_id") or event.get("thread_id") or event.get("conversationId"),
+             "call_id": event.get("tool_use_id") or event.get("tool_call_id") or event.get("call_id") or call.get("id")}
     return dict((key, value if isinstance(value, (str, int)) and not isinstance(value, bool) else None)
                 for key, value in found.items())
 
@@ -275,10 +285,79 @@ def opencode_event(event):
     return event
 
 
+def antigravity_prompt_text(raw):
+    """Extract the user's typed text from lastUserInput or a <USER_REQUEST> transcript wrapper."""
+    if not isinstance(raw, str):
+        return ""
+    import re
+    match = re.search(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", raw, re.DOTALL)
+    return match.group(1).strip() if match else raw.strip()
+
+
+def antigravity_event(event, action):
+    """Normalize one Antigravity CLI/App/IDE hook payload into the gate's hook vocabulary."""
+    event.setdefault("session_id", event.get("conversationId"))
+    transcript = event.get("transcriptPath")
+    if isinstance(transcript, str) and transcript and not event.get("transcript_path"):
+        full = os.path.join(os.path.dirname(transcript), "transcript_full.jsonl")
+        event["transcript_path"] = full if os.path.isfile(full) else transcript
+    if action == "prompt" and "prompt" not in event:
+        event["prompt"] = antigravity_prompt_text(event.get("lastUserInput") or "")
+    if event.get("continuationActive") is True:
+        event.setdefault("stop_hook_active", True)
+    event.setdefault("hook_event_name", HOOK_EVENT.get(action))
+    call = event.get("toolCall") if isinstance(event.get("toolCall"), dict) else None
+    if call is not None or event.get("tool_name"):
+        call = call or {}
+        if call.get("args") is not None and not isinstance(call.get("args"), dict):
+            raise Unreadable("the Antigravity toolCall.args is not an object, so the tool call cannot be read")
+        raw_name = call.get("name") or event.get("tool_name") or ""
+        args = call.get("args") if isinstance(call.get("args"), dict) else (
+            event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {})
+        step_idx = event.get("stepIdx")
+        call_id = call.get("id") or event.get("tool_use_id") or (
+            "ag-step-{}".format(step_idx) if isinstance(step_idx, int) and not isinstance(step_idx, bool) else None)
+        if call_id:
+            event["tool_use_id"] = call_id
+        if raw_name == "run_command":
+            event["tool_name"] = "Bash"
+            command = args.get("CommandLine", args.get("command", ""))
+            if isinstance(args.get("Cwd"), str) and args["Cwd"]:
+                event["cwd"] = args["Cwd"]
+            ti = dict(args, command=command if isinstance(command, str) else "")
+            if (args.get("IsDaemon") is True or args.get("Blocking") is False
+                    or args.get("run_in_background") is True
+                    or (isinstance(event.get("tool_input"), dict) and event["tool_input"].get("run_in_background") is True)):
+                ti["run_in_background"] = True
+            event["tool_input"] = ti
+        elif raw_name in ("write_file", "write_to_file"):
+            target = args.get("Path", args.get("TargetFile", args.get("file_path", "")))
+            if not isinstance(target, str) or not target:
+                raise Unreadable("the Antigravity {} call names no file path, so the write cannot be read".format(raw_name))
+            event["tool_name"] = "Write"
+            event["tool_input"] = dict(args, file_path=target)
+        elif raw_name in ("edit_file", "replace_file_content", "multi_replace_file_content"):
+            target = args.get("Path", args.get("TargetFile", args.get("file_path", "")))
+            if not isinstance(target, str) or not target:
+                raise Unreadable("the Antigravity {} call names no file path, so the write cannot be read".format(raw_name))
+            event["tool_name"] = "Edit"
+            event["tool_input"] = dict(args, file_path=target)
+        elif raw_name == "apply_patch":
+            event["tool_name"] = "apply_patch"
+            event["tool_input"] = dict(args, command=args.get("command", args.get("patchText", args.get("patch", ""))))
+        elif raw_name in ("read_file", "view_file"):
+            target = args.get("Path", args.get("AbsolutePath", args.get("TargetFile", args.get("file_path", ""))))
+            event["tool_name"] = "Read"
+            event["tool_input"] = dict(args, file_path=target if isinstance(target, str) else "")
+    if action == "post" and isinstance(event.get("error"), str) and event["error"].strip():
+        event["hook_event_name"] = "PostToolUseFailure"
+    return event
+
+
 def run(argv):
     host = None
     original = list(argv)
-    if len(argv) == 4 and argv[1] == "--host" and argv[2] in ("codex", "opencode"):
+    if len(argv) == 4 and argv[1] == "--host" and argv[2] in ("codex", "opencode", "antigravity"):
         host = EVENT["host"] = argv[2]
         argv = [argv[0], argv[3]]
     text = sys.stdin.buffer.read().decode("utf-8", "replace")  # Claude Code sends UTF-8, whatever the locale
@@ -340,6 +419,8 @@ def run(argv):
                 # it; derive it from the action before normalizing.
                 decoded.setdefault("hook_event_name", HOOK_EVENT.get(argv[-1]))
                 decoded = opencode_event(decoded)
+            elif host == "antigravity":
+                decoded = antigravity_event(decoded, argv[-1])
             text = json.dumps(decoded)
     except Unreadable:
         raise

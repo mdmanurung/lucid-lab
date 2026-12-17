@@ -4,13 +4,13 @@
 
 Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested.
 
-It is a plugin for Claude Code, Codex and OpenCode. It includes [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory): project memory, analysis, review and reports. It also works in an ordinary repository.
+It is a plugin for Claude Code, Codex, OpenCode and Antigravity. It includes [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory): project memory, analysis, review and reports. It also works in an ordinary repository.
 
 ![A researcher states a question, an agent proposes a sourced plan, the researcher approves, covered work leaves records, and verification compares the records with the plan.](docs/figures/overview.svg)
 
 ## Before you start
 
-You need an AI coding agent: Claude Code, Codex or OpenCode. You type to it in a terminal, inside your project folder, which should be a git repository. The plugin works with any language: an R script with DESeq2 goes through the same loop as the Python in the examples.
+You need an AI coding agent: Claude Code, Codex, OpenCode or Antigravity. You type to it in a terminal, inside your project folder, which should be a git repository. The plugin works with any language: an R script with DESeq2 goes through the same loop as the Python in the examples.
 
 Five words recur on every page:
 
@@ -63,7 +63,13 @@ OpenCode: point both settings at a checkout, in `~/.config/opencode/opencode.jso
 
 Every host needs Python 3.12 or later. If your system `python3` is older (on RHEL 8 it is 3.6), set `MYCELIUM_EXTRA_PYTHON=python3.12` in your shell profile before you start the host. Restart the host after installing.
 
-On Claude Code, a task tracker is on from the start. In any git or Mycelium project it files requests that change files into `todo/` and keeps a lab notebook in `labbook/`. Type `tracker off` to stop it in a project.
+Antigravity (`agy` 1.6.0 or later):
+
+```bash
+agy plugin install /absolute/path/to/mycelium-extra
+```
+
+On Claude Code and Antigravity, a task tracker is on from the start. In any git or Mycelium project it files requests that change files into `todo/` and keeps a lab notebook in `labbook/`. Type `tracker off` to stop it in a project.
 
 ## Your first ten minutes
 

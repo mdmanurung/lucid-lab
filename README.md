@@ -4,7 +4,7 @@
 
 Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested.
 
-It is a plugin for Claude Code, Codex and OpenCode. It includes [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory): project memory, analysis, review and reports. It also works in an ordinary repository.
+It is a plugin for Claude Code, Codex, OpenCode and Antigravity. It includes [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory): project memory, analysis, review and reports. It also works in an ordinary repository.
 
 ## The loop
 
@@ -36,11 +36,14 @@ claude plugin install mycelium-extra@mycelium-extra
 # Codex (CLI 0.160.0 or later; then trust the plugin hooks in /hooks)
 codex plugin marketplace add mdmanurung/mycelium-extra
 codex plugin add mycelium-extra@mycelium-extra
+
+# Antigravity (CLI 1.6.0 or later)
+agy plugin install /path/to/mycelium-extra
 ```
 
-OpenCode points its `skills` and `plugins` settings at a checkout. Updates, OpenCode and older systems are in [Installation](docs/installation.md).
+OpenCode points its `skills` and `plugins` settings at a checkout. Updates, OpenCode, Antigravity App/IDE and older systems are in [Installation](docs/installation.md).
 
-On Claude Code, a [task tracker](docs/reference/task-tracker.md) is on in every git or Mycelium project: it files requests that change files into `todo/` and keeps a lab notebook in `labbook/`. Type `tracker off` to stop it in a project. For the 1.0.0 release candidate, see [installation](docs/installation.md#the-100-release-candidate).
+On Claude Code and Antigravity, a [task tracker](docs/reference/task-tracker.md) is on in every git or Mycelium project: it files requests that change files into `todo/` and keeps a lab notebook in `labbook/`. Type `tracker off` to stop it in a project. For the 1.0.0 release candidate, see [installation](docs/installation.md#the-100-release-candidate).
 
 ## Learn more
 

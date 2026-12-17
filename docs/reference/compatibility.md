@@ -104,8 +104,9 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 | Script | Arguments |
 |---|---|
-| `hooks/gate_run.py` | `--host`, `codex`, `opencode`, `prompt`, `tool`, `post`, `stop` |
-| `hooks/loop_guard.py` | `--host`, `tool`, `stop` |
+| `hooks/antigravity.py` | `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop` |
+| `hooks/gate_run.py` | `--host`, `codex`, `opencode`, `antigravity`, `prompt`, `tool`, `post`, `stop` |
+| `hooks/loop_guard.py` | `--host`, `antigravity`, `tool`, `stop` |
 | `hooks/resume_run.py` | `--hook`, `prompt`, `post`, `stop`, `request`, `arm`, `cancel`, `status` |
 
 ### (f) Environment variables
@@ -163,7 +164,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 ### (h) Hook events and matchers
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: `hooks/hooks.json` (Claude Code) and `hooks/codex.json` (Codex).
+1.x status: not decided (TODO-UD-62-SURFACES). Source: `hooks/hooks.json` (Claude Code), `hooks/codex.json` (Codex) and `hooks.json` (Antigravity).
 
 | File | Event | Matcher |
 |---|---|---|
@@ -185,6 +186,12 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `hooks/codex.json` | `PreToolUse` | `apply_patch` |
 | `hooks/codex.json` | `PostToolUse` | `Bash` |
 | `hooks/codex.json` | `SessionStart` | `startup\|resume\|clear\|compact` |
+| `hooks.json` | `SessionStart` | (none) |
+| `hooks.json` | `PreInvocation` | (none) |
+| `hooks.json` | `PreToolUse` | `run_command\|write_file\|edit_file\|write_to_file\|replace_file_content\|multi_replace_file_content\|apply_patch` |
+| `hooks.json` | `PostToolUse` | `run_command\|read_file\|view_file\|write_file\|edit_file\|write_to_file\|replace_file_content\|multi_replace_file_content\|apply_patch` |
+| `hooks.json` | `PostInvocation` | (none) |
+| `hooks.json` | `Stop` | (none) |
 
 ### (i) OpenCode events and tools
 

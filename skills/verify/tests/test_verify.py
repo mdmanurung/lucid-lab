@@ -37,7 +37,7 @@ def hermetic(test):
     """Hide the host's env variables and ~/.conda from the gate and verify for one test."""
     saved = dict(os.environ)
     test.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
-    for key in gate.HOOK_ENV + ("CLAUDE_CODE_SESSION_ID",):
+    for key in gate.HOOK_ENV + ("CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
         os.environ.pop(key, None)
     home = tempfile.mkdtemp()
     test.addCleanup(shutil.rmtree, home)
@@ -1869,6 +1869,9 @@ sys.exit(1 if hits else 0)
         self.assertIn("other.py", self.verify("explore", "--all"))
         del os.environ["CLAUDE_CODE_SESSION_ID"]
         self.assertIn("no session ID found, so every session is shown", self.verify("explore"))
+        os.environ["ANTIGRAVITY_CONVERSATION_ID"] = "s2"
+        self.assertIn("# Explore runs (session s2)", self.verify("explore"))
+        del os.environ["ANTIGRAVITY_CONVERSATION_ID"]
         self.assertEqual(len(json.loads(self.verify("explore", "--session", "s2", "--json"))), 1)
 
     def test_status_and_list_mark_an_approval_that_reached_its_run_limit(self):

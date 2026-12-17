@@ -31,7 +31,9 @@ if [ -z "$py" ]; then
   # asks for on_error: deny (an unreadable gate.json cannot opt in, as in gate_run.py). With no gate.json
   # the repository never ran init: stay silent.
   note="mycelium-extra: no Python interpreter was found (set MYCELIUM_EXTRA_PYTHON), so this call was not checked by the gate."
-  for last; do :; done  # the hook's event is its last argument (`... gate_run.py [--host H] tool`)
+  for last; do :; done  # the hook's event is its last argument (`... gate_run.py [--host H] tool` or `... antigravity.py PreToolUse`)
+  ag=
+  case " $* " in *"antigravity.py"*|*"--host antigravity"*) ag=1 ;; esac
   deny=
   # Find gate.json the way gate_run.find_root does: walk up from the event's cwd (read from the payload
   # with shell builtins, since there is no JSON parser and PATH may be bare). Codex sets no
@@ -62,7 +64,7 @@ if [ -z "$py" ]; then
     [ -n "$cfg" ] && break
   done
   [ -n "$cfg" ] || exit 0
-  if [ "${last:-}" = tool ]; then
+  if [ "${last:-}" = tool ] || [ "${last:-}" = PreToolUse ]; then
     # The file is read as one text. A truncated file (no closing brace) is unreadable to gate_run.py and
     # cannot opt in; neither here. A nested "on_error" key would still match: this is a best-effort read.
     flat=
@@ -86,7 +88,19 @@ if [ -z "$py" ]; then
         done ;;
     esac
   fi
-  if [ -n "$deny" ]; then
+  if [ -n "$ag" ]; then
+    if [ "${last:-}" = PreToolUse ] || [ "${last:-}" = tool ]; then
+      if [ -n "$deny" ]; then
+        printf '{"decision":"deny","reason":"%s Do not work around this block; the user can fix the gate or set on_error to allow."}\n' "$note"
+      else
+        printf '{"decision":"allow"}\n'
+      fi
+    elif [ "${last:-}" = SessionStart ] || [ "${last:-}" = PreInvocation ] || [ "${last:-}" = PostInvocation ]; then
+      printf '{"injectSteps":[{"systemMessage":{"systemMessage":"%s"}}]}\n' "$note"
+    else
+      printf '{}\n'
+    fi
+  elif [ -n "$deny" ]; then
     printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s Do not work around this block; the user can fix the gate or set on_error to allow."}}\n' "$note" "$note"
   else
     printf '{"systemMessage":"%s"}\n' "$note"

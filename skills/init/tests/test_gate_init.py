@@ -470,6 +470,18 @@ class DiagnoseTest(unittest.TestCase):
             handle.write(plugin)
         self.assertIn("mycelium: 0.11.0 at " + plugin + " (tested)", self.diagnose())
 
+    def test_diagnose_reads_antigravity_root_manifest_and_hooks(self):
+        plugin = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, plugin)
+        with open(os.path.join(plugin, "plugin.json"), "w") as handle:
+            json.dump({"version": "0.11.0"}, handle)
+        os.mkdir(os.path.join(self.root, ".mycelium"))
+        with open(os.path.join(self.root, ".mycelium", "plugin-root"), "w") as handle:
+            handle.write(plugin)
+        out = self.diagnose()
+        self.assertIn("mycelium: 0.11.0 at " + plugin + " (tested)", out)
+        self.assertIn("./hooks.json: 6 events registered: PostInvocation, PostToolUse, PreInvocation, PreToolUse, SessionStart, Stop", out)
+
     def test_missing_plugin_root_is_said_and_the_caveat_always_printed(self):
         with open(SCRIPT) as source:
             out = subprocess.check_output([sys.executable, "-", "--root", self.root, "--diagnose"], stdin=source,

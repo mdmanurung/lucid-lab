@@ -1,6 +1,6 @@
 # Task tracker and lab notebook
 
-Mycelium Extra files each request that changes files, keeps its evidence, and writes a lab notebook. It is on in every project: a git repository or a folder with `.living/`. It never runs in your home folder. Claude Code only.
+Mycelium Extra files each request that changes files, keeps its evidence, and writes a lab notebook. It is on in every project: a git repository or a folder with `.living/`. It never runs in your home folder. Claude Code and Antigravity only.
 
 ## What you type
 

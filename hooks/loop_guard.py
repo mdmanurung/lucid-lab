@@ -21,7 +21,7 @@ approval gate is on or off, and it is separate from hooks/gate.py. State is the 
                    ~/.claude/skills/tusoskill/scripts/biomni_method_state.py, or at $MYCELIUM_TUSOSKILL_SCRIPT;
                    when it is absent the bridge is silent.
 
-Usage: loop_guard.py [--host codex|opencode] tool|stop    (event JSON on stdin; hooks.json calls this)
+Usage: loop_guard.py [--host codex|opencode|antigravity] tool|stop    (event JSON on stdin; hooks.json calls this)
 A hook must never break the session: any error means no reply.
 """
 
@@ -36,9 +36,9 @@ import time
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_DIR = ".mycelium-extra"
-BASH_TOOLS = ("Bash", "Monitor", "shell", "exec_command", "shell_command")  # Monitor runs a shell command like Bash
+BASH_TOOLS = ("Bash", "Monitor", "shell", "exec_command", "shell_command", "run_command")  # Monitor runs a shell command like Bash
 SEEN = "loop_guard_seen.json"
-EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit", "apply_patch", "write", "edit", "patch")
+EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit", "apply_patch", "write", "edit", "patch", "write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content")
 PATCH_FILE = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to):\s*(.+?)\s*$", re.M)
 STOP_BUDGET = float(os.environ.get("MYCELIUM_LOOP_STOP_BUDGET", 7))  # seconds for the whole Stop handler; hooks.json and codex.json allow 10
 HASHES = "loop_guard_hashes.json"  # size, mtime and sha256 of each evaluator file the Stop handler hashed
@@ -103,12 +103,20 @@ def current_branch(cwd, git_dir=None):
         return None
 
 
+def _tool_name_and_input(event):
+    """(tool_name, tool_input) across Claude/Codex/OpenCode and raw Antigravity toolCall payloads."""
+    call = event.get("toolCall") if isinstance(event.get("toolCall"), dict) else {}
+    name = event.get("tool_name") or call.get("name") or ""
+    data = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else (
+        call.get("args") if isinstance(call.get("args"), dict) else {})
+    return name, data
+
+
 def command_of(event):
-    name = event.get("tool_name", "")
+    name, data = _tool_name_and_input(event)
     if name.split("__")[-1].split(".")[-1] not in BASH_TOOLS:
         return ""
-    data = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
-    command = data.get("command", data.get("cmd", ""))
+    command = data.get("command", data.get("cmd", data.get("CommandLine", "")))
     if isinstance(command, list):
         import shlex
         command = " ".join(shlex.quote(str(word)) for word in command)
@@ -491,11 +499,11 @@ def env_runs(command, run_cmd, cwd="."):
 
 def edit_targets(event):
     """Absolute paths a file-edit tool call names, or [] for any other tool."""
-    name = event.get("tool_name", "").split("__")[-1].split(".")[-1]
+    raw_name, data = _tool_name_and_input(event)
+    name = raw_name.split("__")[-1].split(".")[-1]
     if name not in EDIT_TOOLS:
         return []
-    data = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
-    found = [data[key] for key in ("file_path", "filePath", "path", "notebook_path")
+    found = [data[key] for key in ("file_path", "filePath", "path", "notebook_path", "Path", "TargetFile")
              if isinstance(data.get(key), str) and data[key]]
     for key in ("command", "patch", "patchText", "input"):
         if isinstance(data.get(key), str):
@@ -750,7 +758,7 @@ def stop_hook(event, mode, root, pending=None):
     """The Stop reply. Reported states are not recorded here: they go to `pending` as (key, fingerprint) pairs, which
     `main` records once the reply is out, so a hook the host kills mid-run loses nothing. A fingerprint of None
     clears the key. Fingerprints carry the mode, so a state noted under "warn" is still new under "block"."""
-    if event.get("stop_hook_active"):
+    if event.get("stop_hook_active") or event.get("continuationActive"):
         return {}  # one block per turn
     pending = [] if pending is None else pending
     deadline = time.monotonic() + STOP_BUDGET
@@ -860,8 +868,9 @@ def unparsed_reply(event, root):
 
 
 def main(argv):
+    hosts = ("codex", "opencode", "antigravity")
     args = list(argv)
-    if args[:1] == ["--host"]:
+    if args[:1] == ["--host"] and (len(args) < 2 or args[1] in hosts or True):
         args = args[2:]
     action = args[-1] if args else ""
     event = root = None

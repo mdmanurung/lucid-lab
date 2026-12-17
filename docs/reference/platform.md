@@ -30,6 +30,7 @@ Node is needed only for the OpenCode adapter tests. The hooks and skills do not 
 | Claude Code | not stated | `docs/installation.md` names no version |
 | Codex CLI | 0.160.0 or later | `docs/installation.md`: "Needs Codex CLI 0.160.0 or later." |
 | OpenCode | V2; qualified on 2.0.32 | `docs/installation.md`: "Qualified on OpenCode 2.0.32." |
+| Antigravity | CLI (`agy`) 1.6.0 or later; App and IDE | `docs/installation.md`: "Needs Antigravity CLI (`agy`) 1.6.0 or later, or Antigravity App / IDE." |
 
 The differences between hosts are in the table `Host compatibility` in `docs/installation.md`.
 
@@ -38,7 +39,7 @@ The differences between hosts are in the table `Host compatibility` in `docs/ins
 | Source | Value |
 |---|---|
 | `skills/init/scripts/gate_init.py:29` | `TESTED_MYCELIUM = ("0.9.3", "0.11.0")` |
-| `docs/installation.md:118` | "Extra is tested against Mycelium 0.9.3 and 0.11.0" |
+| `docs/installation.md:131` | "Extra is tested against Mycelium 0.9.3 and 0.11.0" |
 | Pinned version | TODO-MYCELIUM-PIN: the user names the pinned version |
 
 The two sources do not agree and this page changes neither. The pin is open until the user names the version.

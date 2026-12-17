@@ -38,7 +38,7 @@ OUTPUTS = [ANALYSIS + "/outputs/samples_used.tsv", ANALYSIS + "/outputs/de_resul
            ANALYSIS + "/outputs/summary.tsv"]
 
 TOLERANCE = 5.0  # verify's clock-skew allowance (skills/verify/scripts/verify.py, TOLERANCE)
-SCRUB = ("CONDA_PREFIX", "CONDA_DEFAULT_ENV", "VIRTUAL_ENV", "PIXI_ENVIRONMENT_NAME", "CLAUDE_PLUGIN_ROOT")
+SCRUB = ("CONDA_PREFIX", "CONDA_DEFAULT_ENV", "VIRTUAL_ENV", "PIXI_ENVIRONMENT_NAME", "CLAUDE_PLUGIN_ROOT", "ANTIGRAVITY_CONVERSATION_ID")
 IDENTITY = {"GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.org",
             "GIT_COMMITTER_NAME": "Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.org",
             "GIT_AUTHOR_DATE": "2026-09-01T09:00:00Z", "GIT_COMMITTER_DATE": "2026-09-01T09:00:00Z"}

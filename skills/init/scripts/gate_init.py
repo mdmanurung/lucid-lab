@@ -261,9 +261,9 @@ def mycelium_version(root):
             plugin = handle.read().strip()
     except OSError:
         return None, None
-    for manifest in (".claude-plugin", ".codex-plugin"):
+    for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "plugin.json"):
         try:
-            with open(os.path.join(plugin, manifest, "plugin.json"), encoding="utf-8") as handle:
+            with open(os.path.join(plugin, manifest), encoding="utf-8") as handle:
                 version = json.load(handle).get("version")
         except (OSError, ValueError, AttributeError):
             continue
@@ -383,14 +383,20 @@ def default_plugin_root():
 
 
 def hook_commands(events):
-    """{event: set of command strings} of a hooks mapping; non-conforming entries are skipped."""
+    """{event: set of command strings} of a hooks mapping; supports grouped and flat Antigravity entries."""
     found = {}
     if not isinstance(events, dict):
         return found
     for event, groups in events.items():
+        if not isinstance(groups, list):
+            continue
         commands = set()
-        for group in groups if isinstance(groups, list) else []:
-            for hook in group.get("hooks", []) if isinstance(group, dict) else []:
+        for group in groups:
+            if not isinstance(group, dict):
+                continue
+            if isinstance(group.get("command"), str):
+                commands.add(group["command"])
+            for hook in group.get("hooks", []):
                 if isinstance(hook, dict) and isinstance(hook.get("command"), str):
                     commands.add(hook["command"])
         found[event] = commands
@@ -413,6 +419,19 @@ def diagnose_hooks(plugin, out):
         registered[name] = hook_commands(data.get("hooks") if isinstance(data, dict) else None)
         out.append("  {}: {} events registered: {}".format(
             name, len(registered[name]), ", ".join(sorted(registered[name])) or "none"))
+    root_hooks = os.path.join(plugin, "hooks.json")
+    if os.path.isfile(root_hooks):
+        data, error = load_json(root_hooks)
+        if error:
+            out.append("  ./hooks.json: unreadable: {}".format(error))
+        elif isinstance(data, dict):
+            events = {}
+            for spec in data.values():
+                if isinstance(spec, dict):
+                    events.update({k: v for k, v in spec.items() if k != "enabled"})
+            parsed = hook_commands(events)
+            out.append("  ./hooks.json: {} events registered: {}".format(
+                len(parsed), ", ".join(sorted(parsed)) or "none"))
 
 
 def diagnose(root, plugin_root):
@@ -501,7 +520,8 @@ def diagnose(root, plugin_root):
     else:
         out.append("  no gate error recorded.")
     out.append("note: a hook registered in a manifest, or a gate.json in the repository, does not prove the host "
-               "has enabled or trusted the hooks. Check /hooks in Codex or Claude Code, and restart the session.")
+               "has enabled or trusted the hooks. Check /hooks in Codex or Claude Code, or `agy plugin list` in "
+               "Antigravity, and restart the session.")
     return out
 
 

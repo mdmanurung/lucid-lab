@@ -1076,7 +1076,7 @@ def option_cwd(tokens, cwd):
     return cwd
 
 
-HOST_CLIS = {"claude", "codex", "opencode"}
+HOST_CLIS = {"claude", "codex", "opencode", "agy"}
 # words that may stand before a host CLI
 HOST_LEADERS = {"env", "sudo", "doas", "command", "exec", "nohup", "timeout", "nice", "time", "stdbuf", "setsid",
                 "npx", "bunx", "uvx", "pnpm", "dlx", "{", "!", "then", "do", "else", "elif", "if", "while", "until"}
@@ -1089,7 +1089,7 @@ def consent_phrases():
 
 
 def hands_consent_to_host(command, depth=0):
-    """The consent phrase a Bash command passes to `claude`, `codex` or `opencode`, or None.
+    """The consent phrase a Bash command passes to `claude`, `codex`, `opencode` or `agy`, or None.
 
     A host CLI started from the agent's own shell fires the prompt hook (the repository's native evidence), so
     its prompt would read as the user's typing. The prompt may be an argument, a here-string, a heredoc, text piped
@@ -3753,7 +3753,7 @@ def on_tool(event, root, config):
                     "Reading it is fine; changing it is the user's call.".format(STATE_DIR))
     phrase = hands_consent_to_host(command)
     if phrase:
-        return deny("mycelium-extra: this command sends `{}` to a host CLI (claude, codex or opencode). That "
+        return deny("mycelium-extra: this command sends `{}` to a host CLI (claude, codex, opencode or agy). That "
                     "text is the user's consent word, and a host reads it as the user's own message. Ask the "
                     "user to type it.".format(phrase))
     approvals = None

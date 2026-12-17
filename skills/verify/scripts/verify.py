@@ -6244,7 +6244,7 @@ def main(argv):
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--claims", action="append", default=[],
                         help="report/write: also check this document's claims block (repeatable)")
-    parser.add_argument("--session", help="explore: this session's runs (default: $CLAUDE_CODE_SESSION_ID)")
+    parser.add_argument("--session", help="explore: this session's runs (default: $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID)")
     parser.add_argument("--all", action="store_true", help="explore: every session's runs, last 7 days")
     parser.add_argument("--content", action="store_true",
                         help="stale: compare each output's content with the SHA256 verify saved (default: size and time)")
@@ -6304,7 +6304,7 @@ def main(argv):
     if root is None:
         sys.exit("verify: the approval gate is not on in this repository (no gate.json found).")
     if args.action == "explore":
-        session = None if args.all else args.session or os.environ.get("CLAUDE_CODE_SESSION_ID")
+        session = None if args.all else args.session or os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
         scope = "session {}".format(session) if session else "all sessions, last {} days{}".format(
             EXPLORE_DAYS, "" if args.all else "; no session ID found, so every session is shown")
         runs = explore_runs(root, session, args.hash_mb, args.seconds)

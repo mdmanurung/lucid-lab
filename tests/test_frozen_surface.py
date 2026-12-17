@@ -125,12 +125,21 @@ def check_skills(page, folders):
     return diff("skills", set(first_cells(page, "g")), set(folders))
 
 
-def check_hook_events(page, hooks_text, codex_text):
+def check_hook_events(page, hooks_text, codex_text, agy_text=None):
     actual = set()
     for source, text in (("hooks/hooks.json", hooks_text), ("hooks/codex.json", codex_text)):
         for event, groups in json.loads(text)["hooks"].items():
             for group in groups:
                 actual.add((source, event, group.get("matcher", "(none)")))
+    if agy_text is not None:
+        for spec in json.loads(agy_text).values():
+            if not isinstance(spec, dict):
+                continue
+            for event, entries in spec.items():
+                if event == "enabled" or not isinstance(entries, list):
+                    continue
+                for entry in entries:
+                    actual.add(("hooks.json", event, entry.get("matcher", "(none)") if isinstance(entry, dict) else "(none)"))
     listed = {(spans(c[0])[0], spans(c[1])[0], spans(c[2])[0] if spans(c[2]) else c[2]) for c in rows(page, "h")}
     return diff("hook events", listed, actual)
 
@@ -249,9 +258,10 @@ class FrozenSurfaceTest(unittest.TestCase):
         cls.state = read_path(STATE_PAGE)
         cls.hooks_json = read("hooks/hooks.json")
         cls.codex_json = read("hooks/codex.json")
+        cls.agy_json = read("hooks.json")
         cls.folders = sorted(n for n in os.listdir(os.path.join(REPO, "skills")) if os.path.isdir(os.path.join(REPO, "skills", n)))
         cls.patterns = "\n".join(line for f in PROMPT_FILES for line in read(f).splitlines() if "re.compile" in line)
-        cls.scripts = {f: read(f) for f in ("hooks/gate_run.py", "hooks/loop_guard.py", "hooks/resume_run.py")}
+        cls.scripts = {f: read(f) for f in ("hooks/antigravity.py", "hooks/gate_run.py", "hooks/loop_guard.py", "hooks/resume_run.py")}
 
     # verify actions
     def test_verify_actions_control(self):
@@ -291,12 +301,15 @@ class FrozenSurfaceTest(unittest.TestCase):
 
     # hook events and matchers
     def test_hook_events_control(self):
-        self.assertEqual(check_hook_events(self.page, self.hooks_json, self.codex_json), [])
+        self.assertEqual(check_hook_events(self.page, self.hooks_json, self.codex_json, self.agy_json), [])
 
     def test_hook_events_red(self):
         planted_page = planted(self.page, "`PostToolUseFailure`", "`PostToolFailure`")
-        self.assertTrue(check_hook_events(planted_page, self.hooks_json, self.codex_json))
-        self.assertTrue(check_hook_events(self.page, planted(self.hooks_json, "Bash|Monitor|Write", "Bash|Write"), self.codex_json))
+        self.assertTrue(check_hook_events(planted_page, self.hooks_json, self.codex_json, self.agy_json))
+        self.assertTrue(check_hook_events(self.page, planted(self.hooks_json, "Bash|Monitor|Write", "Bash|Write"),
+                                          self.codex_json, self.agy_json))
+        self.assertTrue(check_hook_events(self.page, self.hooks_json, self.codex_json,
+                                          planted(self.agy_json, "PreInvocation", "PreInvoke")))
 
     # environment variables
     def test_env_vars_control(self):
