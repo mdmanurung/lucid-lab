@@ -63,7 +63,7 @@ class MyceliumInterfaces(unittest.TestCase):
         idea = self.project / 'idea.txt'
         idea.write_text('Compatibility test duplicate title\nVerbatim | body.')
         for _ in range(2):
-            self.run_script(ROOT / 'skills/idea/scripts/capture.py', '--plugin-root', ROOT,
+            self.run_script(ROOT / 'skills/ideas/scripts/capture.py', '--plugin-root', ROOT,
                             '--root', self.project, '--helper', UPSTREAM / 'skills/core/scripts/upsert_table_row.py',
                             '--python', sys.executable, '--text-file', idea)
         registry = (self.project / 'todo/TODO_REGISTRY.md').read_text()

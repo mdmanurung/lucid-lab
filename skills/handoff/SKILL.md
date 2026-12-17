@@ -113,4 +113,8 @@ Rules:
 
   With a pending plan, the resume prompt is `Read HANDOFF.md, then print pending plan <hash> as its Pending plan section says, unchanged, as your whole reply, with nothing before or after it.` Tell the user the gate then shows a fresh card: approve the hash that card shows. It equals `<hash>` when the text is unchanged; if it differs, the reprint changed the plan, so compare it with the stored copy before approving.
 
+## Resume mode (`handoff resume`)
+
+To hand off, restart, and have the next session read `HANDOFF.md` automatically: run `hooks/mx handoff request`, write `HANDOFF.md` (with `## Next action`), run `hooks/mx handoff arm` (also supports `status` and `cancel`), and tell the user to run `/clear` and send any message. The Stop hook holds until armed; `UserPromptSubmit` delivers the resume prompt once in another session within 48 hours.
+
 End with one line: `Run "handoff test" to check that a fresh reader can follow this file.`

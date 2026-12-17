@@ -742,19 +742,28 @@ def on_end(root, event):
 ACTIONS = {"prompt": on_prompt, "pre": on_pre, "post": on_post, "stop": on_stop, "start": on_start, "end": on_end}
 
 
+def handle_event(action, event, root=None):
+    """Run one task_track action in-process and return its reply dict (or None)."""
+    if not isinstance(event, dict) or action not in ACTIONS:
+        return None
+    try:
+        root = root or find_root(event.get("cwd") or os.getcwd())
+        if not root or (action != "prompt" and os.path.exists(state_path(root, "off"))):
+            return None
+        return ACTIONS[action](root, event)
+    except Exception as err:
+        print("task tracker: {}: {}".format(type(err).__name__, err), file=sys.stderr)
+        return None
+
+
 def main(argv):
     action = argv[-1] if argv else ""
     try:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
-        if not isinstance(event, dict) or action not in ACTIONS:
-            return 0
-        root = find_root(event.get("cwd") or os.getcwd())
-        if not root or (action != "prompt" and os.path.exists(state_path(root, "off"))):
-            return 0
-        reply = ACTIONS[action](root, event)
     except Exception as err:  # the tracker records; it must never stop work
         print("task tracker: {}: {}".format(type(err).__name__, err), file=sys.stderr)
         return 0
+    reply = handle_event(action, event)
     if reply:
         print(json.dumps(reply))
     return 0

@@ -1953,7 +1953,7 @@ class GateTest(unittest.TestCase):
         self.assertIn("ask before switching", hint["hookSpecificOutput"]["additionalContext"])
         self.assertIn(":handoff", ask("let's wrap up the analysis")["systemMessage"])  # specific rule first
         self.assertIn(":new-analysis", ask("create a new analysis folder")["systemMessage"])
-        self.assertIsNone(ask("write the report"))  # Mycelium-only without .living/
+        self.assertIn("/mycelium-extra:report", ask("write the report")["systemMessage"])
         os.makedirs(os.path.join(self.root, ".living"))
         self.assertIn("/mycelium-extra:report", ask("write the report")["systemMessage"])
         for skipped in ("/mycelium-extra:grill analyze it", "run mycelium analyze", "fix the typo"):

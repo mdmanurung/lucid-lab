@@ -1,12 +1,11 @@
 ---
 name: check-first
-disable-model-invocation: true
-description: "Write the check that would catch a wrong result before the analysis code, one step at a time. Use when a step will decide something; not for exploratory looks or figure polishing."
+description: "Write invariants/known-answer checks before analysis code, prototype on a synthetic toy dataset, and enforce plot-first evidence for conclusions. Agent guidance only; never adds an approval step."
 ---
 
 # Mycelium Extra: Check first
 
-Write the check that would catch a wrong result, watch it fail, then write the step. One step at a time. Adapted from Matt Pocock's tdd skill (MIT).
+Write the check that would catch a wrong result, watch it fail, then write the step — or prototype a risky branch on synthetic data (`examples/prototype_paired_toy.py`, `references/data-branch.md`, `references/figure-branch.md`), and cite saved, inspected figures for every conclusion. Adapted from Matt Pocock's tdd skill (MIT).
 
 A check here is an invariant or a known-answer test. It never scores the biology. A passing check says the step did what the plan says. It does not say the finding is true, and the report must not claim it.
 
@@ -52,3 +51,11 @@ Use invariants and sanity checks, not performance targets:
 ## Example
 
 `examples/` holds a runnable known-answer check of a paired difference, with one wrong and one correct implementation. Run `python3 skills/check-first/examples/paired_check.py wrong` (exit 1) and `... right` (exit 0).
+
+## Prototype mode (synthetic toy run)
+
+Before investing in a risky branch (`references/data-branch.md`, `references/figure-branch.md`), run an explicit synthetic toy prototype (`examples/prototype_paired_toy.py`). Adapted from Matt Pocock's prototype skill (MIT). Print state after each action, flag impactful choices as `[human-stated]`/`user`, and never reuse prototype code/outputs as real results without a grill plan.
+
+## Plot-first evidence
+
+Every analysis conclusion cites the saved, inspected figure that supports it (`outputs/` or `outputs/NN_name/`), or an explicit `table fallback: <reason>` when no plot fits (identifiers, counts). Inspect rendered images before interpreting, keep `<!-- explain -->` blocks (`number | factor | figure path`), and where neither figure nor table fallback exists write `unsupported: no inspected figure` at the end of the conclusion, before its fact tag so the tag still ends the line, in the same document.

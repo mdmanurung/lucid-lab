@@ -192,14 +192,21 @@ def prompt_hook(event):
             + " If the user's message is a different explicit task, do that task and offer the handoff after."}}
 
 
+def handle_event(action, event):
+    """Run one resume_run hook action in-process and return its reply dict (or {})."""
+    if not isinstance(event, dict):
+        return {}
+    try:
+        return {"stop": stop_hook, "prompt": prompt_hook, "post": post_hook}.get(action, lambda e: {})(event) or {}
+    except Exception:
+        return {}
+
+
 def main():
     args = sys.argv[1:]
     if args and args[0] == "--hook":
         event = read_event()
-        try:
-            out = {"stop": stop_hook, "prompt": prompt_hook, "post": post_hook}.get(args[1] if len(args) > 1 else "", lambda e: {})(event)
-        except Exception:  # a hook must never break the session
-            out = {}
+        out = handle_event(args[1] if len(args) > 1 else "", event)
         if out:
             print(json.dumps(out))
         return 0

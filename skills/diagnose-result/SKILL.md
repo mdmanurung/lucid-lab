@@ -1,7 +1,7 @@
 ---
 name: diagnose-result
 disable-model-invocation: true
-description: Find why an analysis result looks wrong, unstable or slow, or why a step fails, with a feedback loop, ranked hypotheses and one probe each.
+description: Find why an analysis result looks wrong, unstable, or slow, diff two tables, or audit directory structure with scan_structure.py.
 ---
 
 # Mycelium Extra: Diagnose result
@@ -88,3 +88,7 @@ Read-only. Exit 0 identical, 1 different, 2 unusable input (missing file, missin
 ```
 
 It reports rows and columns present on one side only, type-like changes (integer, number, text) and numeric differences beyond the tolerances, with the first rows that differ. It also reports a changed column order. Text compares exactly, so `007` differs from `7` and `NA` from an empty cell. An infinite value differs from anything but itself. Use `--redact-keys` when keys are donor IDs: it hides key values, text cell values and column names (rows and columns show by position).
+
+## Directory structure audit (`diagnose structure`)
+
+Read-only structural check of an analysis folder (`hooks/mx diagnose structure <dir>` or `scripts/scan_structure.py`; see `references/vocabulary.md`, `references/card-page.md`): inspects `Snakefile`, step numbering, `logs/CHANGES.md`, `plans/PLAN.md`, and orphan scripts before or after diagnosis.

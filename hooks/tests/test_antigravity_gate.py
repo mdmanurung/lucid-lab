@@ -186,7 +186,7 @@ class AntigravityPluginTest(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
             report = json.loads(proc.stdout)
-            self.assertEqual(report["components"]["skills"], 46)
+            self.assertEqual(report["components"]["skills"], 24)
             self.assertGreaterEqual(report["components"]["hooks"], 1)
             errors = [f for f in report.get("findings", []) if f.get("severity") == "error"]
             self.assertEqual(errors, [])

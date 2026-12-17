@@ -17,7 +17,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = os.path.join(REPO, "docs", "reference", "compatibility.md")
 STATE_PAGE = os.path.join(REPO, "docs", "reference", "state-files.md")
-QUESTIONS_PAGE = os.path.join(REPO, "skills", "grill-visual", "references", "questions-schema.md")
+QUESTIONS_PAGE = os.path.join(REPO, "skills", "grill", "references", "questions-schema.md")
 ENV_VARS = ("MYCELIUM_EXTRA_PYTHON", "MYCELIUM_EXTRA_EXPLORE", "MYCELIUM_EXTRA_REEXEC")
 PROMPT_FILES = ("hooks/gate.py", "hooks/focus.py", "hooks/whereami.py")
 
@@ -253,7 +253,7 @@ class FrozenSurfaceTest(unittest.TestCase):
         cls.verify = read("skills/verify/scripts/verify.py")
         cls.resume = read("hooks/resume_run.py")
         cls.index = read("opencode/index.js")
-        cls.deck = read("skills/grill-visual/scripts/build_deck.py")
+        cls.deck = read("skills/grill/scripts/build_deck.py")
         cls.schema = read_path(QUESTIONS_PAGE)
         cls.state = read_path(STATE_PAGE)
         cls.hooks_json = read("hooks/hooks.json")
@@ -347,7 +347,7 @@ class FrozenSurfaceTest(unittest.TestCase):
         self.assertTrue(check_required_keys(self.schema, self.deck.replace('"unknowns"', '"unknown"').replace("'unknowns'", "'unknown'")))
 
     def test_page_links_the_questions_file(self):
-        self.assertIn("skills/grill-visual/references/questions-schema.md", self.page)
+        self.assertIn("skills/grill/references/questions-schema.md", self.page)
 
     # OpenCode
     def test_opencode_control(self):

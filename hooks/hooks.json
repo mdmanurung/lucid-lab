@@ -5,17 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" prompt; fi",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/resume_run.py\" --hook prompt; fi",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/task_track.py\" prompt; fi",
+            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" prompt; fi",
             "timeout": 10
           }
         ]
@@ -27,22 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" tool; fi",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/task_track.py\" pre; fi",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/loop_guard.py\" tool; fi",
+            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" tool; fi",
             "timeout": 10
           }
         ]
@@ -54,12 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" post; fi",
-            "timeout": 20
-          },
-          {
-            "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/task_track.py\" post; fi",
+            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" post; fi",
             "timeout": 20
           }
         ]
@@ -69,23 +39,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" post; fi",
+            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" post; fi",
             "timeout": 20
-          },
-          {
-            "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/task_track.py\" post; fi",
-            "timeout": 20
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/resume_run.py\" --hook post; fi",
-            "timeout": 10
           }
         ]
       }
@@ -96,12 +51,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" post; fi",
-            "timeout": 20
-          },
-          {
-            "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/task_track.py\" post; fi",
+            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" post; fi",
             "timeout": 20
           }
         ]
@@ -112,23 +62,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" stop; fi",
+            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" stop; fi",
             "timeout": 30
-          },
-          {
-            "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/resume_run.py\" --hook stop; fi",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/loop_guard.py\" stop; fi",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/task_track.py\" stop; fi",
-            "timeout": 20
           }
         ]
       }
@@ -138,7 +73,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/task_track.py\" start; fi",
+            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" start; fi",
             "timeout": 10
           }
         ]
@@ -149,7 +84,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/task_track.py\" end; fi",
+            "command": "if [ -n \"${CLAUDE_PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" --hook \"${CLAUDE_PLUGIN_ROOT}/hooks/gate_run.py\" end; fi",
             "timeout": 10
           }
         ]

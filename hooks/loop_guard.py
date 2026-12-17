@@ -66,7 +66,8 @@ def loops_mode(root):
     """off, warn or block. Anything else, or an unreadable gate.json, is off."""
     try:
         with open(os.path.join(root, STATE_DIR, "gate.json"), encoding="utf-8") as handle:
-            value = json.load(handle).get("loops", "off")
+            data = json.load(handle)
+            value = data.get("loops", "block" if data.get("preset") == "strict" else "off")
     except (OSError, ValueError, AttributeError):
         return "off"
     return value if value in ("warn", "block") else "off"
@@ -867,23 +868,18 @@ def unparsed_reply(event, root):
     return respond(["could not parse this command."], "block")
 
 
-def main(argv):
-    hosts = ("codex", "opencode", "antigravity")
-    args = list(argv)
-    if args[:1] == ["--host"] and (len(args) < 2 or args[1] in hosts or True):
-        args = args[2:]
-    action = args[-1] if args else ""
-    event = root = None
+def handle_event(action, event, root=None):
+    """Run one loop_guard action in-process and return its reply dict (or {})."""
+    if not isinstance(event, dict) or action not in ("tool", "stop"):
+        return {}
     mode, pending, reply = "off", [], None
     try:
-        event = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
-        if not isinstance(event, dict) or action not in ("tool", "stop"):
-            return 0
-        root = find_root(event.get("cwd") or os.getcwd())
+        root = root or find_root(event.get("cwd") or os.getcwd())
         mode = loops_mode(root) if root else "off"
         if mode == "off":
-            return 0
-        sys.path.insert(0, HERE)
+            return {}
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
         reply = tool_hook(event, mode, root) if action == "tool" else stop_hook(event, mode, root, pending)
     except Exception as err:
         print("loop guard: {}: {}".format(type(err).__name__, err), file=sys.stderr)
@@ -892,18 +888,33 @@ def main(argv):
                 reply = unparsed_reply(event, root)
         except Exception:
             reply = None
-        if reply is None and mode in ("warn", "block"):  # the guard is on, so a crash must not read as a pass
+        if reply is None and mode in ("warn", "block"):
             reply = {"systemMessage": "mycelium-extra loop guard failed ({}: {}); this {} was not checked by the loop "
                      "guard.".format(type(err).__name__, str(err)[:120], "call" if action == "tool" else "stop")}
         if reply is None:
-            return 0
+            return {}
+    try:
+        record_seen(root, pending)
+    except Exception:
+        pass
+    return reply or {}
+
+
+def main(argv):
+    hosts = ("codex", "opencode", "antigravity")
+    args = list(argv)
+    if args[:1] == ["--host"] and (len(args) < 2 or args[1] in hosts or True):
+        args = args[2:]
+    action = args[-1] if args else ""
+    try:
+        event = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
+    except Exception as err:
+        print("loop guard: {}: {}".format(type(err).__name__, err), file=sys.stderr)
+        return 0
+    reply = handle_event(action, event)
     if reply:
         print(json.dumps(reply))
         sys.stdout.flush()
-    try:
-        record_seen(root, pending)  # after the reply is out
-    except Exception:
-        pass
     return 0
 
 

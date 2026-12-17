@@ -70,4 +70,9 @@ Ideas from tusoskill, rewritten here with no copied code or text. If the repo al
 - Writes `plans/tree.jsonl` only through `tree.py`. Never edit a line.
 - Never edits a hashed evaluator file. A change needs the user and `freeze-evaluator --refreeze --note`.
 - Reads tusoskill only through its command line. Copies nothing from it.
-- Approves nothing and does not change the plan. `glossary`'s `ITERATIONS.md` is for loops with no metric; this tree is for loops with one.
+- Approves nothing and does not change the plan. `decision-status`'s `ITERATIONS.md` is for loops with no metric; this tree is for loops with one.
+
+## Package-loop & engine-loop modes
+
+- **Package loop (`iterate package`)**: For R/Python package checks (`devtools::test()`, `rcmdcheck`, `pytest`, `ruff`), parse verbose check output with `scripts/check_summary.py --exit <check exit>` (`set -o pipefail` / `PIPESTATUS` so the check exit status is kept). Distinguishes `no tests` from `fail` vs `pass`. `tree.py repair` refuses when a command exited 0 without a summary (`references/check-rows.md`).
+- **Engine loop (`iterate engine`)**: Runs an external optimization engine (`auto-optimize-code`, `references/engine-rows.md`, `references/ultracode.md`) under the same five-row plan and `loop_guard.py`.

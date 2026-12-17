@@ -17,8 +17,8 @@ sys.dont_write_bytecode = True
 import test_gate  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
-SKILL = os.path.join(REPO, "skills", "analysis-report", "SKILL.md")
-GRILL_VISUAL = os.path.join(REPO, "skills", "grill-visual", "SKILL.md")
+SKILL = os.path.join(REPO, "skills", "report", "SKILL.md")
+GRILL_VISUAL = os.path.join(REPO, "skills", "grill", "SKILL.md")
 
 
 def skill_page_path():

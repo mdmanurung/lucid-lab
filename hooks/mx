@@ -1,0 +1,4 @@
+#!/bin/sh
+# Unified CLI entrypoint for mycelium-extra tools. Extensionless (no .sh), so Mycelium's post-action detector ignores it.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec "$here/mxpy" "$here/cli.py" "$@"

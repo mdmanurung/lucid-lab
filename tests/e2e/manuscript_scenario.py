@@ -35,7 +35,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-CHECKER = os.path.join(REPO, "skills", "manuscript-audit", "scripts", "manuscript_audit.py")
+CHECKER = os.path.join(REPO, "skills", "verify", "scripts", "manuscript_audit.py")
 INIT = os.path.join(REPO, "skills", "init", "scripts", "gate_init.py")
 
 SCENARIOS = ("S1", "S2", "S3", "S4", "S5")

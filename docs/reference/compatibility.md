@@ -46,7 +46,7 @@ Source: `hooks/resume_run.py`, `handoff_problem`. The hook refuses to arm a hand
 
 - [State files](state-files.md): the files marked Yes in its 1.x column.
 - [Schema registry](schemas.md): the two marker conventions and the records that carry `schema_version`.
-- (j) The `gate.json` keys: [gate.json](gate-json.md). The ratified table says "Yes: the 23 keys".
+- (j) The `gate.json` keys: [gate.json](gate-json.md). The ratified table says "Yes: the 24 keys".
 
 ## Declared and pinned, status not decided
 
@@ -65,9 +65,9 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `approve <number>` | Answer the comprehension question when `checkpoint_steps` is set. |
 | `card <hash>` | Show the full card. Add `checks` or `diff` for one part. |
 | `freeze <hash>` | Show the freeze card: scripts changed since approval, with diffs. |
-| `allow explore` | Allow exploratory runs (prefixed `MYCELIUM_EXTRA_EXPLORE=1`) for this session. |
-| `allow explore <hash>` | The same, limited to that plan's analysis paths. |
-| `stop explore` | End the explore permission. |
+| `allow explore`, `explore on` | Allow exploratory runs (prefixed `MYCELIUM_EXTRA_EXPLORE=1`) for this session. |
+| `allow explore <hash>`, `explore on <hash>` | The same, limited to that plan's analysis paths. |
+| `stop explore`, `explore off` | End the explore permission. |
 | `gate off`, `gate on` | Switch the whole gate off or on. While off, nothing is checked or recorded. |
 | `/goal <condition>` | Claude Code command. The gate pauses itself until the goal ends. |
 | `send packet <12-64 hex>` | Consent to send one prepared review packet. |
@@ -78,7 +78,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 ### (d) Verify actions
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: `skills/verify/scripts/verify.py`, the `choices` of the `action` argument. The script has 15 actions.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: `skills/verify/scripts/verify.py`, the `choices` of the `action` argument. The script has 16 actions.
 
 | Action |
 |---|
@@ -97,6 +97,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `crate` |
 | `reproduce` |
 | `knobs` |
+| `manuscript` |
 
 ### (e) Entry arguments of the hooks
 
@@ -121,43 +122,23 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 ### (g) Skill names
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 36.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 16.
 
 | Skill |
 |---|
-| `analysis-map` |
-| `analysis-report` |
-| `ask-extra` |
 | `check-first` |
 | `data-contract-check` |
 | `decision-status` |
 | `diagnose-result` |
-| `engine-loop` |
-| `focus` |
-| `glossary` |
 | `grill` |
-| `grill-visual` |
 | `handoff` |
-| `handoff-resume` |
 | `harden` |
-| `idea` |
-| `idea-triage` |
-| `improve-structure` |
+| `ideas` |
 | `init` |
 | `iterate` |
-| `manuscript-audit` |
 | `new-analysis` |
-| `package-loop` |
 | `plan-review` |
-| `plot-first` |
-| `prototype-analysis` |
-| `questionnaire` |
-| `re-pitch` |
-| `reflect` |
-| `repo-setup` |
-| `research-note` |
-| `setup-wizard` |
-| `skill-style` |
+| `report` |
 | `track-changes` |
 | `verify` |
 | `where` |
@@ -172,7 +153,6 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `hooks/hooks.json` | `PreToolUse` | `Bash\|Monitor\|Write\|Edit\|MultiEdit\|NotebookEdit` |
 | `hooks/hooks.json` | `PostToolUse` | `Bash\|Monitor` |
 | `hooks/hooks.json` | `PostToolUse` | `Write\|Edit\|MultiEdit\|NotebookEdit` |
-| `hooks/hooks.json` | `PostToolUse` | `Bash` |
 | `hooks/hooks.json` | `PostToolUseFailure` | `Bash\|Monitor` |
 | `hooks/hooks.json` | `Stop` | (none) |
 | `hooks/hooks.json` | `SessionStart` | (none) |
@@ -185,6 +165,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `hooks/codex.json` | `PreToolUse` | `Bash` |
 | `hooks/codex.json` | `PreToolUse` | `apply_patch` |
 | `hooks/codex.json` | `PostToolUse` | `Bash` |
+| `hooks/codex.json` | `SessionStart` | (none) |
 | `hooks/codex.json` | `SessionStart` | `startup\|resume\|clear\|compact` |
 | `hooks.json` | `SessionStart` | (none) |
 | `hooks.json` | `PreInvocation` | (none) |
@@ -214,10 +195,10 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 ### (l) Grill-visual questions file
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: [questions-schema.md](../../skills/grill-visual/references/questions-schema.md). Every key it marks required is read by `skills/grill-visual/scripts/build_deck.py`.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: [questions-schema.md](../../skills/grill/references/questions-schema.md). Every key it marks required is read by `skills/grill/scripts/build_deck.py`.
 
 | Surface | Source |
 |---|---|
-| `questions file` | `skills/grill-visual/references/questions-schema.md` |
+| `questions file` | `skills/grill/references/questions-schema.md` |
 
 See also: [State files](state-files.md), [Schema registry](schemas.md), [gate.json](gate-json.md).

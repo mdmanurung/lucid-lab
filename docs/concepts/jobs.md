@@ -24,46 +24,26 @@ Release reviews record each function's job beside its score on the seven promise
 
 ## Skills
 
-All 36 Extra skills, one row each. The ten bundled Mycelium skills are on the [commands page](../commands.md#mycelium-skills) and are not mapped to jobs. "control-only" means the skill is part of the mechanism and serves no job by itself. "Neither" means setup or maintenance that serves no decision, check or record.
+All 16 Extra skills, one row each. The 8 bundled Mycelium skills are on the [commands page](../commands.md#mycelium-skills) and are not mapped to jobs. "control-only" means the skill is part of the mechanism and serves no job by itself.
 
 | Skill | Job | What it shows or does |
 |---|---|---|
-| `grill` | Decide | Quotes your question from what you typed, with an optional claim line it never drafts. Writes a plan whose rows say who made each choice: `user`, `repo` or `default`. Its evidence lookup, `socratic`, `explain row N` and `challenge row N` are read-only. |
-| `grill-visual` | Decide | Shows a grill's open decisions as one slide deck with figures and per-option consequences. Needs Claude Code's Artifact tool. |
+| `grill` | Decide | Quotes your question from what you typed, writes a sourced plan, builds visual decks, manages analysis maps, and formats collaborator questionnaires. |
 | `plan-review` | Decide | Challenges a plan before approval. `review_packet.py` sends nothing without your typed `send packet <digest>`. |
 | `data-contract-check` | Decide | Checks a plan's data assumptions against the sample table, read-only. |
-| `decision-status` | Decide | Says which past decision still binds a choice, and records the resolution after you confirm. |
-| `prototype-analysis` | Decide | Builds a throwaway prototype that answers one question before a plan row commits. |
-| `research-note` | Decide | Has a background agent write one cited note while you keep working. |
-| `questionnaire` | Decide | Turns questions only a PI, core facility or collaborator can answer into a Markdown questionnaire. |
-| `analysis-map` | Decide | Charts a large program as decision tickets and resolves them one at a time. |
-| `iterate` | Decide | Runs a tree of experiments on one fixed command until the stop rule you chose is met. `--mode method` adds a frozen evaluator and a sealed test split row. |
-| `package-loop` | Decide, Check | Develops a package as small units, each ending on a green check. |
-| `engine-loop` | Decide | Drives an outside search skill on a package and brings the winner back through a plan. |
-| `verify` | Check, Leave a record | Opens with five summary rows. Reports `CONFORMS`, `CONFORMS_WITH_GAPS` or `DOES_NOT_CONFORM`. Writes provenance after you confirm. `disclose` prints sourced sentences and `crate` exports an RO-Crate. |
-| `plot-first` | Check | Makes every conclusion cite an inspected figure. |
-| `track-changes` | Check, Stay oriented | Shows what changed against the approved plan. `--explain <item_id>` explains one item. |
-| `check-first` | Check | Writes the check for a deciding step before its code. The expected value comes from outside the code. |
-| `diagnose-result` | Check | Ranks hypotheses for a result that looks wrong, unstable or slow, with one probe each. |
-| `manuscript-audit` | Check, Leave a record | Traces each figure or table to its script and source data, read-only. |
-| `where` | Stay oriented | Shows aim, state and next action for one analysis, built from files. |
-| `focus` | Stay oriented | Explains the typed `focus` command and lists the folders it can name. The gate adds an advisory line to each prompt while a focus is open. |
-| `re-pitch` | Stay oriented | Restates the last message in short plain sentences, with no claim weakened. |
-| `ask-extra` | Stay oriented | Names one to three skills that fit your situation and starts none. |
-| `handoff` | Stay oriented, Leave a record | Writes a short `HANDOFF.md`. `handoff test` has a fresh reader try it. |
-| `handoff-resume` | Stay oriented | Hands off, restarts and resumes in one chain. The next session reads `HANDOFF.md` first. |
-| `idea` | Stay oriented | Parks an idea in one line in Mycelium's `todo/` registry. |
-| `idea-triage` | Stay oriented | Ranks the parked ideas so you can choose the next one. |
-| `analysis-report` | Leave a record | Fills the Quarto report. `analysis-report artifact` builds a one-off evaluation page, checked for invented numbers, and publishes it only after you agree. |
+| `decision-status` | Decide, Leave a record | Resolves which past `.living/decisions.md` entry binds, maintains `GLOSSARY.md`/`ITERATIONS.md`, and drafts cited pre-plan research notes. |
+| `iterate` | Decide, Check | Runs experiment trees on one fixed command, package check loops (`check_summary.py`), or external search engines (`--mode method` adds frozen evaluator). |
+| `verify` | Check, Leave a record | Opens with five summary rows, audits manuscripts (`verify manuscript`), and writes provenance (`PROVENANCE.md`, `disclose`, `crate`). |
+| `track-changes` | Check, Stay oriented | Shows what changed against the approved plan (`--explain <item_id>`). |
+| `check-first` | Check, Decide | Writes known-answer checks before code, prototypes on toy datasets, and enforces plot-first evidence for conclusions. |
+| `diagnose-result` | Check, Leave a record | Ranks hypotheses for surprising/failing results, diffs tables, and audits directory structure (`diagnose structure`). |
+| `where` | Stay oriented | Shows the analysis orientation card, switches focused folders (`focus`), prints the skills router (`--skills`), and re-pitches summaries. |
+| `handoff` | Stay oriented, Leave a record | Writes a short `HANDOFF.md`, arms cross-session resume (`handoff request|arm`), and runs cold-reader checks (`handoff test`). |
+| `ideas` | Stay oriented | Parks ideas in `todo/`, triages `todo/TODO_REGISTRY.md`, and brainstorms research directions. |
+| `report` | Leave a record | Fills the Quarto report (`reports/<name>.qmd`) or routes Mycelium LaTeX/HTML reports with claim-ledger checks. |
 | `new-analysis` | Leave a record | Scaffolds one analysis layout that every skill reads. |
-| `glossary` | Leave a record, Learn | Fixes an analysis's terms and logs each exploratory loop. |
-| `improve-structure` | Leave a record | Shows up to five candidates for how a folder is organised, and hands your pick to `grill`. |
-| `reflect` | Learn | Proposes learnings from a work stretch and records the ones you accept in `.living/learnings.md`. |
-| `harden` | Learn | Ships one learning's structural mitigation as a real test. |
-| `init` | control-only | Turns the approval gate on in this repository. |
-| `repo-setup` | Neither | Sets up a new analysis repository or Python package. |
-| `setup-wizard` | Neither | Generates an interactive bash wizard for cluster setup steps only you can do. |
-| `skill-style` | Neither | Writes or audits documents an agent reads. A maintainer tool. |
+| `harden` | Learn | Reflects on a work stretch to propose `.living/learnings.md` entries and ships structural mitigations as tests. |
+| `init` | control-only | Turns the approval gate on (`--preset standard|strict|minimal`), lays out new repos, or builds cluster setup wizards. |
 
 ## Typed commands
 

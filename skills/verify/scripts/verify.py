@@ -6220,10 +6220,61 @@ def crate_command(root, args):
     return 0
 
 
+def _default_plugin_root():
+    for key in ("MX_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+        val = os.environ.get(key)
+        if isinstance(val, str) and val and os.path.isdir(os.path.join(val, "hooks")):
+            return os.path.abspath(val)
+    here = globals().get("__file__")
+    if here:
+        cur = os.path.abspath(os.path.dirname(here))
+        while True:
+            if os.path.isdir(os.path.join(cur, "hooks")) and os.path.isdir(os.path.join(cur, "skills")):
+                return cur
+            parent = os.path.dirname(cur)
+            if parent == cur:
+                break
+            cur = parent
+    return None
+
+
+def _default_session_id():
+    for key in ("MX_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
+        val = os.environ.get(key)
+        if val:
+            return val
+    return None
+
+
 def main(argv):
+    argv = list(argv)
+    # Shorthand: `verify <8-hex>` -> `verify report <8-hex>`, and `verify manuscript ...` -> manuscript_audit.
+    for idx, tok in enumerate(argv):
+        if tok == "--":
+            break
+        if tok.startswith("-"):
+            continue
+        if idx > 0 and argv[idx - 1] in ("--plugin-root", "--repo", "--root", "--sacct", "--scilintr", "--rscript",
+                                        "--hash-mb", "--seconds", "--seconds-each", "--sha", "--analysis-dir",
+                                        "--instance", "--claims", "--session", "--contact", "--trace"):
+            continue
+        if tok == "manuscript":
+            plugin = _default_plugin_root()
+            audit_path = os.path.join(plugin or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                                      "skills", "verify", "scripts", "manuscript_audit.py")
+            if not os.path.isfile(audit_path):
+                audit_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "manuscript_audit.py")
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("manuscript_audit", audit_path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod.main(argv[:idx] + argv[idx + 1:])
+        if re.fullmatch(r"[0-9a-fA-F]{8}", tok):
+            argv.insert(idx, "report")
+        break
     parser = argparse.ArgumentParser(prog="verify")
-    parser.add_argument("--plugin-root", required=True)
-    parser.add_argument("--repo", default=".")
+    parser.add_argument("--plugin-root", default=None)
+    parser.add_argument("--repo", "--root", dest="repo", default=".")
     parser.add_argument("--sacct", default="sacct")
     parser.add_argument("--scilintr", help="default: the path in tools.json, else `scilintr` on PATH")
     parser.add_argument("--rscript", help="default: the path in tools.json, else `Rscript` on PATH")
@@ -6233,7 +6284,7 @@ def main(argv):
                         help="reproduce: the time one command run may take (default 10)")
     parser.add_argument("action", choices=["list", "report", "write", "stale", "status", "diff", "explore",
                                            "multiplicity", "runs", "refs", "disclose", "exercise", "crate", "reproduce",
-                                           "knobs"])
+                                           "knobs", "manuscript"])
     parser.add_argument("hash", nargs="?")
     parser.add_argument("new_hash", nargs="?")
     parser.add_argument("more", nargs="*", help="knobs: further script paths")
@@ -6244,7 +6295,7 @@ def main(argv):
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--claims", action="append", default=[],
                         help="report/write: also check this document's claims block (repeatable)")
-    parser.add_argument("--session", help="explore: this session's runs (default: $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID)")
+    parser.add_argument("--session", help="explore: this session's runs (default: $MX_SESSION_ID, $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID)")
     parser.add_argument("--all", action="store_true", help="explore: every session's runs, last 7 days")
     parser.add_argument("--content", action="store_true",
                         help="stale: compare each output's content with the SHA256 verify saved (default: size and time)")
@@ -6259,6 +6310,10 @@ def main(argv):
                         help="report: the decision trace, one line per plan row, or one row's evidence links with ROW "
                         "(put the hash first: `report <hash> --trace [ROW]`). A text view; nothing is written")
     args = parser.parse_args(argv)
+    if args.plugin_root is None:
+        args.plugin_root = _default_plugin_root()
+    if not args.plugin_root:
+        parser.error("the following arguments are required: --plugin-root (or set MX_PLUGIN_ROOT)")
     if args.action == "exercise":
         if args.hash not in (None, "reveal") or args.new_hash or any((
                 args.json, args.trace is not None, args.analysis_dir, args.instance, args.claims,
@@ -6304,7 +6359,7 @@ def main(argv):
     if root is None:
         sys.exit("verify: the approval gate is not on in this repository (no gate.json found).")
     if args.action == "explore":
-        session = None if args.all else args.session or os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+        session = None if args.all else args.session or _default_session_id()
         scope = "session {}".format(session) if session else "all sessions, last {} days{}".format(
             EXPLORE_DAYS, "" if args.all else "; no session ID found, so every session is shown")
         runs = explore_runs(root, session, args.hash_mb, args.seconds)

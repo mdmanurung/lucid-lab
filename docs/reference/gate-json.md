@@ -10,10 +10,11 @@
 
 To see the effective values, with invalid ones flagged, run `init --diagnose` ([init](skills/init.md)). It reads and writes nothing.
 
-## The 23 keys
+## The 24 keys
 
 | Key | Type | Default | Accepts | What it does |
 |---|---|---|---|---|
+| `preset` | string | `"standard"` | `"standard"`, `"strict"`, `"minimal"` | Sets baseline defaults for `confirm_writes`, `loops`, `on_error`, `lint_before_run`, `lint_before_stop`, `pin_scripts`, `card_lint`, `card_coverage`, and `lint_on_write`; explicit keys in `gate.json` override the preset. |
 | `gated_paths` | list of strings | `["analysis/**", "nbs/**"]` | globs relative to the project root | Scripts under these paths cannot run until an approved plan names them in its Step column. |
 | `gated_commands` | list of strings | `["sbatch", "snakemake", "nextflow"]` | command words | These launchers cannot run until an approved plan's table contains the command word. |
 | `approval_hours` | number | `24` | 0 or more | How long an approval covers runs. `0` expires every approval at once. Approval files are never deleted. |

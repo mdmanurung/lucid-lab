@@ -188,7 +188,7 @@ def error_output(name, error, cwd, event=None, host=None, root=None):
             loaded = json.load(config)
             if not isinstance(loaded, dict):
                 raise TypeError("gate.json must be a JSON object")
-            value = loaded.get("on_error", "allow")
+            value = loaded.get("on_error", "deny" if loaded.get("preset") == "strict" else "allow")
         if value in ("allow", "deny"):
             policy = value
         else:
@@ -357,9 +357,20 @@ def antigravity_event(event, action):
 def run(argv):
     host = None
     original = list(argv)
-    if len(argv) == 4 and argv[1] == "--host" and argv[2] in ("codex", "opencode", "antigravity"):
-        host = EVENT["host"] = argv[2]
-        argv = [argv[0], argv[3]]
+    all_hooks = os.environ.get("MX_ALL_HOOKS") == "1"
+    clean_argv = [argv[0]]
+    i = 1
+    while i < len(argv):
+        if argv[i] == "--all":
+            all_hooks = True
+            i += 1
+        elif argv[i] == "--host" and i + 1 < len(argv) and argv[i + 1] in ("codex", "opencode", "antigravity"):
+            host = EVENT["host"] = argv[i + 1]
+            i += 2
+        else:
+            clean_argv.append(argv[i])
+            i += 1
+    argv = clean_argv
     text = sys.stdin.buffer.read().decode("utf-8", "replace")  # Claude Code sends UTF-8, whatever the locale
     EVENT["text"] = text
     try:
@@ -392,37 +403,20 @@ def run(argv):
         raise RuntimeError("mycelium-extra needs Python 3.12 or later, but the hook ran {} {}; install python3.12 "
                            "or later, or set MYCELIUM_EXTRA_PYTHON".format(sys.executable, sys.version.split()[0]))
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import runtime
     # Host payload decoding belongs at the launcher boundary.
+    action = argv[1] if len(argv) == 2 else None
     try:
         decoded = json.loads(text)
         if isinstance(decoded, dict):
-            monitor = decoded.get("tool_input")
-            if decoded.get("tool_name") == "Monitor" and isinstance(monitor, dict) and isinstance(monitor.get("command"), str):
-                decoded["tool_name"] = "Bash"  # Claude Code's Monitor runs a shell command like Bash: gate it the same way
-                monitor["run_in_background"] = True  # and it only starts it, so no receipt may call it finished
-            if host == "codex":
-                decoded.setdefault("session_id", decoded.get("thread_id"))
-                import re
-                tool_name = re.split(r"__|[./]", decoded.get("tool_name", ""))[-1]
-                if tool_name:
-                    decoded["tool_name"] = tool_name
-                if tool_name in ("exec_command", "shell_command", "shell"):
-                    data = decoded.get("tool_input") or {}
-                    command = data.get("cmd", data.get("command", ""))
-                    if isinstance(command, list):
-                        import shlex
-                        command = " ".join(shlex.quote(word) for word in command)
-                    decoded["tool_name"] = "Bash"
-                    decoded["tool_input"] = dict(data, command=command)
-            if host == "opencode":
-                # The event name decides how a post event is read, and the plugin does not send
-                # it; derive it from the action before normalizing.
-                decoded.setdefault("hook_event_name", HOOK_EVENT.get(argv[-1]))
-                decoded = opencode_event(decoded)
-            elif host == "antigravity":
-                decoded = antigravity_event(decoded, argv[-1])
+            if all_hooks and action in ("prompt", "tool", "post", "stop", "start", "end"):
+                reply = runtime.run_lifecycle(action, decoded, host=host)
+                if reply:
+                    print(json.dumps(reply))
+                return 0
+            decoded = runtime.normalize_event(decoded, host=host, action=action)
             text = json.dumps(decoded)
-    except Unreadable:
+    except (Unreadable, runtime.Unreadable):
         raise
     except (ValueError, TypeError, AttributeError):
         pass
@@ -441,7 +435,7 @@ def run(argv):
     return gate.main(argv, text, root)
 
 
-LIMITS = {"prompt": 8, "tool": 8, "post": 17, "stop": 27}  # seconds: under hooks.json's 10, 10, 20 and 30
+LIMITS = {"prompt": 8, "tool": 8, "post": 17, "stop": 27, "start": 8, "end": 8}  # seconds: under hooks.json's limits
 
 
 def limit(event_name):

@@ -55,6 +55,7 @@ DEFAULTS = {
     "max_runs_per_approval": None,
     "checkpoint_steps": None,
     "dev_packages": [],
+    "preset": "standard",
 }
 
 
@@ -331,6 +332,7 @@ CONFIG_RULES = {
     "dev_packages": ("a list of strings", _strings),
     "max_runs_per_approval": ("a whole number of 1 or more (or null/unset)", lambda v: v is None or _whole(v, 1)),
     "checkpoint_steps": ("a whole number of 1 or more, or 0 for off (or null/unset)", lambda v: v is None or _whole(v, 0)),
+    "preset": ('"standard", "strict" or "minimal"', lambda v: v in ("standard", "strict", "minimal")),
 }
 
 
@@ -340,6 +342,7 @@ INVALID_EFFECT = {
     "pin_scripts": "pinning is on", "card_lint": "on", "lint_on_write": "on", "card_coverage": "off",
     "focus_notices": "off", "confirm_writes": "off", "lint_before_stop": "off", "lint_before_run": "off", "on_error": "allow",
     "max_runs_per_approval": "no limit", "checkpoint_steps": "off", "loops": "off", "dev_packages": "none",
+    "preset": "standard",
 }
 # gated_paths and gated_commands are not type-checked by the gate, so there is no default to fall back to.
 UNCHECKED_EFFECT = ("nothing: the gate does not check it, so an int makes the gate error (the run is then "
@@ -527,10 +530,12 @@ def diagnose(root, plugin_root):
 
 def main(argv):
     parser = argparse.ArgumentParser(prog="gate_init")
-    parser.add_argument("--root", default=None, help="repository to gate (default: git toplevel of cwd)")
+    parser.add_argument("--root", "--repo", dest="root", default=None, help="repository to gate (default: git toplevel of cwd)")
     parser.add_argument("--paths", nargs="+", help="gated_paths globs (default: analysis/** nbs/**)")
     parser.add_argument("--commands", nargs="+", help="gated_commands (default: sbatch snakemake nextflow)")
     parser.add_argument("--hours", type=float, help="approval_hours (default: 24)")
+    parser.add_argument("--preset", choices=["standard", "strict", "minimal"],
+                        help="config preset to write to gate.json (default: standard)")
     parser.add_argument("--tools", action="store_true",
                         help="also record where scilintr (Python) and Rscript with scilintr are, in tools.json")
     parser.add_argument("--scilintr", help="--tools: path of the Python scilintr (default: $MX_SCILINTR, else PATH)")
@@ -541,7 +546,7 @@ def main(argv):
     parser.add_argument("--plugin-root", default=None,
                         help="--diagnose: this plugin's folder (default: $CLAUDE_PLUGIN_ROOT, $PLUGIN_ROOT, or beside the script)")
     args = parser.parse_args(argv)
-    if args.diagnose and (args.paths or args.commands or args.hours is not None or args.tools
+    if args.diagnose and (args.paths or args.commands or args.hours is not None or args.preset or args.tools
                           or args.scilintr or args.rscript or args.dry_run):
         parser.error("--diagnose only reports; do not combine it with options that change or record anything")
     if args.plugin_root and not args.diagnose:
@@ -578,6 +583,8 @@ def main(argv):
         return 0
 
     config = {}
+    if args.preset:
+        config["preset"] = args.preset
     if args.paths:
         config["gated_paths"] = args.paths
     if args.commands:

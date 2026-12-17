@@ -91,4 +91,4 @@ No warning is not evidence of no drift: shell-made edits, file reads and unmarke
 
 ## Reference
 
-[focus](../reference/skills/focus.md) · [track-changes](../reference/skills/track-changes.md) · [Focus and track changes, in full](../focus-and-track-changes.md) · next: [hand off](hand-off.md)
+[where](../reference/skills/where.md) · [track-changes](../reference/skills/track-changes.md) · [Focus and track changes, in full](../focus-and-track-changes.md) · next: [hand off](hand-off.md)

@@ -1,0 +1,462 @@
+"""Unified runtime for Mycelium Extra hooks and skill scripts.
+
+Provides shared root discovery, session/plugin-root resolution, canonical
+four-host event normalization (Claude Code, Codex, OpenCode, Antigravity), and
+in-process lifecycle dispatch across gate, loop_guard, resume_run, task_track,
+and pre-init `where`.
+
+Stdlib only; Python 3.12+.
+"""
+
+import copy
+import json
+import os
+import re
+import shlex
+import sys
+
+sys.dont_write_bytecode = True
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+STATE_DIR = ".mycelium-extra"
+
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+HOOK_EVENT = {
+    "prompt": "UserPromptSubmit",
+    "tool": "PreToolUse",
+    "post": "PostToolUse",
+    "stop": "Stop",
+    "start": "SessionStart",
+    "end": "SessionEnd",
+}
+
+
+class Unreadable(Exception):
+    """The event cannot be decoded, so the gate did not run; error_output decides what that means."""
+
+
+def safe_cwd():
+    """os.getcwd(), or '/' when the working directory was deleted."""
+    try:
+        return os.getcwd()
+    except OSError:
+        return "/"
+
+
+def resolve_plugin_root(file_path=None, env=None):
+    """Locate the mycelium-extra root from env vars or by walking up from file_path."""
+    environ = os.environ if env is None else env
+    for key in ("MX_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+        val = environ.get(key)
+        if isinstance(val, str) and val and os.path.isdir(os.path.join(val, "hooks")):
+            return os.path.abspath(val)
+    if file_path:
+        cur = os.path.abspath(file_path)
+        if os.path.isfile(cur):
+            cur = os.path.dirname(cur)
+        while True:
+            if os.path.isdir(os.path.join(cur, "hooks")) and os.path.isdir(os.path.join(cur, "skills")):
+                return cur
+            parent = os.path.dirname(cur)
+            if parent == cur:
+                break
+            cur = parent
+    return REPO
+
+
+def resolve_session_id(event=None, env=None):
+    """Resolve the active session id from an event payload or host env variables."""
+    if isinstance(event, dict):
+        for key in ("session_id", "thread_id", "conversationId", "sessionID"):
+            val = event.get(key)
+            if isinstance(val, str) and val:
+                return val
+    environ = os.environ if env is None else env
+    for key in ("MX_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
+        val = environ.get(key)
+        if isinstance(val, str) and val:
+            return val
+    return None
+
+
+def find_gate_root(cwd, event=None):
+    """Nearest ancestor holding .mycelium-extra/gate.json from cwd, tool targets, or workspacePaths."""
+    def walk(start):
+        path = os.path.abspath(start or ".")
+        while True:
+            if os.path.isfile(os.path.join(path, STATE_DIR, "gate.json")):
+                return path
+            parent = os.path.dirname(path)
+            if parent == path:
+                return None
+            path = parent
+
+    base = cwd or safe_cwd()
+    root = walk(base)
+    if root is not None:
+        return root
+    if isinstance(event, dict):
+        import gate_run
+        moved = gate_run.leading_cd_folder(event, base)
+        if moved:
+            root = walk(moved)
+            if root is not None:
+                return root
+        for target in gate_run.targets(event):
+            target = os.path.expanduser(target)
+            path = target if os.path.isabs(target) else os.path.join(base, target)
+            root = walk(path if os.path.isdir(path) else os.path.dirname(path))
+            if root is not None:
+                return root
+        for workspace in event.get("workspacePaths") if isinstance(event.get("workspacePaths"), list) else []:
+            if isinstance(workspace, str) and workspace:
+                root = walk(workspace)
+                if root is not None:
+                    return root
+    return None
+
+
+def find_project_root(cwd):
+    """Nearest ancestor below $HOME holding .git, .living, or .mycelium-extra."""
+    home = os.path.realpath(os.path.expanduser("~"))
+    folder = os.path.realpath(cwd or safe_cwd())
+    while folder != home and folder != os.path.dirname(folder):
+        if (
+            os.path.exists(os.path.join(folder, ".git"))
+            or os.path.isdir(os.path.join(folder, ".living"))
+            or os.path.isdir(os.path.join(folder, STATE_DIR))
+        ):
+            return folder
+        folder = os.path.dirname(folder)
+    return None
+
+
+def find_resume_root(cwd, event=None):
+    """Locate .mycelium-extra/resume.json or a repo where resume_run.py request is running."""
+    path = os.path.abspath(cwd or safe_cwd())
+    while True:
+        if os.path.isfile(os.path.join(path, STATE_DIR, "resume.json")):
+            return path
+        parent = os.path.dirname(path)
+        if parent == path:
+            break
+        path = parent
+    if isinstance(event, dict):
+        data = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+        cmd = data.get("command") or data.get("cmd") or ""
+        if "resume_run.py" in str(cmd) and " request" in str(cmd):
+            return find_project_root(cwd) or os.path.abspath(cwd or safe_cwd())
+    return None
+
+
+def _prompt_text(raw):
+    if not isinstance(raw, str):
+        return ""
+    match = re.search(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", raw, re.DOTALL)
+    return match.group(1).strip() if match else raw.strip()
+
+
+def _opencode_exit_code(response):
+    if not isinstance(response, dict):
+        return None
+    for holder in (response, response.get("metadata"), response.get("output")):
+        if isinstance(holder, dict):
+            code = holder.get("exit")
+            if isinstance(code, int) and not isinstance(code, bool):
+                return code
+    return None
+
+
+def normalize_event(raw_event, host=None, action=None):
+    """Normalize any host hook payload (Claude, Codex, OpenCode, Antigravity) into canonical vocabulary."""
+    event = copy.deepcopy(raw_event) if isinstance(raw_event, dict) else {}
+    effective_host = host or event.get("host")
+    if effective_host in ("codex", "opencode", "antigravity"):
+        event["host"] = effective_host
+    sid = resolve_session_id(event, env={})
+    if sid and not event.get("session_id"):
+        event["session_id"] = sid
+    if (action in ("start", "end") or effective_host in ("codex", "opencode", "antigravity")) and not event.get("hook_event_name"):
+        event["hook_event_name"] = HOOK_EVENT.get(action, event.get("hook_event_name"))
+
+    # Claude Code Monitor runs a shell command like Bash in the background.
+    monitor = event.get("tool_input")
+    if event.get("tool_name") == "Monitor" and isinstance(monitor, dict) and isinstance(monitor.get("command"), str):
+        event["tool_name"] = "Bash"
+        monitor["run_in_background"] = True
+
+    if effective_host == "codex":
+        event.setdefault("session_id", event.get("thread_id"))
+        tool_name = re.split(r"__|[./]", event.get("tool_name", ""))[-1]
+        if tool_name:
+            event["tool_name"] = tool_name
+        if tool_name in ("exec_command", "shell_command", "shell"):
+            data = event.get("tool_input") or {}
+            command = data.get("cmd", data.get("command", ""))
+            if isinstance(command, list):
+                command = " ".join(shlex.quote(word) for word in command)
+            event["tool_name"] = "Bash"
+            event["tool_input"] = dict(data, command=command)
+
+    elif effective_host == "opencode":
+        data = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+        if event.get("tool_input") is not None and not isinstance(event.get("tool_input"), dict):
+            raise Unreadable("the OpenCode tool_input is not an object, so the tool call cannot be read")
+        name = event.get("tool_name", "")
+        if name == "shell":
+            event["tool_name"] = "Bash"
+            command = data.get("command", data.get("cmd", ""))
+            if isinstance(command, list):
+                command = " ".join(shlex.quote(word) for word in command)
+            event["tool_input"] = dict(data, command=command)
+            if data.get("background") is True:
+                event["tool_input"]["run_in_background"] = True
+        elif name in ("edit", "write"):
+            event["tool_name"] = "Write" if name == "write" else "Edit"
+            target = data.get("filePath", data.get("path", data.get("file_path", "")))
+            if not isinstance(target, str) or not target:
+                raise Unreadable("the OpenCode {} call names no file path, so the write cannot be read".format(name))
+            event["tool_input"] = dict(data, file_path=target)
+        elif name == "patch":
+            event["tool_name"] = "apply_patch"
+            event["tool_input"] = dict(data, command=data.get("patchText", data.get("patch", "")))
+        if event.get("hook_event_name") == "PostToolUse" and event.get("status") == "error":
+            event["hook_event_name"] = "PostToolUseFailure"
+            error = event.get("error")
+            if isinstance(error, dict):
+                metadata = error.get("metadata")
+                event["tool_response"] = metadata if isinstance(metadata, dict) else {}
+                event["error"] = error.get("message") if isinstance(error.get("message"), str) else ""
+            elif error is not None:
+                event["error"] = str(error)
+        if event.get("hook_event_name") in ("PostToolUse", "PostToolUseFailure"):
+            code = _opencode_exit_code(event.get("tool_response"))
+            if code is not None:
+                response = event.get("tool_response")
+                event["tool_response"] = dict(response, exit_code=code)
+        event.pop("status", None)
+
+    elif effective_host == "antigravity":
+        transcript = event.get("transcriptPath")
+        if isinstance(transcript, str) and transcript and not event.get("transcript_path"):
+            full = os.path.join(os.path.dirname(transcript), "transcript_full.jsonl")
+            event["transcript_path"] = full if os.path.isfile(full) else transcript
+        if action == "prompt" and "prompt" not in event:
+            event["prompt"] = _prompt_text(event.get("lastUserInput") or "")
+        if event.get("continuationActive") is True:
+            event.setdefault("stop_hook_active", True)
+        call = event.get("toolCall") if isinstance(event.get("toolCall"), dict) else None
+        if call is not None or event.get("tool_name"):
+            call = call or {}
+            if call.get("args") is not None and not isinstance(call.get("args"), dict):
+                raise Unreadable("the Antigravity toolCall.args is not an object, so the tool call cannot be read")
+            raw_name = call.get("name") or event.get("tool_name") or ""
+            args = call.get("args") if isinstance(call.get("args"), dict) else (
+                event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+            )
+            step_idx = event.get("stepIdx")
+            call_id = call.get("id") or event.get("tool_use_id") or (
+                "ag-step-{}".format(step_idx) if isinstance(step_idx, int) and not isinstance(step_idx, bool) else None
+            )
+            if call_id:
+                event["tool_use_id"] = call_id
+            if raw_name == "run_command":
+                event["tool_name"] = "Bash"
+                command = args.get("CommandLine", args.get("command", ""))
+                if isinstance(args.get("Cwd"), str) and args["Cwd"]:
+                    event["cwd"] = args["Cwd"]
+                ti = dict(args, command=command if isinstance(command, str) else "")
+                if (
+                    args.get("IsDaemon") is True
+                    or args.get("Blocking") is False
+                    or args.get("run_in_background") is True
+                    or (isinstance(event.get("tool_input"), dict) and event["tool_input"].get("run_in_background") is True)
+                ):
+                    ti["run_in_background"] = True
+                event["tool_input"] = ti
+            elif raw_name in ("write_file", "write_to_file"):
+                target = args.get("Path", args.get("TargetFile", args.get("file_path", "")))
+                if not isinstance(target, str) or not target:
+                    raise Unreadable("the Antigravity {} call names no file path, so the write cannot be read".format(raw_name))
+                event["tool_name"] = "Write"
+                event["tool_input"] = dict(args, file_path=target)
+            elif raw_name in ("edit_file", "replace_file_content", "multi_replace_file_content"):
+                target = args.get("Path", args.get("TargetFile", args.get("file_path", "")))
+                if not isinstance(target, str) or not target:
+                    raise Unreadable("the Antigravity {} call names no file path, so the write cannot be read".format(raw_name))
+                event["tool_name"] = "Edit"
+                event["tool_input"] = dict(args, file_path=target)
+            elif raw_name == "apply_patch":
+                event["tool_name"] = "apply_patch"
+                event["tool_input"] = dict(args, command=args.get("command", args.get("patchText", args.get("patch", ""))))
+            elif raw_name in ("read_file", "view_file"):
+                target = args.get("Path", args.get("AbsolutePath", args.get("TargetFile", args.get("file_path", ""))))
+                event["tool_name"] = "Read"
+                event["tool_input"] = dict(args, file_path=target if isinstance(target, str) else "")
+        if action == "post" and isinstance(event.get("error"), str) and event["error"].strip():
+            event["hook_event_name"] = "PostToolUseFailure"
+
+    return event
+
+
+def merge_replies(*replies):
+    """Combine hook reply dicts (preserving unique systemMessage, additionalContext, and block reasons)."""
+    sys_msgs = []
+    ctx_msgs = []
+    block_reasons = []
+    hook_event = None
+    for reply in replies:
+        if not isinstance(reply, dict) or not reply:
+            continue
+        sm = reply.get("systemMessage")
+        if isinstance(sm, str) and sm and sm not in sys_msgs:
+            sys_msgs.append(sm)
+        ho = reply.get("hookSpecificOutput") if isinstance(reply.get("hookSpecificOutput"), dict) else {}
+        if ho.get("hookEventName") and not hook_event:
+            hook_event = ho["hookEventName"]
+        if ho.get("permissionDecision") == "deny":
+            return reply
+        ctx = ho.get("additionalContext")
+        if isinstance(ctx, str) and ctx and ctx not in ctx_msgs:
+            ctx_msgs.append(ctx)
+        if reply.get("decision") == "block" and reply.get("reason"):
+            block_reasons.append(reply["reason"])
+
+    out = {}
+    if sys_msgs:
+        out["systemMessage"] = "\n\n".join(sys_msgs)
+    if ctx_msgs:
+        out["hookSpecificOutput"] = {
+            "hookEventName": hook_event or "UserPromptSubmit",
+            "additionalContext": "\n\n".join(ctx_msgs),
+        }
+    if block_reasons:
+        out["decision"] = "block"
+        out["reason"] = "\n\n".join(block_reasons)
+    return out
+
+
+def _pre_init_where(project_root, norm):
+    """Allow typed `where [short|all]` even in repositories without gate.json."""
+    prompt = norm.get("prompt") or ""
+    if not re.match(r"^\s*where\b", prompt, re.IGNORECASE):
+        return None
+    import whereami
+    verb = whereami.VERB.match(prompt)
+    if not verb:
+        return None
+    mode = (verb.group(1) or "").lower() or None
+    cwd = norm.get("cwd") or project_root
+    try:
+        card = whereami.answer(project_root, cwd, mode, norm.get("session_id"), {}, write=False)
+    except Exception as error:
+        card = "where: could not build the card ({}: {}).".format(type(error).__name__, error)
+    return {"decision": "block", "reason": card}
+
+
+def run_lifecycle(action, raw_event, host=None):
+    """Run all Mycelium Extra hook subsystems in-process for one event."""
+    if action not in ("start", "prompt", "tool", "post", "stop", "end"):
+        return {}
+    norm = normalize_event(raw_event, host=host, action=action)
+    cwd = norm.get("cwd") or safe_cwd()
+    gate_root = find_gate_root(cwd, norm)
+    project_root = find_project_root(cwd)
+    resume_root = find_resume_root(cwd, norm)
+
+    if not any((gate_root, project_root, resume_root)):
+        return {}
+
+    import gate
+    import loop_guard
+    import resume_run
+    import task_track
+
+    if action == "start":
+        return (task_track.handle_event("start", norm, project_root) or {}) if project_root else {}
+
+    if action == "end":
+        return (task_track.handle_event("end", norm, project_root) or {}) if project_root else {}
+
+    if action == "prompt":
+        replies = []
+        if gate_root:
+            gr = gate.handle_event("prompt", norm, gate_root)
+            if gr:
+                if gr.get("decision") == "block":
+                    return gr
+                replies.append(gr)
+        elif project_root:
+            card = _pre_init_where(project_root, norm)
+            if card:
+                return card
+        if resume_root:
+            rr = resume_run.handle_event("prompt", norm)
+            if rr:
+                replies.append(rr)
+        if project_root:
+            tr = task_track.handle_event("prompt", norm, project_root)
+            if tr:
+                replies.append(tr)
+        return merge_replies(*replies)
+
+    if action == "tool":
+        replies = []
+        if gate_root:
+            gr = gate.handle_event("tool", norm, gate_root)
+            if gr:
+                if (gr.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
+                    return gr
+                replies.append(gr)
+            lr = loop_guard.handle_event("tool", norm, gate_root)
+            if lr:
+                if (lr.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
+                    return lr
+                replies.append(lr)
+        if project_root:
+            tr = task_track.handle_event("pre", norm, project_root)
+            if tr:
+                if (tr.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
+                    return tr
+                replies.append(tr)
+        return merge_replies(*replies)
+
+    if action == "post":
+        replies = []
+        if gate_root:
+            gr = gate.handle_event("post", norm, gate_root)
+            if gr:
+                replies.append(gr)
+        if resume_root:
+            rr = resume_run.handle_event("post", norm)
+            if rr:
+                replies.append(rr)
+        if project_root:
+            tr = task_track.handle_event("post", norm, project_root)
+            if tr:
+                replies.append(tr)
+        return merge_replies(*replies)
+
+    if action == "stop":
+        replies = []
+        if gate_root:
+            gr = gate.handle_event("stop", norm, gate_root)
+            if gr:
+                replies.append(gr)
+            lr = loop_guard.handle_event("stop", norm, gate_root)
+            if lr:
+                replies.append(lr)
+        if resume_root:
+            rr = resume_run.handle_event("stop", norm)
+            if rr:
+                replies.append(rr)
+        if project_root:
+            tr = task_track.handle_event("stop", norm, project_root)
+            if tr:
+                replies.append(tr)
+        return merge_replies(*replies)
+
+    return {}

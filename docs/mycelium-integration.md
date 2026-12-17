@@ -54,7 +54,7 @@ shapes; native host trust and dispatch still require a fresh live session.
 
 | Task | Use |
 |---|---|
-| Set up a new repository | `core` init, through `repo-setup`, which then adds the gate and lucid-coder's style |
+| Set up a new repository | `core` init, through `init` (repo mode), which also adds the gate and lucid-coder's style |
 | Read existing decisions and plan the next analysis | `grill` |
 | Create an analysis folder with a plan and tracker | `new-analysis` |
 | Approve covered execution and record receipts | The approval gate |

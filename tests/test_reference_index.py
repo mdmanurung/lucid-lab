@@ -35,9 +35,9 @@ class ReferenceIndexTest(unittest.TestCase):
 
     def test_removed_row_is_caught(self):
         lines = INDEX.read_text().splitlines()
-        kept = [ln for ln in lines if "](skills/handoff-resume.md)" not in ln]
+        kept = [ln for ln in lines if "](skills/handoff.md)" not in ln]
         self.assertEqual(len(kept), len(lines) - 1)
-        self.assertEqual(missing_rows("\n".join(kept)), ["handoff-resume: no row"])
+        self.assertEqual(missing_rows("\n".join(kept)), ["handoff: no row"])
 
 
 if __name__ == "__main__":

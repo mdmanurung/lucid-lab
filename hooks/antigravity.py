@@ -470,7 +470,12 @@ def dispatch_event(event_name, payload):
     cid = payload.get("conversationId") or ""
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
+    import gate
     import gate_run
+    import loop_guard
+    import resume_run
+    import runtime
+    import task_track
 
     gate_root = gate_run.event_root(dict(payload, cwd=cwd))
     resume_root = find_resume_root(cwd, payload)
@@ -488,15 +493,10 @@ def dispatch_event(event_name, payload):
 
     if event_name == "SessionStart":
         steps = []
-        if tracker_root:
-            reply = run_json_hook(
-                [sys.executable, os.path.join(HERE, "task_track.py"), "start"],
-                {"cwd": cwd, "session_id": cid},
-                timeout=8,
-            )
-            sys_msg, add_ctx = reply_texts(reply)
-            if add_ctx or sys_msg:
-                steps.append(make_system_step(system_text=add_ctx or sys_msg, user_md=sys_msg or None))
+        reply = runtime.run_lifecycle("start", {"cwd": cwd, "session_id": cid}, host="antigravity")
+        sys_msg, add_ctx = reply_texts(reply)
+        if add_ctx or sys_msg:
+            steps.append(make_system_step(system_text=add_ctx or sys_msg, user_md=sys_msg or None))
         return {"injectSteps": steps} if steps else {}
 
     if event_name == "PreInvocation":
@@ -524,40 +524,17 @@ def dispatch_event(event_name, payload):
         termination = ""
         if should_run_prompt:
             prompt_payload = dict(payload, cwd=cwd, session_id=cid, prompt=prompt_text)
-            if gate_root:
-                reply = run_json_hook(
-                    [sys.executable, os.path.join(HERE, "gate_run.py"), "--host", "antigravity", "prompt"],
-                    prompt_payload,
-                    timeout=10,
-                )
-                if reply.get("decision") == "block" and reply.get("reason"):
-                    steps.append(make_system_step(system_text="", user_md=format_user_md(reply["reason"])))
-                    save_state(state_file, state)
-                    return {"injectSteps": steps, "terminationBehavior": "terminate"}
-                sys_msg, add_ctx = reply_texts(reply)
-                if sys_msg or add_ctx:
-                    steps.append(make_system_step(
-                        system_text=add_ctx or sys_msg,
-                        user_md=format_user_md(sys_msg) if sys_msg else None,
-                    ))
-            if resume_root:
-                reply = run_json_hook(
-                    [sys.executable, os.path.join(HERE, "resume_run.py"), "--hook", "prompt"],
-                    prompt_payload,
-                    timeout=8,
-                )
-                sys_msg, add_ctx = reply_texts(reply)
-                if sys_msg or add_ctx:
-                    steps.append(make_system_step(system_text=add_ctx or sys_msg, user_md=sys_msg or None))
-            if tracker_root:
-                reply = run_json_hook(
-                    [sys.executable, os.path.join(HERE, "task_track.py"), "prompt"],
-                    prompt_payload,
-                    timeout=8,
-                )
-                sys_msg, add_ctx = reply_texts(reply)
-                if sys_msg or add_ctx:
-                    steps.append(make_system_step(system_text=add_ctx or sys_msg, user_md=sys_msg or None))
+            reply = runtime.run_lifecycle("prompt", prompt_payload, host="antigravity") or {}
+            if reply.get("decision") == "block" and reply.get("reason"):
+                steps.append(make_system_step(system_text="", user_md=format_user_md(reply["reason"])))
+                save_state(state_file, state)
+                return {"injectSteps": steps, "terminationBehavior": "terminate"}
+            sys_msg, add_ctx = reply_texts(reply)
+            if sys_msg or add_ctx:
+                steps.append(make_system_step(
+                    system_text=add_ctx or sys_msg,
+                    user_md=format_user_md(sys_msg) if sys_msg else None,
+                ))
 
         if has_mycelium:
             my_reply = forward_mycelium_hook("PreInvocation", payload, native_profile, state_file)
@@ -575,40 +552,13 @@ def dispatch_event(event_name, payload):
         return out
 
     if event_name == "PreToolUse":
-        norm = gate_run.antigravity_event(dict(payload, cwd=cwd), "tool")
-        if gate_root:
-            reply = run_json_hook(
-                [sys.executable, os.path.join(HERE, "gate_run.py"), "--host", "antigravity", "tool"],
-                dict(payload, cwd=cwd),
-                timeout=10,
-            )
-            hook_out = reply.get("hookSpecificOutput") if isinstance(reply.get("hookSpecificOutput"), dict) else {}
-            if hook_out.get("permissionDecision") == "deny":
-                return {"decision": "deny", "reason": hook_out.get("permissionDecisionReason") or reply.get("systemMessage") or ""}
-            sys_msg, add_ctx = reply_texts(reply)
-            if sys_msg or add_ctx:
-                queue_notice(state, system_text=add_ctx or sys_msg, user_md=sys_msg or None)
-        if gate_root and loops_mode(gate_root) != "off":
-            reply = run_json_hook(
-                [sys.executable, os.path.join(HERE, "loop_guard.py"), "--host", "antigravity", "tool"],
-                norm,
-                timeout=8,
-            )
-            hook_out = reply.get("hookSpecificOutput") if isinstance(reply.get("hookSpecificOutput"), dict) else {}
-            if hook_out.get("permissionDecision") == "deny":
-                return {"decision": "deny", "reason": hook_out.get("permissionDecisionReason") or ""}
-            sys_msg, add_ctx = reply_texts(reply)
-            if sys_msg or add_ctx:
-                queue_notice(state, system_text=add_ctx or sys_msg, user_md=sys_msg or None)
-        if tracker_root:
-            reply = run_json_hook(
-                [sys.executable, os.path.join(HERE, "task_track.py"), "pre"],
-                norm,
-                timeout=8,
-            )
-            hook_out = reply.get("hookSpecificOutput") if isinstance(reply.get("hookSpecificOutput"), dict) else {}
-            if hook_out.get("permissionDecision") == "deny":
-                return {"decision": "deny", "reason": hook_out.get("permissionDecisionReason") or ""}
+        reply = runtime.run_lifecycle("tool", dict(payload, cwd=cwd), host="antigravity") or {}
+        hook_out = reply.get("hookSpecificOutput") if isinstance(reply.get("hookSpecificOutput"), dict) else {}
+        if hook_out.get("permissionDecision") == "deny":
+            return {"decision": "deny", "reason": hook_out.get("permissionDecisionReason") or reply.get("systemMessage") or ""}
+        sys_msg, add_ctx = reply_texts(reply)
+        if sys_msg or add_ctx:
+            queue_notice(state, system_text=add_ctx or sys_msg, user_md=sys_msg or None)
         if has_mycelium:
             my_reply = forward_mycelium_hook("PreToolUse", payload, native_profile, state_file)
             if my_reply.get("decision") == "deny":
@@ -619,31 +569,10 @@ def dispatch_event(event_name, payload):
     if event_name == "PostToolUse":
         enriched = dict(payload, cwd=cwd)
         resolve_post_command_evidence(enriched, records, native_profile, store_parts)
-        norm = gate_run.antigravity_event(dict(enriched), "post")
-        if gate_root:
-            reply = run_json_hook(
-                [sys.executable, os.path.join(HERE, "gate_run.py"), "--host", "antigravity", "post"],
-                enriched,
-                timeout=17,
-            )
-            sys_msg, add_ctx = reply_texts(reply)
-            if sys_msg or add_ctx:
-                queue_notice(state, system_text=add_ctx or sys_msg, user_md=sys_msg or None)
-        if resume_root:
-            run_json_hook(
-                [sys.executable, os.path.join(HERE, "resume_run.py"), "--hook", "post"],
-                norm,
-                timeout=8,
-            )
-        if tracker_root:
-            reply = run_json_hook(
-                [sys.executable, os.path.join(HERE, "task_track.py"), "post"],
-                norm,
-                timeout=8,
-            )
-            sys_msg, add_ctx = reply_texts(reply)
-            if sys_msg or add_ctx:
-                queue_notice(state, system_text=add_ctx or sys_msg, user_md=None)
+        reply = runtime.run_lifecycle("post", enriched, host="antigravity") or {}
+        sys_msg, add_ctx = reply_texts(reply)
+        if sys_msg or add_ctx:
+            queue_notice(state, system_text=add_ctx or sys_msg, user_md=sys_msg if gate_root else None)
         if has_mycelium:
             forward_mycelium_hook("PostToolUse", payload, native_profile, state_file)
         save_state(state_file, state)
@@ -673,18 +602,18 @@ def dispatch_event(event_name, payload):
 
         steps = drain_notices(state)
         if gate_root and (planner_step is None or state.get("last_stop_step") != planner_step):
-            stop_payload = dict(
-                payload,
-                cwd=cwd,
-                session_id=cid,
-                last_assistant_message=planner_text,
-                stop_hook_active=bool(payload.get("continuationActive")),
+            stop_payload = runtime.normalize_event(
+                dict(
+                    payload,
+                    cwd=cwd,
+                    session_id=cid,
+                    last_assistant_message=planner_text,
+                    stop_hook_active=bool(payload.get("continuationActive")),
+                ),
+                host="antigravity",
+                action="stop",
             )
-            reply = run_json_hook(
-                [sys.executable, os.path.join(HERE, "gate_run.py"), "--host", "antigravity", "stop"],
-                stop_payload,
-                timeout=27,
-            )
+            reply = gate.handle_event("stop", stop_payload, gate_root) or {}
             if planner_step is not None:
                 state["last_stop_step"] = planner_step
             if reply.get("decision") == "block":
@@ -721,18 +650,18 @@ def dispatch_event(event_name, payload):
                 if pending_block and not stop_active:
                     block_reasons.append(pending_block)
             else:
-                stop_payload = dict(
-                    payload,
-                    cwd=cwd,
-                    session_id=cid,
-                    last_assistant_message=planner_text,
-                    stop_hook_active=stop_active,
+                stop_payload = runtime.normalize_event(
+                    dict(
+                        payload,
+                        cwd=cwd,
+                        session_id=cid,
+                        last_assistant_message=planner_text,
+                        stop_hook_active=stop_active,
+                    ),
+                    host="antigravity",
+                    action="stop",
                 )
-                reply = run_json_hook(
-                    [sys.executable, os.path.join(HERE, "gate_run.py"), "--host", "antigravity", "stop"],
-                    stop_payload,
-                    timeout=27,
-                )
+                reply = gate.handle_event("stop", stop_payload, gate_root) or {}
                 if planner_step is not None:
                     state["last_stop_step"] = planner_step
                 if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
@@ -741,34 +670,21 @@ def dispatch_event(event_name, payload):
                 if sys_msg:
                     queue_notice(state, system_text="", user_md=format_user_md(sys_msg))
 
-        if gate_root and loops_mode(gate_root) != "off":
-            reply = run_json_hook(
-                [sys.executable, os.path.join(HERE, "loop_guard.py"), "--host", "antigravity", "stop"],
-                {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active},
-                timeout=10,
-            )
+            reply = loop_guard.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}, gate_root) or {}
             if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
                 block_reasons.append(reply["reason"])
             elif reply.get("systemMessage"):
                 queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
 
         if resume_root:
-            reply = run_json_hook(
-                [sys.executable, os.path.join(HERE, "resume_run.py"), "--hook", "stop"],
-                {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active},
-                timeout=8,
-            )
+            reply = resume_run.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}) or {}
             if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
                 block_reasons.append(reply["reason"])
             elif reply.get("systemMessage"):
                 queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
 
         if tracker_root:
-            reply = run_json_hook(
-                [sys.executable, os.path.join(HERE, "task_track.py"), "stop"],
-                {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active},
-                timeout=15,
-            )
+            reply = task_track.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}, tracker_root) or {}
             if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
                 block_reasons.append(reply["reason"])
 
@@ -781,11 +697,7 @@ def dispatch_event(event_name, payload):
         if block_reasons:
             return {"decision": "continue", "reason": "\n\n".join(r for r in block_reasons if r)}
         if tracker_root and payload.get("fullyIdle", True):
-            run_json_hook(
-                [sys.executable, os.path.join(HERE, "task_track.py"), "end"],
-                {"cwd": cwd, "session_id": cid},
-                timeout=8,
-            )
+            task_track.handle_event("end", {"cwd": cwd, "session_id": cid}, tracker_root)
         return {}
 
     return {}

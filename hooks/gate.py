@@ -74,6 +74,13 @@ DEFAULTS = {
     "scan_mtime_filter": False,
     "planning_line": True,
     "where_mycelium": False,
+    "preset": "standard",
+}
+PRESETS = {
+    "standard": {},
+    "strict": {"on_error": "deny", "lint_before_run": "block", "lint_before_stop": True,
+               "confirm_writes": True, "loops": "block"},
+    "minimal": {"pin_scripts": False, "card_lint": False, "card_coverage": False, "lint_on_write": False},
 }
 SCAN_SECONDS = 5  # reading approvals; the PreToolUse hook is killed at 10 s. gate.json `scan_seconds` sets it
 SCAN_SECONDS_DEFAULT = 5
@@ -84,7 +91,7 @@ SCAN_NOTE = {}  # what the last timed-out scan saw, for the SCAN_TIMEOUT message
 LAUNCH_SECONDS = 24 * 3600  # a launch record older than this belongs to a call that never reported back
 EXPLORE_VAR = "MYCELIUM_EXTRA_EXPLORE"
 APPROVE = re.compile(r"^\s*approve(?:\s+(?:plan|amendment|freeze))?(?:\s+([0-9a-f]{8}))?(?:\s+(\d{1,4}))?\s*[.!]?\s*$", re.IGNORECASE)
-EXPLORE_GRANT = re.compile(r"^\s*(allow|stop)\s+explore(?:\s+([0-9a-f]{8}))?\s*[.!]?\s*$", re.IGNORECASE)
+EXPLORE_GRANT = re.compile(r"^\s*(?:(allow|stop)\s+explore|explore\s+(on|off))(?:\s+([0-9a-f]{8}))?\s*[.!]?\s*$", re.IGNORECASE)
 SEND_PACKET = re.compile(r"send packet ([0-9a-f]{12,64})")  # no looser than review_packet.py's consent check
 CONFIRM_WRITE = re.compile(r"confirm write ([0-9a-f]{8})")
 WRITE_CONSENT_HOURS = 1
@@ -94,7 +101,7 @@ GATE_TOGGLE = re.compile(r"^\s*gate (on|off)\s*[.!]?\s*$", re.IGNORECASE)
 GOAL = re.compile(r"^\s*/goal(?:\s+(.*\S))?\s*$", re.DOTALL)  # Claude Code's built-in /goal
 GOAL_CLEAR = {"clear", "stop", "off", "reset", "none", "cancel"}
 GOAL_TAIL_BYTES = 2 * 1024 * 1024
-NEAR_COMMAND = re.compile(r"^\s*(approve|allow\s+explore|stop\s+explore|send\s+packet|hints|gate|card)\b",
+NEAR_COMMAND = re.compile(r"^\s*(approve|allow\s+explore|stop\s+explore|explore|send\s+packet|hints|gate|card)\b",
                           re.IGNORECASE)  # a prompt that starts like a command but did not parse as one
 HANDOFF_TOKENS = 120000  # context size at which the Stop hint suggests a handoff
 # (pattern, command, condition); first match wins. "living": only where .living/ exists;
@@ -105,9 +112,9 @@ PROMPT_HINTS = [(re.compile(pattern, re.IGNORECASE), command, condition) for pat
     (r"\bwhich decisions?\b|\bconflicting decisions?\b|\bdecisions? (still )?binds?\b",
      "/mycelium-extra:decision-status", None),
     (r"\bsample (table|sheet)\b|\bcohort counts?\b", "/mycelium-extra:data-contract-check", None),
-    (r"\b(brainstorm|ideas|what are we missing)\b", "/mycelium-extra:ideas", "living"),
+    (r"\b(brainstorm|ideas|what are we missing)\b", "/mycelium-extra:ideas", None),
     (r"\bingest\b|\bregister (the |a )?data(set)?\b|\bnew data\b", "/mycelium-extra:ingest", "living"),
-    (r"\b(write[- ]?up|report)\b", "/mycelium-extra:report", "living"),
+    (r"\b(write[- ]?up|report)\b", "/mycelium-extra:report", None),
     (r"\b(review|audit|sanity[- ]check)\b", "/mycelium-extra:review", "living"),
     (r"\b(analy[sz]e|analysis|differential|pseudobulk|clustering|regression|enrichment|re-?run)\b",
      "/mycelium-extra:grill", "unplanned"),
@@ -189,14 +196,21 @@ CONFIG_CHECKS = (
 
 
 def load_config(root):
-    """The settings, with defaults; `_notices` lists each invalid value found and what is used instead."""
+    """The settings, with defaults and optional preset; `_notices` lists each invalid value found."""
     with open(os.path.join(root, STATE_DIR, "gate.json"), encoding="utf-8") as handle:
         config = dict(DEFAULTS)
         loaded = json.load(handle)
         if not isinstance(loaded, dict):
             raise ValueError("gate.json must be a JSON object")
+        notices = []
+        preset = loaded.get("preset", "standard")
+        if preset in PRESETS:
+            config.update(PRESETS[preset])
+        else:
+            notices.append('mycelium-extra gate: "preset" in gate.json must be "standard", "strict" or "minimal"; '
+                           'using "standard".')
+            loaded = dict(loaded, preset="standard")
         config.update(loaded)
-    notices = []
     for key, wants, ok in CONFIG_CHECKS:
         if not ok(config[key]):
             notices.append('mycelium-extra gate: "{}" in gate.json must be {}; using the default ({}).'.format(
@@ -4638,9 +4652,11 @@ def prompt_commands(event, root, config):
     grant = EXPLORE_GRANT.match(prompt)
     if grant:
         path = grant_path(root, event.get("session_id"))
-        if grant.group(1).lower() == "allow":
-            scope, problem = (None, None) if not grant.group(2) else make_explore_scope(
-                root, config, event.get("session_id"), grant.group(2).lower())
+        action = (grant.group(1) or grant.group(2)).lower()
+        scope_hash = grant.group(3)
+        if action in ("allow", "on"):
+            scope, problem = (None, None) if not scope_hash else make_explore_scope(
+                root, config, event.get("session_id"), scope_hash.lower())
             record = {"granted_at": time.time(), "session_id": event.get("session_id")}
             if problem:
                 message = problem
@@ -5522,52 +5538,61 @@ def launch_details(root, cwd, label, paths, tokens, output, budget):
 HANDLERS = {"tool": on_tool, "prompt": on_prompt, "stop": on_stop, "post": on_post}
 
 
+def handle_event(action, event, root=None):
+    """Run one gate action in-process and return its reply dict (or {} / None)."""
+    if action not in HANDLERS:
+        return None
+    from gate_run import safe_cwd
+    cwd = (event.get("cwd") if isinstance(event, dict) else None) or safe_cwd()
+    try:
+        root = root or find_root(cwd)
+        if root is None:
+            return None
+        toggle = action == "prompt" and GATE_TOGGLE.match(event.get("prompt") or "")
+        skip, notice = (False, None) if toggle else goal_pause(["gate.py", action], event, root)
+        if skip or (not toggle and os.path.isfile(state_path(root, "off.json"))):
+            return (notice and {"systemMessage": notice, "hookSpecificOutput": {
+                "hookEventName": "UserPromptSubmit", "additionalContext": notice}}) or None
+        try:
+            config = load_config(root)
+        except Exception:
+            if not toggle:
+                raise
+            config = dict(DEFAULTS, _notices=[])
+        result = HANDLERS[action](event, root, config)
+        if notice:
+            result = dict(result or {})
+            result["systemMessage"] = "\n\n".join([notice] + (
+                [result["systemMessage"]] if result.get("systemMessage") else []))
+        if config["_notices"] and action in ("prompt", "stop"):
+            result = dict(result or {})
+            result["systemMessage"] = "\n\n".join(config["_notices"] + (
+                [result["systemMessage"]] if result.get("systemMessage") else []))
+        if action == "tool":
+            log_deny(root, event, result)
+        return result
+    except InvalidApproval as error:
+        result = deny(str(error)) if action == "tool" else {"systemMessage": str(error)}
+        log_deny(root, event, result)
+        return result
+    except Exception as error:
+        from gate_run import error_output
+        return error_output(action, error, cwd, event, root=root)
+
+
 def main(argv, text=None, root=None):
     """`text` is the event when gate_run.py has already read stdin; `root` is the gate root it found, which may
     differ from the event cwd when the call names a repository the cwd is outside."""
     if len(argv) != 2 or argv[1] not in HANDLERS:
         print("usage: gate.py stop|prompt|tool|post", file=sys.stderr)
         return 0
-    from gate_run import safe_cwd
-    cwd, event = safe_cwd(), None
     try:
         event = json.loads(text if text is not None else sys.stdin.buffer.read().decode("utf-8", "replace"))
-        cwd = event.get("cwd") or cwd
-        root = root or find_root(cwd)
-        if root is None:
-            return 0
-        toggle = argv[1] == "prompt" and GATE_TOGGLE.match(event.get("prompt") or "")
-        skip, notice = (False, None) if toggle else goal_pause(argv, event, root)
-        if skip or (not toggle and os.path.isfile(state_path(root, "off.json"))):
-            # `gate off` or a `/goal` pause: behave as if the repository never ran init
-            emit(notice and {"systemMessage": notice, "hookSpecificOutput": {
-                "hookEventName": "UserPromptSubmit", "additionalContext": notice}})
-            return 0
-        try:
-            config = load_config(root)
-        except Exception:
-            if not toggle:
-                raise
-            config = dict(DEFAULTS, _notices=[])  # `gate on|off` must work when gate.json is broken: it uses no setting
-        result = HANDLERS[argv[1]](event, root, config)
-        if notice:  # the goal just ended; the gate ran again
-            result = dict(result or {})
-            result["systemMessage"] = "\n\n".join([notice] + (
-                [result["systemMessage"]] if result.get("systemMessage") else []))
-        if config["_notices"] and argv[1] in ("prompt", "stop"):  # where the user is reading: each turn, not each call
-            result = dict(result or {})
-            result["systemMessage"] = "\n\n".join(config["_notices"] + (
-                [result["systemMessage"]] if result.get("systemMessage") else []))  # a reply may carry context only
-        if argv[1] == "tool":
-            log_deny(root, event, result)
-        emit(result)
-    except InvalidApproval as error:
-        result = deny(str(error)) if argv[1] == "tool" else {"systemMessage": str(error)}
-        log_deny(root, event, result)
-        emit(result)
-    except Exception as error:  # fail open, but tell the user the gate broke; on_error "deny" blocks
-        from gate_run import error_output
-        emit(error_output(argv[1], error, cwd, event, root=root))
+    except Exception as error:
+        from gate_run import error_output, safe_cwd
+        emit(error_output(argv[1], error, safe_cwd(), None, root=root))
+        return 0
+    emit(handle_event(argv[1], event, root))
     return 0
 
 

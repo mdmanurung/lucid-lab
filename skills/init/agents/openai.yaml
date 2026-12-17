@@ -1,6 +1,6 @@
 interface:
   display_name: "Mycelium Extra Init"
-  short_description: "Turn on the plan-approval gate in this repository"
+  short_description: "Turn on the gate, lay out a repo, or build a setup wizard"
   default_prompt: "Use $mycelium-extra:init to turn on the mycelium-extra approval gate in this repository."
 policy:
   allow_implicit_invocation: false

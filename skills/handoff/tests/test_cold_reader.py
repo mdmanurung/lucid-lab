@@ -27,7 +27,7 @@ class ColdReader(unittest.TestCase):
         self.assertIn("references/cold-reader.md", finish)
 
     def test_offer_line_ends_handoff_and_report(self):
-        for name in ("handoff", "analysis-report"):
+        for name in ("handoff", "report"):
             last = read(SKILLS, name, "SKILL.md").rstrip().splitlines()[-1]
             self.assertIn("handoff test", last, name)
 

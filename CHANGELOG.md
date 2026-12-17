@@ -7,6 +7,7 @@ All notable changes to mycelium-extra are listed here, newest first. The format 
 ### Added
 - Native Antigravity compatibility across Antigravity CLI (`agy` 1.6.0+), App, and IDE: root `plugin.json` and `hooks.json` manifests, unified lifecycle adapter (`hooks/antigravity.py`), `--host antigravity` normalization in `hooks/gate_run.py` and `hooks/loop_guard.py`, `agy` consent-forwarding guard in `hooks/gate.py`, Antigravity `on_error` fallback in `hooks/mxpy`, and `$ANTIGRAVITY_CONVERSATION_ID` session resolution in `verify` and `track-changes`.
 - `hooks/tests/test_antigravity_gate.py` covering approval lifecycle, `transcript_full.jsonl` preference, `antigravity_app_store` fallback, `exitrule` `"unknown"` invariants, subagent/wakeup isolation, state protection, `agy -p` denial, loop guard, handoff-resume, task tracker, and `on_error: deny`.
+- Harmonized multi-host hook runtime (`hooks/runtime.py` + `MX_ALL_HOOKS=1`), unified `hooks/mx` CLI (`hooks/cli.py`), `gate.json` `"preset"` (`"standard"`, `"strict"`, `"minimal"`), `explore on|off`, and consolidated 46 skills (36 Extra + 10 Mycelium) into 24 skills (16 Extra + 8 Mycelium).
 
 ## [2.0.0] - 2026-12-14
 

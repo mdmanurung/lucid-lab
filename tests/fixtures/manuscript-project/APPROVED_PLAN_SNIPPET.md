@@ -15,11 +15,11 @@ this repository's existing `validation-bindings` format.
     "required": true,
     "defined_by": "researcher-approved",
     "test_paths": [
-      "skills/manuscript-audit/scripts/manuscript_audit.py",
+      "skills/verify/scripts/manuscript_audit.py",
       "config/manuscript_checks.json"
     ],
     "invocation": [
-      "python3", "skills/manuscript-audit/scripts/manuscript_audit.py",
+      "python3", "skills/verify/scripts/manuscript_audit.py",
       "--root", ".", "--config", "config/manuscript_checks.json",
       "--result-json", "outputs/manuscript_audit.json"
     ],
@@ -60,7 +60,7 @@ read):
 ```yaml
 - name: Manuscript artifact checks
   run: |
-    python3 skills/manuscript-audit/scripts/manuscript_audit.py \
+    python3 skills/verify/scripts/manuscript_audit.py \
       --root . --config config/manuscript_checks.json \
       --result-json outputs/manuscript_audit.json
 ```

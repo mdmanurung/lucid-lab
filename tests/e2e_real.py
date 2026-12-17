@@ -35,7 +35,7 @@ PY_SH = REPO / "hooks" / "py.sh"
 TEMPLATES = REPO / "skills" / "new-analysis" / "templates"
 NEW_ANALYSIS = REPO / "skills" / "new-analysis" / "scripts" / "new_analysis.py"
 VERIFY = REPO / "skills" / "verify" / "scripts" / "verify.py"
-ANALYSIS_REPORT = REPO / "skills" / "analysis-report" / "scripts" / "analysis_report.py"
+ANALYSIS_REPORT = REPO / "skills" / "report" / "scripts" / "analysis_report.py"
 WHEREAMI = REPO / "hooks" / "whereami.py"
 TOOLS = {  # name: (environment variable, command looked up on PATH when the variable is unset)
     "rscript": ("MX_RSCRIPT", "Rscript"),

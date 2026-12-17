@@ -85,7 +85,7 @@ The analysis doc comes from Mycelium's `skills/core/templates/analysis-readme.md
 
 Use Edit; the files already exist.
 
-Read [../plot-first/SKILL.md](../plot-first/SKILL.md) for analysis outputs and conclusions. Carry its figure deliverables into `PLAN.md` and the analysis doc. Keep this rule in the analysis doc so `/mycelium-extra:analyze` reads it when continuing.
+Read [../check-first/SKILL.md](../check-first/SKILL.md) (plot-first evidence) for analysis outputs and conclusions. Carry its figure deliverables into `PLAN.md` and the analysis doc. Keep this rule in the analysis doc so `/mycelium-extra:analyze` reads it when continuing.
 
 - **`<NAME>.md`.** Write the Purpose from section 2: the user's words quoted verbatim and tagged `[human-stated]`, the claim they hope to make beside the aim, also `[human-stated]`, then the confirmed aim, then its assumptions with their status. Write the "Does" column of the Steps table.
 - **`plans/PLAN.md` Objective.** Without an approved brief, put the confirmed aim there too.

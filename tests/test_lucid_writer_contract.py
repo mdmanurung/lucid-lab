@@ -21,7 +21,7 @@ import unittest
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
 VERIFY = ROOT / "skills/verify/scripts/verify.py"
-AUDIT = ROOT / "skills/manuscript-audit/scripts/manuscript_audit.py"
+AUDIT = ROOT / "skills/verify/scripts/manuscript_audit.py"
 
 
 def find_lucid_writer():
@@ -172,7 +172,7 @@ class LucidWriterSide(unittest.TestCase):
     def test_maps_audit_status_words(self):
         for word in ("block", "gap"):
             self.assertIn(word, self.agent)
-        self.assertIn("manuscript-audit", self.both)
+        self.assertTrue("manuscript-audit" in self.both or "verify manuscript" in self.both)
 
 
 if __name__ == "__main__":

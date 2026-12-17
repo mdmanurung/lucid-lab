@@ -15,9 +15,9 @@ Send each as the whole message. The gate answers these itself; the gate reads th
 | `approve <number>` | Answer the comprehension question when `checkpoint_steps` is set. |
 | `card <hash>` | Show the full card. Add `checks` or `diff` for one part. |
 | `freeze <hash>` | Show the freeze card: scripts changed since approval, with diffs. |
-| `allow explore` | Allow exploratory runs (prefixed `MYCELIUM_EXTRA_EXPLORE=1`) for this session. |
-| `allow explore <hash>` | The same, limited to that plan's analysis paths. |
-| `stop explore` | End the explore permission. |
+| `allow explore`, `explore on` | Allow exploratory runs (prefixed `MYCELIUM_EXTRA_EXPLORE=1`) for this session. |
+| `allow explore <hash>`, `explore on <hash>` | The same, limited to that plan's analysis paths. |
+| `stop explore`, `explore off` | End the explore permission. |
 | `gate off`, `gate on` | Switch the whole gate off or on. While off, the gate checks and records nothing. The task tracker keeps running. |
 | `/goal <condition>` | Claude Code command. The gate pauses itself until the goal ends. |
 | `send packet <12-64 hex>` | Consent to send one prepared review packet. |
@@ -40,64 +40,41 @@ Claude Code only. The [task tracker](https://github.com/mdmanurung/mycelium-extr
 
 ## Skills
 
-Claude Code and OpenCode: `/mycelium-extra:<skill>`. Codex: `$mycelium-extra:<skill>`. Skills marked (you) run only when you call them.
+Claude Code, OpenCode, and Antigravity: `/mycelium-extra:<skill>`. Codex: `$mycelium-extra:<skill>`. Skills marked (you) run only when you call them. Script-backed commands are also runnable directly via `hooks/mx <command> [args...]` (`hooks/mx --help`).
 
 | Skill | What it does |
 |---|---|
-| `grill` | Turns a task into a sourced, numbered plan and waits for approval. |
-| `init` (you) | Turns on the approval gate in this repository. |
-| `verify` | Checks what ran against the approved plan; writes provenance after you confirm, and `verify crate <hash>` exports a Process Run RO-Crate. Prints a plan's optional secondary-data block when present. Reads runs as the [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md) defines them. |
-| `plan-review` | Challenges a plan before approval. `review_packet.py` sends nothing without your typed `send packet <digest>`. This is a cooperative control, not a sandbox (see [advanced](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/advanced.md)). |
-| `plot-first` | Makes saved, inspected plots the evidence for each conclusion. |
-| `new-analysis` (you) | Scaffolds an analysis folder with stubs (`01_prepare.R`, `02_fit.R`, `03_show.R`), a plot theme, plan, Snakefile and `run.sh`, which writes one overwritten folder per script and a change log in the [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md). |
-| `analysis-report` (you) | Fills the Quarto report after a run. `analysis-report artifact <folder>` builds a checked, private evaluation page (written to `.mycelium-extra-artifacts/`) for Claude Code; publishing asks first. Reads the run named in the [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md). |
-| `repo-setup` (you) | Sets up a new analysis repository or Python package. |
+| `grill` | Turns a task into a sourced, numbered plan and waits for approval; includes `visual`, `map`, and `questionnaire` modes. |
+| `init` (you) | Turns on the approval gate (`--preset standard|strict|minimal`), lays out new repos, or builds cluster setup wizards. |
+| `verify` | Checks what ran against the approved plan, audits manuscripts (`verify manuscript`), and writes provenance (`PROVENANCE.md`, `disclose`, `crate`). |
+| `plan-review` | Challenges a plan before approval. `review_packet.py` sends nothing without your typed `send packet <digest>`. |
+| `new-analysis` (you) | Scaffolds an analysis folder with stubs, plot theme, plan, Snakefile, and `run.sh`. |
+| `report` (you) | Fills the Quarto report after a run (`report artifact` builds a private evaluation page) or routes Mycelium LaTeX/HTML reports with claim-ledger checks. |
 | `data-contract-check` | Checks a plan's data assumptions against the sample table, read-only. |
-| `decision-status` (you) | Finds which past decision still binds a choice. |
-| `manuscript-audit` | Read-only audit of figure and table lineage in a manuscript repository. |
+| `decision-status` (you) | Resolves contested `.living/decisions.md` threads, maintains `GLOSSARY.md`/`ITERATIONS.md`, and drafts cited research notes. |
 | `track-changes` | Shows what changed against the approved plan, read-only. |
-| `focus` (you) | Explains the typed `focus` command. |
-| `where` (you) | Shows the "what is going on" card for one analysis; the same words can be typed. |
-| `handoff` (you) | Writes a short `HANDOFF.md` with Suggested skills, with the agent told to redact secrets and personal identifiers (a pending plan pasted verbatim is not redacted; check the file before sharing, see [handoff](https://github.com/mdmanurung/mycelium-extra/blob/main/skills/handoff/SKILL.md)), so a fresh session can resume; `handoff bg` prints a `claude --bg` command; it names `outputs/current` as the [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md) defines it. |
-| `handoff test` (you) | Has a fresh reader try `HANDOFF.md` or a filled report from a staged copy and lists the gaps. An instruction, not a sandbox. |
-| `harden` (you) | Ships one learning's mitigation as a real test. |
-| `check-first` (you) | Writes the check for a deciding step before its code. The expected value comes from outside the code. |
-| `diagnose-result` (you) | Finds why a result looks wrong, unstable or slow, or why a step fails. |
-| `improve-structure` (you) | Read-only review of how an analysis is organised; hands your pick to `grill`. |
-| `glossary` (you) | Fixes an analysis's terms and logs exploratory loops. |
-| `iterate` (you) | Runs a tree of experiments on one fixed command, with a stop rule you approve. |
-| `package-loop` (you) | Develops a package one verifiable unit at a time, with its own check as the readout. |
-| `engine-loop` (you) | Drives a tusoskill or auto-optimize-code search on a package and brings the winner back through a plan. |
-| `prototype-analysis` (you) | Builds a throwaway prototype that answers one analytic question before a plan row commits to it. |
-| `reflect` (you) | Proposes learnings and skill edits from a finished stretch of work and records the ones you accept in `.living/learnings.md`. |
-| `research-note` (you) | Sends a sourced question to a background agent that writes one cited note. |
-| `analysis-map` (you) | Charts a program too big for one session as decision tickets and resolves them one at a time. |
-| `setup-wizard` (you) | Generates a bash wizard for cluster setup steps only you can do. |
-| `re-pitch` (you) | Rewrites the last message in short plain sentences. |
-| `skill-style` (you) | Writes or audits a document an agent reads. Read-only audit of the plugin's skills. |
-| `ask-extra` (you) | Names the skills that fit your situation. Starts none. |
-| `handoff-resume` (you) | Writes the handoff, arms a marker; type `/clear` and any message to resume. |
-| `idea` | Parks an idea in one line. The model can invoke it. |
+| `where` (you) | Shows the orientation card for one analysis, switches focused folders (`focus`), prints the skills router (`where --skills`), and re-pitches summaries. |
+| `handoff` (you) | Writes a short `HANDOFF.md`, arms cross-session resume (`handoff request|arm`), runs cold-reader checks (`handoff test`), and prints `handoff bg`. |
+| `harden` (you) | Reflects on a work stretch to propose `.living/learnings.md` entries and ships structural mitigations as tests. |
+| `check-first` | Writes invariants/known-answer checks before analysis code, prototypes on synthetic toys, and enforces plot-first evidence for conclusions. |
+| `diagnose-result` (you) | Finds why a result looks wrong, unstable, or slow, diffs tables, and audits directory structure (`diagnose structure`). |
+| `iterate` (you) | Runs experiment trees on one fixed command, package check loops (`check_summary.py`), or external search engines. |
+| `ideas` | Parks an idea in `todo/`, triages `todo/TODO_REGISTRY.md`, or brainstorms research directions. |
 
 ## Mycelium skills
 
-These ten come from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors and ship in [`mycelium/`](https://github.com/mdmanurung/mycelium-extra/tree/main/mycelium). They use the same `/mycelium-extra:<skill>` form. Mycelium's `harden` is merged into the `harden` above.
+These eight come from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors and ship in [`mycelium/`](https://github.com/mdmanurung/mycelium-extra/tree/main/mycelium). They use the same `/mycelium-extra:<skill>` form. Mycelium's `harden`, `report`, and `ideas` are merged into `harden`, `report`, and `ideas` above.
 
 | Skill | What it does |
 |---|---|
 | `core` | Sets up and maintains a living repository: `.living/`, manifests, conventions, decisions. `migrate` moves an older project to this plugin. |
 | `analyze` | Runs an analysis with the repository's datasets, conventions and validation rules. |
 | `review` | Reviews analysis code and statistics, and checks stated results against output tables. |
-| `report` | Writes a report from finished analyses. |
 | `ingest` | Adds files or datasets with metadata, provenance and a manifest entry. |
-| `ideas` | Brainstorms research ideas with personas. |
 | `transfer` | Carries learnings across sibling projects. |
 | `codex-review` | Answers Codex review comments on a pull request. |
-| `develop` | For changing the Mycelium code itself. A maintainer tool. |
+| `develop` | For changing the Mycelium code itself (includes skill authoring guidelines). A maintainer tool. |
 | `lifecycle-audit` | Smoke-tests the Mycelium hooks in a real host session. A maintainer tool. |
-| `idea-triage` (you) | Ranks parked ideas. |
-| `questionnaire` (you) | Turns questions only someone else can answer into a questionnaire. |
-| `grill-visual` (you) | Shows a grill's open decisions as a slide deck with saved figures and the consequences of each option; you paste the answers back. Claude Code only. |
 
 ## Limits
 

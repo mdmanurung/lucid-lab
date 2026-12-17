@@ -1407,7 +1407,7 @@ def profile_main(argv):
                                      description="Describe a table's size, groups and missing values, read-only. Not a check.")
     parser.add_argument("--profile-only", action="store_true", required=True)
     parser.add_argument("--profile-spec", required=True, help="path to the profile request JSON")
-    parser.add_argument("--root", default=".", help="directory a relative table path resolves from")
+    parser.add_argument("--root", "--repo", dest="root", default=".", help="directory a relative table path resolves from")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -1529,7 +1529,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     wanted = sys.argv[1:] if argv is None else argv
     parser.add_argument("--contract", required="--ledger" not in wanted, help="path to the contract JSON")
-    parser.add_argument("--root", default=".", help="directory relative table paths resolve from")
+    parser.add_argument("--root", "--repo", dest="root", default=".", help="directory relative table paths resolve from")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--result-json", metavar="PATH",
                         help="also write a machine-readable result (identities, per-check status, exit code) here")

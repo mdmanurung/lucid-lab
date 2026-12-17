@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/gate_run.py\" --host codex prompt; fi",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/gate_run.py\" --host codex prompt; fi",
             "timeout": 10
           }
         ]
@@ -17,17 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/gate_run.py\" --host codex tool; fi",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Bash|apply_patch|exec_command|shell_command|shell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/loop_guard.py\" --host codex tool; fi",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/gate_run.py\" --host codex tool; fi",
             "timeout": 10
           }
         ]
@@ -57,7 +47,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/gate_run.py\" --host codex post; fi",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/gate_run.py\" --host codex post; fi",
             "timeout": 20
           }
         ]
@@ -67,7 +57,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/gate_run.py\" --host codex post; fi",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/gate_run.py\" --host codex post; fi",
             "timeout": 20
           }
         ]
@@ -104,13 +94,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/gate_run.py\" --host codex stop; fi",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/gate_run.py\" --host codex stop; fi",
             "timeout": 30
-          },
-          {
-            "type": "command",
-            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/loop_guard.py\" --host codex stop; fi",
-            "timeout": 10
           }
         ]
       },
@@ -124,6 +109,15 @@
       }
     ],
     "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"${PLUGIN_ROOT:-}\" ]; then MX_ALL_HOOKS=1 sh \"${PLUGIN_ROOT}/hooks/py.sh\" --hook \"${PLUGIN_ROOT}/hooks/gate_run.py\" --host codex start; fi",
+            "timeout": 10
+          }
+        ]
+      },
       {
         "matcher": "startup|resume|clear|compact",
         "hooks": [

@@ -75,7 +75,7 @@ def run():
     scaffold = module('audit_scaffold', 'skills/new-analysis/scripts/new_analysis.py')
     fidelity = module('audit_fidelity', 'skills/verify/scripts/method_fidelity.py')
     verify = gate.load_verify()
-    capture = module('audit_capture', 'skills/idea/scripts/capture.py')
+    capture = module('audit_capture', 'skills/ideas/scripts/capture.py')
     confirm = module('audit_confirm', 'hooks/confirm_write.py')
     tc = module('audit_tc', 'skills/track-changes/scripts/track_changes.py')
     defaults = module('audit_defaults', 'skills/plan-review/scripts/default_reasons.py')

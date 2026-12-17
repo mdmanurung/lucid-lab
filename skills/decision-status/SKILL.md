@@ -1,7 +1,7 @@
 ---
 name: decision-status
 disable-model-invocation: true
-description: Work out which past entry in .living/decisions.md still binds a choice when several cover it, and record the resolution after the user confirms. Use when a decision is contested or grill finds two entries on one choice; not for logging a new decision.
+description: Resolve contested .living/decisions.md threads, maintain GLOSSARY.md/ITERATIONS.md, or write a sourced pre-plan research note. Not for logging new decisions unprompted.
 ---
 
 # Mycelium Extra: Decision status
@@ -63,3 +63,8 @@ Cite superseded entries by date and exact heading title only; line numbers shift
 ## 5. Report
 
 End with a short table, one row per touched decision point: the point, the binding entry (date, title, line) or `contested`, the rule that settled it (`supersedes`, `scope`, `user`, or `contested`), and what it means for the task. Below it, list any entry written, and any contested point carried forward. When called from grill, this table is `repo` or `user` evidence for the plan; a `contested` point becomes one of grill's questions or a `DECISION_REQUIRED`.
+
+## 6. Glossary and research-note modes
+
+- **Glossary (`GLOSSARY.md` / `ITERATIONS.md`)**: align domain and analysis terms using `templates/GLOSSARY.md`, `templates/ITERATIONS.md`, `references/glossary-format.md`, `references/grilling-rounds.md`, `references/iteration-log.md`, and `scripts/check_terms.py`.
+- **Research note**: Adapted from Matt Pocock's research skill (MIT). Build a sourced pre-plan research brief checked by `scripts/check_note.py` (see `references/note-format.md`, `references/lit-policy.md`, `references/sources.md`, `references/agent-brief.md`). Every citation must hold a pinned identifier and every source row must resolve cleanly.

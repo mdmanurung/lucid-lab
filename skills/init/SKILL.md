@@ -1,12 +1,12 @@
 ---
 name: init
 disable-model-invocation: true
-description: Turn on the plan-approval gate in this repository (creates .mycelium-extra/gate.json).
+description: Turn on the plan-approval gate, set up a new analysis or Python repo, or generate an interactive cluster setup wizard.
 ---
 
 # Mycelium Extra: Init
 
-Turn on the approval gate in the current repository. The gate uses this plugin's host-specific hooks in `hooks/`; this skill only writes the file that switches them on.
+Initialize the repository or turn on the approval gate in one pass. Choose the mode from the user's request (`gate` by default, `repo` to lay out a new repository, `wizard` to generate an interactive bash script for human-only cluster setup).
 
 ## 1. Check where you are
 
@@ -49,3 +49,19 @@ When the user asks why the gate seems off, or what this install can see, run `<s
 - The gate is live on the next tool call in any Claude Code, Codex, OpenCode or Antigravity session that loaded and enabled this plugin's hooks at start (OpenCode: the `opencode/` plugin directory in `plugins`, see the installation page); a session started before the plugin was installed needs a restart.
 - How to use it: a grill plan that ends with `Plan status: READY` or `READY_WITH_ASSUMPTIONS` shows a card with `approve plan <hash>`; typing `approve` (or that line) allows the runs it names for `approval_hours`; a bare `approve` takes the card shown last. `allow explore` lets `MYCELIUM_EXTRA_EXPLORE=1` runs through for the session; `allow explore <plan hash>` bounds it to that plan's analysis paths.
 - Offer to commit `.gitignore`; `.mycelium-extra/` itself stays untracked.
+
+## 5. Mode `repo`: Lay out a new repository
+
+Use when the user asks to set up a new repository (analysis repository or Python package). Show each command and wait for a yes before running it; stop at the first failure.
+
+- **Analysis repository**: `git init` if needed, run `/mycelium-extra:core init` (Mycelium owns `.living/`, `MYCELIUM.md`, `CLAUDE.md`, `AGENTS.md`, `data/`, `analysis/`), then run `init` (gate mode, `--preset standard|strict|minimal`).
+- **Python package**: warn that `cookiecutter gh:ericmjl/cookiecutter-python-project` needs network access, `cookiecutter`, and `git`/`gh` config; run it, `cd` into the folder, and run `init` only if analyses will also run there.
+- **Style and environment**: run `/lucid-coder:align` to write `lucid-coder.yaml`; optionally set `step_format` (`R`, `py`, `ipynb`, `qmd`, `marimo`) in `.mycelium-extra/gate.json`; end with `bash analysis/<name>/run.sh -n` + `/mycelium-extra:grill` (analysis) or `pixi run test` + `pixi run lint` (package).
+
+## 6. Mode `wizard`: Cluster setup wizard
+
+Use when the user needs an interactive bash script for human-only setup (SLURM account/partition, conda/pixi/uv install, controlled-access downloads with checksums, API keys, first-time auth).
+
+- Copy `templates/template.sh` to `setup/<topic>.sh` at the project root (never under gated `analysis/` or `nbs/`); keep helper library above `# STAGES:` untouched (`references/helpers.md`, `references/stages.md`).
+- Every irreversible step sits behind `confirm`; secrets use `ask_secret` and go only to mode-600 files outside the repo or gitignored paths, never `log_setup`.
+- Confirm the ordered stage list with the user first, author one `stage` per step (`TOTAL_STAGES`, `SETUP_LOG=analysis/<name>/logs/SETUP.md`), verify `bash -n setup/<topic>.sh` (and `shellcheck` if available), and hand off `bash setup/<topic>.sh` (never set `MX_WIZARD_YES=1` in real runs).

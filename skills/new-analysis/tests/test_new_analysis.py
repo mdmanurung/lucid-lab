@@ -15,7 +15,7 @@ SKILL = os.path.join(HERE, "..")
 SCRIPT = os.path.join(SKILL, "scripts", "new_analysis.py")
 TEMPLATES = os.path.join(SKILL, "templates")
 GATE = os.path.join(SKILL, "..", "..", "hooks", "gate.py")
-AUDIT = os.path.join(SKILL, "..", "manuscript-audit", "scripts", "manuscript_audit.py")
+AUDIT = os.path.join(SKILL, "..", "verify", "scripts", "manuscript_audit.py")
 STEPS = ["01_prepare.R", "02_fit.R", "03_show.R"]
 os.environ.setdefault("MX_LUCID_CODER_ROOT", "")  # the learned-rules reader finds no lucid-coder here, so the shipped theme is written
 MIXED = "--steps=01_prepare.R,02_fit.py,03_explore.ipynb"  # one step of each kind, for the tests that need Python and a notebook

@@ -76,4 +76,4 @@ The bridge message names `record-blocker --kind user` for the agent to run when 
 | Branch per node, nodes differ only in committed code, results read from logs | The agent's instruction |
 | The five plan rows are yours | The agent's instruction; the plan itself is the gate's |
 
-See [glossary](glossary.md) for loops with no metric, [grill](grill.md) for the plan and the promote-explore path, and [verify](verify.md) for the checked record.
+See [decision-status](decision-status.md) for `ITERATIONS.md` loops with no metric, [grill](grill.md) for the plan and the promote-explore path, and [verify](verify.md) for the checked record.

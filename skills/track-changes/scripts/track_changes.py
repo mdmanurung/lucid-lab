@@ -763,7 +763,7 @@ def collect(args, gate, focus, verify):
     root = gate.find_root(args.repo) or os.path.abspath(args.repo)
     gated = os.path.isfile(os.path.join(root, ".mycelium-extra", "gate.json"))
     config = gate.load_config(root) if gated else dict(gate.DEFAULTS)
-    session_id = args.session or os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+    session_id = args.session or _default_session_id()
     episode = session_episode(root, focus, session_id)
     if args.analysis:
         rel = focus.resolve_target(root, args.analysis, focus.roots_of(config))
@@ -774,7 +774,7 @@ def collect(args, gate, focus, verify):
     else:
         found = focus.analyses(root, focus.roots_of(config))
         raise Stop("this session has no open focus{}; pass --analysis <folder>{}.".format(
-            "" if session_id else " (no session id: set $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID or pass --session)",
+            "" if session_id else " (no session id: set $MX_SESSION_ID, $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID or pass --session)",
             " ({})".format(", ".join(found[:6])) if found else ""))
     approvals = gate.all_approvals(root) if gated else []
     explicit_current = bool(args.current)
@@ -985,12 +985,38 @@ def load_render(plugin_root):
     return module
 
 
+def _default_plugin_root():
+    for key in ("MX_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+        val = os.environ.get(key)
+        if isinstance(val, str) and val and os.path.isdir(os.path.join(val, "hooks")):
+            return os.path.abspath(val)
+    here = globals().get("__file__")
+    if here:
+        cur = os.path.abspath(os.path.dirname(here))
+        while True:
+            if os.path.isdir(os.path.join(cur, "hooks")) and os.path.isdir(os.path.join(cur, "skills")):
+                return cur
+            parent = os.path.dirname(cur)
+            if parent == cur:
+                break
+            cur = parent
+    return None
+
+
+def _default_session_id():
+    for key in ("MX_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
+        val = os.environ.get(key)
+        if val:
+            return val
+    return None
+
+
 def main(argv):
     parser = argparse.ArgumentParser(prog="track_changes")
-    parser.add_argument("--plugin-root", required=True)
-    parser.add_argument("--repo", default=os.getcwd())
+    parser.add_argument("--plugin-root", default=None)
+    parser.add_argument("--repo", "--root", dest="repo", default=os.getcwd())
     parser.add_argument("--analysis")
-    parser.add_argument("--session", help="the session whose focus to use (default: $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID)")
+    parser.add_argument("--session", help="the session whose focus to use (default: $MX_SESSION_ID, $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID)")
     parser.add_argument("--original")
     parser.add_argument("--current")
     parser.add_argument("--transcript")
@@ -1001,6 +1027,10 @@ def main(argv):
     parser.add_argument("--note", action="append", default=[], metavar="RELATIVE_PATH[#ANCHOR]")
     parser.add_argument("--explain", metavar="ITEM_ID", help="print the bounded evidence block for one item (read-only; writes no files)")
     args = parser.parse_args(argv)
+    if args.plugin_root is None:
+        args.plugin_root = _default_plugin_root()
+    if not args.plugin_root:
+        parser.error("the following arguments are required: --plugin-root (or set MX_PLUGIN_ROOT)")
     if (args.save_checkpoint or args.note) and not args.journal:
         parser.error("--save-checkpoint and --note require --journal")
     if args.save_checkpoint and (args.no_write or args.explain):
@@ -1015,7 +1045,7 @@ def main(argv):
                 sys.path.insert(0, scripts)
             import journal
             root = gate.find_root(args.repo) or os.path.abspath(args.repo)
-            episode = session_episode(root, focus, args.session or os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID"))
+            episode = session_episode(root, focus, args.session or _default_session_id())
             target = args.analysis or (episode or {}).get("analysis_path")
             if not target:
                 raise Stop("Journal needs --analysis or this session's open focus")

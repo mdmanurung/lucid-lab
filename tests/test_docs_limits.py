@@ -118,7 +118,7 @@ class CodexHookCount(unittest.TestCase):
         self.assertEqual(codex_counts(read("docs", "installation.md")), actual)
 
     def test_planted_wrong_count_fails(self):
-        planted = read("docs", "installation.md").replace("fifteen entries", "five entries", 1)
+        planted = read("docs", "installation.md").replace("fourteen entries", "five entries", 1)
         with open(os.path.join(REPO, "hooks", "codex.json"), encoding="utf-8") as handle:
             actual = codex_actual(json.load(handle))
         self.assertNotEqual(codex_counts(planted), actual)

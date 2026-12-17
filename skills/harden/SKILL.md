@@ -69,3 +69,7 @@ Show the test path (or the changed files), both runs, and the exact edit, then a
 - Append to the `**structural_mitigation_candidate**:` line: ` Shipped: \`<test path, or the changed file or lint rule for a level 1 to 3 fix>\` (YYYY-MM-DD).`
 
 Change no other field or entry. Do not commit. This confirmation is the agent's instruction, not a gate rule: nothing enforces it, unless `.mycelium-extra/gate.json` sets `confirm_writes` to true. Then, before writing the test file (section 3), run `<skill-dir>/../../hooks/mxpy <skill-dir>/../../hooks/confirm_write.py prepare --kind harden --target <test path or changed file> --target .living/learnings.md`, show the user the `confirm write <id>` line, and write either file only after they type it: the gate denies both before. If Mycelium's Stop hook asks for `.living/` updates afterwards, follow it. End with one line: the learning, the test path (or the changed file), and how to run it.
+
+## Reflect mode (harvest learnings)
+
+Before hardening, use reflect mode after a long stretch or loop: read conversation corrections, `logs/decisions.tsv`, `tree.py summary`, and `.living/learnings.md` read-only; filter for durable, actionable findings (never data results or impactful-choice defaults); present proposed `.living/learnings.md` entries or skill edits and wait for confirmation before writing.
