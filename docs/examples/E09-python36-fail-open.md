@@ -20,7 +20,7 @@ This policy comparison is schematic. The anonymised error records below show fai
 
 ```text
 {"host": null, "session_id": "<session>", "call_id": "<call>", "ts": <epoch>, "event": "tool",
- "error": "mycelium-extra needs Python 3.9 or later, but the hook ran /usr/bin/python3 3.6.8; install python3.9 or later, or set MYCELIUM_EXTRA_PYTHON",
+ "error": "lucid-lab needs Python 3.9 or later, but the hook ran /usr/bin/python3 3.6.8; install python3.9 or later, or set LUCID_LAB_PYTHON",
  "decision": "allow"}
 ```
 

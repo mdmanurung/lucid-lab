@@ -4,7 +4,7 @@ Read-only planning before anything runs. Quotes your question from what you type
 
 ## Synopsis
 
-`/mycelium-extra:grill <the task, as you would say it>` (Codex: `$mycelium-extra:grill`). There is no script and no flags. It also runs when you ask to scope, plan or pressure-test a task, or to promote explore runs into a plan.
+`/lucid-lab:grill <the task, as you would say it>` (Codex: `$lucid-lab:grill`). There is no script and no flags. It also runs when you ask to scope, plan or pressure-test a task, or to promote explore runs into a plan.
 
 ## What you type, and what it does
 
@@ -21,7 +21,7 @@ Read-only planning before anything runs. Quotes your question from what you type
 
 ## Reads
 
-Project instructions (`CLAUDE.md`, `AGENTS.md`); in a Mycelium repository, `.living/` decisions, learnings, findings and manifests (lookup order in `references/mycelium.md`); analysis docs, code, config; `.mycelium-extra/track-changes/<analysis>/brief.md` when the task revises an approved plan; `GLOSSARY.md` when it exists. It looks facts up itself instead of asking you, and runs a slow lookup in a read-only sub-agent while it asks the other questions. In a package repository it follows `references/package-plans.md`: each row names its seam and a test that fails first, with an expected value from an independent source. It may run brief read-only probes (`python3 -c`, `Rscript -e`) that write nothing. For sample-table properties it uses [data-contract-check](data-contract-check.md) in its no-file form. It never runs a repository script, notebook or pipeline by path.
+Project instructions (`CLAUDE.md`, `AGENTS.md`); in a Mycelium repository, `.living/` decisions, learnings, findings and manifests (lookup order in `references/mycelium.md`); analysis docs, code, config; `.lucid-lab/track-changes/<analysis>/brief.md` when the task revises an approved plan; `GLOSSARY.md` when it exists. It looks facts up itself instead of asking you, and runs a slow lookup in a read-only sub-agent while it asks the other questions. In a package repository it follows `references/package-plans.md`: each row names its seam and a test that fails first, with an expected value from an independent source. It may run brief read-only probes (`python3 -c`, `Rscript -e`) that write nothing. For sample-table properties it uses [data-contract-check](data-contract-check.md) in its no-file form. It never runs a repository script, notebook or pipeline by path.
 
 The librarian dossier (`references/evidence-assistance.md`) may look for evidence on a methodological question when you add it as an option: offline sources first; an external lookup only with your consent in that turn and with no project data in the query; retrieved text is treated as untrusted; no invented citations.
 

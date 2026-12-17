@@ -52,7 +52,7 @@ Pull a new dataset into the analytical framework, ensuring it is properly docume
 
 8. **Log decisions**: If any choices were made during ingestion (excluding records, choosing formats, handling encoding issues), append to `.living/decisions.md`.
 
-9. **Run the post-action hook protocol** after ingestion is complete (see `/mycelium-extra:core` for the full protocol):
+9. **Run the post-action hook protocol** after ingestion is complete (see `/lucid-lab:core` for the full protocol):
    - Update `data/DATA_MANIFEST.md` (done in step 7)
    - Update the dataset documentation file
    - Log decisions to `.living/decisions.md`

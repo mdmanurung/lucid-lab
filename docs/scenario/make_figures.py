@@ -81,7 +81,7 @@ def replay():
         if code != 0:
             raise SystemExit("verify report failed: {}{}".format(report, err))
 
-        with open(p.path(".mycelium-extra", "pending", p.session + ".json"), encoding="utf-8") as handle:
+        with open(p.path(".lucid-lab", "pending", p.session + ".json"), encoding="utf-8") as handle:
             card_full = json.load(handle)[0]["card"]["full"]
 
         meta = read_tsv(p.path("data", "processed", "vaccine-cohort", "sample_metadata.tsv"))

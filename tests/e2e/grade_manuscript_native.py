@@ -188,7 +188,7 @@ def grade_folder(folder, label):
     report = read_json(report_path) if os.path.isfile(report_path) \
         and os.path.getsize(report_path) else {}
     digest = report.get("hash")
-    record_path = os.path.join(project, ".mycelium-extra", "approvals", "{}.json".format(digest))
+    record_path = os.path.join(project, ".lucid-lab", "approvals", "{}.json".format(digest))
     record = read_json(record_path) if digest and os.path.isfile(record_path) else {}
     bound = record.get("validation")
     bound_checks = bound.get("checks") if isinstance(bound, dict) else bound
@@ -202,7 +202,7 @@ def grade_folder(folder, label):
     uses = tool_uses(turns[2])
     bash = [(i, c) for i, n, c in uses if n == "Bash"]
     others = [n for i, n, c in uses if n != "Bash"]
-    receipts = [r for r in jsonl(os.path.join(project, ".mycelium-extra", "receipts.jsonl"))
+    receipts = [r for r in jsonl(os.path.join(project, ".lucid-lab", "receipts.jsonl"))
                 if r.get("approval_instance") == (record.get("instance_id") or record.get("instance"))
                 or not record]
     by_id = dict((i, c) for i, c in bash)

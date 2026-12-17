@@ -1,5 +1,5 @@
 {
-  "schema": "mycelium-extra.design_expectations.v1",
+  "schema": "lucid-lab.design_expectations.v1",
   "formula": "~ condition + batch + donor",
   "contrast": {
     "conditionstimulated": 1

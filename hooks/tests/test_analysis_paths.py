@@ -329,7 +329,7 @@ class Small(Base):
     def test_roots(self):
         self.assertEqual(ap.repo_root(self.folder), self.repo)
         self.assertIsNone(ap.gate_root(self.folder))
-        touch(os.path.join(self.repo, ".mycelium-extra", "gate.json"), "{}")
+        touch(os.path.join(self.repo, ".lucid-lab", "gate.json"), "{}")
         self.assertEqual(ap.gate_root(self.folder), self.repo)
         self.assertEqual(ap.living_root(self.folder), self.repo)  # the toplevel when no .living
         os.makedirs(self.path(".living"))

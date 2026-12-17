@@ -1,6 +1,6 @@
 ---
-name: Mycelium Extra
-description: Quiet, cool-paper design for the plan, journal and report pages Mycelium Extra writes
+name: Lucid Lab
+description: Quiet, cool-paper design for the plan, journal and report pages Lucid Lab writes
 colors:
   paper: "#f9fbfd"
   paper-2: "#edf1f4"
@@ -64,7 +64,7 @@ components:
     rounded: "{rounded.sm}"
 ---
 
-# Mycelium Extra design
+# Lucid Lab design
 
 ## Overview
 

@@ -1,6 +1,6 @@
 # Synthesis and severity calibration
 
-This file is consulted by the main `/mycelium-extra:review` skill after the
+This file is consulted by the main `/lucid-lab:review` skill after the
 sub-agents return findings for the seven specialist checklists. The aim of
 synthesis is to convert raw output from seven specialist reviews into a single report the user trusts enough
 to act on.

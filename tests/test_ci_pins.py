@@ -68,7 +68,7 @@ class H5adCoverageTest(unittest.TestCase):
     def test_the_tests_job_installs_h5py_and_requires_it(self):
         text = read(WORKFLOW)
         self.assertRegex(text, r"pip install[^\n]*h5py")
-        self.assertIn("MX_REQUIRE_H5PY", text)
+        self.assertIn("LL_REQUIRE_H5PY", text)
 
     def test_the_log_shows_the_h5ad_tests_ran_and_fails_on_a_skip(self):
         text = read(WORKFLOW)
@@ -78,7 +78,7 @@ class H5adCoverageTest(unittest.TestCase):
     def test_the_data_contract_tests_fail_instead_of_skip_when_h5py_is_required(self):
         with open(os.path.join(REPO, "skills", "data-contract-check", "tests", "test_data_contract_check.py"),
                   encoding="utf-8") as handle:
-            self.assertIn("MX_REQUIRE_H5PY", handle.read())
+            self.assertIn("LL_REQUIRE_H5PY", handle.read())
 
     def test_every_skip_that_cannot_run_in_ci_says_local_only(self):
         """The tests that need a gitignored pack or a Mycelium checkout cannot run on CI or in a clone; their skip
@@ -95,10 +95,10 @@ class PlatformPageTest(unittest.TestCase):
     PAGE = "docs/reference/platform.md"
 
     @staticmethod
-    def problems(page, ci, mxpy, gate_run, gate_init):
+    def problems(page, ci, llpy, gate_run, gate_init):
         found = []
         floor = re.search(r"^\| Floor \| (\d+\.\d+) \|", page, re.M)
-        for name, text in (("hooks/mxpy", mxpy), ("hooks/gate_run.py", gate_run)):
+        for name, text in (("hooks/llpy", llpy), ("hooks/gate_run.py", gate_run)):
             code = re.search(r"version_info < \((\d+), (\d+)\)", text)
             code_floor = "{}.{}".format(*code.groups()) if code else None
             if not floor or code_floor != floor.group(1):
@@ -117,7 +117,7 @@ class PlatformPageTest(unittest.TestCase):
         return found
 
     def texts(self):
-        return [read(rel) for rel in (self.PAGE, WORKFLOW, "hooks/mxpy", "hooks/gate_run.py",
+        return [read(rel) for rel in (self.PAGE, WORKFLOW, "hooks/llpy", "hooks/gate_run.py",
                                       "skills/init/scripts/gate_init.py")]
 
     def test_the_page_matches_the_files_it_quotes(self):
@@ -133,7 +133,7 @@ class PlatformPageTest(unittest.TestCase):
         self.assertEqual(self.problems(*texts), [])  # control
         stale = texts[0].replace("| Floor | 3.12 |", "| Floor | 3.11 |")
         self.assertNotEqual(stale, texts[0])
-        self.assertEqual(len(self.problems(stale, *texts[1:])), 2)  # mxpy and gate_run both disagree
+        self.assertEqual(len(self.problems(stale, *texts[1:])), 2)  # llpy and gate_run both disagree
         wrong_images = texts[0].replace("python:3.14-bookworm", "python:3.13-bookworm")
         self.assertEqual(len(self.problems(wrong_images, *texts[1:])), 1)
 

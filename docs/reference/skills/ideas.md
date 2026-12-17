@@ -4,10 +4,10 @@ Parks a passing idea in one line, with no questions, so the main work keeps its 
 
 ## Synopsis
 
-`/mycelium-extra:idea <idea>`, or say "idea:", "park this", "note this for later". The skill runs:
+`/lucid-lab:idea <idea>`, or say "idea:", "park this", "note this for later". The skill runs:
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --plugin-root=<plugin> --root=<project> --helper=<upsert_table_row.py> --python=<Mycelium Python> (--text-file=<file> | --recover) [--context=<text>] < <skill-dir>/scripts/capture.py
+<skill-dir>/../../hooks/llpy - --plugin-root=<plugin> --root=<project> --helper=<upsert_table_row.py> --python=<Mycelium Python> (--text-file=<file> | --recover) [--context=<text>] < <skill-dir>/scripts/capture.py
 ```
 
 | Option | Meaning |
@@ -36,6 +36,6 @@ On when invoked.
 
 ## Enforced versus the agent's instruction
 
-The capture script enforces exclusive slug reservation and the serialized registry write. "Write only under `todo/`", no analysis code, no `.mycelium-extra/`, no `.living/`, no commit, and not starting the idea are the agent's instructions. The skill never changes a plan or the gate; approval still needs only `approve plan <hash>`.
+The capture script enforces exclusive slug reservation and the serialized registry write. "Write only under `todo/`", no analysis code, no `.lucid-lab/`, no `.living/`, no commit, and not starting the idea are the agent's instructions. The skill never changes a plan or the gate; approval still needs only `approve plan <hash>`.
 
 Next: triage mode ranks parked ideas.

@@ -1,4 +1,4 @@
-# Voice: Mycelium Extra user docs
+# Voice: Lucid Lab user docs
 
 Applies to the README and the docs site pages. Evidence rules win over voice.
 
@@ -25,4 +25,4 @@ A researcher who knows R or Python and their own data, and has never used an AI 
 
 ## Terms
 - "plan" (not "brief") on user pages; "card" for the approval summary; "receipt" for a run record; "gap" for an unchecked item.
-- "Mycelium Extra" in prose on first use per page, then "Extra" or "the plugin".
+- "Lucid Lab" in prose on first use per page, then "Extra" or "the plugin".

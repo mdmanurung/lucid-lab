@@ -9,15 +9,15 @@ Needs Python 3.12 or later on every host (see [Requirements](#requirements)).
 :::{tab-item} Claude Code
 
 ```bash
-claude plugin marketplace add mdmanurung/mycelium-extra
-claude plugin install mycelium-extra@mycelium-extra
+claude plugin marketplace add mdmanurung/lucid-lab
+claude plugin install lucid-lab@lucid-lab
 ```
 
-Restart Claude Code, then run `/mycelium-extra:grill <task>`.
+Restart Claude Code, then run `/lucid-lab:grill <task>`.
 
 - Project-local install: add `--scope local`.
-- Try a local checkout without installing: `claude --plugin-dir /absolute/path/to/mycelium-extra`. Claude caches plugins by manifest version, so use this to test edits.
-- Update: `claude plugin marketplace update mycelium-extra`, then `claude plugin update mycelium-extra@mycelium-extra`, then a new session.
+- Try a local checkout without installing: `claude --plugin-dir /absolute/path/to/lucid-lab`. Claude caches plugins by manifest version, so use this to test edits.
+- Update: `claude plugin marketplace update lucid-lab`, then `claude plugin update lucid-lab@lucid-lab`, then a new session.
 :::
 
 :::{tab-item} Codex
@@ -25,15 +25,15 @@ Restart Claude Code, then run `/mycelium-extra:grill <task>`.
 Needs Codex CLI 0.160.0 or later.
 
 ```bash
-codex plugin marketplace add mdmanurung/mycelium-extra
-codex plugin add mycelium-extra@mycelium-extra
+codex plugin marketplace add mdmanurung/lucid-lab
+codex plugin add lucid-lab@lucid-lab
 ```
 
-Then open `/hooks`, trust every Mycelium Extra hook (fourteen entries on five events), fully exit Codex and start a new task. Run `$mycelium-extra:grill <task>`. `/hooks` is a CLI command; the desktop app has no such trust step.
+Then open `/hooks`, trust every Lucid Lab hook (fourteen entries on five events), fully exit Codex and start a new task. Run `$lucid-lab:grill <task>`. `/hooks` is a CLI command; the desktop app has no such trust step.
 
-Update with `codex plugin marketplace upgrade mycelium-extra` and `codex plugin add mycelium-extra@mycelium-extra`, then trust the hooks again: the plugin path and its trust record can change.
+Update with `codex plugin marketplace upgrade lucid-lab` and `codex plugin add lucid-lab@lucid-lab`, then trust the hooks again: the plugin path and its trust record can change.
 
-A marketplace added from a local checkout (`codex plugin marketplace add /path/to/mycelium-extra`) has no upgrade step: `marketplace upgrade` stops with "not configured as a Git marketplace". Run only `codex plugin add mycelium-extra@mycelium-extra`; it copies the checkout's current version. The copy takes the whole folder, untracked files included, so remove old agent worktrees under `.claude/worktrees/` first.
+A marketplace added from a local checkout (`codex plugin marketplace add /path/to/lucid-lab`) has no upgrade step: `marketplace upgrade` stops with "not configured as a Git marketplace". Run only `codex plugin add lucid-lab@lucid-lab`; it copies the checkout's current version. The copy takes the whole folder, untracked files included, so remove old agent worktrees under `.claude/worktrees/` first.
 :::
 
 :::{tab-item} OpenCode
@@ -43,15 +43,15 @@ OpenCode V2 loads skills and plugins from configured folders, so point both at a
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["/absolute/path/to/mycelium-extra/opencode"],
-  "skills": ["/absolute/path/to/mycelium-extra/skills", "/absolute/path/to/mycelium-extra/mycelium/skills"]
+  "plugins": ["/absolute/path/to/lucid-lab/opencode"],
+  "skills": ["/absolute/path/to/lucid-lab/skills", "/absolute/path/to/lucid-lab/mycelium/skills"]
 }
 ```
 
-Start a new session and run `/mycelium-extra:grill <task>`. To update, pull the checkout and start a new session.
+Start a new session and run `/lucid-lab:grill <task>`. To update, pull the checkout and start a new session.
 
-- Keep each skill folder inside the checkout: skills call `../../hooks/mxpy` relative to themselves. If you copy the plugin folder, pass `{ "package": ".../opencode", "options": { "root": "/path/to/mycelium-extra" } }`.
-- The plugin is inert in repositories without `.mycelium-extra/gate.json`. When the gate cannot answer, it adds a gate-error note and lets the call through, unless `gate.json` sets `"on_error": "deny"`.
+- Keep each skill folder inside the checkout: skills call `../../hooks/llpy` relative to themselves. If you copy the plugin folder, pass `{ "package": ".../opencode", "options": { "root": "/path/to/lucid-lab" } }`.
+- The plugin is inert in repositories without `.lucid-lab/gate.json`. When the gate cannot answer, it adds a gate-error note and lets the call through, unless `gate.json` sets `"on_error": "deny"`.
 - Qualified on OpenCode 2.0.32. Receipts record the shell tool's exit code; a result with none is recorded `unknown` and verification reports a gap.
 :::
 
@@ -60,11 +60,11 @@ Start a new session and run `/mycelium-extra:grill <task>`. To update, pull the 
 Needs Antigravity CLI (`agy`) 1.6.0 or later, or Antigravity App / IDE.
 
 ```bash
-agy plugin install /absolute/path/to/mycelium-extra
+agy plugin install /absolute/path/to/lucid-lab
 ```
 
-- Project-local install: add `--workspace` (installs under `.agents/plugins/mycelium-extra`). For Antigravity App or IDE, place or symlink the checkout at `.agents/plugins/mycelium-extra` (workspace) or `~/.gemini/config/plugins/mycelium-extra` (global), or register it in `plugins.json`.
-- Check the manifest with `agy plugin validate /absolute/path/to/mycelium-extra`. (Omit `--strict`: it reports non-error warnings for Claude Code's `hooks/hooks.json` and four long `SKILL.md` files.)
+- Project-local install: add `--workspace` (installs under `.agents/plugins/lucid-lab`). For Antigravity App or IDE, place or symlink the checkout at `.agents/plugins/lucid-lab` (workspace) or `~/.gemini/config/plugins/lucid-lab` (global), or register it in `plugins.json`.
+- Check the manifest with `agy plugin validate /absolute/path/to/lucid-lab`. (Omit `--strict`: it reports non-error warnings for Claude Code's `hooks/hooks.json` and four long `SKILL.md` files.)
 - Start a new session and run `grill <task>`.
 :::
 
@@ -78,7 +78,7 @@ Pick the matching host tab below, then check that its hooks are active. The comp
 
 The versions each requirement rests on, with the file that states each, are on the [platform page](reference/platform.md).
 
-- **Python 3.12 or later.** Skill commands run through `hooks/mxpy` (no `.sh` suffix, so Mycelium's post-action detector ignores it). Hooks run through `hooks/py.sh`, which hands over to it and uses `MYCELIUM_EXTRA_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip that probe), else the newest `python3.N` on `PATH`. On RHEL 8, `python3` is 3.6 but `python3.12` usually exists. Set `MYCELIUM_EXTRA_PYTHON` to choose one.
+- **Python 3.12 or later.** Skill commands run through `hooks/llpy` (no `.sh` suffix, so Mycelium's post-action detector ignores it). Hooks run through `hooks/py.sh`, which hands over to it and uses `LUCID_LAB_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip that probe), else the newest `python3.N` on `PATH`. On RHEL 8, `python3` is 3.6 but `python3.12` usually exists. Set `LUCID_LAB_PYTHON` to choose one.
 - **Scientific checks** use the tools for the files you have: R with scilintr, Python scilintr, or h5py for H5AD. A missing tool is reported as a gap, never as a pass. On a cluster, record where they are with `gate_init.py --tools` (see [Verification](verification.md)).
 - **Independent plan review** needs a Codex CLI and a connected Biomni MCP in a Claude Code, OpenCode or Antigravity session. Missing reviewers are reported unavailable, and a packet leaves the machine only after you agree.
 
@@ -130,11 +130,11 @@ Keep the Extra marker in the record. Use the lucid-writer marker only in the del
 
 Extra is tested against Mycelium 0.9.3 and 0.11.0; 0.11.0 is the copy it ships.
 
-Since 2.0.0 this one plugin ships [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 in `mycelium/`. Its skills are `/mycelium-extra:core`, `analyze`, `review`, `report`, `ideas`, `ingest`, `transfer`, `develop`, `codex-review` and `lifecycle-audit`.
+Since 2.0.0 this one plugin ships [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 in `mycelium/`. Its skills are `/lucid-lab:core`, `analyze`, `review`, `report`, `ideas`, `ingest`, `transfer`, `develop`, `codex-review` and `lifecycle-audit`.
 
 If you installed the separate Mycelium plugin before, move each project across, then remove it:
 
-1. In every Mycelium repository, run `/mycelium-extra:core migrate` (`init` stops on a repository that already has `.living/`). It points `.mycelium/plugin-root` and the hooks in `.claude/settings.local.json` at this plugin. A hook command you edited by hand is kept; change its path yourself.
+1. In every Mycelium repository, run `/lucid-lab:core migrate` (`init` stops on a repository that already has `.living/`). It points `.mycelium/plugin-root` and the hooks in `.claude/settings.local.json` at this plugin. A hook command you edited by hand is kept; change its path yourself.
    If it ends with `Refusing symlinked managed path: …/.claude`, your project is already migrated: only the last, global memory step failed. It happens when `~/.claude` is a symlink; the script's `--skip-memory` option leaves that step out.
 2. Uninstall the old plugin: `claude plugin uninstall mycelium@mycelium`, and `codex plugin remove mycelium@mycelium` on Codex.
 
@@ -142,15 +142,15 @@ Do step 1 before step 2. A project that still points at a removed plugin has hoo
 
 ## The task tracker is on after install
 
-On Claude Code and Antigravity, a task tracker runs in every git or Mycelium project, with or without `init`. At your first file change it writes `todo/`, `labbook/` and `.mycelium-extra/tasks/`. Type `tracker off` to stop it in a project. See [task tracker](reference/task-tracker.md) for what it writes and how to remove it.
+On Claude Code and Antigravity, a task tracker runs in every git or Mycelium project, with or without `init`. At your first file change it writes `todo/`, `labbook/` and `.lucid-lab/tasks/`. Type `tracker off` to stop it in a project. See [task tracker](reference/task-tracker.md) for what it writes and how to remove it.
 
 ## The 1.0.0 release candidate
 
 The plugin you install from GitHub is the development version. To use the 1.0.0 release candidate, clone the tag and add that folder as the marketplace:
 
 ```bash
-git clone --branch v1.0.0-rc.1 https://github.com/mdmanurung/mycelium-extra mycelium-extra-rc1
-claude plugin marketplace add ./mycelium-extra-rc1
+git clone --branch v1.0.0-rc.1 https://github.com/mdmanurung/mycelium-extra lucid-lab-rc1
+claude plugin marketplace add ./lucid-lab-rc1
 ```
 
 ## Host compatibility

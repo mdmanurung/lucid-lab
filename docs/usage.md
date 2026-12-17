@@ -1,6 +1,6 @@
 # Usage tiers
 
-**Plan only? Start at Tier 1. Running code? Add Tier 2.** Each tier builds on the one before. They are workflow choices, not settings or pricing. Install the [plugin](installation.md) first. Commands use `/mycelium-extra:`; Codex uses `$mycelium-extra:`.
+**Plan only? Start at Tier 1. Running code? Add Tier 2.** Each tier builds on the one before. They are workflow choices, not settings or pricing. Install the [plugin](installation.md) first. Commands use `/lucid-lab:`; Codex uses `$lucid-lab:`.
 
 | Tier | Use it when | You add |
 |---|---|---|
@@ -30,17 +30,17 @@ The tiers below are the order to adopt the tools in.
 ## Tier 1: Plan
 
 ```text
-/mycelium-extra:grill Plan a paired treatment-response analysis. Read the sample table and existing decisions first.
+/lucid-lab:grill Plan a paired treatment-response analysis. Read the sample table and existing decisions first.
 ```
 
 Answer the questions that affect the plan, then read its steps, assumptions and `Inputs:` line. Planning writes nothing and runs nothing, and needs no gate. `grill` calls `data-contract-check` itself when needed and reads the rules of `decision-status`, which only you can start.
 
 ## Tier 2: Run with approval
 
-1. `/mycelium-extra:init`, once per repository. Check that it covers your analysis paths.
-2. `/mycelium-extra:grill <your task>`. Read the plan and its `Inputs:` line.
+1. `/lucid-lab:init`, once per repository. Check that it covers your analysis paths.
+2. `/lucid-lab:grill <your task>`. Read the plan and its `Inputs:` line.
 3. Type `approve` in the same session. It approves the card shown last; `approve plan <hash>` picks an older one.
-4. Run the approved steps as you usually do. In a Mycelium project, use `/mycelium-extra:analyze <name>`.
+4. Run the approved steps as you usually do. In a Mycelium project, use `/lucid-lab:analyze <name>`.
 
 Covered commands are denied until approved, changed pinned inputs block, and each run leaves a receipt. Default gated paths are `analysis/**` and `nbs/**`; default gated commands are `sbatch`, `snakemake` and `nextflow`. Details: [Approval gate](approval-gate.md).
 
@@ -48,7 +48,7 @@ Covered commands are denied until approved, changed pinned inputs block, and eac
 
 1. Review the code **before** you freeze it (Mycelium's `review`, or your own), and run the checks you choose. Every code edit belongs before the freeze.
 2. Type `freeze <hash>`. It shows each script's diff since approval, which steps to rerun and which numbers moved. `approve` it, then rerun the covered steps.
-3. `/mycelium-extra:verify <hash>`. Read the failures and gaps, then confirm if you want the check saved under `<analysis>/provenance/`.
+3. `/lucid-lab:verify <hash>`. Read the failures and gaps, then confirm if you want the check saved under `<analysis>/provenance/`.
 
 | Result | Meaning |
 |---|---|

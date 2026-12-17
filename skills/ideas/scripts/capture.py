@@ -1,6 +1,6 @@
 """Capture ideas exclusively; registry errors leave an idempotent recovery record.
 
-Run from stdin through `<plugin>/hooks/mxpy -` with --plugin-root, --root, --helper, --python and --text-file.
+Run from stdin through `<plugin>/hooks/llpy -` with --plugin-root, --root, --helper, --python and --text-file.
 Use --recover instead of --text-file to retry pending captures, never plain-edit a registry.
 """
 
@@ -80,7 +80,7 @@ def main(argv):
     parser.add_argument("--context", default="")
     args = parser.parse_args(argv)
     if not args.plugin_root:
-        for key in ("MX_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+        for key in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
             if os.environ.get(key):
                 args.plugin_root = os.environ[key]
                 break

@@ -40,7 +40,7 @@ Answers from the 1.0.0 plan's decision tables, copied with their ids.
 - **UD-17** (2026-12-01): attempt-level wording; the docs say verify counts revisions and runs.
 - **UD-20** (2026-12-01): impactful-choice lines stay `info`. No change.
 - **UD-22** (2026-12-01): a source-only figure stays `pass`. No change.
-- **UD-33** (2026-12-01): Python floor 3.12 for 1.x. Effect: CI matrix, manifests and README, `requires-python`; check the mxpy launcher message.
+- **UD-33** (2026-12-01): Python floor 3.12 for 1.x. Effect: CI matrix, manifests and README, `requires-python`; check the llpy launcher message.
 - **UD-34** (2026-12-01): Actions stay on major tags. No change.
 - **UD-F01** (2026-12-01): no noise-band option on iterate's margin row. The auto-optimize noise-band idea is dropped from the product.
 - **UD-F09** (2026-12-01): GigaScience; v1.0.0 is tagged on the journal's submission receipt.

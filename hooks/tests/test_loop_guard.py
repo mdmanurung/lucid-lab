@@ -23,7 +23,7 @@ class LoopGuardTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root)
         self.git("init", "-q", "-b", "main")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init")
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
         self.loops("block")
 
     def git(self, *args):
@@ -31,7 +31,7 @@ class LoopGuardTest(unittest.TestCase):
 
     def loops(self, value):
         config = {} if value is None else {"loops": value}
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as handle:
             json.dump(config, handle)
 
     def tree(self, *args):
@@ -68,7 +68,7 @@ class LoopGuardTest(unittest.TestCase):
         self.assertEqual(self.hook("stop", session_id="s"), {})
         self.loops("off")
         self.assertEqual(self.bash("git commit -m x"), {})
-        os.remove(os.path.join(self.root, ".mycelium-extra", "gate.json"))
+        os.remove(os.path.join(self.root, ".lucid-lab", "gate.json"))
         self.assertEqual(self.bash("git commit -m x"), {})
 
     def test_block_refuses_commit_on_a_frozen_branch_only(self):
@@ -264,9 +264,9 @@ class LoopGuardTest(unittest.TestCase):
                         "i=0; python code/run.py", "x=$(date +%s); python code/run.py; echo $x",
                         "rc=0; git status; python code/run.py", "(A=1; true); python code/run.py"):
             self.assertEqual(self.bash(command), {}, command)
-        exported = dict(os.environ, MX_TEST_EXPORTED="1")
-        self.assertTrue(self.denied(self.bash("MX_TEST_EXPORTED=2; python code/run.py", env=exported)))  # reaches the child
-        self.assertTrue(self.denied(self.bash("export MX_LATER; MX_LATER=2; python code/run.py")))
+        exported = dict(os.environ, LL_TEST_EXPORTED="1")
+        self.assertTrue(self.denied(self.bash("LL_TEST_EXPORTED=2; python code/run.py", env=exported)))  # reaches the child
+        self.assertTrue(self.denied(self.bash("export LL_LATER; LL_LATER=2; python code/run.py")))
         self.assertTrue(self.denied(self.bash("export A=1; python code/run.py")))
 
     def test_a_reset_that_leaves_the_frozen_branch_where_it_is_passes(self):

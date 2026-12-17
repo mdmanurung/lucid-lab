@@ -234,19 +234,19 @@ This uses mycelium's built-in `install-convention` mode to copy domain conventio
 ### 4. Start working
 
 Work normally — analyze data, write code, build algorithms. Claude exposes the
-actions as `/mycelium-extra:*` commands; Codex namespaces the same shared skills
+actions as `/lucid-lab:*` commands; Codex namespaces the same shared skills
 under the plugin name:
 
-- `/mycelium-extra:analyze` or `$mycelium-extra:analyze` — start or continue an analysis (offers a short planning discussion first, then routes to installed conventions)
-- `/mycelium-extra:report` or `$mycelium-extra:report` — generate a structured report
-- `/mycelium-extra:ideas` or `$mycelium-extra:ideas` — brainstorm with disciplinary personas
-- `/mycelium-extra:ingest` or `$mycelium-extra:ingest` — import new data with metadata and provenance
-- `/mycelium-extra:review` or `$mycelium-extra:review` — analysis-aware code review for PRs, commits, or working-tree changes
-- `/mycelium-extra:harden` or `$mycelium-extra:harden` — turn a learning's mitigation candidate into a test that proves it guards something, then mark the learning structural
-- `/mycelium-extra:codex-review` or `$mycelium-extra:codex-review` — address Codex review comments and audit the whole branch for the same error pattern in one pass
-- `/mycelium-extra:transfer` or `$mycelium-extra:transfer` — cross-pollinate learnings across sibling projects
-- `/mycelium-extra:develop` or `$mycelium-extra:develop` — change the Mycelium plugin itself with cross-host TDD, pattern sweeps, and the release checklist
-- `/mycelium-extra:lifecycle-audit` or `$mycelium-extra:lifecycle-audit` — black-box SessionStart/PostToolUse/Stop behavior through a real Claude Code or Codex task
+- `/lucid-lab:analyze` or `$lucid-lab:analyze` — start or continue an analysis (offers a short planning discussion first, then routes to installed conventions)
+- `/lucid-lab:report` or `$lucid-lab:report` — generate a structured report
+- `/lucid-lab:ideas` or `$lucid-lab:ideas` — brainstorm with disciplinary personas
+- `/lucid-lab:ingest` or `$lucid-lab:ingest` — import new data with metadata and provenance
+- `/lucid-lab:review` or `$lucid-lab:review` — analysis-aware code review for PRs, commits, or working-tree changes
+- `/lucid-lab:harden` or `$lucid-lab:harden` — turn a learning's mitigation candidate into a test that proves it guards something, then mark the learning structural
+- `/lucid-lab:codex-review` or `$lucid-lab:codex-review` — address Codex review comments and audit the whole branch for the same error pattern in one pass
+- `/lucid-lab:transfer` or `$lucid-lab:transfer` — cross-pollinate learnings across sibling projects
+- `/lucid-lab:develop` or `$lucid-lab:develop` — change the Mycelium plugin itself with cross-host TDD, pattern sweeps, and the release checklist
+- `/lucid-lab:lifecycle-audit` or `$lucid-lab:lifecycle-audit` — black-box SessionStart/PostToolUse/Stop behavior through a real Claude Code or Codex task
 
 Mycelium's hooks enforce the post-action protocol automatically after every significant action:
 
@@ -301,7 +301,7 @@ idempotent migration once after this update to remove those obsolete entries
 in favor of the plugin-bundled hooks. To migrate, open a new task in that
 repository and ask:
 
-> Use `$mycelium-extra:core` to migrate this existing Mycelium repository. Show me the
+> Use `$lucid-lab:core` to migrate this existing Mycelium repository. Show me the
 > dry run first.
 
 Migration is idempotent, so it is safe to run again after future updates. It
@@ -467,7 +467,7 @@ Accumulate -> Crystallize -> Transfer -> Contribute
 
 1. **Accumulate**: As you work, log decisions and learnings. The project's `.living/` directory grows. Scientific findings are captured in topic-organized files with evidence tracking.
 2. **Crystallize**: Periodically review accumulated intelligence. Recurring patterns become formal conventions. Transferable knowledge is promoted to global domain files (`~/.mycelium/knowledge/`).
-3. **Transfer**: Cross-pollinate learnings across sibling projects. Insights discovered in one project are automatically adapted and applied to others that would benefit (`/mycelium-extra:transfer`).
+3. **Transfer**: Cross-pollinate learnings across sibling projects. Insights discovered in one project are automatically adapted and applied to others that would benefit (`/lucid-lab:transfer`).
 4. **Contribute**: Conventions that are generally useful get packaged and shared back to the network.
 
 This is how the ecosystem improves: individual projects learn, patterns are extracted, knowledge flows across projects, and the community benefits.

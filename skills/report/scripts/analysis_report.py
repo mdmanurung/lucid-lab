@@ -1,9 +1,9 @@
 """Read an analysis folder and write the Quarto report skeleton for it.
 
 Run from stdin so the gate reads no script path, with every option as --flag=value:
-    <plugin>/hooks/mxpy - --dest=analysis/<name> --templates=<plugin>/skills/new-analysis/templates
+    <plugin>/hooks/llpy - --dest=analysis/<name> --templates=<plugin>/skills/new-analysis/templates
               [--overwrite] [--dry-run] < analysis_report.py
-    <plugin>/hooks/mxpy - --dest=... --templates=... --outputs-row [--date=YYYY-MM-DD] < analysis_report.py
+    <plugin>/hooks/llpy - --dest=... --templates=... --outputs-row [--date=YYYY-MM-DD] < analysis_report.py
 
 Finds the analysis doc (<NAME>.md or README.md), the numbered steps (NN_*.R|py|ipynb|qmd|marimo.py at the root,
 in code/ or in scripts/), every Snakefile and *.smk and the rules and scripts it runs, the current run through
@@ -237,9 +237,9 @@ def outputs_row(dest, name, run, date):
 
 
 def lucid_coder_root():
-    """The installed lucid-coder root, or None. MX_LUCID_CODER_ROOT is for tests only; otherwise the user-scope
+    """The installed lucid-coder root, or None. LL_LUCID_CODER_ROOT is for tests only; otherwise the user-scope
     (then any) install in installed_plugins.json, else the newest folder in the plugin cache."""
-    forced = os.environ.get("MX_LUCID_CODER_ROOT")
+    forced = os.environ.get("LL_LUCID_CODER_ROOT")
     if forced:
         return forced if os.path.isfile(os.path.join(forced, "scripts", "rules.js")) else None
     base = os.path.expanduser("~/.claude")

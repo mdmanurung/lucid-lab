@@ -6,8 +6,8 @@ It is opt-in: the name does not start with test_, so no CI loop picks it up. A m
 with a message, never a skip. Tools come from environment variables; each falls back to the command on PATH
 (`Rscript`, `snakemake`, `quarto`, `python3`):
 
-    MX_RSCRIPT    Rscript with dplyr, ggplot2, ggpubr, knitr and rmarkdown
-    MX_SNAKEMAKE  snakemake
+    LL_RSCRIPT    Rscript with dplyr, ggplot2, ggpubr, knitr and rmarkdown
+    LL_SNAKEMAKE  snakemake
     MX_QUARTO     quarto (always an absolute path: the quarto shim in the R4_51 env is broken)
     MX_PYTHON     python with pandas, pyarrow, jupyter and ipykernel
     MX_E2E_KEEP=1 keep the temporary folder (its path is printed either way on failure)
@@ -38,8 +38,8 @@ VERIFY = REPO / "skills" / "verify" / "scripts" / "verify.py"
 ANALYSIS_REPORT = REPO / "skills" / "report" / "scripts" / "analysis_report.py"
 WHEREAMI = REPO / "hooks" / "whereami.py"
 TOOLS = {  # name: (environment variable, command looked up on PATH when the variable is unset)
-    "rscript": ("MX_RSCRIPT", "Rscript"),
-    "snakemake": ("MX_SNAKEMAKE", "snakemake"),
+    "rscript": ("LL_RSCRIPT", "Rscript"),
+    "snakemake": ("LL_SNAKEMAKE", "snakemake"),
     "quarto": ("MX_QUARTO", "quarto"),
     "python": ("MX_PYTHON", "python3"),
 }
@@ -71,7 +71,7 @@ class Smoke:
         self.env = dict(
             os.environ, PATH=path, XDG_CACHE_HOME=str(scratch / "cache"), JUPYTER_DATA_DIR=str(scratch / "jupyter"),
             JUPYTER_RUNTIME_DIR=str(scratch / "jupyter-runtime"), IPYTHONDIR=str(scratch / "ipython"),
-            MYCELIUM_EXTRA_PYTHON=sys.executable, QUARTO_R=tools["rscript"], QUARTO_PYTHON=tools["python"],
+            LUCID_LAB_PYTHON=sys.executable, QUARTO_R=tools["rscript"], QUARTO_PYTHON=tools["python"],
             SNAKEMAKE=tools["snakemake"], CORES="2", PYTHONDONTWRITEBYTECODE="1", LC_ALL="C.UTF-8",
         )
         self.config = ["--config", "rscript=" + tools["rscript"], "python=" + tools["python"],

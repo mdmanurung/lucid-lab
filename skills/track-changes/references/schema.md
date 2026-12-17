@@ -1,4 +1,4 @@
-# track-changes snapshot, `mycelium-extra.track-changes.v1`
+# track-changes snapshot, `lucid-lab.track-changes.v1`
 
 `snapshot.json` is a disposable, regenerable view. It is not an authoritative record and nothing reads it back as state. Item ids are a hash of (kind, subject, evidence keys), so they do not change when the snapshot is regenerated later.
 
@@ -48,7 +48,7 @@ Prompt text, command text and arguments, transcript content, whole source files,
 
 ## Analysis Journal v1
 
-`--journal --json` prints **only** `mycelium-extra.analysis-journal.v1`,
+`--journal --json` prints **only** `lucid-lab.analysis-journal.v1`,
 independent of UI expansion, search and paging. The generated snapshot.json
 retains the ordinary comparison with an additional `journal` member. Ordinary
 mode and its independent difference/authorization/attribution/unknown axes keep
@@ -99,7 +99,7 @@ It requires journal mode and conflicts with `--no-write` and `--explain` before
 any mutation. Use `--journal --no-write` for repository-state-free collection
 (no cache, recovery or lock creation). Ordinary report paths are unchanged.
 
-`mycelium-extra.analysis-checkpoint.v1` contains schema, digest, saved_at,
+`lucid-lab.analysis-checkpoint.v1` contains schema, digest, saved_at,
 payload, original source_references and per-event observation_times. The digest payload is schema,
 analysis_path, objective, canonical event projections, notes and their current
 observations, fixed limitations

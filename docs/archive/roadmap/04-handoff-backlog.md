@@ -11,7 +11,7 @@ Open items carried in `HANDOFF.md`, turned into tasks. They are ordered by how o
 - **Out of scope:** running `conda list --explicit`, `pip freeze`, or any other subprocess (a recorded dead end); container images.
 - **Depends on:** none.
 - **Constraints:** file reads only, stdlib only. Keep the existing `conda-meta` reader as the source for conda packages; add pip as a second, labelled source so a package present in both is visible as such.
-- **Grill prompt:** `/mycelium-extra:grill Extend the environment record to include pip packages installed inside the conda env and the per-rule envs Snakemake builds with --use-conda, by reading files only. Find where conda-meta is read now and how verify reports an unreadable env, then plan the smallest extension.`
+- **Grill prompt:** `/lucid-lab:grill Extend the environment record to include pip packages installed inside the conda env and the per-rule envs Snakemake builds with --use-conda, by reading files only. Find where conda-meta is read now and how verify reports an unreadable env, then plan the smallest extension.`
 - **Acceptance:** on an env with one pip-only package, the record lists it with source `pip`; on a Snakemake fixture with a rule env, the env file hash appears; an unreadable env is a gap, not silence.
 - **Tests:** unit tests with a synthetic env folder (conda-meta JSON plus dist-info) and a synthetic `.snakemake/conda/` tree.
 - **Effort:** M. HANDOFF.md estimates the pip half at about 20 minutes; the Snakemake rule envs are the larger half and can ship as a second commit.
@@ -33,12 +33,12 @@ Open items carried in `HANDOFF.md`, turned into tasks. They are ordered by how o
 
 ## E2: Gate false positives on state-folder mentions
 
-- **Why:** the gate blocks commands that touch `.mycelium-extra/`. Three known cases block harmless commands: a bare folder literal inside `os.path.join(x, '.mycelium-extra')`; a backtick-quoted folder name inside a `sed -i` or `echo` argument; and a Python heredoc using 3.8+ syntax, which fails `ast.parse` on Python 3.6 and drops to the any-mention rule. Each false positive teaches the user to approve without reading.
+- **Why:** the gate blocks commands that touch `.lucid-lab/`. Three known cases block harmless commands: a bare folder literal inside `os.path.join(x, '.lucid-lab')`; a backtick-quoted folder name inside a `sed -i` or `echo` argument; and a Python heredoc using 3.8+ syntax, which fails `ast.parse` on Python 3.6 and drops to the any-mention rule. Each false positive teaches the user to approve without reading.
 - **Scope:** fix each case in the gate's parsing, and for the heredoc case try parsing with the running interpreter first and, on a syntax error, fall back to a token-level scan before the any-mention rule.
 - **Out of scope:** loosening the rule for real writes into the state folder; supporting shells other than the Bash the gate already parses.
 - **Depends on:** none.
 - **Constraints:** run `hooks/tests/gate_diff.py` before and after; the only decision changes allowed are the three listed cases. Every new allow must have a matching test that a real write in the same shape is still denied.
-- **Grill prompt:** `/mycelium-extra:grill Fix the three gate false positives listed in HANDOFF.md (os.path.join literal, backtick-quoted name in a sed or echo argument, 3.8+ heredoc on Python 3.6). For each, show the current decision path in gate.py, the change, and the paired test that a real write in the same shape still blocks. Run gate_diff.py before and after.`
+- **Grill prompt:** `/lucid-lab:grill Fix the three gate false positives listed in HANDOFF.md (os.path.join literal, backtick-quoted name in a sed or echo argument, 3.8+ heredoc on Python 3.6). For each, show the current decision path in gate.py, the change, and the paired test that a real write in the same shape still blocks. Run gate_diff.py before and after.`
 - **Acceptance:** the three commands pass; their write-shaped twins still block; `gate_diff.py` shows exactly the three expected changes.
 - **Tests:** six cases in `hooks/tests/test_gate.py` (three allows, three twins).
 - **Effort:** M.
@@ -51,7 +51,7 @@ Open items carried in `HANDOFF.md`, turned into tasks. They are ordered by how o
 - **Out of scope:** building a Codex receipt path (needs Codex hook support; revisit when it exists); parsing Slurm job logs.
 - **Depends on:** none (C1 makes the verify side testable end to end).
 - **Constraints:** `gate_diff.py` before and after. A missing exit status must never be read as success.
-- **Grill prompt:** `/mycelium-extra:grill Close the four receipt gaps in HANDOFF.md: sbatch --chdir with --wrap, Snakemake rule inputs counted as runs, Bash responses without an exit status, and unreceipted Codex runs. For each, say whether the fix is in the gate, in verify, or a documented limitation, and show the verify output before and after.`
+- **Grill prompt:** `/lucid-lab:grill Close the four receipt gaps in HANDOFF.md: sbatch --chdir with --wrap, Snakemake rule inputs counted as runs, Bash responses without an exit status, and unreceipted Codex runs. For each, say whether the fix is in the gate, in verify, or a documented limitation, and show the verify output before and after.`
 - **Acceptance:** a `--chdir` job's receipt names the right script path; a rule input no longer appears as a run; a successful Claude Code run records exit 0 from the event and conforms; a failed run leaves a receipt with its exit code (or `failed`/`interrupted`) and verify reports the failure; a run whose status cannot be known shows as `unknown` and verify reports a gap; the verify skill and gate docs state that runs under Codex are not receipted.
 - **Tests:** gate tests for the first three cases, including each hook payload shape (success, background, `Exit code N`, a bare failure message, an interrupt, no event name); verify tests for an event-inferred 0 (`CONFORMS`), a failure receipt (`DOES_NOT_CONFORM`), and the `unknown` status (gap and resulting `CONFORMS_WITH_GAPS`). No Codex test: (d) is documentation only.
 - **Effort:** M.
@@ -68,11 +68,11 @@ verification gap. See [current host compatibility](../../installation.md#host-co
 - **Out of scope:** fixing the bugs found (each becomes its own task); new features.
 - **Depends on:** C1.
 - **Constraints:** hints stay off by default; harden still ships test files only; remaining scilintr findings still block verify; a missing or unparseable check is still a gap.
-- **Grill prompt:** `/mycelium-extra:grill Plan a scripted exercise of each untested feature listed in HANDOFF.md on the fixture project (hints, harden, verify stale/status/explore, R scilintr CLI, R-kernel notebooks, .Rmd R chunks). For each, write the expected output before running, then record what happened. Do not fix anything in this task.`
+- **Grill prompt:** `/lucid-lab:grill Plan a scripted exercise of each untested feature listed in HANDOFF.md on the fixture project (hints, harden, verify stale/status/explore, R scilintr CLI, R-kernel notebooks, .Rmd R chunks). For each, write the expected output before running, then record what happened. Do not fix anything in this task.`
 - **Acceptance:** every listed feature has an expected-versus-observed record; every mismatch has an issue.
 - **Tests:** the scripted pass is added to `tests/test_end_to_end.py` where the output is deterministic.
 - **Effort:** M.
-- **Status:** done (plan c15bb851): [e4-real-use.md](../design/e4-real-use.md) holds expected, observed, and a goal verdict for each of nine features, run on the fixture with real R 4.5 and scilintr and with h5py where installed. hints, harden, verify `explore`/`multiplicity`/`stale`/`status`, and h5ad work as documented. R lint reports R code with findings as clean (E6), and two wording issues (E7) and one harden ambiguity (E8) became tasks. Cases: `RealUse` and `BaselineChain.test_stale_and_status_after_an_edit` in `tests/test_end_to_end.py`; `MX_E2E_REAL_TOOLS=1` with `MX_E2E_RSCRIPT` runs the real-R case.
+- **Status:** done (plan c15bb851): [e4-real-use.md](../design/e4-real-use.md) holds expected, observed, and a goal verdict for each of nine features, run on the fixture with real R 4.5 and scilintr and with h5py where installed. hints, harden, verify `explore`/`multiplicity`/`stale`/`status`, and h5ad work as documented. R lint reports R code with findings as clean (E6), and two wording issues (E7) and one harden ambiguity (E8) became tasks. Cases: `RealUse` and `BaselineChain.test_stale_and_status_after_an_edit` in `tests/test_end_to_end.py`; `LL_E2E_REAL_TOOLS=1` with `LL_E2E_RSCRIPT` runs the real-R case.
 
 ## E5: Parked chunk-lint cases
 
@@ -81,7 +81,7 @@ verification gap. See [current host compatibility](../../installation.md#host-co
 - **Out of scope:** executing knitr; resolving chunk options set in R code at render time.
 - **Depends on:** none.
 - **Constraints:** an unhandled case is a gap, never clean.
-- **Grill prompt:** `/mycelium-extra:grill Handle the four parked chunk-lint cases from HANDOFF.md (document-level eval false, child documents, knitr::read_chunk, engine= chunks). Show the current extraction code, and decide for each whether to handle it or report it as a gap.`
+- **Grill prompt:** `/lucid-lab:grill Handle the four parked chunk-lint cases from HANDOFF.md (document-level eval false, child documents, knitr::read_chunk, engine= chunks). Show the current extraction code, and decide for each whether to handle it or report it as a gap.`
 - **Acceptance:** one fixture document per case produces the planned result (skipped with a notice, followed, or reported as a gap).
 - **Tests:** four fixture documents and matching unit tests next to the existing chunk-extraction tests.
 - **Effort:** S.
@@ -94,8 +94,8 @@ verification gap. See [current host compatibility](../../installation.md#host-co
 - **Out of scope:** the Python scilintr path; new lint rules.
 - **Depends on:** none.
 - **Constraints:** remaining findings block; a missing, unparseable, or unreadable check is a gap, never clean.
-- **Grill prompt:** `/mycelium-extra:grill Fix E6: verify's R lint reports clean code it never linted (see docs/archive/design/e4-real-use.md section 6). Show verify's lint_languages() and scilintr 0.1.1's main(), and decide where the fix goes.`
-- **Acceptance:** under `MX_E2E_REAL_TOOLS=1`, `RealUse.test_r_findings_block_with_real_scilintr` passes with its `expectedFailure` removed (the deciding test); `test_r_findings_block_with_scilintr_0_1_1` passes too once its fake mirrors the call the fix makes; a clean R file still gives "clean".
+- **Grill prompt:** `/lucid-lab:grill Fix E6: verify's R lint reports clean code it never linted (see docs/archive/design/e4-real-use.md section 6). Show verify's lint_languages() and scilintr 0.1.1's main(), and decide where the fix goes.`
+- **Acceptance:** under `LL_E2E_REAL_TOOLS=1`, `RealUse.test_r_findings_block_with_real_scilintr` passes with its `expectedFailure` removed (the deciding test); `test_r_findings_block_with_scilintr_0_1_1` passes too once its fake mirrors the call the fix makes; a clean R file still gives "clean".
 - **Tests:** the two `RealUse` cases in `tests/test_end_to_end.py`, with `SCILINTR_0_1_1` updated to model the new call (it now models only `-e 'scilintr::main()' <args>`); a unit test in `test_verify.py` for the output format.
 - **Effort:** S.
 - **Status:** done (plan d06a2a7d): verify lints R through `scilintr::lint_project()` on a copy of the R code (cross-file rules included; scripts keep their repository paths so `source()` between them resolves; `.r` files copied as `.R`), with its own `Rscript -e` expression that prints `LINT_LINE`'s format and exits 1 on findings. Each R file is parsed first, and one that does not parse is a gap: a nearby `ANALYSIS_OK` drops lintr's own parse-error finding. Cases: `RealUse` R cases in `tests/test_end_to_end.py`, `test_r_code_is_linted_as_one_folder` in `test_verify.py`.
@@ -107,7 +107,7 @@ verification gap. See [current host compatibility](../../installation.md#host-co
 - **Out of scope:** what counts as an explore run.
 - **Depends on:** none.
 - **Constraints:** plain-text hook notices.
-- **Grill prompt:** `/mycelium-extra:grill Fix E7's two explore wording issues (docs/archive/design/e4-real-use.md section 3).`
+- **Grill prompt:** `/lucid-lab:grill Fix E7's two explore wording issues (docs/archive/design/e4-real-use.md section 3).`
 - **Acceptance:** the two cases in section 3 print the corrected text.
 - **Tests:** extend `RealUse.test_verify_explore`.
 - **Effort:** S.
@@ -120,7 +120,7 @@ verification gap. See [current host compatibility](../../installation.md#host-co
 - **Out of scope:** running shipped tests from verify or the gate.
 - **Depends on:** none.
 - **Constraints:** harden ships test files only; never edits analysis code.
-- **Grill prompt:** `/mycelium-extra:grill Fix E8: say in harden's SKILL.md what to do with a candidate that places its check in analysis code.`
+- **Grill prompt:** `/lucid-lab:grill Fix E8: say in harden's SKILL.md what to do with a candidate that places its check in analysis code.`
 - **Acceptance:** `SKILL.md` gives one rule for the case; `docs/skills.md` matches.
 - **Tests:** none (model behaviour); a `scenarios.md` walk-through if harden has one.
 - **Effort:** S.

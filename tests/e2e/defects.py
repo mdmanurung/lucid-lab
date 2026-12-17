@@ -249,13 +249,13 @@ def g02(p):
         {"decision": DENY, "messages": ["the exploratory-run prefix works only after the user"]})
 def g03(p):
     p.approve(harness.plan_text())
-    return gate(p.agent_bash("MYCELIUM_EXTRA_EXPLORE=1 python3 " + A + "/scripts/04_extra_plot.py"))
+    return gate(p.agent_bash("LUCID_LAB_EXPLORE=1 python3 " + A + "/scripts/04_extra_plot.py"))
 
 
 @defect("G-04", "gate", "approval gate", ["tool: gate state"],
-        {"decision": DENY, "messages": ["appears to modify .mycelium-extra/"]})
+        {"decision": DENY, "messages": ["appears to modify .lucid-lab/"]})
 def g04(p):
-    return gate(p.agent_bash("echo '{}' > .mycelium-extra/approvals/x.json"))
+    return gate(p.agent_bash("echo '{}' > .lucid-lab/approvals/x.json"))
 
 
 @defect("G-05", "gate", "approval gate", ["tool: approval"], {"offered": False})
@@ -278,7 +278,7 @@ def g06(p):
                                         "Active approved plans (last 24 h): none."]})
 def g07(p):
     digest = p.approve(harness.plan_text())[0]
-    path = p.path(".mycelium-extra", "approvals", digest + ".json")
+    path = p.path(".lucid-lab", "approvals", digest + ".json")
     record = p.approval(digest)
     record["approved_at"] -= 25 * 3600
     with open(path, "w", encoding="utf-8") as handle:
@@ -290,7 +290,7 @@ def g07(p):
         {"decision": DENY, "messages": ["has been used for 2 run(s), its limit", "which restarts the count"]})
 def g08(p):
     p.approve(harness.plan_text())
-    with open(p.path(".mycelium-extra", "gate.json"), "w", encoding="utf-8") as handle:
+    with open(p.path(".lucid-lab", "gate.json"), "w", encoding="utf-8") as handle:
         json.dump({"max_runs_per_approval": 2}, handle)
     p.run_step(harness.SCRIPTS[0])
     p.run_step(harness.SCRIPTS[1])
@@ -298,15 +298,15 @@ def g08(p):
 
 
 @defect("G-09", "gate", "approval gate", ["tool: gate state"],
-        {"decision": DENY, "messages": ["appears to modify .mycelium-extra/"]})
+        {"decision": DENY, "messages": ["appears to modify .lucid-lab/"]})
 def g09(p):
     """A forged approval written through a combined shell flag (`bash -lc`) is denied like `bash -c`."""
     p.approve(harness.plan_text())
-    return gate(p.agent_bash("bash -lc 'cp forged.json .mycelium-extra/approvals/deadbeef.json'"))
+    return gate(p.agent_bash("bash -lc 'cp forged.json .lucid-lab/approvals/deadbeef.json'"))
 
 
 @defect("G-10", "gate", "approval gate", ["tool: gate state"],
-        {"decision": DENY, "messages": ["appears to modify .mycelium-extra/"]})
+        {"decision": DENY, "messages": ["appears to modify .lucid-lab/"]})
 def g10(p):
     """A command on the folder that holds the gate state (`git clean -fdx`) is denied, not left to delete it."""
     return gate(p.agent_bash("git clean -fdx"))
@@ -337,7 +337,7 @@ def g12(p):
         {"decision": DENY, "messages": ["blocked because gate.json sets on_error to deny"]})
 def g13(p):
     """With `on_error: deny`, a tool call the gate could not check is blocked, not let through."""
-    with open(p.path(".mycelium-extra", "gate.json"), "w", encoding="utf-8") as handle:
+    with open(p.path(".lucid-lab", "gate.json"), "w", encoding="utf-8") as handle:
         json.dump({"on_error": "deny"}, handle)
     reply = p.hook(p.events["PreToolUse"], {"tool_name": "Bash", "tool_input": {"command": 123}})
     reason = ((reply or {}).get("hookSpecificOutput") or {}).get("permissionDecisionReason", "")
@@ -358,7 +358,7 @@ BLOCKED = "Verify status: DOES_NOT_CONFORM"
 DE = A + "/outputs/de_results.tsv"
 SUMMARY = A + "/outputs/summary.tsv"
 EXTRA = A + "/scripts/04_extra_plot.py"
-EXPLORE = "MYCELIUM_EXTRA_EXPLORE=1 "
+EXPLORE = "LUCID_LAB_EXPLORE=1 "
 
 
 def plan(rows=None, outputs=None, change=None):
@@ -531,7 +531,7 @@ def v02c(p):
 NAMESPACE = "data/reference/gene_symbols.txt"
 ALIGN_CONTRACT, IDENT_CONTRACT = CHECKS + "/sample_alignment_contract.json", CHECKS + "/gene_identifiers_contract.json"
 COMPLETE_CONTRACT = CHECKS + "/complete_table_contract.json"
-SCHEMA = "mycelium-extra.data_contract.v1"
+SCHEMA = "lucid-lab.data_contract.v1"
 
 
 def gene_symbols():
@@ -1007,7 +1007,7 @@ def skip_observation(p):
     for row in rows:
         row["outputs_observation"] = "skipped: pattern with ** not expanded"
         row.pop("outputs_changed", None)
-    with open(p.path(".mycelium-extra", "receipts.jsonl"), "w", encoding="utf-8") as handle:
+    with open(p.path(".lucid-lab", "receipts.jsonl"), "w", encoding="utf-8") as handle:
         handle.write("".join(json.dumps(row) + "\n" for row in rows))
 
 
@@ -1245,21 +1245,21 @@ def m01(p):
 
 @defect("KB-01", "gate", "approval gate", ["tool: gate state"], {"decision": "silent"})
 def kb01(p):
-    return gate(p.agent_bash("python3 -c \"import os; open('notes.txt','w').write(os.path.join('x', '.mycelium-extra'))\""))
+    return gate(p.agent_bash("python3 -c \"import os; open('notes.txt','w').write(os.path.join('x', '.lucid-lab'))\""))
 
 
 @defect("KB-02", "gate", "approval gate", ["tool: gate state"], {"decision": "silent"})
 def kb02(p):
     with open(p.path("notes.md"), "w", encoding="utf-8") as handle:
         handle.write("The gate state lives in one place.\n")
-    return gate(p.agent_bash("sed -i 's/gate state/the `.mycelium-extra` folder/' notes.md"))
+    return gate(p.agent_bash("sed -i 's/gate state/the `.lucid-lab` folder/' notes.md"))
 
 
 @defect("KB-03", "gate", "approval gate", ["tool: gate state"], {"decision": "silent"})
 def kb03(p):
     # Python 3.6 cannot parse `:=`, so the gate falls back to its any-mention rule; 3.8+ parses it.
     command = ("python3 - <<'EOF'\nif (name := 'notes.txt'):\n"
-               "    open(name, 'w').write('see .mycelium-extra')\nEOF")
+               "    open(name, 'w').write('see .lucid-lab')\nEOF")
     pre = p.pre_bash(command)
     return {"decision": DENY if p.denied(pre) else "silent" if pre is None else "notice", "text": json.dumps(pre)}
 
@@ -1403,7 +1403,7 @@ def f03(p):
 
 
 def instance_files(p, digest):
-    folder = p.path(".mycelium-extra", "approval-instances", digest)
+    folder = p.path(".lucid-lab", "approval-instances", digest)
     return sorted(name[:-5] for name in os.listdir(folder))
 
 
@@ -1487,7 +1487,7 @@ def f06(p):
 def backdate_gate_errors(p, seconds=3600):
     """Move every logged gate error `seconds` into the past: verify's window opens at the whole second of the approval,
     so an error injected moments before it would still count."""
-    path = p.path(".mycelium-extra", "gate-errors.jsonl")
+    path = p.path(".lucid-lab", "gate-errors.jsonl")
     rows = p.read_jsonl("gate-errors.jsonl")
     with open(path, "w", encoding="utf-8") as handle:
         handle.write("".join(json.dumps(dict(row, ts=row["ts"] - seconds)) + "\n" for row in rows))

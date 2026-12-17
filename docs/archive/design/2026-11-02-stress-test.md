@@ -18,7 +18,7 @@ Python 3.6 is safe. `py.sh` refuses it for scripts; in hook mode `gate_run.py` d
 
 1. gate.py:3875-3899 goal_ended (C) — an old goal_status met/failed in the transcript ends a NEW /goal pause at the next prompt. Fix: store transcript size at /goal time; count only statuses past it.
 2. gate.py:1077 writes_state (C) — `off.json` / `goal/<session>.json` can be created by `env -C`, `make -C`, perl, awk, python -c, split paths; one empty file turns the gate off. Fix: treat env -C / make -C as cd; ignore off/goal files without a numeric off_at/set_at written by the prompt hook.
-3. repo-setup/SKILL.md:26,40 (P) — tells the agent to run /mycelium-extra:init and new-analysis, both disable-model-invocation. Fix: "ask the user to type".
+3. repo-setup/SKILL.md:26,40 (P) — tells the agent to run /lucid-lab:init and new-analysis, both disable-model-invocation. Fix: "ask the user to type".
 4. new_analysis.py:558,581 (C) — scaffolded folder is drwx------ (mkdtemp stage renamed). Fix: chmod stage to umask default.
 5. verify/SKILL.md:214, verify.py:5003 (C) — `verify runs` defaults to results/, new-analysis writes outputs/. Fix: default to whichever exists.
 
@@ -55,7 +55,7 @@ Python 3.6 is safe. `py.sh` refuses it for scripts; in hook mode `gate_run.py` d
 31. data_contract_check.py:1452 — NUL byte in table path + --result-json traceback.
 32. default_reasons.py:63 — `| - | - |` row read as a table rule; drops a default.
 33. presend_check.py:66 — UTF-8 BOM hides `redactions: []` (fails safe, false rc=3).
-34. gate_init.py:501 — a file named .mycelium-extra crashes init; review_packet prepare without gate.json writes state in cwd.
+34. gate_init.py:501 — a file named .lucid-lab crashes init; review_packet prepare without gate.json writes state in cwd.
 35. capture.py:102 — title not length-capped; huge token gives "Argument list too long".
 36. report.qmd:13 — template says quarto render is gated; analysis-report says engine: markdown passes.
 37. decision-status/SKILL.md:44 (P) — its questions vs grill's five-question cap undefined.

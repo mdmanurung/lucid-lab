@@ -47,7 +47,7 @@ for (type in types) {
     stopifnot(identical(as.numeric(assay(pb, type)[, sample]), as.numeric(expected)))
   }
 }
-expected <- list(schema = "mycelium-extra.method_expectations.v1",
+expected <- list(schema = "lucid-lab.method_expectations.v1",
                  formula = "~condition + (1 | donor)",
                  contrast = list(numerator = "stimulated", denominator = "control", sign = 1L),
                  random_effects = list("(1 | donor)"), covariates = list("condition"),
@@ -83,7 +83,7 @@ record_model <- function(model) {
   design <- model$design
   groups <- levels(model$data$condition)
   encoding <- tapply(design[, "conditionstimulated"], model$data$condition, mean)
-  list(schema = "mycelium-extra.executed_model.v1",
+  list(schema = "lucid-lab.executed_model.v1",
        formula = paste(deparse(formula), collapse = " "),
        contrast = list(numerator = groups[[2]], denominator = groups[[1]],
                        sign = as.integer(sign(encoding[[2]] - encoding[[1]]))),

@@ -204,7 +204,7 @@ class CrateTest(unittest.TestCase):
             self.assertEqual(first, handle.read())
         built = crate.render(crate.build(self.root, os.path.join(self.root, "analysis/a/provenance"), digest,
                                          json.loads(first)["@graph"][1]["mx:generatedBy"] and
-                                         self.entities(json.loads(first))["#mycelium-extra"]["softwareVersion"]))
+                                         self.entities(json.loads(first))["#lucid-lab"]["softwareVersion"]))
         self.assertEqual(built.encode(), first)
         self.assertEqual(json.loads(first), json.loads(built))
 
@@ -216,7 +216,7 @@ class CrateTest(unittest.TestCase):
 
     def test_confirm_writes_needs_consent_like_write(self):
         digest = self.bundle()
-        self.write(".mycelium-extra/gate.json", json.dumps({"confirm_writes": True}))
+        self.write(".lucid-lab/gate.json", json.dumps({"confirm_writes": True}))
         self.assertIn("confirmation", self.verify("crate", digest, "--analysis-dir", "analysis/a", fails=True))
         self.assertFalse(os.path.exists(self.crate_path(digest)))
 
@@ -251,8 +251,8 @@ class SyntheticBundleTest(unittest.TestCase):
         with open(os.path.join(folder, "complete-{}.json".format(self.D)), "w") as handle:
             json.dump({"index_row": row, "sha256": {}}, handle)
         if approval is not None:
-            os.makedirs(os.path.join(root, ".mycelium-extra", "approvals"))
-            with open(os.path.join(root, ".mycelium-extra", "approvals", self.D + ".json"), "w") as handle:
+            os.makedirs(os.path.join(root, ".lucid-lab", "approvals"))
+            with open(os.path.join(root, ".lucid-lab", "approvals", self.D + ".json"), "w") as handle:
                 json.dump(approval, handle)
         return crate.build(root, folder, self.D)
 

@@ -12,9 +12,9 @@ the shipped checker never imports an installed Mycelium.
 
 Intentional differences, none of which is an outcome difference on this corpus
 except the one in DIFFERENCES:
-  - contract schema: Extra's "mycelium-extra.data_contract.v1" is accepted by
+  - contract schema: Extra's "lucid-lab.data_contract.v1" is accepted by
     upstream, which also accepts its own "mycelium.data_contract.v1";
-  - alert schema: "mycelium-extra.contract_alert.v1" here, "mycelium.contract_alert.v1" there;
+  - alert schema: "lucid-lab.contract_alert.v1" here, "mycelium.contract_alert.v1" there;
   - upstream also rejects unknown contract keys and treats "n/a" and "#n/a" as
     missing; this corpus uses neither;
   - the checks themselves have diverged (upstream is stricter on missing
@@ -80,7 +80,7 @@ def outcomes(module, name, content, checks, table):
     try:
         with open(os.path.join(folder, table), "wb") as handle:
             handle.write(content if isinstance(content, bytes) else content.encode("utf-8"))
-        contract = {"schema": "mycelium-extra.data_contract.v1", "table": table, "checks": checks}
+        contract = {"schema": "lucid-lab.data_contract.v1", "table": table, "checks": checks}
         summaries, _ = module.run_contract(contract, folder)
         return sorted({s["status"] for s in summaries})
     finally:
@@ -107,8 +107,8 @@ class CompatibilityTest(unittest.TestCase):
             self.assertEqual(outcomes(self.upstream, name, content, checks, table), [upstream], name)
 
     def test_alert_namespaces_differ_on_purpose(self):
-        self.assertEqual(self.local.SCHEMA, "mycelium-extra.data_contract.v1")
-        self.assertEqual(self.local.ALERT_SCHEMA, "mycelium-extra.contract_alert.v1")
+        self.assertEqual(self.local.SCHEMA, "lucid-lab.data_contract.v1")
+        self.assertEqual(self.local.ALERT_SCHEMA, "lucid-lab.contract_alert.v1")
         self.assertEqual(self.upstream.ALERT_SCHEMA, "mycelium.contract_alert.v1")
         self.assertIn(self.local.SCHEMA, self.upstream.ACCEPTED_SCHEMAS)
 

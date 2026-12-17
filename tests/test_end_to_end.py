@@ -414,14 +414,14 @@ class RealUse(unittest.TestCase):
         ask = "re-run the differential analysis"
         self.assertEqual(self.prompt(p, ask), "", "hints must be off by default")
         self.assertIn("command hints on for this repository", self.prompt(p, "hints on"))
-        self.assertEqual(self.prompt(p, ask), "mycelium-extra hint: this fits /mycelium-extra:grill")
-        self.assertEqual(self.prompt(p, "review the code"), "mycelium-extra hint: this fits /mycelium-extra:review")
+        self.assertEqual(self.prompt(p, ask), "lucid-lab hint: this fits /lucid-lab:grill")
+        self.assertEqual(self.prompt(p, "review the code"), "lucid-lab hint: this fits /lucid-lab:review")
         self.assertEqual(self.prompt(p, "run mycelium analyze on this"), "")
-        self.assertEqual(self.prompt(p, "/mycelium-extra:analyze differential"), "")
+        self.assertEqual(self.prompt(p, "/lucid-lab:analyze differential"), "")
         digest = p.approve(harness.plan_text())[0]
         self.assertEqual(self.prompt(p, ask), "", "no grill hint while a plan is approved")
         p.run_step(SCRIPTS[0])
-        self.assertEqual(self.stop(p), "mycelium-extra hint: next, `/mycelium-extra:verify {}`".format(digest))
+        self.assertEqual(self.stop(p), "lucid-lab hint: next, `/lucid-lab:verify {}`".format(digest))
         self.assertEqual(self.stop(p), "", "the verify hint is shown once per session")
         self.assertIn("command hints off", self.prompt(p, "hints off"))
         self.assertEqual(self.prompt(p, ask), "")
@@ -430,10 +430,10 @@ class RealUse(unittest.TestCase):
         p = self.project()
         self.assertIn("exploratory runs allowed", self.prompt(p, "allow explore"))
         for _ in range(2):
-            run = p.run_step(SCRIPTS[0], prefix="MYCELIUM_EXTRA_EXPLORE=1 ")
+            run = p.run_step(SCRIPTS[0], prefix="LUCID_LAB_EXPLORE=1 ")
             self.assertEqual([r.get("explore") for r in run.receipts], [True])
         missing = A + "/scripts/missing.py"
-        self.assertEqual([r.get("explore") for r in p.run_step(missing, prefix="MYCELIUM_EXTRA_EXPLORE=1 ").receipts],
+        self.assertEqual([r.get("explore") for r in p.run_step(missing, prefix="LUCID_LAB_EXPLORE=1 ").receipts],
                          [True])
         notice = self.stop(p)
         self.assertIn("3 exploratory run(s) this session are not reportable", notice)
@@ -447,7 +447,7 @@ class RealUse(unittest.TestCase):
         self.assertIn("script `{}` edited since this run".format(SCRIPTS[0]), out)
         self.assertIn("script `{}` not found when this ran".format(missing), out)
         self.assertNotIn("deleted since this run", out)
-        self.assertNotIn("MYCELIUM_EXTRA_EXPLORE=1 python3", out)
+        self.assertNotIn("LUCID_LAB_EXPLORE=1 python3", out)
 
     def plant_r016(self, p):
         """R016 in 03_summary.R, in a report.Rmd chunk, and in an R notebook inside the analysis folder."""
@@ -494,7 +494,7 @@ class RealUse(unittest.TestCase):
         self.assertIn("3 scilintr finding(s) remain in R code (3 R016)", out)
         self.assert_r016_cited(p, out, rmd_line)
 
-    @unittest.skipUnless(harness.real_rscript(), "real tools off (MX_E2E_REAL_TOOLS=1, MX_E2E_RSCRIPT)")
+    @unittest.skipUnless(harness.real_rscript(), "real tools off (LL_E2E_REAL_TOOLS=1, LL_E2E_RSCRIPT)")
     def test_r_findings_block_with_real_scilintr(self):
         """The deciding test for E6. Real scilintr also flags 03_summary.R:8 (R002, `padj < 0.05`)."""
         p = self.project()
@@ -504,7 +504,7 @@ class RealUse(unittest.TestCase):
         self.assertRegex(out, r"scilintr finding\(s\) remain in R code \([^)]*\b3 R016\b")
         self.assert_r016_cited(p, out, rmd_line)
 
-    @unittest.skipUnless(harness.real_rscript(), "real tools off (MX_E2E_REAL_TOOLS=1, MX_E2E_RSCRIPT)")
+    @unittest.skipUnless(harness.real_rscript(), "real tools off (LL_E2E_REAL_TOOLS=1, LL_E2E_RSCRIPT)")
     def test_clean_r_with_real_scilintr(self):
         p = self.project()
         p.write_fakes(rscript=harness.real_rscript())

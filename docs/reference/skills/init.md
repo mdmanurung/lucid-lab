@@ -7,12 +7,12 @@ Turns the approval gate on in a repository. Guide: [Approve and run](../../guide
 You type this skill; the agent does not start it on its own (`disable-model-invocation: true`, and Codex's `allow_implicit_invocation: false`).
 
 ```bash
-<skill-dir>/../../hooks/mxpy - [--root DIR] [--paths GLOB ...] [--commands CMD ...] [--hours N] [--dry-run] < <skill-dir>/scripts/gate_init.py
-<skill-dir>/../../hooks/mxpy - --tools [--scilintr PATH] [--rscript PATH] < <skill-dir>/scripts/gate_init.py
-<skill-dir>/../../hooks/mxpy - --diagnose [--root DIR] [--plugin-root DIR] < <skill-dir>/scripts/gate_init.py
+<skill-dir>/../../hooks/llpy - [--root DIR] [--paths GLOB ...] [--commands CMD ...] [--hours N] [--dry-run] < <skill-dir>/scripts/gate_init.py
+<skill-dir>/../../hooks/llpy - --tools [--scilintr PATH] [--rscript PATH] < <skill-dir>/scripts/gate_init.py
+<skill-dir>/../../hooks/llpy - --diagnose [--root DIR] [--plugin-root DIR] < <skill-dir>/scripts/gate_init.py
 ```
 
-Invoke with `/mycelium-extra:init` (Claude Code, OpenCode) or `$mycelium-extra:init` (Codex). Run the script from stdin, never by path.
+Invoke with `/lucid-lab:init` (Claude Code, OpenCode) or `$lucid-lab:init` (Codex). Run the script from stdin, never by path.
 
 ## Options
 
@@ -23,7 +23,7 @@ Invoke with `/mycelium-extra:init` (Claude Code, OpenCode) or `$mycelium-extra:i
 | `--commands CMD ...` | Value of `gated_commands`. Default `sbatch snakemake nextflow`. |
 | `--hours N` | Value of `approval_hours`. Default 24. Must be finite and 0 or more; 0 expires every approval. |
 | `--dry-run` | Report what would change; write nothing. |
-| `--tools` | Also record where `scilintr` and an `Rscript` whose R has scilintr are, in `tools.json`. Looks at `--scilintr` / `$MX_SCILINTR`, `--rscript` / `$MX_RSCRIPT`, then `PATH`, and checks that each works. |
+| `--tools` | Also record where `scilintr` and an `Rscript` whose R has scilintr are, in `tools.json`. Looks at `--scilintr` / `$LL_SCILINTR`, `--rscript` / `$LL_RSCRIPT`, then `PATH`, and checks that each works. |
 | `--scilintr PATH`, `--rscript PATH` | With `--tools`: the tool's path. |
 | `--diagnose` | Read-only report. Cannot be combined with an option that writes. |
 | `--plugin-root DIR` | With `--diagnose` only: this plugin's folder. Default: `$CLAUDE_PLUGIN_ROOT`, `$PLUGIN_ROOT`, or beside the script. |
@@ -36,19 +36,19 @@ The repository's top-level folders (to warn when the default gated paths do not 
 
 | What | Where | When |
 |---|---|---|
-| `gate.json` | `.mycelium-extra/gate.json` | once; `{}` when you pass no options |
-| ignore line | `.gitignore` gains `.mycelium-extra/`, `.mycelium-extra-artifacts/`, `**/provenance/.publish.lock` and `**/provenance/.transactions/` | when not already ignored |
-| `tools.json` | `.mycelium-extra/tools.json` | with `--tools` |
+| `gate.json` | `.lucid-lab/gate.json` | once; `{}` when you pass no options |
+| ignore line | `.gitignore` gains `.lucid-lab/`, `.lucid-lab-artifacts/`, `**/provenance/.publish.lock` and `**/provenance/.transactions/` | when not already ignored |
+| `tools.json` | `.lucid-lab/tools.json` | with `--tools` |
 
 `--diagnose` and `--dry-run` write nothing. The script never commits. When a gate is already on (here or in a parent folder), the script prints `already gated`, the effective config and a note that nothing changed, and exits 0 (1 if that `gate.json` is unreadable); with `--tools` it still records the tools.
 
 ## Defaults and switching off
 
-Not on until invoked. Type `gate off` to switch the gate off without deleting anything, and `gate on` to switch it back on ([gate](../gate.md#typed-commands)). Deleting `.mycelium-extra/gate.json` also turns the gate off for that repository. Its records stay in `.mycelium-extra/`; `verify` then reports the runs of a plan as unrecorded, which is a gap and never a clean pass.
+Not on until invoked. Type `gate off` to switch the gate off without deleting anything, and `gate on` to switch it back on ([gate](../gate.md#typed-commands)). Deleting `.lucid-lab/gate.json` also turns the gate off for that repository. Its records stay in `.lucid-lab/`; `verify` then reports the runs of a plan as unrecorded, which is a gap and never a clean pass.
 
 ## What `--diagnose` reports
 
-Effective config (defaults merged with `gate.json`, invalid values flagged, unknown keys named; `loops` takes `off`, `warn` or `block`), the events registered in `hooks.json` and `codex.json` (the OpenCode adapter is not checked), the Mycelium version and whether it is one mycelium-extra was tested with (0.6.0, 0.7.2), tool presence, the newest receipt's host and exit status, and the last gate error. Its closing note applies: a registration or a `gate.json` does not prove your host has enabled or trusted the hooks. Check `/hooks` in Codex or Claude Code and restart the session.
+Effective config (defaults merged with `gate.json`, invalid values flagged, unknown keys named; `loops` takes `off`, `warn` or `block`), the events registered in `hooks.json` and `codex.json` (the OpenCode adapter is not checked), the Mycelium version and whether it is one lucid-lab was tested with (0.6.0, 0.7.2), tool presence, the newest receipt's host and exit status, and the last gate error. Its closing note applies: a registration or a `gate.json` does not prove your host has enabled or trusted the hooks. Check `/hooks` in Codex or Claude Code and restart the session.
 
 ## Confirmation
 

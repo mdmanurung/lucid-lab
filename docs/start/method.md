@@ -1,6 +1,6 @@
 # The method
 
-Mycelium Extra is one implementation of a method for working with an LLM on analysis. The method does not depend on the plugin or on any one model. Use these six habits with another tool, or by hand, and you keep most of the benefit.
+Lucid Lab is one implementation of a method for working with an LLM on analysis. The method does not depend on the plugin or on any one model. Use these six habits with another tool, or by hand, and you keep most of the benefit.
 
 ![State your question, source choices, approve explicitly, separate exploration, check the execution record, and hand off in writing. Each habit has a plain-file equivalent.](../figures/six-habits.svg)
 
@@ -20,7 +20,7 @@ None of this is malice. It is what fluent text generation does when nobody stops
 
 ## Six habits
 
-| # | Habit | With Mycelium Extra | Without it |
+| # | Habit | With Lucid Lab | Without it |
 |---|---|---|---|
 | 1 | **State the question and the claim you hope for, in your own words, before any code.** | `grill` quotes your question and leaves the claim line for you | Write two lines at the top of `PLAN.md` |
 | 2 | **Make every consequential choice visible, with its source.** Mark each as yours, the repository's, or a default. | The plan table's Choice column | A table: step, choice, who decided, why |

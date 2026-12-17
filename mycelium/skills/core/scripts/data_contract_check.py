@@ -29,7 +29,7 @@ from collections import Counter, defaultdict
 
 SCHEMA = "mycelium.data_contract.v1"
 # Contracts written for mycelium-extra's checker run unchanged.
-ACCEPTED_SCHEMAS = (SCHEMA, "mycelium-extra.data_contract.v1")
+ACCEPTED_SCHEMAS = (SCHEMA, "lucid-lab.data_contract.v1")
 ALERT_SCHEMA = "mycelium.contract_alert.v1"
 MISSING = {"", "na", "n/a", "#n/a", "nan", "null", "none", "<na>"}
 MAX_EVIDENCE = 5

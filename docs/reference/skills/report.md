@@ -7,11 +7,11 @@ Fills the Quarto report that [new-analysis](new-analysis.md) scaffolds at `analy
 You type this skill; the agent does not start it on its own (`disable-model-invocation: true`, and Codex's `allow_implicit_invocation: false`).
 
 ```
-/mycelium-extra:analysis-report <folder>
+/lucid-lab:analysis-report <folder>
 ```
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --dest=<folder> --templates=<skill-dir>/../new-analysis/templates [--overwrite] [--dry-run] < <skill-dir>/scripts/analysis_report.py
+<skill-dir>/../../hooks/llpy - --dest=<folder> --templates=<skill-dir>/../new-analysis/templates [--overwrite] [--dry-run] < <skill-dir>/scripts/analysis_report.py
 ```
 
 The script scans the folder and writes the skeleton; the agent reads what the inventory names, fills the `.qmd`, and renders it.

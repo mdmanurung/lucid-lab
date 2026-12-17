@@ -7,7 +7,7 @@ An agent writes analysis code fast and fluently. It also fails quietly, in ways 
 - It edits code after you reviewed it. (The gate does not block such an edit; it re-pins the script and tells you.)
 - It reports a number that differs from the output file.
 
-None of this needs bad intent. It is what fluent text does when nobody stops it. Mycelium Extra puts a checkpoint at each of these places, where you can see it.
+None of this needs bad intent. It is what fluent text does when nobody stops it. Lucid Lab puts a checkpoint at each of these places, where you can see it.
 
 ## One idea: decisions stay with you
 
@@ -21,7 +21,7 @@ The agent may propose, write and run. Three things stay yours:
 
 The plugin is one way to keep these habits. You can keep them with plain files:
 
-| Habit | With Mycelium Extra | By hand |
+| Habit | With Lucid Lab | By hand |
 |---|---|---|
 | Write the question before any code | `grill` quotes your question; you add the claim if you like | Two lines at the top of `PLAN.md` |
 | Show each choice and its source | the plan table | A table: step, choice, who decided, why |

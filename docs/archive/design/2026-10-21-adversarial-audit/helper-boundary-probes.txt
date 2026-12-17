@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 import tempfile
-root=Path('/exports/para-lipg-hpc/mdmanurung/mycelium-extra')
+root=Path('/exports/para-lipg-hpc/mdmanurung/lucid-lab')
 sys.path[:0]=[str(root/'hooks'),str(root/'skills/plan-review/scripts')]
 import gate,confirm_write,review_packet,default_reasons
 for text,expected in [('', ''),('First. Second', 'First.'),('One; two', 'One;'),('No punctuation', 'No punctuation'),('é. 次', 'é.')]:
@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory(prefix='mx-gap-probes-') as tmp:
     path=Path(tmp); child=path/'child';child.mkdir()
     assert confirm_write.find_root(str(child)) is None
     assert review_packet.find_root(str(child)) == str(child)
-    (path/'.mycelium-extra').mkdir();(path/'.mycelium-extra/gate.json').write_text('{}')
+    (path/'.lucid-lab').mkdir();(path/'.lucid-lab/gate.json').write_text('{}')
     assert confirm_write.find_root(str(child)) == str(path)
     assert review_packet.find_root(str(child)) == str(path)
 import importlib.util

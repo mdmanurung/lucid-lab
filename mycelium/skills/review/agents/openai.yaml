@@ -1,4 +1,4 @@
 interface:
   display_name: "Mycelium Review"
   short_description: "Review scientific code and analysis rigor"
-  default_prompt: "Use $mycelium-extra:review to audit these changes for scientific and software correctness."
+  default_prompt: "Use $lucid-lab:review to audit these changes for scientific and software correctness."

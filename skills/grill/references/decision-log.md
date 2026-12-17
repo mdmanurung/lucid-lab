@@ -29,7 +29,7 @@ Path: `<analysis>/logs/decisions.tsv`, committed with the analysis. A step folde
 ## Append a row
 
 ```bash
-<skill-dir>/../../hooks/mxpy - <analysis>/logs/decisions.tsv PHASE DECISION WHY EVIDENCE RESULT PLAN_ROW SOURCE < <skill-dir>/../verify/scripts/decision_log.py
+<skill-dir>/../../hooks/llpy - <analysis>/logs/decisions.tsv PHASE DECISION WHY EVIDENCE RESULT PLAN_ROW SOURCE < <skill-dir>/../verify/scripts/decision_log.py
 ```
 
 It writes the header once, stamps the time (UTC), flattens tabs and newlines, and refuses a decision row with no plan row. A negative number stays as written.

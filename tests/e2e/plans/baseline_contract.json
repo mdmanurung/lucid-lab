@@ -1,5 +1,5 @@
 {
-  "schema": "mycelium-extra.data_contract.v1",
+  "schema": "lucid-lab.data_contract.v1",
   "table": "data/processed/vaccine-cohort/sample_metadata.tsv",
   "filters": [{"column": "preferred_acquisition", "equals": "TRUE"}],
   "checks": [

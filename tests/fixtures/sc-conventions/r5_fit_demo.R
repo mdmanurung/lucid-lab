@@ -1,7 +1,7 @@
 # Purpose: fit a small paired limma model on r5_samples.tsv and write its design facts (R5 proof).
 # Run:     Rscript r5_fit_demo.R <fixtures dir> <out.json> [reverse]
 # Inputs:  r5_samples.tsv  8 samples, 4 donors, control and stimulated, two batches
-# Outputs: <out.json>      mycelium-extra.fit_design.v1 from the fit objects
+# Outputs: <out.json>      lucid-lab.fit_design.v1 from the fit objects
 
 suppressPackageStartupMessages(library(limma))
 args <- commandArgs(trailingOnly = TRUE)

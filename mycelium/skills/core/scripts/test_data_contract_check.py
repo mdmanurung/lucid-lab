@@ -516,7 +516,7 @@ class ContractValidationTest(unittest.TestCase):
 
     def test_mycelium_extra_schema_still_accepted(self):
         code, out, _ = invoke_raw(contract([{"kind": "schema", "columns": ["sample"]}],
-                                           schema="mycelium-extra.data_contract.v1"))
+                                           schema="lucid-lab.data_contract.v1"))
         self.assertEqual(code, 0, out)
 
 

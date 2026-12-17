@@ -1,4 +1,4 @@
-"""Unified runtime for Mycelium Extra hooks and skill scripts.
+"""Unified runtime for Lucid Lab hooks and skill scripts.
 
 Provides shared root discovery, session/plugin-root resolution, canonical
 four-host event normalization (Claude Code, Codex, OpenCode, Antigravity), and
@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-STATE_DIR = ".mycelium-extra"
+STATE_DIR = ".lucid-lab"
 
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
@@ -47,9 +47,9 @@ def safe_cwd():
 
 
 def resolve_plugin_root(file_path=None, env=None):
-    """Locate the mycelium-extra root from env vars or by walking up from file_path."""
+    """Locate the lucid-lab root from env vars or by walking up from file_path."""
     environ = os.environ if env is None else env
-    for key in ("MX_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+    for key in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
         val = environ.get(key)
         if isinstance(val, str) and val and os.path.isdir(os.path.join(val, "hooks")):
             return os.path.abspath(val)
@@ -75,7 +75,7 @@ def resolve_session_id(event=None, env=None):
             if isinstance(val, str) and val:
                 return val
     environ = os.environ if env is None else env
-    for key in ("MX_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
+    for key in ("LL_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
         val = environ.get(key)
         if isinstance(val, str) and val:
             return val
@@ -83,7 +83,7 @@ def resolve_session_id(event=None, env=None):
 
 
 def find_gate_root(cwd, event=None):
-    """Nearest ancestor holding .mycelium-extra/gate.json from cwd, tool targets, or workspacePaths."""
+    """Nearest ancestor holding .lucid-lab/gate.json from cwd, tool targets, or workspacePaths."""
     def walk(start):
         path = os.path.abspath(start or ".")
         while True:
@@ -120,7 +120,7 @@ def find_gate_root(cwd, event=None):
 
 
 def find_project_root(cwd):
-    """Nearest ancestor below $HOME holding .git, .living, or .mycelium-extra."""
+    """Nearest ancestor below $HOME holding .git, .living, or .lucid-lab."""
     home = os.path.realpath(os.path.expanduser("~"))
     folder = os.path.realpath(cwd or safe_cwd())
     while folder != home and folder != os.path.dirname(folder):
@@ -135,7 +135,7 @@ def find_project_root(cwd):
 
 
 def find_resume_root(cwd, event=None):
-    """Locate .mycelium-extra/resume.json or a repo where resume_run.py request is running."""
+    """Locate .lucid-lab/resume.json or a repo where resume_run.py request is running."""
     path = os.path.abspath(cwd or safe_cwd())
     while True:
         if os.path.isfile(os.path.join(path, STATE_DIR, "resume.json")):
@@ -358,7 +358,7 @@ def _pre_init_where(project_root, norm):
 
 
 def run_lifecycle(action, raw_event, host=None):
-    """Run all Mycelium Extra hook subsystems in-process for one event."""
+    """Run all Lucid Lab hook subsystems in-process for one event."""
     if action not in ("start", "prompt", "tool", "post", "stop", "end"):
         return {}
     norm = normalize_event(raw_event, host=host, action=action)

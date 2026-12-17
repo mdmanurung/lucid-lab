@@ -28,7 +28,7 @@ So a covered script launched through `mpirun`, `torchrun` or `sudo -u`, or run b
 Other checked facts:
 
 - `hooks/tests/gate_diff_expected.json` holds counts, not cases: `cases: 173`, `fuzz: 120`, `seed: 1234`, `differences: 78`. It detects drift from base `267d9e2`; it cannot say whether a decision is right.
-- The repository root has stray untracked files from a 2026-11-13 smoke run: `a/`, `run.sh`, `gate.json` (4 bytes, `x\nx\n`), `.a.scaffold.lock`. The live gate config is `.mycelium-extra/gate.json` (`{}`, valid), so the root `gate.json` is litter, not a broken config.
+- The repository root has stray untracked files from a 2026-11-13 smoke run: `a/`, `run.sh`, `gate.json` (4 bytes, `x\nx\n`), `.a.scaffold.lock`. The live gate config is `.lucid-lab/gate.json` (`{}`, valid), so the root `gate.json` is litter, not a broken config.
 - `hooks/hooks.json` gives PreToolUse `timeout: 10`.
 
 ### Reported by review agents, not verified here
@@ -54,7 +54,7 @@ Evaluation:
 
 1. No measure has produced a real result. Everything runs on synthetic fixtures, and no model run or human adjudication exists (`tests/eval/README.md:3`).
 2. The 88 planted defects in `tests/e2e/defects.py` already pass (83 outside `known_miss`). They are saturated, so they serve as a guardrail and not as an objective.
-3. The 14 eval scenarios need a paid model run and two adjudicators, under the caps in `docs/archive/plans/2026-10-16-live-validation/`. Track R stays parked (`plans/_DONE/mycelium-extra-review-bundle/05_PARKED_AND_NON_GOALS.md:69-72`).
+3. The 14 eval scenarios need a paid model run and two adjudicators, under the caps in `docs/archive/plans/2026-10-16-live-validation/`. Track R stays parked (`plans/_DONE/lucid-lab-review-bundle/05_PARKED_AND_NON_GOALS.md:69-72`).
 
 ## Plan
 

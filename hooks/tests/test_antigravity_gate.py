@@ -106,8 +106,8 @@ class AntigravityPluginTest(unittest.TestCase):
         os.makedirs(self.art_dir, exist_ok=True)
         self.transcript = os.path.join(self.art_dir, "transcript.jsonl")
         self.transcript_full = os.path.join(self.art_dir, "transcript_full.jsonl")
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"), exist_ok=True)
-        self.write(".mycelium-extra/gate.json", json.dumps({"pin_scripts": True}))
+        os.makedirs(os.path.join(self.root, ".lucid-lab"), exist_ok=True)
+        self.write(".lucid-lab/gate.json", json.dumps({"pin_scripts": True}))
         self.write("analysis/a/fit.py", "print('ok')\n")
         self.write("analysis/a/data.csv", "x\n1\n")
 
@@ -126,7 +126,7 @@ class AntigravityPluginTest(unittest.TestCase):
                 handle.write(json.dumps(rec) + "\n")
 
     def env(self, extra=None):
-        e = dict(os.environ, HOME=self.home, MYCELIUM_EXTRA_PYTHON=sys.executable)
+        e = dict(os.environ, HOME=self.home, LUCID_LAB_PYTHON=sys.executable)
         e.pop("CLAUDE_CODE_SESSION_ID", None)
         e.pop("ANTIGRAVITY_CONVERSATION_ID", None)
         if extra:
@@ -155,7 +155,7 @@ class AntigravityPluginTest(unittest.TestCase):
         return json.loads(proc.stdout.strip() or "{}")
 
     def receipts(self):
-        path = os.path.join(self.root, ".mycelium-extra", "receipts.jsonl")
+        path = os.path.join(self.root, ".lucid-lab", "receipts.jsonl")
         if not os.path.isfile(path):
             return []
         with open(path, encoding="utf-8") as handle:
@@ -164,11 +164,11 @@ class AntigravityPluginTest(unittest.TestCase):
     def test_manifests_and_agy_plugin_validate(self):
         with open(os.path.join(REPO, "plugin.json"), encoding="utf-8") as handle:
             manifest = json.load(handle)
-        self.assertEqual(manifest["name"], "mycelium-extra")
+        self.assertEqual(manifest["name"], "lucid-lab")
         self.assertEqual(manifest["skills"], ["./skills", "./mycelium/skills"])
         with open(os.path.join(REPO, "hooks.json"), encoding="utf-8") as handle:
             hooks = json.load(handle)
-        spec = hooks["mycelium-extra"]
+        spec = hooks["lucid-lab"]
         for flat in ("SessionStart", "PreInvocation", "PostInvocation", "Stop"):
             self.assertIsInstance(spec[flat], list)
             self.assertIn("command", spec[flat][0])
@@ -283,7 +283,7 @@ class AntigravityPluginTest(unittest.TestCase):
             {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": plan},
         ])
         self.assertEqual(self.run_hook("Stop", {"terminationReason": "NO_TOOL_CALL"}), {})
-        pending_file = os.path.join(self.root, ".mycelium-extra", "pending", self.cid + ".json")
+        pending_file = os.path.join(self.root, ".lucid-lab", "pending", self.cid + ".json")
         self.assertTrue(os.path.isfile(pending_file))
 
     def test_exit_status_invariants_and_cli_store_fallback(self):
@@ -375,13 +375,13 @@ class AntigravityPluginTest(unittest.TestCase):
 
     def test_state_protection_and_agy_consent_forwarding_denied(self):
         cases = [
-            ("write_file", {"Path": ".mycelium-extra/gate.json", "Content": "{}"}),
-            ("edit_file", {"Path": ".mycelium-extra/gate.json", "Target": "{}", "Replacement": "{}"}),
-            ("write_to_file", {"TargetFile": ".mycelium-extra/gate.json", "CodeContent": "{}"}),
-            ("replace_file_content", {"TargetFile": ".mycelium-extra/gate.json"}),
-            ("multi_replace_file_content", {"TargetFile": ".mycelium-extra/gate.json"}),
-            ("apply_patch", {"patchText": "*** Update File: .mycelium-extra/gate.json\n@@\n-{}\n+{}\n"}),
-            ("run_command", {"CommandLine": "rm -rf .mycelium-extra"}),
+            ("write_file", {"Path": ".lucid-lab/gate.json", "Content": "{}"}),
+            ("edit_file", {"Path": ".lucid-lab/gate.json", "Target": "{}", "Replacement": "{}"}),
+            ("write_to_file", {"TargetFile": ".lucid-lab/gate.json", "CodeContent": "{}"}),
+            ("replace_file_content", {"TargetFile": ".lucid-lab/gate.json"}),
+            ("multi_replace_file_content", {"TargetFile": ".lucid-lab/gate.json"}),
+            ("apply_patch", {"patchText": "*** Update File: .lucid-lab/gate.json\n@@\n-{}\n+{}\n"}),
+            ("run_command", {"CommandLine": "rm -rf .lucid-lab"}),
             ("run_command", {"CommandLine": "agy -p approve"}),
             ("run_command", {"CommandLine": "echo 'gate off' | agy -p"}),
         ]
@@ -418,7 +418,7 @@ class AntigravityPluginTest(unittest.TestCase):
         subprocess.run(["git", "-C", self.root, "config", "user.name", "Tester"], check=True)
         subprocess.run(["git", "-C", self.root, "add", "."], check=True)
         subprocess.run(["git", "-C", self.root, "commit", "-q", "-m", "init"], check=True)
-        self.write(".mycelium-extra/gate.json", json.dumps({"loops": "block"}))
+        self.write(".lucid-lab/gate.json", json.dumps({"loops": "block"}))
         self.write("analysis/a/eval.py", "def score(): return 1\n")
         self.write("analysis/a/card.md", "# Benchmark\n\nMetric: acc.\n")
         subprocess.run([sys.executable, TREE, "--analysis", os.path.join(self.root, "analysis/a"),
@@ -441,7 +441,7 @@ class AntigravityPluginTest(unittest.TestCase):
 
         deny_task_log = self.run_hook("PreToolUse", {
             "stepIdx": 1,
-            "toolCall": {"name": "write_file", "args": {"Path": ".mycelium-extra/tasks/fake.json", "Content": "{}"}},
+            "toolCall": {"name": "write_file", "args": {"Path": ".lucid-lab/tasks/fake.json", "Content": "{}"}},
         })
         self.assertEqual(deny_task_log["decision"], "deny")
 
@@ -450,7 +450,7 @@ class AntigravityPluginTest(unittest.TestCase):
         self.assertEqual(self.run_hook("Stop", {"terminationReason": "NO_TOOL_CALL", "continuationActive": True}), {})
 
         # Handoff-resume chain
-        self.write(".mycelium-extra/gate.json", json.dumps({}))
+        self.write(".lucid-lab/gate.json", json.dumps({}))
         subprocess.run([sys.executable, RESUME, "request"], cwd=self.root, check=True, stdout=subprocess.DEVNULL)
         self.run_hook("PostToolUse", {
             "stepIdx": 2,
@@ -471,10 +471,10 @@ class AntigravityPluginTest(unittest.TestCase):
         self.assertIn("handoff-resume", res["injectSteps"][0]["systemMessage"]["systemMessage"])
 
     def test_on_error_deny_without_python_and_with_old_python(self):
-        self.write(".mycelium-extra/gate.json", json.dumps({"on_error": "deny"}))
+        self.write(".lucid-lab/gate.json", json.dumps({"on_error": "deny"}))
         payload = json.dumps({"conversationId": self.cid, "cwd": self.root, "toolCall": {"name": "run_command", "args": {"CommandLine": "ls"}}})
 
-        # Empty PATH via py.sh / mxpy -> strict Antigravity deny
+        # Empty PATH via py.sh / llpy -> strict Antigravity deny
         empty_bin = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, empty_bin, True)
         proc = subprocess.run(
@@ -490,7 +490,7 @@ class AntigravityPluginTest(unittest.TestCase):
         self.assertEqual(reply["decision"], "deny")
         self.assertIn("no Python interpreter", reply["reason"])
 
-        # Python 3.6 with MYCELIUM_EXTRA_REEXEC=1 -> strict deny + gate-errors.jsonl entry
+        # Python 3.6 with LUCID_LAB_REEXEC=1 -> strict deny + gate-errors.jsonl entry
         py36 = "/usr/bin/python3"
         if os.path.isfile(py36):
             proc36 = subprocess.run(
@@ -499,12 +499,12 @@ class AntigravityPluginTest(unittest.TestCase):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 universal_newlines=True,
-                env={"PATH": empty_bin, "HOME": self.home, "MYCELIUM_EXTRA_REEXEC": "1"},
+                env={"PATH": empty_bin, "HOME": self.home, "LUCID_LAB_REEXEC": "1"},
             )
             self.assertEqual(proc36.returncode, 0, proc36.stderr)
             reply36 = json.loads(proc36.stdout)
             self.assertEqual(reply36["decision"], "deny")
-            with open(os.path.join(self.root, ".mycelium-extra", "gate-errors.jsonl"), encoding="utf-8") as handle:
+            with open(os.path.join(self.root, ".lucid-lab", "gate-errors.jsonl"), encoding="utf-8") as handle:
                 err_row = json.loads(handle.read().splitlines()[-1])
             self.assertEqual(err_row["host"], "antigravity")
             self.assertEqual(err_row["decision"], "deny")
@@ -522,7 +522,7 @@ class AntigravityPluginTest(unittest.TestCase):
             "snakemake -j4",
             "cd analysis/a && python fit.py",
             "bash -c 'python analysis/a/fit.py'",
-            "MYCELIUM_EXTRA_EXPLORE=1 python analysis/a/fit.py",
+            "LUCID_LAB_EXPLORE=1 python analysis/a/fit.py",
         ]
         for idx, cmd in enumerate(commands):
             claude_in = {"session_id": self.cid, "cwd": self.root, "tool_name": "Bash", "tool_input": {"command": cmd}}
@@ -534,13 +534,13 @@ class AntigravityPluginTest(unittest.TestCase):
             a_out = self.run_hook("PreToolUse", {"stepIdx": idx, "toolCall": {"name": "run_command", "args": {"CommandLine": cmd}}})
             self.assertEqual(a_out.get("decision"), c_decision, cmd)
 
-        # Grant explore and verify MYCELIUM_EXTRA_EXPLORE=1 parity flips to allow
+        # Grant explore and verify LUCID_LAB_EXPLORE=1 parity flips to allow
         self.write_transcript([{"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT",
                                 "content": "<USER_REQUEST>\nallow explore\n</USER_REQUEST>"}])
         self.run_hook("PreInvocation", {"invocationNum": 0, "initialNumSteps": 1, "lastUserInput": "allow explore"})
         a_exp = self.run_hook("PreToolUse", {
             "stepIdx": 99,
-            "toolCall": {"name": "run_command", "args": {"CommandLine": "MYCELIUM_EXTRA_EXPLORE=1 python analysis/a/fit.py"}},
+            "toolCall": {"name": "run_command", "args": {"CommandLine": "LUCID_LAB_EXPLORE=1 python analysis/a/fit.py"}},
         })
         self.assertEqual(a_exp["decision"], "allow")
 

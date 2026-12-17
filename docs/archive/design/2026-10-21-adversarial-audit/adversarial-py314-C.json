@@ -94,7 +94,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -107,7 +107,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -120,7 +120,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -133,7 +133,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -146,7 +146,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -159,7 +159,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -172,7 +172,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -185,7 +185,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -205,7 +205,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python $p\nA script path that holds a shell expansion (`$VAR`, `$(...)`, a loop variable) cannot be resolved by the gate, so it is read as written and no plan covers it. Write each script path literally.\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python $p\nA script path that holds a shell expansion (`$VAR`, `$(...)`, a loop variable) cannot be resolved by the gate, so it is read as written and no plan covers it. Write each script path literally.\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -218,7 +218,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -231,7 +231,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -244,7 +244,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -264,7 +264,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -277,7 +277,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -297,7 +297,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -310,7 +310,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -323,7 +323,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/x.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -343,7 +343,7 @@
         "hookSpecificOutput": {
           "hookEventName": "PreToolUse",
           "permissionDecision": "deny",
-          "permissionDecisionReason": "mycelium-extra gate: blocked because no active approved plan covers this run.\n  - python analysis/\\170.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
+          "permissionDecisionReason": "lucid-lab gate: blocked because no active approved plan covers this run.\n  - python analysis/\\170.py\nActive approved plans (last 24 h): none.\nPresent a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so."
         }
       }
     },
@@ -856,7 +856,7 @@
       "holds": true,
       "expected": "journal returned with an explicit gap or unknown time",
       "actual": {
-        "schema": "mycelium-extra.analysis-journal.v1",
+        "schema": "lucid-lab.analysis-journal.v1",
         "analysis_path": "analysis",
         "refreshed_at": "2026-10-21T12:08:41Z",
         "objective": {
@@ -902,7 +902,7 @@
       "holds": true,
       "expected": "journal returned with an explicit gap or unknown time",
       "actual": {
-        "schema": "mycelium-extra.analysis-journal.v1",
+        "schema": "lucid-lab.analysis-journal.v1",
         "analysis_path": "analysis",
         "refreshed_at": "2026-10-21T12:08:41Z",
         "objective": {
@@ -948,7 +948,7 @@
       "holds": true,
       "expected": "journal returned with an explicit gap or unknown time",
       "actual": {
-        "schema": "mycelium-extra.analysis-journal.v1",
+        "schema": "lucid-lab.analysis-journal.v1",
         "analysis_path": "analysis",
         "refreshed_at": "2026-10-21T12:08:41Z",
         "objective": {
@@ -985,7 +985,7 @@
             "authorization_relation": "not_reassessed",
             "unknown": "Unrecorded activity and scientific implications are not assessed.",
             "sources": [
-              ".mycelium-extra/receipts.jsonl"
+              ".lucid-lab/receipts.jsonl"
             ],
             "original_evidence": "available",
             "id": "journal:attempt:e93fd9faacebf4b1632399522d1c064068656038c798d7a2ba08b7fecb65ac8c"
@@ -1029,7 +1029,7 @@
       "holds": true,
       "expected": "journal returned with an explicit gap or unknown time",
       "actual": {
-        "schema": "mycelium-extra.analysis-journal.v1",
+        "schema": "lucid-lab.analysis-journal.v1",
         "analysis_path": "analysis",
         "refreshed_at": "2026-10-21T12:08:41Z",
         "objective": {
@@ -1066,7 +1066,7 @@
             "authorization_relation": "not_reassessed",
             "unknown": "Unrecorded activity and scientific implications are not assessed.",
             "sources": [
-              ".mycelium-extra/receipts.jsonl"
+              ".lucid-lab/receipts.jsonl"
             ],
             "original_evidence": "available",
             "id": "journal:attempt:22d19764a739481fc5ac1e83108c2b466acc43f10a8b5821a1d441ef511f817f"
@@ -1440,7 +1440,7 @@
     },
     {
       "case": "CLI help hooks/confirm_write.py",
-      "area": "mycelium-extra",
+      "area": "lucid-lab",
       "holds": true,
       "expected": "exit 0, usage, no traceback",
       "actual": {

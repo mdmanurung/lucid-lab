@@ -29,16 +29,16 @@ NO_H5PY = "h5py is not installed; the .h5ad tests need it to build their fixture
 
 
 class H5pyRequiredTest(unittest.TestCase):
-    """CI sets MX_REQUIRE_H5PY=1 after installing h5py: a missing one then fails here and does not skip 21 tests."""
+    """CI sets LL_REQUIRE_H5PY=1 after installing h5py: a missing one then fails here and does not skip 21 tests."""
 
-    @unittest.skipUnless(os.environ.get("MX_REQUIRE_H5PY"), "local run: h5py is optional (set MX_REQUIRE_H5PY=1 to require it)")
+    @unittest.skipUnless(os.environ.get("LL_REQUIRE_H5PY"), "local run: h5py is optional (set LL_REQUIRE_H5PY=1 to require it)")
     def test_h5py_is_installed(self):
-        self.assertTrue(HAVE_H5PY, "MX_REQUIRE_H5PY is set, but " + NO_H5PY)
+        self.assertTrue(HAVE_H5PY, "LL_REQUIRE_H5PY is set, but " + NO_H5PY)
 
 
 def invoke(checks, filters=None, table="samples.tsv", root=FIXTURES, as_json=True, env=None):
     """Run the checker from stdin, as the skill does; return (exit code, stdout text)."""
-    contract = {"schema": "mycelium-extra.data_contract.v1", "table": table,
+    contract = {"schema": "lucid-lab.data_contract.v1", "table": table,
                 "filters": filters or [], "checks": checks}
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
         json.dump(contract, handle)
@@ -117,7 +117,7 @@ class DataContractCheckTest(unittest.TestCase):
         self.assertIn("does not accept: levles", out)
 
     def test_misspelled_top_level_key_is_a_usage_error(self):
-        contract = {"schema": "mycelium-extra.data_contract.v1", "table": "samples.tsv", "filter": KEEP,
+        contract = {"schema": "lucid-lab.data_contract.v1", "table": "samples.tsv", "filter": KEEP,
                     "checks": [{"kind": "schema", "columns": ["donor"]}]}
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
             json.dump(contract, handle)
@@ -488,7 +488,7 @@ class ProfileOnlyTest(unittest.TestCase):
             handle.write(data if isinstance(data, bytes) else data.encode("utf-8"))
 
     def profile(self, table="meta.tsv", as_json=True, **spec):
-        spec = dict({"schema": "mycelium-extra.data-profile-request.v1", "table": table}, **spec)
+        spec = dict({"schema": "lucid-lab.data-profile-request.v1", "table": table}, **spec)
         self.write("spec.json", json.dumps(spec))
         with open(SCRIPT) as source:
             proc = subprocess.Popen([sys.executable, "-", "--profile-only", "--profile-spec",
@@ -747,7 +747,7 @@ class TempTables(unittest.TestCase):
 
     def result_run(self, checks, table="t.tsv", filters=None, env=None, contract=None):
         """Run the contract with --result-json; return (exit code, parsed result or None, stdout/stderr text)."""
-        contract = contract or {"schema": "mycelium-extra.data_contract.v1", "table": table,
+        contract = contract or {"schema": "lucid-lab.data_contract.v1", "table": table,
                                 "filters": filters or [], "checks": checks}
         contract_path = self.put("contract.json", json.dumps(contract))
         result_path = os.path.join(self.root, "result.json")
@@ -777,7 +777,7 @@ class ResultJsonTest(TempTables):
         code, result, _ = self.result_run([{"kind": "schema", "columns": ["sample_id"]},
                                            {"kind": "cohort", "rows": 3, "label": "three rows"}])
         self.assertEqual(code, 2)
-        self.assertEqual(result["schema"], "mycelium-extra.contract_result.v1")
+        self.assertEqual(result["schema"], "lucid-lab.contract_result.v1")
         self.assertEqual(result["contract"]["sha256"], sha256_of(os.path.join(self.root, "contract.json")))
         self.assertEqual(result["tables"][0]["role"], "table")
         self.assertEqual(result["tables"][0]["sha256"], sha256_of(table))
@@ -859,7 +859,7 @@ class ResultJsonTest(TempTables):
 
     def test_a_result_that_cannot_be_written_fails_loudly(self):
         self.put("t.tsv", self.TSV)
-        contract = self.put("c.json", json.dumps({"schema": "mycelium-extra.data_contract.v1", "table": "t.tsv",
+        contract = self.put("c.json", json.dumps({"schema": "lucid-lab.data_contract.v1", "table": "t.tsv",
                                                   "checks": [{"kind": "cohort", "rows": 2}]}))
         with open(SCRIPT) as source:
             proc = subprocess.Popen([sys.executable, "-", "--contract", contract, "--root", self.root,
@@ -1322,7 +1322,7 @@ class H5adLayerSyntaxTest(TempTables):
 class ContractInputFixesTest(unittest.TestCase):
     """Duplicate keys, deep nesting, NUL paths and an unwritable --result-json."""
 
-    GOOD = ('{"schema": "mycelium-extra.data_contract.v1", "table": "%s", "filters": [], '
+    GOOD = ('{"schema": "lucid-lab.data_contract.v1", "table": "%s", "filters": [], '
             '"checks": [{"kind": "cohort", "column": "cohort", "min_rows": 1}]}')
 
     def cli(self, text, result=None):

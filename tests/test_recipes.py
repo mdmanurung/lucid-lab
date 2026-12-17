@@ -27,7 +27,7 @@ EVIDENCE = "analysis/a/outputs/contrast_direction_check.json"
 CHECK = {"id": "contrast-direction", "plan_row": "4", "required": True, "defined_by": "researcher-approved",
          "invocation": ["python3", "analysis/a/checks/check_contrast_direction.py"],
          "evidence_path": EVIDENCE, "definition_sha256": "0" * 64, "files": {}}
-CONTRACT = "mycelium-extra.contract_result.v1"
+CONTRACT = "lucid-lab.contract_result.v1"
 
 
 class Recipes(unittest.TestCase):
@@ -205,7 +205,7 @@ class ReferenceChecks(unittest.TestCase):
             self.assertEqual(self.run_check(*base + ["meta.tsv"], folder=work)[1], "passed")
             self.assertEqual(self.run_check(*base + ["shuffled.tsv"], folder=work)[1], "passed")
             self.assertEqual(self.run_check(*base + ["broken.tsv"], folder=work), (2, "failed"))
-            contract = {"schema": "mycelium-extra.data_contract.v1", "table": "dropout.tsv", "checks": [
+            contract = {"schema": "lucid-lab.data_contract.v1", "table": "dropout.tsv", "checks": [
                 {"id": "paired", "kind": "pairing", "unit": "participant_id", "within": "visit", "levels": ["0", "28"]}]}
             for name, expected in [("meta.tsv", 0), ("dropout.tsv", 2)]:
                 if name == "dropout.tsv":

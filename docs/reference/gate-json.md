@@ -1,6 +1,6 @@
 # gate.json reference
 
-`.mycelium-extra/gate.json` is the one settings file of the approval gate. Its existence is what switches the gate on: a repository (or any folder below it) with no `gate.json` is not gated, and every hook returns at once. `gate off` has the same effect without deleting the file, until `gate on` ([gate](gate.md#typed-commands)).
+`.lucid-lab/gate.json` is the one settings file of the approval gate. Its existence is what switches the gate on: a repository (or any folder below it) with no `gate.json` is not gated, and every hook returns at once. `gate off` has the same effect without deleting the file, until `gate on` ([gate](gate.md#typed-commands)).
 
 - `{}` is a valid file and means "all defaults".
 - `init` writes the file once and never changes it afterwards; after that you edit it by hand ([init](skills/init.md)).
@@ -41,9 +41,9 @@ To see the effective values, with invalid ones flagged, run `init --diagnose` ([
 
 ### Notes on single keys
 
-- **`on_error`.** `"deny"` blocks tool calls only. A broken prompt, post or stop hook reports the error and carries on. A `gate.json` that cannot be read cannot opt in to `"deny"`. A hook the host kills at its timeout returns no decision: Claude Code and Codex allow the call silently; only the OpenCode adapter applies `on_error` then. Each error is appended to `.mycelium-extra/gate-errors.jsonl` when that file can be written. See [Gate](gate.md#errors-and-on_error).
+- **`on_error`.** `"deny"` blocks tool calls only. A broken prompt, post or stop hook reports the error and carries on. A `gate.json` that cannot be read cannot opt in to `"deny"`. A hook the host kills at its timeout returns no decision: Claude Code and Codex allow the call silently; only the OpenCode adapter applies `on_error` then. Each error is appended to `.lucid-lab/gate-errors.jsonl` when that file can be written. See [Gate](gate.md#errors-and-on_error).
 - **`card_coverage`.** The shipped default changed from off to on in 0.14.0. Add `"card_coverage": false` to get the old card back.
-- **`lint_*` keys and `card_lint`.** They call scilintr when it is installed. When scilintr cannot check something, the gate says so and does not report a clean result. Paths of the linters come from `.mycelium-extra/tools.json` when `init --tools` recorded them, else `PATH`.
+- **`lint_*` keys and `card_lint`.** They call scilintr when it is installed. When scilintr cannot check something, the gate says so and does not report a clean result. Paths of the linters come from `.lucid-lab/tools.json` when `init --tools` recorded them, else `PATH`.
 - **`pin_hash_mb` and verify.** `verify` has its own budgets, `--hash-mb` (default 2000) and `--seconds` (default 120). They are command-line options of `verify`, not keys of `gate.json` ([verify](skills/verify.md)).
 - **Friction is opt-in.** `lint_before_run`, `lint_before_stop`, `loops`, `checkpoint_steps`, `max_runs_per_approval`, `focus_notices`, `confirm_writes` and `on_error: "deny"` are all off or unset by default. The [task tracker](task-tracker.md) is the exception: it is on by default and can stop a turn once; `tracker off` stops it in a project.
 
@@ -55,6 +55,6 @@ The gate checks `gated_paths`, `gated_commands`, `confirm_writes`, `approval_hou
 
 `init` can set only three keys: `gated_paths` (`--paths`), `gated_commands` (`--commands`) and `approval_hours` (`--hours`). With none of these options the file is `{}`. See [init](skills/init.md).
 
-Two switches are not keys: `hints on` / `hints off` create and remove `.mycelium-extra/hints.json`, and `allow explore` / `stop explore` apply to one session ([Gate](gate.md#typed-commands)).
+Two switches are not keys: `hints on` / `hints off` create and remove `.lucid-lab/hints.json`, and `allow explore` / `stop explore` apply to one session ([Gate](gate.md#typed-commands)).
 
 See also: [Gate](gate.md), [State files](state-files.md), [What the tool does not guarantee](../concepts/not-guaranteed.md).

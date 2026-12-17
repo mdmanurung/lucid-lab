@@ -3,19 +3,19 @@
 Stdlib-only; runs on Python 3.12+. Run it from stdin, inside the repository, so
 Mycelium's hooks do not open the post-action cycle:
 
-    <root>/hooks/mxpy - --plugin-root <root> list < verify.py
-    <root>/hooks/mxpy - --plugin-root <root> report <hash> [--analysis-dir DIR] [--claims DOC] [--instance ID] [--require-reportable] [--resolve-citations [--contact EMAIL]] [--json] < verify.py
-    <root>/hooks/mxpy - --plugin-root <root> disclose <hash> [--analysis-dir DIR] [--resolve-citations [--contact EMAIL]] < verify.py
-    <root>/hooks/mxpy - --plugin-root <root> write <hash> --analysis-dir DIR [--claims DOC] [--require-reportable] < verify.py
-    <root>/hooks/mxpy - --plugin-root <root> crate <hash> --analysis-dir DIR < verify.py
-    <root>/hooks/mxpy - --plugin-root <root> stale [--content] [--json] < verify.py
-    <root>/hooks/mxpy - --plugin-root <root> status [--json] < verify.py
-    <root>/hooks/mxpy - --plugin-root <root> explore [--session ID | --all] [--json] < verify.py
-    <root>/hooks/mxpy - --plugin-root <root> runs [RESULTS_DIR] [--json] < verify.py
-    <root>/hooks/mxpy - --plugin-root <root> diff <old-hash> <new-hash> < verify.py
-    <root>/hooks/mxpy - --plugin-root <root> multiplicity <hash> [--json] < verify.py
-    <root>/hooks/mxpy - --plugin-root <root> reproduce --analysis-dir DIR [--claims DOC] [--json] < verify.py
-    <root>/hooks/mxpy - --plugin-root <root> knobs SCRIPT [SCRIPT ...] < verify.py
+    <root>/hooks/llpy - --plugin-root <root> list < verify.py
+    <root>/hooks/llpy - --plugin-root <root> report <hash> [--analysis-dir DIR] [--claims DOC] [--instance ID] [--require-reportable] [--resolve-citations [--contact EMAIL]] [--json] < verify.py
+    <root>/hooks/llpy - --plugin-root <root> disclose <hash> [--analysis-dir DIR] [--resolve-citations [--contact EMAIL]] < verify.py
+    <root>/hooks/llpy - --plugin-root <root> write <hash> --analysis-dir DIR [--claims DOC] [--require-reportable] < verify.py
+    <root>/hooks/llpy - --plugin-root <root> crate <hash> --analysis-dir DIR < verify.py
+    <root>/hooks/llpy - --plugin-root <root> stale [--content] [--json] < verify.py
+    <root>/hooks/llpy - --plugin-root <root> status [--json] < verify.py
+    <root>/hooks/llpy - --plugin-root <root> explore [--session ID | --all] [--json] < verify.py
+    <root>/hooks/llpy - --plugin-root <root> runs [RESULTS_DIR] [--json] < verify.py
+    <root>/hooks/llpy - --plugin-root <root> diff <old-hash> <new-hash> < verify.py
+    <root>/hooks/llpy - --plugin-root <root> multiplicity <hash> [--json] < verify.py
+    <root>/hooks/llpy - --plugin-root <root> reproduce --analysis-dir DIR [--claims DOC] [--json] < verify.py
+    <root>/hooks/llpy - --plugin-root <root> knobs SCRIPT [SCRIPT ...] < verify.py
 
 It reuses the approval gate's own parsers (`<root>/hooks/gate.py`), so a plan
 covers here exactly the scripts it let through. `report` only reads. `write`
@@ -91,7 +91,7 @@ def load_gate(plugin_root):
     PLUGIN_ROOT = os.path.abspath(plugin_root)
     path = os.path.join(PLUGIN_ROOT, "hooks", "gate.py")
     if not os.path.isfile(path):
-        sys.exit("verify: {} not found. verify reads the mycelium-extra approval gate's receipts"
+        sys.exit("verify: {} not found. verify reads the lucid-lab approval gate's receipts"
                  "; pass --plugin-root <the plugin folder>.".format(path))
     sys.path.insert(0, os.path.dirname(path))
     sys.dont_write_bytecode = True  # leave no __pycache__ in the plugin folder
@@ -214,7 +214,7 @@ def load_config(root):
     try:
         return gate.load_config(root)
     except (ValueError, OSError) as error:  # bad JSON, a non-object, a non-UTF-8 byte, an unreadable file
-        sys.exit("verify: cannot read .mycelium-extra/gate.json ({}: {}). Fix or restore it; "
+        sys.exit("verify: cannot read .lucid-lab/gate.json ({}: {}). Fix or restore it; "
                  "`gate_init.py --diagnose` names the problem.".format(type(error).__name__, error))
 
 
@@ -704,7 +704,7 @@ def lint(root, files, report, scilintr, rscript, seconds, deadline=None, choices
     of a row naming that script states is info."""
     result = {"findings": [], "waivers": [], "output": [], "notebooks": [], "approved": [], "checked": 0}
     by_language = collections.defaultdict(list)
-    scratch = os.path.realpath(tempfile.mkdtemp(prefix="mycelium-extra-lint-"))  # R prints real paths
+    scratch = os.path.realpath(tempfile.mkdtemp(prefix="lucid-lab-lint-"))  # R prints real paths
     cells = {}  # extracted notebook code path -> (notebook, first line of each code cell)
 
     def parses(rel, code=None):
@@ -2213,7 +2213,7 @@ def citation_gist(entry):
 def citation_request(kind, ident, contact):
     """(url, headers) for one identifier. A contact address is sent only when the user configured
     one: Crossref asks for one in the URL, NCBI for `tool` and `email`."""
-    agent = "mycelium-extra-verify" + (" (mailto:{})".format(contact) if contact else "")
+    agent = "lucid-lab-verify" + (" (mailto:{})".format(contact) if contact else "")
     if kind == "doi":
         url = "https://api.crossref.org/works/" + urllib.parse.quote(ident)
         if contact:
@@ -2221,7 +2221,7 @@ def citation_request(kind, ident, contact):
         return url, {"User-Agent": agent}
     if kind == "pmid":
         url = ("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id="
-               + urllib.parse.quote(ident) + "&tool=mycelium-extra")
+               + urllib.parse.quote(ident) + "&tool=lucid-lab")
         if contact:
             url += "&email=" + urllib.parse.quote(contact)
         return url, {"User-Agent": agent}
@@ -2617,7 +2617,7 @@ def step_key(root, r):
 
 # ---------------------------------------------------------------- approved validation checks (C06)
 
-CONTRACT_RESULT = "mycelium-extra.contract_result.v1"
+CONTRACT_RESULT = "lucid-lab.contract_result.v1"
 PHRASE = {"failed": "failed", "not run": "was not run", "unsupported": "has unsupported evidence",
           "changed": "changed since approval", "unattributable": "has unattributable evidence",
           "stale": "is stale (outputs changed after it ran)"}
@@ -2634,7 +2634,7 @@ def contract_text(check):
 
 def read_result(path, check):
     """(outcome, reason, warnings) from an evidence file's content: a JSON object whose `status` is passed or
-    failed, or a data-contract result (`mycelium-extra.contract_result.v1`), which passes only with exit 0 and
+    failed, or a data-contract result (`lucid-lab.contract_result.v1`), which passes only with exit 0 and
     no block; its warnings are kept. Anything else is unsupported."""
     try:
         with open(path, encoding="utf-8") as handle:
@@ -2911,9 +2911,9 @@ LEFTOVER_SHOWN = 5
 
 
 def lucid_coder_root():
-    """The installed lucid-coder plugin root, or None. `MX_LUCID_CODER_ROOT` is for tests only; otherwise
+    """The installed lucid-coder plugin root, or None. `LL_LUCID_CODER_ROOT` is for tests only; otherwise
     the user-scope (then any) install in Claude Code's `installed_plugins.json`, else the newest cache folder."""
-    forced = os.environ.get("MX_LUCID_CODER_ROOT")
+    forced = os.environ.get("LL_LUCID_CODER_ROOT")
     if forced:
         return forced if os.path.isfile(os.path.join(forced, "scripts", "rules.js")) else None
     base = os.path.expanduser("~/.claude")
@@ -4714,7 +4714,7 @@ def plugin_manifest(root):
         except (OSError, ValueError):
             continue
         if isinstance(manifest, dict) and manifest.get("version"):
-            return manifest.get("name") or "mycelium-extra", str(manifest["version"]), rel
+            return manifest.get("name") or "lucid-lab", str(manifest["version"]), rel
     return None, None, os.path.join(".claude-plugin", "plugin.json")
 
 
@@ -4737,10 +4737,10 @@ def render_disclosure(root, result):
     the record it came from, or `[BLANK: ...]` where no record exists. Read-only: it prints, nothing is
     written, and the researcher edits what they keep into their own manuscript."""
     digest = result["hash"]
-    approval = os.path.join(".mycelium-extra", "approvals", digest + ".json")
-    instances = os.path.join(".mycelium-extra", "approval-instances", digest)
-    receipts = os.path.join(".mycelium-extra", "receipts.jsonl")
-    repins = os.path.join(".mycelium-extra", "repins", digest + ".jsonl")
+    approval = os.path.join(".lucid-lab", "approvals", digest + ".json")
+    instances = os.path.join(".lucid-lab", "approval-instances", digest)
+    receipts = os.path.join(".lucid-lab", "receipts.jsonl")
+    repins = os.path.join(".lucid-lab", "repins", digest + ".jsonl")
     checked = "verify report for plan {} run on {}".format(digest, time.strftime("%Y-%m-%d %H:%M %z"))
 
     def bundled(name, fallback, holds=None):
@@ -6221,7 +6221,7 @@ def crate_command(root, args):
 
 
 def _default_plugin_root():
-    for key in ("MX_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+    for key in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
         val = os.environ.get(key)
         if isinstance(val, str) and val and os.path.isdir(os.path.join(val, "hooks")):
             return os.path.abspath(val)
@@ -6239,7 +6239,7 @@ def _default_plugin_root():
 
 
 def _default_session_id():
-    for key in ("MX_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
+    for key in ("LL_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
         val = os.environ.get(key)
         if val:
             return val
@@ -6295,7 +6295,7 @@ def main(argv):
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--claims", action="append", default=[],
                         help="report/write: also check this document's claims block (repeatable)")
-    parser.add_argument("--session", help="explore: this session's runs (default: $MX_SESSION_ID, $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID)")
+    parser.add_argument("--session", help="explore: this session's runs (default: $LL_SESSION_ID, $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID)")
     parser.add_argument("--all", action="store_true", help="explore: every session's runs, last 7 days")
     parser.add_argument("--content", action="store_true",
                         help="stale: compare each output's content with the SHA256 verify saved (default: size and time)")
@@ -6313,7 +6313,7 @@ def main(argv):
     if args.plugin_root is None:
         args.plugin_root = _default_plugin_root()
     if not args.plugin_root:
-        parser.error("the following arguments are required: --plugin-root (or set MX_PLUGIN_ROOT)")
+        parser.error("the following arguments are required: --plugin-root (or set LL_PLUGIN_ROOT)")
     if args.action == "exercise":
         if args.hash not in (None, "reveal") or args.new_hash or any((
                 args.json, args.trace is not None, args.analysis_dir, args.instance, args.claims,

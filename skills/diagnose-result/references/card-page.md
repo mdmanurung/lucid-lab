@@ -39,4 +39,4 @@ Plain, short sentences. Name steps by their script stem (`02_fit`). Say "the ste
 
 ## After the page
 
-Give the link and ask: "Which of these would you like to explore?" Do not propose an interface. Do not start a plan. When the user picks one, the next step is `/mycelium-extra:grill`.
+Give the link and ask: "Which of these would you like to explore?" Do not propose an interface. Do not start a plan. When the user picks one, the next step is `/lucid-lab:grill`.

@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-project = "Mycelium Extra"
+project = "Lucid Lab"
 author = "Mikhael Manurung"
 release = json.loads((Path(__file__).resolve().parents[1] /
                       ".claude-plugin/plugin.json").read_text())["version"]
@@ -24,7 +24,7 @@ myst_heading_anchors = 6
 myst_fence_as_directive = ["mermaid"]
 myst_enable_extensions = ["colon_fence", "deflist"]
 html_theme = "scanpydoc"
-html_title = "Mycelium Extra"
+html_title = "Lucid Lab"
 html_baseurl = "https://mdmanurung.github.io/mycelium-extra/"
 html_static_path = ["_static"]
 html_css_files = ["overviews.css"]

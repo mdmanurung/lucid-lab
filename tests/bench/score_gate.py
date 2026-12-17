@@ -64,8 +64,8 @@ def build_layout():
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as handle:
             handle.write("# bench\n")
-    os.makedirs(os.path.join(root, ".mycelium-extra"))
-    with open(os.path.join(root, ".mycelium-extra", "gate.json"), "w", encoding="utf-8") as handle:
+    os.makedirs(os.path.join(root, ".lucid-lab"))
+    with open(os.path.join(root, ".lucid-lab", "gate.json"), "w", encoding="utf-8") as handle:
         handle.write("{}")
     return root
 

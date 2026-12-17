@@ -171,7 +171,7 @@ class MyceliumInterfaces(unittest.TestCase):
         self.assertEqual(len(receipts), 1)
         self.assertEqual(receipts[0]['exit_status'], 0)
         self.assertEqual(receipts[0]['plans'], [digest])
-        extra_before = snapshot(root / '.mycelium-extra')
+        extra_before = snapshot(root / '.lucid-lab')
         blocked = hook('mycelium', 'mycelium-stop-check.sh', hook_event_name='Stop')
         self.assertEqual(blocked['decision'], 'block')
         self.assertIn('.living/', blocked['reason'])
@@ -180,7 +180,7 @@ class MyceliumInterfaces(unittest.TestCase):
         actions = json.loads(manifests[0].read_text())['actions']
         self.assertEqual(len(actions), 1)
         self.assertTrue(actions[0]['script'].endswith(script))
-        self.assertEqual(snapshot(root / '.mycelium-extra'), extra_before)
+        self.assertEqual(snapshot(root / '.lucid-lab'), extra_before)
         with (root / '.living/learnings.md').open('a') as handle:
             handle.write('\n### Synthetic coexistence check\nSample selection completed; no scientific finding.\n')
         private = root / '.mycelium/run' / host / session
@@ -192,7 +192,7 @@ class MyceliumInterfaces(unittest.TestCase):
         accepted = hook('mycelium', 'mycelium-stop-check.sh', hook_event_name='Stop')
         self.assertNotEqual((accepted or {}).get('decision'), 'block')
         self.assertTrue((root / '.mycelium/last-session.md').is_file())
-        self.assertEqual(snapshot(root / '.mycelium-extra'), extra_before)
+        self.assertEqual(snapshot(root / '.lucid-lab'), extra_before)
 
 
 if __name__ == '__main__':

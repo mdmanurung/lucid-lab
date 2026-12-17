@@ -6,7 +6,7 @@
 
 | Field | Required | Meaning |
 |---|---|---|
-| `slug` | yes | Lowercase letters, digits, `-`. The page is `.mycelium-extra-artifacts/grill-<slug>.html`. |
+| `slug` | yes | Lowercase letters, digits, `-`. The page is `.lucid-lab-artifacts/grill-<slug>.html`. |
 | `title` | no | Two to four words; the page title. Default `Grill Deck`. |
 | `lead` | no | One sentence on the title slide. Not `approve`, `approved` or `granted`: the page approves nothing. |
 | `questions` | yes | One or more question objects. Each becomes a column. |
@@ -69,7 +69,7 @@
 
 `{kind: "figures", figures, caveats?, matters?, note?, gloss?, keyline?}`. Each figure gets its own evidence slide in the question's column; the caveats sit on the first. Each figure: `{path, take, alt, caption, inspected, data_src, round?, flag?}`.
 
-- `path` is a saved image (png, jpg, gif, webp, svg) that exists under `--root`. A path outside the root, or under `.mycelium-extra-artifacts/`, is refused. A file under 200 bytes, a raster image without its real header, a raster image under 50 px on a side, or an SVG that does not parse or draws nothing is rejected as a stub. All figures of a deck together stay under 11 MB. The page shows each file's sha256 and size.
+- `path` is a saved image (png, jpg, gif, webp, svg) that exists under `--root`. A path outside the root, or under `.lucid-lab-artifacts/`, is refused. A file under 200 bytes, a raster image without its real header, a raster image under 50 px on a side, or an SVG that does not parse or draws nothing is rejected as a stub. All figures of a deck together stay under 11 MB. The page shows each file's sha256 and size.
 - `take` is the finding as a sentence. `alt` describes the image. `caption` says what it shows.
 - `inspected` says what you saw when you opened it, in a sentence of at least five words. A figure counts only after it was opened.
 - `data_src` names the data file behind the plotted numbers.

@@ -36,7 +36,7 @@ class ExerciseTest(unittest.TestCase):
     def test_cli_runs_from_stdin_without_writes_or_changing_real_records(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            state = root / ".mycelium-extra"
+            state = root / ".lucid-lab"
             state.mkdir()
             (state / "gate.json").write_text("{}")
             (state / "receipts.jsonl").write_text('{"exit_status": 0}\n')

@@ -869,7 +869,7 @@
     "Severity of the bug: R3a-01 BLOCKER (4 h), R3a-04 SHOULD-FIX (2 h), R3a-07 NOTE (0.5 h). Source: findings-R3a.md table.",
     "R3a calls this choice U1. PLAN.md calls it UD-13. Option numbers are this page's own.",
     "Evidence for the plan row: P3b and P4 qualified; P4b caught at 8 s.",
-    "Probe recipe (findings-R3a.md): write `scratch/tweak.py` with an mtime one hour old. Approve a plan running `FIT` with output `analysis/a/outputs/fit.tsv`. Run FIT writing \"approved\". Run `MYCELIUM_EXTRA_EXPLORE=1 python scratch/tweak.py` writing \"explore\" to the same output. `verify report --json` gives `qualification.overall = 'qualified'`.",
+    "Probe recipe (findings-R3a.md): write `scratch/tweak.py` with an mtime one hour old. Approve a plan running `FIT` with output `analysis/a/outputs/fit.tsv`. Run FIT writing \"approved\". Run `LUCID_LAB_EXPLORE=1 python scratch/tweak.py` writing \"explore\" to the same output. `verify report --json` gives `qualification.overall = 'qualified'`.",
     "The probes ran against the real gate hooks. They were not rerun for this page. The probe file `probe_r3a.py` is gone: findings-R3a.md names a scratch path that does not exist."
    ],
    "kind": "no_default"

@@ -1,12 +1,12 @@
 #!/bin/sh
-# Run mycelium-extra's Python, which needs 3.12 or later. Agent Bash calls use this file (no .sh suffix, so Mycelium's detector ignores it); hooks go through py.sh. $MYCELIUM_EXTRA_PYTHON if set (used as is), else
+# Run lucid-lab's Python, which needs 3.12 or later. Agent Bash calls use this file (no .sh suffix, so Mycelium's detector ignores it); hooks go through py.sh. $LUCID_LAB_PYTHON if set (used as is), else
 # python3 when it is new enough (an activated env keeps its packages), else the newest python3.N on PATH that runs.
 # --hook skips the python3 version probe (a versioned name implies its version) and falls back to python3 whatever
 # it is: gate_run.py then reports an old one through gate.json's on_error. A candidate that is on PATH but
 # does not run (a pyenv shim for an uninstalled version) is skipped.
 hook=
 if [ "${1:-}" = --hook ]; then hook=1; shift; fi
-py=${MYCELIUM_EXTRA_PYTHON:-}
+py=${LUCID_LAB_PYTHON:-}
 # A missing or non-executable override would exit 126/127 with no JSON on every call: in hook mode ignore it.
 if [ -n "$py" ] && [ -n "$hook" ] && ! "$py" -V </dev/null >/dev/null 2>&1; then py=; fi
 if [ -z "$py" ] && [ -z "$hook" ] &&
@@ -23,14 +23,14 @@ if [ -z "$py" ]; then
   if [ -z "$hook" ]; then
     found=none
     if command -v python3 >/dev/null 2>&1; then found=$(python3 -V 2>&1 </dev/null) || found=none; fi
-    echo "mycelium-extra needs Python 3.12 or later, found $found; set MYCELIUM_EXTRA_PYTHON to one" >&2
+    echo "lucid-lab needs Python 3.12 or later, found $found; set LUCID_LAB_PYTHON to one" >&2
     exit 1
   fi
   # No interpreter that runs. A bare exec would exit 127 with no JSON, which every host reads as "no
   # decision" and allows; say it in the hook's own protocol, and deny a tool call when gate.json
   # asks for on_error: deny (an unreadable gate.json cannot opt in, as in gate_run.py). With no gate.json
   # the repository never ran init: stay silent.
-  note="mycelium-extra: no Python interpreter was found (set MYCELIUM_EXTRA_PYTHON), so this call was not checked by the gate."
+  note="lucid-lab: no Python interpreter was found (set LUCID_LAB_PYTHON), so this call was not checked by the gate."
   for last; do :; done  # the hook's event is its last argument (`... gate_run.py [--host H] tool` or `... antigravity.py PreToolUse`)
   ag=
   case " $* " in *"antigravity.py"*|*"--host antigravity"*) ag=1 ;; esac
@@ -56,7 +56,7 @@ if [ -z "$py" ]; then
     [ -n "$start" ] && [ -d "$start" ] || continue
     dir=$(cd "$start" 2>/dev/null && pwd) || continue
     while :; do
-      if [ -f "$dir/.mycelium-extra/gate.json" ]; then cfg=$dir/.mycelium-extra/gate.json; break; fi
+      if [ -f "$dir/.lucid-lab/gate.json" ]; then cfg=$dir/.lucid-lab/gate.json; break; fi
       if [ "$dir" = / ] || [ -z "$dir" ]; then break; fi
       dir=${dir%/*}
       [ -n "$dir" ] || dir=/

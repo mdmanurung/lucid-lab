@@ -31,7 +31,7 @@ A model-comparison table reported "difference = model 1 minus model 0" and every
 ## 3. What the tool showed
 
 ```text
-mycelium-extra gate: blocked because no active approved plan covers this run.
+lucid-lab gate: blocked because no active approved plan covers this run.
   - sbatch analysis/example/outputs/slurm_%j.out, analysis/example/run_all.sbatch
 Active approved plans (last 24 h): <hash>.
 ```

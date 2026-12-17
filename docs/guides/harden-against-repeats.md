@@ -17,7 +17,7 @@ This diagram shows required steps, not a captured hardening run. A test guards i
 1. Invoke it:
 
    ```text
-   /mycelium-extra:harden
+   /lucid-lab:harden
    ```
 
 2. It lists learnings that are not yet `structural` and whose `structural_mitigation_candidate` names a concrete check (a function, file, column or assertion). Pick one.

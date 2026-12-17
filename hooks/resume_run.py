@@ -2,7 +2,7 @@
 
 Claude cannot restart its own session, so the chain is three links that hooks keep in order:
   request  the skill starts (a PostToolUse hook records the session that ran it); the Stop hook blocks the end of the turn until HANDOFF.md is fresh and armed
-  arm      the skill checks HANDOFF.md and writes .mycelium-extra/resume.json
+  arm      the skill checks HANDOFF.md and writes .lucid-lab/resume.json
   resume   the first prompt in a DIFFERENT session adds "read HANDOFF.md" to its context, once
 
 State is one small file; it is separate from the approval gate and works without gate.json.
@@ -18,7 +18,7 @@ import sys
 import time
 
 sys.dont_write_bytecode = True
-STATE = os.path.join(".mycelium-extra", "resume.json")
+STATE = os.path.join(".lucid-lab", "resume.json")
 FRESH_SECONDS = 15 * 60  # HANDOFF.md must be written this recently to arm
 REQUEST_TTL = 3600  # a request never armed stops holding Stop after an hour
 MAX_AGE = 48 * 3600  # an armed marker older than this is ignored

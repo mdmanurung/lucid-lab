@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
-title: "Mycelium Extra"
+title: "Lucid Lab"
 version: 2.0.0
 abstract: >-
-  Mycelium Extra keeps analysis decisions with the researcher. Before a run it
+  Lucid Lab keeps analysis decisions with the researcher. Before a run it
   shows each consequential choice with its source. After a run it shows where
   the record departs from the approved plan, and it shows an unchecked item as
   a gap. Whether researchers decide better or faster with it was not tested.

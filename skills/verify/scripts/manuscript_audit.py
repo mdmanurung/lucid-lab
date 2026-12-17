@@ -3,7 +3,7 @@
 
 No biological conclusion is validated. Exit: 0=pass, 1=usage error (nothing was
 judged), 2=declared contract failed, 3=gap/malformed/unavailable. JSON follows
-mycelium-extra.contract_result.v1. Python 3.12+, standard library only. This tool
+lucid-lab.contract_result.v1. Python 3.12+, standard library only. This tool
 does not execute notebooks or plots.
 """
 import argparse
@@ -17,8 +17,8 @@ import re
 import sys
 import tempfile
 
-SCHEMA = "mycelium-extra.manuscript_checks.v1"
-RESULT_SCHEMA = "mycelium-extra.contract_result.v1"
+SCHEMA = "lucid-lab.manuscript_checks.v1"
+RESULT_SCHEMA = "lucid-lab.contract_result.v1"
 MAX_TABLE_BYTES = 16 * 1024 * 1024  # check only small, published plot/source tables
 ALLOWED = {
     "contract": {"schema", "data_manifest", "figure_map", "figures", "tables"},

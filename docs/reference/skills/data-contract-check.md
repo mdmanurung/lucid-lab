@@ -5,13 +5,13 @@ Tests a plan's data assumptions against the actual sample table before an analys
 ## Synopsis
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --contract <(cat <<'EOF'
-{"schema": "mycelium-extra.data_contract.v1", "table": "...", "checks": [...]}
+<skill-dir>/../../hooks/llpy - --contract <(cat <<'EOF'
+{"schema": "lucid-lab.data_contract.v1", "table": "...", "checks": [...]}
 EOF
 ) [--root DIR] [--json] [--result-json PATH] < <skill-dir>/scripts/data_contract_check.py
 ```
 
-Invoke with `/mycelium-extra:data-contract-check`. Run from the project root, stdin form only. Never run the script by path.
+Invoke with `/lucid-lab:data-contract-check`. Run from the project root, stdin form only. Never run the script by path.
 
 ## Options
 
@@ -20,11 +20,11 @@ Invoke with `/mycelium-extra:data-contract-check`. Run from the project root, st
 | `--contract PATH` | The contract JSON (required). Pass it by process substitution so no file is written. Inside grill that is the only allowed form; elsewhere a `mktemp` file outside the repository also works. |
 | `--root DIR` | Directory relative table paths resolve from (default `.`). |
 | `--json` | `{"checks": [...], "alerts": [...]}` instead of text. |
-| `--result-json PATH` | Also write `mycelium-extra.contract_result.v1`: contract and input hashes, each check's id, kind, status, message, alerts and `runnable`, the exit code and an overall status. Write it outside the repository until the plan is approved. |
+| `--result-json PATH` | Also write `lucid-lab.contract_result.v1`: contract and input hashes, each check's id, kind, status, message, alerts and `runnable`, the exit code and an overall status. Write it outside the repository until the plan is approved. |
 
 ## Which checker runs
 
-With a Mycelium 0.11 or later named in `.mycelium/plugin-root`, the skill runs Mycelium's checker and passes its output and exit code through. Without one (none, older, or a plugin-root that points at a missing folder), it runs the bundled checker. Contracts that use `unique_key`, `sample_alignment`, `identifiers` or `h5ad_layer`, and runs with `--result-json` or `--profile-only`, stay on the bundled checker. `MYCELIUM_EXTRA_CHECKER=bundled` forces it. `--ledger`, `--emit-contract` and `--overwrite` go to Mycelium and need 0.11. One stderr line names the checker that ran and why.
+With a Mycelium 0.11 or later named in `.mycelium/plugin-root`, the skill runs Mycelium's checker and passes its output and exit code through. Without one (none, older, or a plugin-root that points at a missing folder), it runs the bundled checker. Contracts that use `unique_key`, `sample_alignment`, `identifiers` or `h5ad_layer`, and runs with `--result-json` or `--profile-only`, stay on the bundled checker. `LUCID_LAB_CHECKER=bundled` forces it. `--ledger`, `--emit-contract` and `--overwrite` go to Mycelium and need 0.11. One stderr line names the checker that ran and why.
 
 ## The nine check kinds
 
@@ -55,7 +55,7 @@ One line per check: `PASS`, `WARN`, `GAP` or `BLOCK`, with the rows it ran on; a
 | Exit | Meaning |
 |---|---|
 | 0 | clean, or warnings only |
-| 1 | malformed contract (bad JSON, unknown kind or key, missing key, `max_share` out of range); also `mxpy` finding no Python 3.12 or later |
+| 1 | malformed contract (bad JSON, unknown kind or key, missing key, `max_share` out of range); also `llpy` finding no Python 3.12 or later |
 | 2 | blocking alert |
 | 3 | a gap and nothing blocking |
 

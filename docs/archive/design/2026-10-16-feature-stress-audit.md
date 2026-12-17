@@ -121,7 +121,7 @@ invented native behavioral pass. Full worker reports and commands are in
 - Codex CLI 0.161.0 disposable installation discovered all 11 skills and its hook
   definitions. **75 tracked plugin files match source byte-for-byte** after a
   final reinstall. Global skills outside this project include one unrelated
-  frontmatter error; no Mycelium Extra discovery error was observed.
+  frontmatter error; no Lucid Lab discovery error was observed.
 - Sphinx builds with warnings as errors. Its already-declared Mermaid extension
   was installed only under `/tmp` for the check; project dependencies and personal
   environments were not changed. Tracked Markdown links pass on all versions.
@@ -145,7 +145,7 @@ for t in hooks/tests/test_*.py skills/*/tests/test_*.py tests/test_*.py; do
 done
 python3 tests/e2e/ablate.py
 python3 hooks/tests/gate_diff.py
-python3 tests/check_links.py $(git ls-files '*.md' ':!:mycelium-extra-improvements/**')
+python3 tests/check_links.py $(git ls-files '*.md' ':!:lucid-lab-improvements/**')
 ```
 
 `gate_diff.py` is expected to exit 1 against the starting HEAD for the exact
@@ -153,8 +153,8 @@ intentional differences above; inspect its cases rather than suppressing the
 exit or updating an oracle to match blindly. The coordinator's recorded runner
 is `/tmp/mycelium-audit-20261016/root/run_matrix.py`.
 
-For real tools, set `MX_E2E_REAL_TOOLS=1`, `MX_E2E_SCILINTR` to the installed
-Python CLI and `MX_E2E_RSCRIPT` to R4_51's Rscript, then run
+For real tools, set `LL_E2E_REAL_TOOLS=1`, `LL_E2E_SCILINTR` to the installed
+Python CLI and `LL_E2E_RSCRIPT` to R4_51's Rscript, then run
 `GateTest.test_write_lint_with_real_scilintr` and
 `LauncherTest.test_write_lint_with_real_scilintr` in `hooks/tests/test_gate.py`.
 Run the full data-contract suite using an interpreter with h5py for its seven

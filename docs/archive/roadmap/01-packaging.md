@@ -11,7 +11,7 @@ Small tasks that decide whether anyone else can use the plugin.
 - **Out of scope:** relicensing third-party content; contributor agreements.
 - **Depends on:** none.
 - **Constraints:** must be compatible with the MIT-licensed Mycelium template the repository already redistributes.
-- **Grill prompt:** `/mycelium-extra:grill Add a LICENSE to the repository. Check what the bundled Mycelium template's license requires, recommend MIT or Apache-2.0 with the trade-off (patent grant versus brevity), and list every manifest field that should name it.`
+- **Grill prompt:** `/lucid-lab:grill Add a LICENSE to the repository. Check what the bundled Mycelium template's license requires, recommend MIT or Apache-2.0 with the trade-off (patent grant versus brevity), and list every manifest field that should name it.`
 - **Acceptance:** `LICENSE` exists at the root; GitHub detects it; MYCELIUM_LICENSE stays in place for the template it covers.
 - **Tests:** none.
 - **Effort:** S.
@@ -24,7 +24,7 @@ Small tasks that decide whether anyone else can use the plugin.
 - **Out of scope:** linting style; publishing releases (A3).
 - **Depends on:** C1.
 - **Constraints:** Python 3.6 must stay in the matrix (bare `python3` on HPC systems). Actions' hosted runners no longer ship 3.6, so use a container image or a setup action that still provides it, and say which.
-- **Grill prompt:** `/mycelium-extra:grill Add a GitHub Actions workflow that runs every test file by name on Python 3.6 and the newest Python, plus gate_diff.py against the base commit on pull requests. Check how the tests locate the repository and whether any need the gate disabled or a git history.`
+- **Grill prompt:** `/lucid-lab:grill Add a GitHub Actions workflow that runs every test file by name on Python 3.6 and the newest Python, plus gate_diff.py against the base commit on pull requests. Check how the tests locate the repository and whether any need the gate disabled or a git history.`
 - **Acceptance:** a PR shows green checks for both Python versions; deliberately breaking one gate decision makes `gate_diff.py` fail the PR.
 - **Tests:** the workflow is the test. Record one intentionally failing run as evidence.
 - **Effort:** M.
@@ -39,7 +39,7 @@ Current workflow (`.github/workflows/ci.yml`): Python 3.9, 3.12 and 3.14, plus t
 - **Out of scope:** automated release tooling.
 - **Depends on:** none.
 - **Constraints:** the version-bump rule (three manifests) stays as is; the changelog entry joins it.
-- **Grill prompt:** `/mycelium-extra:grill Add CHANGELOG.md reconstructed from git log, tag the versions it covers, and extend the version-bump rule so each bump commit also adds a changelog entry. Inspect the commit history before asking me anything.`
+- **Grill prompt:** `/lucid-lab:grill Add CHANGELOG.md reconstructed from git log, tag the versions it covers, and extend the version-bump rule so each bump commit also adds a changelog entry. Inspect the commit history before asking me anything.`
 - **Acceptance:** the changelog covers every version from 0.9.16 to the current one; each has a tag; the development rules mention the changelog.
 - **Tests:** a small check that the newest changelog heading matches `version` in all three manifests (fits into A2).
 - **Effort:** S.
@@ -65,7 +65,7 @@ Current workflow (`.github/workflows/ci.yml`): Python 3.9, 3.12 and 3.14, plus t
 - **Out of scope:** supporting multiple Mycelium versions with different code paths.
 - **Depends on:** none (C1 makes it testable).
 - **Constraints:** complement, not override: read Mycelium's files, never write them. Notice text is plain text. No SessionStart message: the check runs only inside `init`.
-- **Grill prompt:** `/mycelium-extra:grill Make init report when the installed Mycelium version is outside the versions mycelium-extra was tested with. Find where the repository already depends on Mycelium version behaviour, and where init can read the installed version without running Mycelium.`
+- **Grill prompt:** `/lucid-lab:grill Make init report when the installed Mycelium version is outside the versions lucid-lab was tested with. Find where the repository already depends on Mycelium version behaviour, and where init can read the installed version without running Mycelium.`
 - **Acceptance:** `init` on a repository with an untested Mycelium version prints one notice naming both versions; on a tested version it prints nothing extra; with no Mycelium it says nothing.
 - **Tests:** `skills/init/tests/test_gate_init.py` gains three cases (tested, untested, absent).
 - **Effort:** S.
@@ -78,7 +78,7 @@ Current workflow (`.github/workflows/ci.yml`): Python 3.9, 3.12 and 3.14, plus t
 - **Out of scope:** a video or screenshots.
 - **Depends on:** C1.
 - **Constraints:** the transcript must come from an actual run, so it stays honest; regenerate it when output formats change.
-- **Grill prompt:** `/mycelium-extra:grill Write docs/example.md as a real end-to-end transcript on the fixture project: grill, approve, run, verify. Plan how to capture the output so it can be regenerated when formats change.`
+- **Grill prompt:** `/lucid-lab:grill Write docs/example.md as a real end-to-end transcript on the fixture project: grill, approve, run, verify. Plan how to capture the output so it can be regenerated when formats change.`
 - **Acceptance:** every block in the example is real output from the fixture project; the example is linked from the README quick start.
 - **Tests:** optional: a check that the statuses quoted in the example (`Plan status:`, `Verify status:`) still exist in the skills.
 - **Effort:** M.

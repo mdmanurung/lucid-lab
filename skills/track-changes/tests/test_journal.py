@@ -85,7 +85,7 @@ class JournalTest(Base):
         self.saved_verification(third)
         self.run_cmd("python " + FIT, code=2)
         self.saved_verification(first)
-        shutil.rmtree(os.path.join(self.root, ".mycelium-extra"))
+        shutil.rmtree(os.path.join(self.root, ".lucid-lab"))
         relocated = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, relocated)
         if not shutil.which("git"):
@@ -108,7 +108,7 @@ class JournalTest(Base):
         self.assertFalse(any("payload" in e for e in moved["events"]))
         rendered = json.loads(self.cli("--journal", "--analysis", "analysis/a", "--no-write", "--json", repo=relocated))
         self.assertEqual({e["id"] for e in moved["events"]}, {e["id"] for e in rendered["events"]})
-        self.assertFalse(os.path.exists(os.path.join(relocated, ".mycelium-extra")))
+        self.assertFalse(os.path.exists(os.path.join(relocated, ".lucid-lab")))
 
     def test_concurrent_saves_interruption_and_no_recursive_growth(self):
         history(self, count=1)
@@ -153,7 +153,7 @@ class JournalTest(Base):
             self.cli("--journal", "--analysis", "analysis/a", "--no-write", "--note", ref, fail=True)
         legacy = dict(self.gate.read_receipts(self.root)[0])
         for k in ("attempt_id", "ts", "started"): legacy.pop(k, None)
-        with open(os.path.join(self.root, ".mycelium-extra/receipts.jsonl"), "a") as handle:
+        with open(os.path.join(self.root, ".lucid-lab/receipts.jsonl"), "a") as handle:
             handle.write(json.dumps(legacy) + "\n")
         event = [e for e in self.collect_journal()["events"] if e["kind"] == "attempt" and e["occurred_at"] is None][0]
         self.assertIsNone(event["observed_at"])
@@ -193,12 +193,12 @@ class JournalTest(Base):
     def test_offline_journal_hierarchy_navigation_and_search(self):
         node = shutil.which("node")
         if not node:
-            if os.environ.get("MX_REQUIRE_NODE"):
+            if os.environ.get("LL_REQUIRE_NODE"):
                 self.fail("Node required for Journal acceptance")
             self.skipTest("Node not installed; real browser checks remain separate")
         first, _, _ = history(self, count=47)
         self.cli("--journal", "--analysis", "analysis/a", "--original", first)
-        html = os.path.join(self.root, ".mycelium-extra/track-changes/analysis__a/report.html")
+        html = os.path.join(self.root, ".lucid-lab/track-changes/analysis__a/report.html")
         result = subprocess.run([node, os.path.join(PLUGIN, "skills/track-changes/tests/viewer_smoke.js"), html],
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -218,7 +218,7 @@ class JournalTest(Base):
         unrelated = dict(self.gate.read_receipts(self.root)[0], plans=[], attempt_id="shared-only")
         unrelated.pop("focus_folder", None)
         unrelated.pop("focus_id", None)
-        with open(os.path.join(self.root, ".mycelium-extra/receipts.jsonl"), "a") as handle:
+        with open(os.path.join(self.root, ".lucid-lab/receipts.jsonl"), "a") as handle:
             handle.write(json.dumps(unrelated) + "\n")
             handle.write(json.dumps(dict(unrelated, plans=[{}])) + "\n")
             handle.write('{"plans": [], "ts": NaN}\n')
@@ -282,13 +282,13 @@ class JournalTest(Base):
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(os.path.isfile(os.path.join(output, "analysis-journal-missing.html")))
-        self.assertFalse(os.path.exists(os.path.join(output, "journal-demo/.mycelium-extra")))
+        self.assertFalse(os.path.exists(os.path.join(output, "journal-demo/.lucid-lab")))
 
     def test_malformed_nested_fields_degrade_instead_of_crashing(self):
         from test_track_changes import plan
         h = self.approve(plan("nested", outputs="none"))
         self.hook("tool", {"tool_name": "Bash", "tool_input": {"command": "python " + FIT}, "tool_use_id": "bad-nested"})
-        launch = glob.glob(os.path.join(self.root, ".mycelium-extra/launches/*.json"))[0]
+        launch = glob.glob(os.path.join(self.root, ".lucid-lab/launches/*.json"))[0]
         with open(launch) as handle:
             record = json.load(handle)
         for rows in record["runs"].values():
@@ -301,10 +301,10 @@ class JournalTest(Base):
         self.assertTrue(data["events"])
         self.assertEqual(data["coverage"]["launches"], "partial")
         self.assertFalse(any(e["kind"] == "launch" for e in data["events"]))
-        self.write(".mycelium-extra/launches/bad-attempts.json",
+        self.write(".lucid-lab/launches/bad-attempts.json",
                    json.dumps({"ambiguous": True, "attempts": 42}))
         self.assertEqual(self.collect_journal()["coverage"]["launches"], "partial")
-        os.remove(os.path.join(self.root, ".mycelium-extra/launches/bad-attempts.json"))
+        os.remove(os.path.join(self.root, ".lucid-lab/launches/bad-attempts.json"))
         for invalid_runs in (None, {"python": [42]}, {"python": [{"plans": [42]}]}):
             record["runs"] = invalid_runs
             with open(launch, "w") as handle:
@@ -324,8 +324,8 @@ class JournalStatesTest(Base):
 
     def draw(self, events=(), coverage=None, *labels):
         node = shutil.which("node")
-        if not node and os.environ.get("MX_REQUIRE_NODE"):
-            self.fail("node is required here (MX_REQUIRE_NODE is set)")
+        if not node and os.environ.get("LL_REQUIRE_NODE"):
+            self.fail("node is required here (LL_REQUIRE_NODE is set)")
         if not node:
             self.skipTest("node not installed")
         coverage = coverage if coverage is not None else {"approvals": "available", "receipts": "available"}

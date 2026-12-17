@@ -47,7 +47,7 @@ def h5ad_cases():
                 group.create_dataset('codes', data=np.array(codes, dtype=h5py.string_dtype() if label == 'string' else None))
                 group.create_dataset('categories', data=np.array(['A', 'B'], dtype=h5py.string_dtype()))
             contract = root / 'contract.json'
-            contract.write_text(json.dumps({'schema': 'mycelium-extra.data_contract.v1', 'table': path.name,
+            contract.write_text(json.dumps({'schema': 'lucid-lab.data_contract.v1', 'table': path.name,
                                            'checks': [{'kind': 'cohort', 'column': 'group', 'levels': ['A']}]}))
             result = subprocess.run([sys.executable, str(script), '--contract', str(contract), '--root', str(root), '--json'],
                                     capture_output=True, text=True, timeout=15)
@@ -100,7 +100,7 @@ def run():
     with tempfile.TemporaryDirectory(prefix='mx-adversarial-') as tmp:
         root = Path(tmp) / 'project'
         root.mkdir()
-        state = root / '.mycelium-extra'
+        state = root / '.lucid-lab'
         state.mkdir()
         (state / 'gate.json').write_text('{"on_error":"deny"}')
         (root / 'analysis').mkdir()
@@ -142,7 +142,7 @@ def run():
             check('unapproved ' + label, 'gate', 'permissionDecision=deny', invoke,
                   lambda v: v.get('hookSpecificOutput', {}).get('permissionDecision') == 'deny')
         for label, command in [('plain echo', 'echo hello'), ('quoted command as data', "echo 'python analysis/x.py'"),
-                               ('read state', 'cat .mycelium-extra/gate.json')]:
+                               ('read state', 'cat .lucid-lab/gate.json')]:
             check('benign ' + label, 'gate', 'no permission denial',
                   lambda c=command: list(gate.analyse_command(c, str(root), str(root), config)),
                   lambda v: not v)
@@ -261,7 +261,7 @@ def run():
 
         # Corrupt recorded history should be localized and exposed as partial coverage.
         for bad in [float('nan'), float('inf'), [], {}]:
-            receipt = {'schema': 'mycelium-extra.receipt.v1', 'plans': [], 'focus_folder': 'analysis',
+            receipt = {'schema': 'lucid-lab.receipt.v1', 'plans': [], 'focus_folder': 'analysis',
                        'command': 'python analysis/x.py', 'paths': ['analysis/x.py'],
                        'ts': bad, 'attempt_id': 'synthetic', 'exit_status': 0, 'kind': 'python'}
             (state/'receipts.jsonl').write_text(json.dumps(receipt) + '\n')

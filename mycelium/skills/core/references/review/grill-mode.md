@@ -1,7 +1,7 @@
 # Grill mode
 
-This file is consulted by the main `/mycelium-extra:review` skill when invoked with
-`grill` (e.g., `/mycelium-extra:review grill`, "grill me on this analysis").
+This file is consulted by the main `/lucid-lab:review` skill when invoked with
+`grill` (e.g., `/lucid-lab:review grill`, "grill me on this analysis").
 
 ## What grill mode is
 
@@ -193,7 +193,7 @@ After stopping, write a short summary in chat with three buckets:
    why they may be worth a second look
 
 Offer to file the **Reconsider** items as `todo/` items via
-`/mycelium-extra:core todo-idea`. Don't auto-file — ask first.
+`/lucid-lab:core todo-idea`. Don't auto-file — ask first.
 
 If the user wants the summary written to a file rather than just
 in chat, write it to

@@ -3,7 +3,7 @@ name: data-contract-check
 description: Check a plan's data assumptions (columns, cohort counts, replication unit, pairing, batch nesting) against the sample table or h5ad obs, read-only. Use when a plan rests on table properties nobody has verified; not for Seurat objects or code.
 ---
 
-# Mycelium Extra: Data contract check
+# Lucid Lab: Data contract check
 
 Write down what the plan assumes about its sample table, check it against the file, and bring every failure to the user. The checker decides what blocks; the contract only states the assumptions.
 
@@ -13,12 +13,12 @@ Write down what the plan assumes about its sample table, check it against the fi
 - A table is a `.csv` (comma), a `.tsv`, `.tab`, or `.txt` (tab-separated), or a `.h5ad` (its `obs`); any other extension is an unreadable-table gap, so export it to CSV or TSV. A CSV or TSV is read as strict UTF-8 and with strict quoting: a row with more fields than the header (an R `write.table` export with row names does this), or a quote that never closes, is a malformed table and blocks every check on it; a short row's absent trailing cells count as missing values; bytes that are not UTF-8 are a gap, since replacing them could merge distinct identifiers. For an `.h5ad`, `obs` is read through h5py when it is importable; X and layers are never read. The index is a column named as the file names it (`_index` unless the index had a name). Values compare as the strings a CSV export would hold: categories as written, integers as `28`, floats as `28.0`, booleans as `True`/`False`; a missing category, masked value, or NaN counts as missing. An `.h5ad` `obs` is usually one row per cell: a unit check on it counts cells, and `max_share` is a share of cells.
 - State only assumptions the plan relies on. Take each value from the plan or the repository, not from a first look at the data: a contract fitted to the data checks nothing.
 - The unit column must hold resolved identity. The checker cannot follow a crosswalk: if one person carries two IDs (for example a repeat-donor map), a unit check on the raw ID column undercounts repeats. Say so in the report, or use a column that already resolves identity.
-- When the analysis has a lucid-coder contract (`contracts/<analysis>.yaml`) and the user says yes, translate it with `node <lucid-coder root>/scripts/contract.js mycelium contracts/<analysis>.yaml --table <path>`, with `--sample-col COL` or `--counts H5AD` where the plan needs them. It prints a `mycelium-extra.data_contract.v1` JSON to stdout. Pass that JSON through the process substitution below (for example `<(node ... mycelium ...)`) and never write it into the repository. The translation refuses while any `design.*` or `columns.*` field is still `ask`: it prints "Answer these first" to stderr, writes nothing to stdout and exits 1, so the checker would get an empty contract. Settle those fields with the user in grill first. Card checks that have no `data_contract.v1` kind are listed as `unsupported` in the checker's stderr. A pass covers only the checks the translation emitted.
+- When the analysis has a lucid-coder contract (`contracts/<analysis>.yaml`) and the user says yes, translate it with `node <lucid-coder root>/scripts/contract.js mycelium contracts/<analysis>.yaml --table <path>`, with `--sample-col COL` or `--counts H5AD` where the plan needs them. It prints a `lucid-lab.data_contract.v1` JSON to stdout. Pass that JSON through the process substitution below (for example `<(node ... mycelium ...)`) and never write it into the repository. The translation refuses while any `design.*` or `columns.*` field is still `ask`: it prints "Answer these first" to stderr, writes nothing to stdout and exits 1, so the checker would get an empty contract. Settle those fields with the user in grill first. Card checks that have no `data_contract.v1` kind are listed as `unsupported` in the checker's stderr. A pass covers only the checks the translation emitted.
 - Pass the contract by process substitution (section 2), which writes no file. Inside grill it is the only allowed form. Outside grill, a `mktemp` file outside the repository also works; never write the contract into the repository before the plan is approved.
 
 ```json
 {
-  "schema": "mycelium-extra.data_contract.v1",
+  "schema": "lucid-lab.data_contract.v1",
   "table": "data/processed/<dataset>/sample_metadata.tsv",
   "filters": [{"column": "preferred_acquisition", "equals": "TRUE"}],
   "checks": [
@@ -55,7 +55,7 @@ For all three, a pass means only the stated comparison held.
 
 When the project's `.mycelium/plugin-root` names a Mycelium 0.11 or later, the skill runs Mycelium's checker. That checker has the `unique`, `nesting`, `batch_estimability` and `unit_scope` checks, `rows: samples`, and `--ledger` / `--emit-contract`. Otherwise the bundled checker runs: no Mycelium, an older one, or a plugin-root that points at a folder that is gone.
 
-The bundled checker also runs when the contract uses `unique_key`, `sample_alignment`, `identifiers` or `h5ad_layer`, or when you pass `--result-json`, because Mycelium's checker has neither. `--profile-only` always uses the bundled one. Set `MYCELIUM_EXTRA_CHECKER=bundled` to force it. `--ledger` needs Mycelium 0.11 and is a usage error without it.
+The bundled checker also runs when the contract uses `unique_key`, `sample_alignment`, `identifiers` or `h5ad_layer`, or when you pass `--result-json`, because Mycelium's checker has neither. `--profile-only` always uses the bundled one. Set `LUCID_LAB_CHECKER=bundled` to force it. `--ledger` needs Mycelium 0.11 and is a usage error without it.
 
 One stderr line says which checker ran and why. Mycelium's output and exit codes pass through unchanged.
 
@@ -64,13 +64,13 @@ One stderr line says which checker ran and why. Mycelium's output and exit codes
 From the project root, stdin form only, so Mycelium's hooks stay closed:
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --contract <(cat <<'EOF'
-{"schema": "mycelium-extra.data_contract.v1", "table": "...", "checks": [...]}
+<skill-dir>/../../hooks/llpy - --contract <(cat <<'EOF'
+{"schema": "lucid-lab.data_contract.v1", "table": "...", "checks": [...]}
 EOF
 ) < <skill-dir>/scripts/data_contract_check.py
 ```
 
-Output is one line per check (`PASS`, `WARN`, `GAP`, or `BLOCK`, with the rows it ran on), a `note:` line for a declared check naming what passing does not show, then the batch-by-contrast table for a `batch_confounding` check, then its alerts. `--result-json PATH` also writes a machine-readable result (`mycelium-extra.contract_result.v1`) for a verifier or a report: the contract's path and sha256; every input file (`table`, `reference`, `namespace`) with its sha256, or a stated weaker identity (`size+mtime_ns` above 1 GiB, `absent`, `unavailable`); each check's id, kind, status, message and alerts; the exit code, an overall `status`; and for each check `runnable`, which is `ran` or the reason it could not run (`table_missing`, `table_unreadable`, `table_malformed`, `optional_reader_missing`, `columns_absent`, `columns_unreadable`, `no_rows`, `reference_unusable`, `reference_unreadable`, `values_not_judgeable`). A run that could not read a table or a reader is never recorded as a pass, and a warnings-only run (exit 0) keeps every warning. A usage error (exit 1) writes a result with status `error`, unless its destination resolves to the contract or a declared table, reference or namespace input; that collision is refused without writing a result. The hashes are taken after the checks ran. Write the result file outside the repository until the plan is approved, like the contract. `--json` gives `{"checks": [...], "alerts": [...]}`, with the table as `cross_table` on its check; `--root <dir>` resolves relative table paths from another directory. Exit 0 is clean or warnings only, 2 is blocking, 3 is a gap with nothing blocking, 1 is a malformed contract (bad JSON, unknown kind, missing required key, `max_share` out of range): fix its syntax, never its assumptions. Exit 1 with `mycelium-extra needs Python 3.12 or later` on stderr is `mxpy` finding no suitable Python, not a contract error (set `MYCELIUM_EXTRA_PYTHON`). A missing table or column, or a filter that leaves no rows, is a failed assumption and blocks. A table or column the checker cannot read (an `.h5ad` without h5py, which is an optional reader, a file that is not HDF5, an `obs` encoding it does not recognise) is a gap: the check did not run, so it is neither a pass nor a failure. Running the script by path opens Mycelium's post-action cycle, so never do that.
+Output is one line per check (`PASS`, `WARN`, `GAP`, or `BLOCK`, with the rows it ran on), a `note:` line for a declared check naming what passing does not show, then the batch-by-contrast table for a `batch_confounding` check, then its alerts. `--result-json PATH` also writes a machine-readable result (`lucid-lab.contract_result.v1`) for a verifier or a report: the contract's path and sha256; every input file (`table`, `reference`, `namespace`) with its sha256, or a stated weaker identity (`size+mtime_ns` above 1 GiB, `absent`, `unavailable`); each check's id, kind, status, message and alerts; the exit code, an overall `status`; and for each check `runnable`, which is `ran` or the reason it could not run (`table_missing`, `table_unreadable`, `table_malformed`, `optional_reader_missing`, `columns_absent`, `columns_unreadable`, `no_rows`, `reference_unusable`, `reference_unreadable`, `values_not_judgeable`). A run that could not read a table or a reader is never recorded as a pass, and a warnings-only run (exit 0) keeps every warning. A usage error (exit 1) writes a result with status `error`, unless its destination resolves to the contract or a declared table, reference or namespace input; that collision is refused without writing a result. The hashes are taken after the checks ran. Write the result file outside the repository until the plan is approved, like the contract. `--json` gives `{"checks": [...], "alerts": [...]}`, with the table as `cross_table` on its check; `--root <dir>` resolves relative table paths from another directory. Exit 0 is clean or warnings only, 2 is blocking, 3 is a gap with nothing blocking, 1 is a malformed contract (bad JSON, unknown kind, missing required key, `max_share` out of range): fix its syntax, never its assumptions. Exit 1 with `lucid-lab needs Python 3.12 or later` on stderr is `llpy` finding no suitable Python, not a contract error (set `LUCID_LAB_PYTHON`). A missing table or column, or a filter that leaves no rows, is a failed assumption and blocks. A table or column the checker cannot read (an `.h5ad` without h5py, which is an optional reader, a file that is not HDF5, an `obs` encoding it does not recognise) is a gap: the check did not run, so it is neither a pass nor a failure. Running the script by path opens Mycelium's post-action cycle, so never do that.
 
 ## 3. Act on the alerts
 
@@ -90,8 +90,8 @@ One line per check: the kind, the assumption, pass / warn / gap / block, and the
 When a plan rests on a metadata table nobody has looked at, offer one descriptive profile. It is a look, not a check: it asserts nothing, produces no `contract_result`, and never counts toward a pass. Take no expectation from it; the plan's expectations still come from outside the table.
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --profile-only --profile-spec <(cat <<'EOF'
-{"schema": "mycelium-extra.data-profile-request.v1", "table": "data/processed/<dataset>/sample_metadata.tsv",
+<skill-dir>/../../hooks/llpy - --profile-only --profile-spec <(cat <<'EOF'
+{"schema": "lucid-lab.data-profile-request.v1", "table": "data/processed/<dataset>/sample_metadata.tsv",
  "unit_key": "participant_id", "row_key": "sample_id", "group_by": ["group", "visit"],
  "missingness_columns": ["response", "batch"]}
 EOF
@@ -102,5 +102,5 @@ EOF
 - The table is a CSV or TSV read once, with the same strict UTF-8 and quoting rules as a contract. A `.h5ad` is not profiled (its `obs` cannot be read within a row budget): the profile is `unavailable`, exit 3. So are an unreadable table and an absent column.
 - `inspection` is `complete`, `partial` or `unavailable`. When the row budget stops the read, the profile is `partial`, `rows_total` is null, and counts cover the inspected rows only; nothing is extrapolated.
 - It reports aggregates only, never a row or an identifier. If any group is smaller than `small_cell_suppression`, the whole group breakdown is left out, so a hidden count cannot be recovered by subtraction. The same holds for per-group missing counts. More groups than `max_groups`, or one group per unit, also leaves the breakdown out.
-- Output is about ten lines headed "descriptive, not a validation result", or the `mycelium-extra.data-profile.v1` JSON with `--json`. Exit 0 is complete or partial, 3 is unavailable, 1 is a usage error. It writes nothing.
+- Output is about ten lines headed "descriptive, not a validation result", or the `lucid-lab.data-profile.v1` JSON with `--json`. Exit 0 is complete or partial, 3 is unavailable, 1 is a usage error. It writes nothing.
 

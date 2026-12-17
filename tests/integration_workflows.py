@@ -129,8 +129,8 @@ def main():
         run("h5ad-contracts", [sys.executable, str(REPO / "skills/data-contract-check/tests/test_data_contract_check.py")])
         assert b"skipped=" not in (evidence / "h5ad-contracts.log").read_bytes()
         # Real-tool opt-in belongs only to the linter subprocesses.
-        env.update(MX_E2E_REAL_TOOLS="1", MX_E2E_SCILINTR=str(Path(sys.executable).parent / "scilintr"),
-                   MX_E2E_RSCRIPT=args.rscript)
+        env.update(LL_E2E_REAL_TOOLS="1", LL_E2E_SCILINTR=str(Path(sys.executable).parent / "scilintr"),
+                   LL_E2E_RSCRIPT=args.rscript)
         run("real-linters", [sys.executable, str(REPO / "hooks/tests/test_gate.py"),
                              "GateTest.test_write_lint_with_real_scilintr", "LauncherTest.test_write_lint_with_real_scilintr"])
         assert b"skipped=" not in (evidence / "real-linters.log").read_bytes()

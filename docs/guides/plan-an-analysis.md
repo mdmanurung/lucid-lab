@@ -19,7 +19,7 @@ The source tag explains where a choice came from, not whether it is right. Nothi
 1. Start it with your task:
 
    ```text
-   /mycelium-extra:grill Plan a paired treatment-response analysis. Read the sample table and existing decisions first.
+   /lucid-lab:grill Plan a paired treatment-response analysis. Read the sample table and existing decisions first.
    ```
 
 2. Optionally type the claim you hope to make. `grill` never drafts it, so nothing anchors you.
@@ -36,7 +36,7 @@ The dossier is at most eight lines in chat: `Question:`, `Searched:`, `Found:`, 
 ### Socratic mode, `explain row N`, `explain plan`, `challenge row N`
 
 ```text
-/mycelium-extra:grill socratic Plan the day 28 comparison.
+/lucid-lab:grill socratic Plan the day 28 comparison.
 ```
 
 `socratic` (or "walk me through it", "help me decide", "quiz me") adds one neutral probe to each question, such as "What result would make you drop the option you pick?". Your answer becomes that row's Validation cell, tagged `[human-stated]`. "stop socratic" ends it. These two prompts work any time after the plan is shown, with or without `socratic`:

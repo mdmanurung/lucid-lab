@@ -38,7 +38,7 @@ class FaultTest(unittest.TestCase):
         os.environ["HOME"] = home
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
         os.makedirs(os.path.join(self.root, "analysis"))
         os.makedirs(os.path.join(self.root, "data"))
         open(os.path.join(self.root, "analysis", "x.py"), "w").close()
@@ -47,7 +47,7 @@ class FaultTest(unittest.TestCase):
         self.addCleanup(gate.clear_scan_memo)
 
     def config(self, data):
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as handle:
             json.dump(data, handle)
 
     def hook(self, name, payload, session="s1"):

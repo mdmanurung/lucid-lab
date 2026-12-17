@@ -1,6 +1,6 @@
 # Your first plan in ten minutes
 
-You will plan, approve, run and verify one small analysis. This walks through [the method](method.md) once. Commands use Claude Code's `/mycelium-extra:` prefix; in Codex, use `$mycelium-extra:`. A complete real transcript is in [a worked example](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/example.md).
+You will plan, approve, run and verify one small analysis. This walks through [the method](method.md) once. Commands use Claude Code's `/lucid-lab:` prefix; in Codex, use `$lucid-lab:`. A complete real transcript is in [a worked example](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/example.md).
 
 ![Six steps: install, enable the gate, plan, type approval, run covered steps, and verify recorded evidence.](../figures/first-plan.svg)
 
@@ -15,20 +15,20 @@ run. Verification checks its recorded evidence, not whether the science is right
 
 ## 1. Install
 
-Follow [Installation](../installation.md) for your host, then restart it. Check that `/mycelium-extra:grill` is available.
+Follow [Installation](../installation.md) for your host, then restart it. Check that `/lucid-lab:grill` is available.
 
 ## 2. Turn the gate on (once per repository)
 
 ```text
-/mycelium-extra:init
+/lucid-lab:init
 ```
 
-`init` writes `.mycelium-extra/gate.json` and adds `.mycelium-extra/`, `.mycelium-extra-artifacts/` and verify's lock files to `.gitignore`. By default it gates scripts under `analysis/**` and `nbs/**` and the commands `sbatch`, `snakemake` and `nextflow`, and an approval lasts 24 hours. An approval covers only the session that approved it. `init` never changes a gate that is already on.
+`init` writes `.lucid-lab/gate.json` and adds `.lucid-lab/`, `.lucid-lab-artifacts/` and verify's lock files to `.gitignore`. By default it gates scripts under `analysis/**` and `nbs/**` and the commands `sbatch`, `snakemake` and `nextflow`, and an approval lasts 24 hours. An approval covers only the session that approved it. `init` never changes a gate that is already on.
 
 ## 3. Grill
 
 ```text
-/mycelium-extra:grill Test whether the day 28 minus day 0 change differs between the vaccine and placebo arms.
+/lucid-lab:grill Test whether the day 28 minus day 0 change differs between the vaccine and placebo arms.
 ```
 
 `grill` quotes your question from what you typed, with an optional line for the claim you hope to make. It reads the repository, asks only what you must decide (five questions, not counting impactful choices, which it always asks), and ends with a brief and one status line: `Plan status: READY`, `READY_WITH_ASSUMPTIONS` or `DECISION_REQUIRED`. It runs nothing.
@@ -47,12 +47,12 @@ approve plan 84bb5fce
 
 ## 5. Run
 
-Ask the agent to run the plan's steps. The gate denies a run the plan does not name, and says why. Each allowed run leaves a receipt in `.mycelium-extra/receipts.jsonl`.
+Ask the agent to run the plan's steps. The gate denies a run the plan does not name, and says why. Each allowed run leaves a receipt in `.lucid-lab/receipts.jsonl`.
 
 ## 6. Verify
 
 ```text
-/mycelium-extra:verify 84bb5fce
+/lucid-lab:verify 84bb5fce
 ```
 
 Read the five summary rows first (`Ran as planned`, `Numbers match`, `Code checks`, `Not checked`, `Next`), then the status: `CONFORMS`, `CONFORMS_WITH_GAPS` or `DOES_NOT_CONFORM`. A gap is not a failure, and it never shows as a pass. Confirm if you want the check saved; it goes under `<analysis>/provenance/`.

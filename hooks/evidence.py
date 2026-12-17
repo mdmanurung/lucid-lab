@@ -4,7 +4,7 @@ import json
 import re
 import time
 
-SCHEMA = "mycelium-extra.evidence-handoff.v1"
+SCHEMA = "lucid-lab.evidence-handoff.v1"
 
 
 def digest(value):
@@ -94,7 +94,7 @@ def project(result, version="unknown", generated_at=None, references=None):
         for row in observation.get("steps") or []]
     if observation.get("steps"):
         withheld.add("step labels may contain command arguments")
-    value = {"schema": SCHEMA, "producer": {"name": "mycelium-extra", "version": version},
+    value = {"schema": SCHEMA, "producer": {"name": "lucid-lab", "version": version},
              "generated_at": generated_at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
              "analysis_path": path(result.get("analysis_dir")), "plan_hash": result["hash"],
              "approval_instance": (result.get("instance") or {}).get("selected"),

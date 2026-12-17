@@ -1,5 +1,5 @@
 {
-  "schema": "mycelium-extra.method_expectations.v1",
+  "schema": "lucid-lab.method_expectations.v1",
   "formula": "~ condition + age + (1|donor)",
   "contrast": {
     "numerator": "stimulated",

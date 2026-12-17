@@ -4,7 +4,7 @@
 ```yaml
 name: vaccine-cohort
 type: simulation
-source: SIMULATED by tests/fixtures/make_fixture_data.py (mycelium-extra); not real data
+source: SIMULATED by tests/fixtures/make_fixture_data.py (lucid-lab); not real data
 date_acquired: 2026-09-01
 format: TSV (2 files)
 rows: 25 libraries (sample_metadata.tsv); 60 genes (counts.tsv)

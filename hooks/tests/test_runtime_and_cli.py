@@ -1,4 +1,4 @@
-"""Tests for unified hook runtime (hooks/runtime.py), mx CLI (hooks/mx),
+"""Tests for unified hook runtime (hooks/runtime.py), mx CLI (hooks/ll),
 explore on|off typed commands, and gate.json presets.
 
 Run: python3.12 hooks/tests/test_runtime_and_cli.py
@@ -16,7 +16,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOOKS = os.path.dirname(HERE)
 REPO = os.path.dirname(HOOKS)
-MX = os.path.join(HOOKS, "mx")
+MX = os.path.join(HOOKS, "ll")
 
 if HOOKS not in sys.path:
     sys.path.insert(0, HOOKS)
@@ -64,7 +64,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_resolve_session_id_priority(self):
         env = {
-            "MX_SESSION_ID": "mx-1",
+            "LL_SESSION_ID": "mx-1",
             "CLAUDE_CODE_SESSION_ID": "cc-1",
             "ANTIGRAVITY_CONVERSATION_ID": "ag-1",
         }
@@ -81,14 +81,14 @@ class RuntimeTests(unittest.TestCase):
             res = runtime.run_lifecycle("prompt", {"cwd": os.path.join(root, "analysis", "demo"), "prompt": "where"}, host="claude")
             self.assertEqual(res.get("decision"), "block")
             self.assertIn("Check pre-init card", res.get("reason", ""))
-            self.assertFalse(os.path.exists(os.path.join(root, ".mycelium-extra")))
+            self.assertFalse(os.path.exists(os.path.join(root, ".lucid-lab")))
 
 
 class PresetAndTypedCommandTests(unittest.TestCase):
     def test_presets_apply_defaults_and_allow_overrides(self):
         with tempfile.TemporaryDirectory() as root:
-            os.makedirs(os.path.join(root, ".mycelium-extra"))
-            gate_path = os.path.join(root, ".mycelium-extra", "gate.json")
+            os.makedirs(os.path.join(root, ".lucid-lab"))
+            gate_path = os.path.join(root, ".lucid-lab", "gate.json")
 
             with open(gate_path, "w", encoding="utf-8") as fh:
                 json.dump({"preset": "strict"}, fh)
@@ -113,8 +113,8 @@ class PresetAndTypedCommandTests(unittest.TestCase):
 
     def test_explore_on_and_off_commands(self):
         with tempfile.TemporaryDirectory() as root:
-            os.makedirs(os.path.join(root, ".mycelium-extra"))
-            with open(os.path.join(root, ".mycelium-extra", "gate.json"), "w", encoding="utf-8") as fh:
+            os.makedirs(os.path.join(root, ".lucid-lab"))
+            with open(os.path.join(root, ".lucid-lab", "gate.json"), "w", encoding="utf-8") as fh:
                 json.dump({}, fh)
             ev_on = {"cwd": root, "session_id": "s-1", "prompt": "explore on"}
             reply_on = runtime.run_lifecycle("prompt", ev_on, host="claude")
@@ -141,7 +141,7 @@ class MxCliTests(unittest.TestCase):
     def test_help_and_where_skills(self):
         res = self.run_mx("--help")
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn("usage: mx <command>", res.stdout)
+        self.assertIn("usage: ll <command>", res.stdout)
         self.assertIn("verify", res.stdout)
 
         skills = self.run_mx("where", "--skills", "--repo", REPO)
@@ -154,11 +154,11 @@ class MxCliTests(unittest.TestCase):
             os.makedirs(os.path.join(root, "analysis"))
             dry = self.run_mx("init", "--dry-run", "--root", root)
             self.assertEqual(dry.returncode, 0, dry.stderr)
-            self.assertFalse(os.path.exists(os.path.join(root, ".mycelium-extra", "gate.json")))
+            self.assertFalse(os.path.exists(os.path.join(root, ".lucid-lab", "gate.json")))
 
             init_res = self.run_mx("init", "--preset", "strict", "--root", root)
             self.assertEqual(init_res.returncode, 0, init_res.stderr)
-            with open(os.path.join(root, ".mycelium-extra", "gate.json"), encoding="utf-8") as fh:
+            with open(os.path.join(root, ".lucid-lab", "gate.json"), encoding="utf-8") as fh:
                 self.assertEqual(json.load(fh), {"preset": "strict"})
 
             vlist = self.run_mx("verify", "list", "--repo", root)

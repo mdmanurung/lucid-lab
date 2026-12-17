@@ -122,7 +122,7 @@ class PlanReviewContractTest(unittest.TestCase):
             self.assertIn(step, skill)
         for text in (skill, contract):  # the gate's `send packet` prompt now writes the record
             self.assertNotIn("**Pending:**", text)
-            self.assertIn("The approval gate records it as `.mycelium-extra/review-consent/<digest>.json`", text)
+            self.assertIn("The approval gate records it as `.lucid-lab/review-consent/<digest>.json`", text)
         self.assertIn("cooperative, not a sandbox", skill)
         self.assertIn("pending | unavailable | invalid", contract)
         self.assertIn("THIS SCRIPT NEVER WRITES ONE", script)

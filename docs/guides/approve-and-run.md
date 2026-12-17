@@ -42,7 +42,7 @@ allow explore 84bb5fce
 stop explore
 ```
 
-`allow explore <hash>` lets the agent fix and re-run code on that plan's own analysis paths with the `MYCELIUM_EXTRA_EXPLORE=1` prefix. The gate denies any path outside them. Plain `allow explore` is the broader, session-wide grant. Explore runs are logged, are not reportable, and never become results. To report them, ask grill to promote them to a plan.
+`allow explore <hash>` lets the agent fix and re-run code on that plan's own analysis paths with the `LUCID_LAB_EXPLORE=1` prefix. The gate denies any path outside them. Plain `allow explore` is the broader, session-wide grant. Explore runs are logged, are not reportable, and never become results. To report them, ask grill to promote them to a plan.
 
 ### Optional
 
@@ -55,7 +55,7 @@ This is real harness output on the fixture project (synthetic names). Before app
 ```text
 $ python3 analysis/vaccine-response/scripts/01_select_samples.py
 
-mycelium-extra gate: blocked because no active approved plan covers this run.
+lucid-lab gate: blocked because no active approved plan covers this run.
   - python3 analysis/vaccine-response/scripts/01_select_samples.py
 Active approved plans (last 24 h): none.
 Present a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so.
@@ -66,7 +66,7 @@ After you type the approval:
 ```text
 > approve plan 84bb5fce
 
-mycelium-extra: plan 84bb5fce approved. Gated runs whose paths appear in that plan may run for 24 h. Pinned inputs: data/processed/vaccine-cohort/sample_metadata.tsv, data/processed/vaccine-cohort/counts.tsv. Pinned scripts: analysis/vaccine-response/scripts/01_select_samples.py, analysis/vaccine-response/scripts/02_paired_test.py, analysis/vaccine-response/scripts/03_summary.R.
+lucid-lab: plan 84bb5fce approved. Gated runs whose paths appear in that plan may run for 24 h. Pinned inputs: data/processed/vaccine-cohort/sample_metadata.tsv, data/processed/vaccine-cohort/counts.tsv. Pinned scripts: analysis/vaccine-response/scripts/01_select_samples.py, analysis/vaccine-response/scripts/02_paired_test.py, analysis/vaccine-response/scripts/03_summary.R.
 ```
 
 The three steps then run with no hook speaking. The full card is in [a worked example](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/example.md#4-the-approval-card).

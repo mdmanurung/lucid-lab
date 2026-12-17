@@ -1,5 +1,5 @@
 {
-  "schema": "mycelium-extra.executed_model.v1",
+  "schema": "lucid-lab.executed_model.v1",
   "formula": "~condition",
   "contrast": {
     "numerator": "stimulated",

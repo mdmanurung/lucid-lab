@@ -1,6 +1,6 @@
 # What is not guaranteed
 
-This page says what Mycelium Extra does not promise. It is the threat model in plain words. Read it before you rely on a status line in a write-up.
+This page says what Lucid Lab does not promise. It is the threat model in plain words. Read it before you rely on a status line in a write-up.
 
 ![The tool can inspect covered runs, recorded receipts and declared evidence. Unobserved tools, unchecked method choices and scientific validity remain outside what those records establish.](../figures/observation-boundary.svg)
 
@@ -31,7 +31,7 @@ Runner operands that are a shell expansion (`python3 $f`, a loop variable, `$(..
 
 A `run.sh` that does real work when given `-n` runs without a plan and is not checked: a `-n` dry run passes the gate. Only a true dry run passes: an environment prefix, a script named `snakemake`, `bash -s`, `snakemake -- -n` and an unresolved expansion or glob in a path or argument are still denied.
 
-State written in ways the gate cannot read is not caught. Some removals of the `.mycelium-extra/` folder (for example `git clean -fd` while it is untracked and not ignored, or a script that deletes it) are not seen. A gate whose `gate.json` is gone is off and says nothing; `verify` then reports the plan's runs as unrecorded, which is a gap.
+State written in ways the gate cannot read is not caught. Some removals of the `.lucid-lab/` folder (for example `git clean -fd` while it is untracked and not ignored, or a script that deletes it) are not seen. A gate whose `gate.json` is gone is off and says nothing; `verify` then reports the plan's runs as unrecorded, which is a gap.
 
 A host that never runs the hook cannot be controlled by it. A gate that fails open (the default) says so and logs it; set `"on_error": "deny"` if you prefer it to block.
 

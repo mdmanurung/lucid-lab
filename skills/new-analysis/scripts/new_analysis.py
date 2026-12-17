@@ -2,7 +2,7 @@
 
 Run from stdin so Mycelium's hooks stay closed, with every option in --flag=value form
 (the approval gate reads a bare analysis/... argument as a script to run):
-    <plugin>/hooks/mxpy - --dest=analysis/<name> [--steps=01_a.R,02_b.py,03_c.ipynb,04_d.qmd,05_e.marimo.py]
+    <plugin>/hooks/llpy - --dest=analysis/<name> [--steps=01_a.R,02_b.py,03_c.ipynb,04_d.qmd,05_e.marimo.py]
               [--format=R|py|ipynb|qmd|marimo] [--lang=r|python]
               [--data=PATH ...] [--code=PATH ...] [--doc-template=PATH] [--panels=Fig1a.R,Fig1b.py]
               [--wrapper=NN_name:skill-name ...]
@@ -65,7 +65,7 @@ FORMATS = ("R", "py", "ipynb", "qmd", "marimo")
 EXT = {"marimo": "marimo.py"}  # the file suffix of a format, where it differs from its name
 DEFAULT_STEPS = "01_prepare.R,02_fit.R,03_show.R"
 DEFAULT_NAMES = ("01_prepare", "02_fit", "03_show")  # --format gives these one extension
-STATE_DIR = ".mycelium-extra"  # holds gate.json, whose "step_format" is the repository default
+STATE_DIR = ".lucid-lab"  # holds gate.json, whose "step_format" is the repository default
 LANGS = {"r": "R", "python": "py"}  # --lang for a qmd step: knitr (R) or jupyter (Python)
 DIRS = ["data", "code", "plans", "outputs", "logs", "reports"]
 UNTRACKED_OK = {"outputs/", "logs/"}  # often ignored on purpose (large or regenerable files)
@@ -251,9 +251,9 @@ def safe_theme_call(call, lang):
 
 
 def lucid_coder_root():
-    """lucid-coder's plugin folder, or None. MX_LUCID_CODER_ROOT (tests only) names it directly, "" for none;
+    """lucid-coder's plugin folder, or None. LL_LUCID_CODER_ROOT (tests only) names it directly, "" for none;
     otherwise installed_plugins.json lists it: the user-scope entry first, then the newest."""
-    override = os.environ.get("MX_LUCID_CODER_ROOT")
+    override = os.environ.get("LL_LUCID_CODER_ROOT")
     if override is not None:
         return override or None
     config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
@@ -287,7 +287,7 @@ def active_rules():
             env["CLAUDE_PLUGIN_DATA"] = pointed
     except OSError:
         pass
-    seconds = float(os.environ.get("MX_RULES_SECONDS") or RULES_SECONDS)  # the override is for tests
+    seconds = float(os.environ.get("LL_RULES_SECONDS") or RULES_SECONDS)  # the override is for tests
     try:
         done = subprocess.run([node, os.path.join(root, "scripts", "rules.js"), "list", "--status", "active", "--json"],
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
@@ -483,7 +483,7 @@ def manuscript_files(panels, panel_dir, name, dest_rel, root, templates):
         figures.append({"id": panel["id"], "script": script, "source_data": source,
                         "required_columns": ["label", "y"], "outputs": [output]})
     files["config/figure_map.tsv"] = "\n".join(["figure\tscript\tsource_data\toutput\tclaim\tstatus"] + rows) + "\n"
-    contract = {"schema": "mycelium-extra.manuscript_checks.v1", "figure_map": dest_rel + "/config/figure_map.tsv",
+    contract = {"schema": "lucid-lab.manuscript_checks.v1", "figure_map": dest_rel + "/config/figure_map.tsv",
                 "figures": figures}
     if os.path.isfile(os.path.join(root, "data", "DATA_MANIFEST.md")):
         contract["data_manifest"] = "data/DATA_MANIFEST.md"
@@ -1436,7 +1436,7 @@ def main(argv):
     parser.add_argument("--steps", help="comma-separated NN_name.{R,py,ipynb,qmd,marimo.py}; a name with no extension "
                         "takes --format")
     parser.add_argument("--format", choices=FORMATS, help="step format (default: step_format in "
-                        ".mycelium-extra/gate.json); alone, it sets the default steps' extension")
+                        ".lucid-lab/gate.json); alone, it sets the default steps' extension")
     parser.add_argument("--lang", choices=sorted(LANGS), default="r", help="language of qmd steps")
     parser.add_argument("--data", action="append", help="file or folder to link into data/")
     parser.add_argument("--code", action="append", help="file or folder to link into code/")
@@ -1645,9 +1645,9 @@ def scaffold(args):
             print("note: Mycelium names analyses in lowercase-with-hyphens (e.g. dose-response-v2).")
         for link in data_links:
             if not inside(link["target"], os.path.join(root, "data")):
-                print("note: {} is not under data/; register it with /mycelium-extra:ingest so it has a "
+                print("note: {} is not under data/; register it with /lucid-lab:ingest so it has a "
                       "data/DATA_MANIFEST.md entry.".format(display(link["target"], root)))
-        print("suggested analysis/ANALYSIS_MANIFEST.md entry, for /mycelium-extra:analyze to add:")
+        print("suggested analysis/ANALYSIS_MANIFEST.md entry, for /lucid-lab:analyze to add:")
         print("\n".join("  " + line for line in [
             "### " + name, "```yaml", "name: " + name, "status: draft", "created: " + today,
             "last_updated: " + today,

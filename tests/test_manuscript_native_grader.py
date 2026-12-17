@@ -184,7 +184,7 @@ class NativeRunbookWithShim(unittest.TestCase):
 
     def test_a_receipt_without_a_host_call_id_fails_dispatch(self):
         def edit(folder):
-            path = os.path.join(folder, "project", ".mycelium-extra", "receipts.jsonl")
+            path = os.path.join(folder, "project", ".lucid-lab", "receipts.jsonl")
             with open(path) as handle:
                 rows = [json.loads(line) for line in handle if line.strip()]
             for row in rows:

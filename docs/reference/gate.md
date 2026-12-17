@@ -1,12 +1,12 @@
 # Gate reference
 
-The gate is the part of mycelium-extra that runs as host hooks. It sees your prompts, the agent's tool calls and the end of each turn. It checks covered runs against the plans you approved, answers a few typed commands itself, and writes the records `verify` reads later. It catches execution mistakes and shows gaps. It is not a security boundary: see [What the tool does not guarantee](../concepts/not-guaranteed.md) and [How control works](../concepts/control-model.md).
+The gate is the part of lucid-lab that runs as host hooks. It sees your prompts, the agent's tool calls and the end of each turn. It checks covered runs against the plans you approved, answers a few typed commands itself, and writes the records `verify` reads later. It catches execution mistakes and shows gaps. It is not a security boundary: see [What the tool does not guarantee](../concepts/not-guaranteed.md) and [How control works](../concepts/control-model.md).
 
-The gate is off in a repository until `.mycelium-extra/gate.json` exists ([init](skills/init.md), [gate.json](gate-json.md)). Every hook first looks for that file, walking up from the working folder. A tool call from a folder with no gate.json is also checked against the repository of a leading `cd`/`pushd` target or of a path the call names (`cd proj && python3 analysis/a.py`, `/abs/repo/analysis/a.py`); with none found the hook returns at once.
+The gate is off in a repository until `.lucid-lab/gate.json` exists ([init](skills/init.md), [gate.json](gate-json.md)). Every hook first looks for that file, walking up from the working folder. A tool call from a folder with no gate.json is also checked against the repository of a leading `cd`/`pushd` target or of a path the call names (`cd proj && python3 analysis/a.py`, `/abs/repo/analysis/a.py`); with none found the hook returns at once.
 
 ## Hook events
 
-The gate's hooks start through `hooks/py.sh --hook hooks/gate_run.py <event>`. The loop guard starts through `hooks/py.sh --hook hooks/loop_guard.py tool|stop`, a separate entry that reads only the `loops` setting (see the loop guard rows below). `py.sh` uses `MYCELIUM_EXTRA_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip that probe), else the newest `python3.N` on `PATH` (3.14 down to 3.12). The gate needs Python 3.12 or later.
+The gate's hooks start through `hooks/py.sh --hook hooks/gate_run.py <event>`. The loop guard starts through `hooks/py.sh --hook hooks/loop_guard.py tool|stop`, a separate entry that reads only the `loops` setting (see the loop guard rows below). `py.sh` uses `LUCID_LAB_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip that probe), else the newest `python3.N` on `PATH` (3.14 down to 3.12). The gate needs Python 3.12 or later.
 
 ### Claude Code (`hooks/hooks.json`)
 
@@ -27,7 +27,7 @@ The same events with `--host codex`, except that there is no `PostToolUseFailure
 
 ### OpenCode (`opencode/index.js`)
 
-A plugin adapter, not a hooks file. It is loaded through the `plugins` setting ([Installation](../installation.md)), maps OpenCode's own events onto the same gate (`gate_run.py --host opencode`), and is inert in a repository with no `.mycelium-extra/gate.json`.
+A plugin adapter, not a hooks file. It is loaded through the `plugins` setting ([Installation](../installation.md)), maps OpenCode's own events onto the same gate (`gate_run.py --host opencode`), and is inert in a repository with no `.lucid-lab/gate.json`.
 
 | OpenCode | Gate event |
 |---|---|
@@ -60,7 +60,7 @@ Send each as the whole prompt. The hook answers these itself; the agent does not
 | `hints on`, `hints off` | Turns one-line command suggestions on or off for the repository. | creates or removes `hints.json` |
 | `gate off`, `gate on` | Switches the whole gate off or on for the repository. While off, every gate hook returns at once, as if `gate.json` were absent: no denial, no pins, no receipts. The [task tracker](task-tracker.md) is separate and keeps running until `tracker off`. Approvals given before are kept. `gate on` also ends this session's `/goal` pause. | creates or removes `off.json` |
 | `/goal <condition>` | Claude Code's own command; the gate also reads it and pauses itself for this session, as `gate off` does. The pause ends when the transcript's last `goal_status` says met or failed (seen at the next prompt or Stop), on `/goal clear` (or `stop`, `off`, `reset`, `none`, `cancel`), or on `gate on`. Claude Code only: Codex and OpenCode events carry no transcript, so `/goal` there does not pause the gate. Only `goal_status` lines written after the `/goal` was typed count, so an earlier goal's status does not end a new one. Tested on Claude Code 2.1.316 only. | `goal/<session>.json` |
-| `allow explore` | Session-wide permission for runs prefixed `MYCELIUM_EXTRA_EXPLORE=1`. | `explore-grants/<session>.json` |
+| `allow explore` | Session-wide permission for runs prefixed `LUCID_LAB_EXPLORE=1`. | `explore-grants/<session>.json` |
 | `allow explore <hash>` | The same, bounded to that approved plan's analysis paths and protected files. | same, with a scope |
 | `stop explore` | Ends the explore permission. | removes the grant |
 | `send packet <12-64 hex>` | Records your consent to send one prepared review packet. The whole prompt must be this line. | `review-consent/<digest>.json` |
@@ -95,7 +95,7 @@ While a focus is open, one advisory line is added to a prompt's context.
 
 | Answer | When |
 |---|---|
-| **Deny** | a Write, Edit, `apply_patch` or Bash write into `.mycelium-extra/`; a gated run that no active approval covers; a Bash call that hands a consent phrase (`approve`, `gate off`, `freeze <hash>`, ...) to `claude`, `codex` or `opencode`; a runner under `xargs` or `parallel` with no script operand or inline code; the explore prefix without `allow explore`; a scoped explore run outside the plan's analysis paths; a pinned input changed since the plan was shown; a pinned validation or exact-execution file changed, or a run that differs from a frozen step; the `max_runs_per_approval` limit reached; `lint_before_run: "block"` with open findings; reading `approvals/` took longer than 5 s; a malformed approval record or script-pin ledger; a gate error with `on_error: "deny"` |
+| **Deny** | a Write, Edit, `apply_patch` or Bash write into `.lucid-lab/`; a gated run that no active approval covers; a Bash call that hands a consent phrase (`approve`, `gate off`, `freeze <hash>`, ...) to `claude`, `codex` or `opencode`; a runner under `xargs` or `parallel` with no script operand or inline code; the explore prefix without `allow explore`; a scoped explore run outside the plan's analysis paths; a pinned input changed since the plan was shown; a pinned validation or exact-execution file changed, or a run that differs from a frozen step; the `max_runs_per_approval` limit reached; `lint_before_run: "block"` with open findings; reading `approvals/` took longer than 5 s; a malformed approval record or script-pin ledger; a gate error with `on_error: "deny"` |
 | **Allow with a notice** | a script the plan lists was edited (re-pinned, with the lines and numbers that moved); pinned inputs not re-checked because of the time limit; a first-run script pin; a scoped explore run, or an edit of a protected test file under a scoped grant; `lint_before_run: "warn"` with open findings; an invalid `gate.json` value |
 | **Silent allow** | a `-n` dry run of `snakemake` or of one `run.sh` that no plan covers (`--dry-run` and `--dryrun` are denied, and so are an environment prefix, a script named `snakemake`, `bash -s`, `snakemake -- -n` and an unresolved expansion or glob in a path or argument); everything else. The gate never auto-approves a tool call, so your host's own permission prompts still apply. |
 

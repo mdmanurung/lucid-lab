@@ -1,6 +1,6 @@
 # The five jobs
 
-Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested.
+Lucid Lab keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested.
 
 This page maps every skill, typed command and hook to the job it serves. The map describes what each one shows or does. It makes no claim about the result for the researcher.
 
@@ -77,4 +77,4 @@ Typed commands are the ones in [Commands](https://github.com/mdmanurung/mycelium
 | `validation.py` | Check | Validation bindings; records who defined a check. |
 | `loop_guard.py` | control-only | Guards frozen branches and the evaluator under `iterate`; off by default. |
 | `confirm_write.py` | control-only | Opt-in write consent. |
-| `shellwords.py`, `plantable.py`, `stateio.py`, `gate_run.py`, `py.sh`, `mxpy` | control-only | Parsing, state and loading. |
+| `shellwords.py`, `plantable.py`, `stateio.py`, `gate_run.py`, `py.sh`, `llpy` | control-only | Parsing, state and loading. |

@@ -17,7 +17,7 @@ import sys
 import time
 import uuid
 
-SCHEMA = "mycelium-extra.focus.v1"
+SCHEMA = "lucid-lab.focus.v1"
 PART = r"[A-Za-z0-9_][A-Za-z0-9._-]*"
 VERB = re.compile(r"^\s*focus\s+(status|end|(?:(switch)\s+)?(\S*/\S*)(?:\s+plan\s+([0-9a-f]{8}))?)\s*[.!]?\s*$",
                   re.IGNORECASE)
@@ -39,14 +39,14 @@ def _state_dir():
 def session_name(session_id):
     """The state file's name for a host session; a missing or placeholder id is refused, never shared."""
     if not isinstance(session_id, str) or not session_id.strip() or session_id.strip() == "unknown":
-        raise FocusError("mycelium-extra: no focus change: this host sent no session id, and a focus belongs to "
+        raise FocusError("lucid-lab: no focus change: this host sent no session id, and a focus belongs to "
                          "one session.")
     safe = re.sub(r"[^A-Za-z0-9_-]", "_", session_id)
     return safe if safe == session_id else safe + "-" + hashlib.sha1(session_id.encode("utf-8")).hexdigest()[:8]
 
 
 def record_path(root, session_id):
-    return os.path.join(root, ".mycelium-extra", "focus", session_name(session_id) + ".json")
+    return os.path.join(root, ".lucid-lab", "focus", session_name(session_id) + ".json")
 
 
 def read(root, session_id):
@@ -68,10 +68,10 @@ def read(root, session_id):
                   and isinstance(e.get("focus_id"), str) and isinstance(e.get("started_at"), (int, float))
                   for e in episodes))
     if not ok:
-        raise FocusError("mycelium-extra: the focus record {} is malformed or belongs to another session. Move it "
+        raise FocusError("lucid-lab: the focus record {} is malformed or belongs to another session. Move it "
                          "aside; nothing was changed.".format(os.path.relpath(path, root)))
     if sum(1 for e in episodes if e.get("ended_at") is None) > 1:
-        raise FocusError("mycelium-extra: the focus record {} has more than one open episode. Move it aside; "
+        raise FocusError("lucid-lab: the focus record {} has more than one open episode. Move it aside; "
                          "nothing was changed.".format(os.path.relpath(path, root)))
     return record
 
@@ -95,22 +95,22 @@ def resolve_target(root, name, roots):
     a symlink, nothing in the state folder, and the exact folder rather than a guess."""
     rel = name.strip().rstrip("/").rstrip(".!")  # a sentence's closing mark is not part of the folder
     if not PATH_OK.fullmatch(rel) or ".." in rel.split("/"):
-        raise FocusError("mycelium-extra: no focus: `{}` is not a folder path. Type `focus <folder>` with a folder "
+        raise FocusError("lucid-lab: no focus: `{}` is not a folder path. Type `focus <folder>` with a folder "
                          "that exists, such as `{}/<name>` (letters, digits, . _ -).".format(name[:80], roots[0]))
     if rel.split("/")[0] not in roots:
-        raise FocusError("mycelium-extra: no focus: `{}` is not under a gated folder ({}). Name a folder inside one "
+        raise FocusError("lucid-lab: no focus: `{}` is not under a gated folder ({}). Name a folder inside one "
                          "of them.".format(rel, ", ".join(r + "/" for r in roots)))
     real_root = os.path.realpath(root)
     real = os.path.realpath(os.path.join(root, rel))
     gated = [os.path.join(real_root, r) for r in roots]
     if real == real_root or not any(real == g or real.startswith(g + os.sep) for g in gated):
-        raise FocusError("mycelium-extra: no focus: `{}` resolves outside the gated folders ({}).".format(
+        raise FocusError("lucid-lab: no focus: `{}` resolves outside the gated folders ({}).".format(
             rel, ", ".join(r + "/" for r in roots)))
-    if real.startswith(os.path.join(real_root, ".mycelium-extra") + os.sep):
-        raise FocusError("mycelium-extra: no focus: `{}` is the gate's own state folder.".format(rel))
+    if real.startswith(os.path.join(real_root, ".lucid-lab") + os.sep):
+        raise FocusError("lucid-lab: no focus: `{}` is the gate's own state folder.".format(rel))
     if not os.path.isdir(real):
         found = analyses(root, roots)
-        raise FocusError("mycelium-extra: no focus: `{}` is not a folder. Type the exact path{}.".format(
+        raise FocusError("lucid-lab: no focus: `{}` is not a folder. Type the exact path{}.".format(
             rel, "; there are: " + ", ".join(found[:8]) + (" …" if len(found) > 8 else "") if found
             else " (no folder under {} yet; create one with the new-analysis skill)".format(", ".join(r + "/" for r in roots))))
     return rel
@@ -188,11 +188,11 @@ def _locked(root, session_id):
     entered (busy for 2 s, or a symlinked lock), so it is entered here, where the error becomes a FocusError."""
     _state_dir()
     import stateio
-    guard = stateio.locked(os.path.join(root, ".mycelium-extra", "locks", "focus-" + session_name(session_id) + ".lock"))
+    guard = stateio.locked(os.path.join(root, ".lucid-lab", "locks", "focus-" + session_name(session_id) + ".lock"))
     try:
         guard.__enter__()
     except (OSError, ValueError) as error:
-        raise FocusError("mycelium-extra: no focus change: could not lock the focus record ({}). Try again.".format(error))
+        raise FocusError("lucid-lab: no focus change: could not lock the focus record ({}). Try again.".format(error))
     try:
         yield
     finally:
@@ -209,7 +209,7 @@ def _save(root, session_id, record):
         stateio.atomic(path, json.dumps(record, indent=1) + "\n")
         os.chmod(path, 0o600)
     except (OSError, ValueError) as error:
-        raise FocusError("mycelium-extra: no focus change: could not write the focus record ({}).".format(error))
+        raise FocusError("lucid-lab: no focus change: could not write the focus record ({}).".format(error))
 
 
 def change(gate, root, config, event, command):
@@ -220,13 +220,13 @@ def change(gate, root, config, event, command):
     kind, name, plan_hash = command
     rel = resolve_target(root, name, roots_of(config)) if name else None
     if plan_hash:
-        approval = os.path.join(root, ".mycelium-extra", "approvals", plan_hash + ".json")
+        approval = os.path.join(root, ".lucid-lab", "approvals", plan_hash + ".json")
         record = gate.read_approval(approval) if os.path.isfile(approval) else None
         if record is None:
-            raise FocusError("mycelium-extra: no focus: no approved plan {}. Leave out `plan {}`, or approve the "
+            raise FocusError("lucid-lab: no focus: no approved plan {}. Leave out `plan {}`, or approve the "
                              "plan first.".format(plan_hash, plan_hash))
         if not plan_touches(gate, root, record, rel):
-            raise FocusError("mycelium-extra: no focus: plan {} names no path inside {}. Nothing is guessed; "
+            raise FocusError("lucid-lab: no focus: plan {} names no path inside {}. Nothing is guessed; "
                              "leave out `plan {}` or pick the plan that names this folder.".format(plan_hash, rel, plan_hash))
     now = time.time()
     with _locked(root, session_id):
@@ -235,13 +235,13 @@ def change(gate, root, config, event, command):
         current = open_episode(record)
         if kind == "end":
             if not current:
-                raise FocusError("mycelium-extra: no focus is active in this session.")
+                raise FocusError("lucid-lab: no focus is active in this session.")
             current["ended_at"] = now
             _save(root, session_id, record)
-            return "mycelium-extra: focus on {} ended. The analysis is not complete or reportable; this only "\
+            return "lucid-lab: focus on {} ended. The analysis is not complete or reportable; this only "\
                    "closes the focus.".format(current["analysis_path"])
         if current and kind == "start":
-            raise FocusError("mycelium-extra: focus is already on {}. Type `focus switch {}` to change it, or "
+            raise FocusError("lucid-lab: focus is already on {}. Type `focus switch {}` to change it, or "
                              "`focus end`.".format(current["analysis_path"], rel))
         if current:
             current["ended_at"] = now
@@ -252,7 +252,7 @@ def change(gate, root, config, event, command):
             "original_plan_hash": plan_hash, "plan_selection": "explicit" if plan_hash else None,
             "objective_source": doc, "transcript_path": transcript if isinstance(transcript, str) else None})
         _save(root, session_id, record)
-    return "mycelium-extra: focus {} on {}{}. This is advisory: it grants no run and changes no approval. " \
+    return "lucid-lab: focus {} on {}{}. This is advisory: it grants no run and changes no approval. " \
            "`focus status` shows it.".format("switched" if current else "started", rel,
                                             " (was {})".format(current["analysis_path"]) if current else "")
 
@@ -266,7 +266,7 @@ def context_line(root, session_id):
         return None
     if not episode:
         return None
-    return ("mycelium-extra focus: {}{}. Stay on this analysis unless the user directs otherwise; before a "
+    return ("lucid-lab focus: {}{}. Stay on this analysis unless the user directs otherwise; before a "
             "consequential scope expansion or a new analysis, say why and propose `focus switch`. Advisory only: "
             "this grants no permission and never overrides the user's message.".format(
                 episode["analysis_path"], " (goal source: {})".format(episode["objective_source"])
@@ -284,11 +284,11 @@ def status(gate, root, config, event):
     if not current:
         past = (record or {}).get("episodes") or []
         folders = analyses(root, roots_of(config))
-        return ("mycelium-extra · focus none{}\nNext       focus <folder>{}".format(
+        return ("lucid-lab · focus none{}\nNext       focus <folder>{}".format(
             " (last: {})".format(past[-1]["analysis_path"]) if past else "",
             "   (folders: {})".format(", ".join(folders[:6])) if folders else ""))
     rel = current["analysis_path"]
-    lines = ["mycelium-extra · focus {} · since {}".format(
+    lines = ["lucid-lab · focus {} · since {}".format(
         rel, time.strftime("%m-%d %H:%M", time.localtime(current["started_at"])))]
     objective, doc = objective_of(root, rel)
     if not os.path.isdir(os.path.join(root, rel)):
@@ -317,7 +317,7 @@ def status(gate, root, config, event):
     else:
         runs = "not authorized: no approved plan names this folder"
     lines.append("Runs       " + runs)
-    lines.append("Next       /mycelium-extra:track-changes {}   ·   focus switch|end".format(rel))
+    lines.append("Next       /lucid-lab:track-changes {}   ·   focus switch|end".format(rel))
     return "\n".join(lines)
 
 
@@ -329,7 +329,7 @@ def main(argv):
         config = {}
         try:
             import json
-            with open(os.path.join(root, ".mycelium-extra", "gate.json"), encoding="utf-8") as handle:
+            with open(os.path.join(root, ".lucid-lab", "gate.json"), encoding="utf-8") as handle:
                 config = json.load(handle)
         except (OSError, ValueError):
             pass

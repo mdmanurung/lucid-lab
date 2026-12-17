@@ -3,7 +3,7 @@
   "audit_script_sha256": "bbb8525c73917b9346616b9db750b91f7440687d8db261a24c32d334e6319d9b",
   "baseline_interpreter": "3.12.15 (main, Oct  7 2026, 04:52:47) [GCC 8.5.0 20210514 (Red Hat 8.5.0-29)]",
   "baseline_environment": {
-    "MYCELIUM_EXTRA_PYTHON": "/usr/bin/python3.12",
+    "LUCID_LAB_PYTHON": "/usr/bin/python3.12",
     "PYTHONDONTWRITEBYTECODE": "1",
     "instrumentation": "coverage subprocess startup plus supplemental normalized function-entry profiling"
   },
@@ -285,11 +285,11 @@
     },
     "gate-self-check.log": {
       "sha256": "de7a93a13d95d36cbd8751d099b5a1fcefcc30030e1820659ce7cab408b32b7c",
-      "tail": "/exports/para-lipg-hpc/mdmanurung/mycelium-extra/hooks/tests/gate_diff.py:338: RuntimeWarning: The default behavior of tarfile extraction has been changed to disallow common exploits (including CVE-2007-4559). By default, absolute/parent paths are disallowed and some mode bits are cleared. See https://access.redhat.com/articles/7004769 for more details.\n  source.extractall(folder)\npython3.12 3.12.15: 173/173 identical (base HEAD, new hooks/gate.py)\n"
+      "tail": "/exports/para-lipg-hpc/mdmanurung/lucid-lab/hooks/tests/gate_diff.py:338: RuntimeWarning: The default behavior of tarfile extraction has been changed to disallow common exploits (including CVE-2007-4559). By default, absolute/parent paths are disallowed and some mode bits are cleared. See https://access.redhat.com/articles/7004769 for more details.\n  source.extractall(folder)\npython3.12 3.12.15: 173/173 identical (base HEAD, new hooks/gate.py)\n"
     },
     "gate-diff.log": {
       "sha256": "59c233a4cf1c892bdfed14371df7fdc952e2ade7045a4d3d4bc79e74ae20d528",
-      "tail": "\"sbatch_lines\": [], \"schema\": \"mycelium-extra.receipt.v1\", \"script\": {\"in_repo\": true, \"missing\": true, \"path\": \"analysis/x.py,w\"}, \"session_id\": \"s2\", \"started\": null, \"ts\": 0}\\n'), ('.mycelium-extra/approvals/00000001.json', '{\"hash\": \"00000001\", \"approved_at\": 0, \"plan\": \"## Plan\\\\n| # | step | Source | check |\\\\n| --- | --- | --- | --- |\\\\n| 7 | import sys; open(\\'analysis/x.py\\',\\'w\\') | repo: `repo:` x | ok |\\\\n| 5 | snakemake | repo: `repo:` x | ok |\\\\n| 6 | -o | repo: `repo:` x | ok |\\\\nPlan status: READY\", \"session_id\": \"s2\"}'), ('.mycelium-extra/approvals/00000002.json', '{\"hash\": \"00000002\", \"approved_at\": 0, \"plan\": \"## Plan\\\\n| # | step | Source | check |\\\\n| --- | --- | --- | --- |\\\\n| 3 | x.dat | repo: `repo:` x | ok |\\\\n| 1 | config/c.yaml | repo: `repo:` x | ok |\\\\n| 3 | - | repo: `repo:` x | ok |\\\\n\\\\nno status here\", \"session_id\": \"s2\"}'), ('.mycelium-extra/approvals/00000003.json', '{\"hash\": \"00000003\", \"approved_at\": 0, \"plan\": \"## Plan\\\\n| # | step | Source | check |\\\\n| --- | --- | --- | --- |\\\\n| 7 | main.nf | re\npython3.12 3.12.15: 116/173 identical (base 267d9e244d1f50abef2d024c9632c50df1911823, new hooks/gate.py)\nExact intentional differences: 57 checked\n"
+      "tail": "\"sbatch_lines\": [], \"schema\": \"lucid-lab.receipt.v1\", \"script\": {\"in_repo\": true, \"missing\": true, \"path\": \"analysis/x.py,w\"}, \"session_id\": \"s2\", \"started\": null, \"ts\": 0}\\n'), ('.lucid-lab/approvals/00000001.json', '{\"hash\": \"00000001\", \"approved_at\": 0, \"plan\": \"## Plan\\\\n| # | step | Source | check |\\\\n| --- | --- | --- | --- |\\\\n| 7 | import sys; open(\\'analysis/x.py\\',\\'w\\') | repo: `repo:` x | ok |\\\\n| 5 | snakemake | repo: `repo:` x | ok |\\\\n| 6 | -o | repo: `repo:` x | ok |\\\\nPlan status: READY\", \"session_id\": \"s2\"}'), ('.lucid-lab/approvals/00000002.json', '{\"hash\": \"00000002\", \"approved_at\": 0, \"plan\": \"## Plan\\\\n| # | step | Source | check |\\\\n| --- | --- | --- | --- |\\\\n| 3 | x.dat | repo: `repo:` x | ok |\\\\n| 1 | config/c.yaml | repo: `repo:` x | ok |\\\\n| 3 | - | repo: `repo:` x | ok |\\\\n\\\\nno status here\", \"session_id\": \"s2\"}'), ('.lucid-lab/approvals/00000003.json', '{\"hash\": \"00000003\", \"approved_at\": 0, \"plan\": \"## Plan\\\\n| # | step | Source | check |\\\\n| --- | --- | --- | --- |\\\\n| 7 | main.nf | re\npython3.12 3.12.15: 116/173 identical (base 267d9e244d1f50abef2d024c9632c50df1911823, new hooks/gate.py)\nExact intentional differences: 57 checked\n"
     },
     "ablations.log": {
       "sha256": "af1555bc3c8f5bfd6ae08b02e2c1ac457bd72d016a8f5d8c737b01efbbff4d87",

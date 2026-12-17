@@ -62,7 +62,7 @@ and evaluates deterministically to one of five effective states:
   `--snapshot` on `ingest-review` is a cross-check that must match it. If
   ingestion says the evidence changed since the snapshot, re-run the review.
   Never take a new snapshot or edit the header to make an old review fit.
-- **Untagged Major findings block clearing:** `/mycelium-extra:review` does not tag
+- **Untagged Major findings block clearing:** `/lucid-lab:review` does not tag
   findings with claim IDs, so bind every Major finding with
   `--bind F<n>=<claim>:epistemic`, or `--bind F<n>=:hygiene` when it affects no
   conclusion. Until then the finding is stored in `unmapped_findings`, `check`
@@ -73,8 +73,8 @@ and evaluates deterministically to one of five effective states:
 - **Stable prose anchors & full-report passes:** Link claims via invisible HTML
   comments (`<!-- claim:C4 -->`) or conclusion-scoped numbered prefixes (`### 4.`,
   `4. **...**`), never exact heading prose. Reportless claims hash their `title`.
-  `plan-review` emits `/mycelium-extra:review <dir> --focus <dirty> --cleared <cleared>`
-  between edits (using `/mycelium-extra:review`'s scoped-review protocol; if running an
+  `plan-review` emits `/lucid-lab:review <dir> --focus <dirty> --cleared <cleared>`
+  between edits (using `/lucid-lab:review`'s scoped-review protocol; if running an
   older review skill without `--focus`, pass the dirty claim list in the prompt)
   and triggers `full_report_pass` whenever any tracked or untracked prose in a
   linked report changes.

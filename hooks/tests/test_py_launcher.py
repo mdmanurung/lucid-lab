@@ -27,7 +27,7 @@ class LauncherTest(unittest.TestCase):
 
     @unittest.skipIf(sys.version_info < (3, 12), "the override test runs the launcher under the test interpreter, which must be 3.12+")
     def test_the_override_runs_a_script_from_stdin(self):
-        env = dict(os.environ, MYCELIUM_EXTRA_PYTHON=sys.executable)
+        env = dict(os.environ, LUCID_LAB_PYTHON=sys.executable)
         out = self.launch(["-", "a b"], env, "import sys; print(sys.argv[1:], sys.version_info >= (3, 12))")
         self.assertEqual((out.returncode, out.stdout), (0, "['a b'] True\n"), out.stderr)
 
@@ -39,7 +39,7 @@ class LauncherTest(unittest.TestCase):
         env = {"PATH": self.bin}
         out = self.launch(["-"], env)
         self.assertEqual(out.returncode, 1)
-        self.assertIn("needs Python 3.12 or later, found Python 3.6.8; set MYCELIUM_EXTRA_PYTHON", out.stderr)
+        self.assertIn("needs Python 3.12 or later, found Python 3.6.8; set LUCID_LAB_PYTHON", out.stderr)
         self.assertEqual(self.launch(["--hook", "x.py", "tool"], env).stdout, "old x.py tool\n")  # gate_run decides
 
     def test_a_versioned_python_wins_over_an_old_python3(self):
@@ -56,7 +56,7 @@ class LauncherTest(unittest.TestCase):
         out = self.launch(["-c", "x"], {"PATH": self.bin})
         self.assertEqual(out.returncode, 1)
         self.assertEqual(out.stdout, "")
-        self.assertIn("needs Python 3.12 or later, found none; set MYCELIUM_EXTRA_PYTHON to one", out.stderr)
+        self.assertIn("needs Python 3.12 or later, found none; set LUCID_LAB_PYTHON to one", out.stderr)
         self.shim("python3.12", "echo twelve \"$@\"\n")
         out = self.launch(["-c", "x"], {"PATH": self.bin})
         self.assertEqual((out.returncode, out.stdout), (0, "twelve -c x\n"), out.stderr)
@@ -64,8 +64,8 @@ class LauncherTest(unittest.TestCase):
     def gated_repo(self, policy):
         root = os.path.realpath(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root)
-        os.makedirs(os.path.join(root, ".mycelium-extra"))
-        with open(os.path.join(root, ".mycelium-extra", "gate.json"), "w") as handle:
+        os.makedirs(os.path.join(root, ".lucid-lab"))
+        with open(os.path.join(root, ".lucid-lab", "gate.json"), "w") as handle:
             handle.write(json.dumps({"on_error": policy} if policy else {}))
         os.makedirs(os.path.join(root, "analysis"))
         os.symlink(shutil.which("grep"), os.path.join(self.bin, "grep"))
@@ -109,8 +109,8 @@ class LauncherTest(unittest.TestCase):
     def test_no_interpreter_with_on_error_deny_denies_the_tool_call(self):
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root)
-        os.makedirs(os.path.join(root, ".mycelium-extra"))
-        with open(os.path.join(root, ".mycelium-extra", "gate.json"), "w") as handle:
+        os.makedirs(os.path.join(root, ".lucid-lab"))
+        with open(os.path.join(root, ".lucid-lab", "gate.json"), "w") as handle:
             handle.write('{"on_error": "deny"}')
         out = self.launch(["--hook", GATE_RUN, "tool"],
                           {"PATH": self.bin, "CLAUDE_PROJECT_DIR": root})
@@ -145,9 +145,9 @@ class LauncherTest(unittest.TestCase):
     def gated_root(self, config):
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root)
-        os.makedirs(os.path.join(root, ".mycelium-extra"))
+        os.makedirs(os.path.join(root, ".lucid-lab"))
         os.makedirs(os.path.join(root, "sub", "deeper"))
-        with open(os.path.join(root, ".mycelium-extra", "gate.json"), "w") as handle:
+        with open(os.path.join(root, ".lucid-lab", "gate.json"), "w") as handle:
             handle.write(config)
         return root
 
@@ -187,11 +187,11 @@ class LauncherTest(unittest.TestCase):
         self.assertNotIn("hookSpecificOutput", payload)
 
     def test_a_missing_python3_is_reported_without_shell_noise(self):  # stress finding 52
-        out = subprocess.run(["/bin/sh", os.path.join(HOOKS, "mxpy"), "-c", "print(1)"], env={"PATH": self.bin},
+        out = subprocess.run(["/bin/sh", os.path.join(HOOKS, "llpy"), "-c", "print(1)"], env={"PATH": self.bin},
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
         self.assertEqual(out.returncode, 1)
-        self.assertEqual(out.stderr, "mycelium-extra needs Python 3.12 or later, found none; "
-                                     "set MYCELIUM_EXTRA_PYTHON to one\n")
+        self.assertEqual(out.stderr, "lucid-lab needs Python 3.12 or later, found none; "
+                                     "set LUCID_LAB_PYTHON to one\n")
 
 
 class OldPythonGateTest(unittest.TestCase):
@@ -210,14 +210,14 @@ class OldPythonGateTest(unittest.TestCase):
         def hook():
             out = subprocess.run([PYTHON36, GATE_RUN, "tool"], input=event, stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, universal_newlines=True,
-                                 env=dict(os.environ, MYCELIUM_EXTRA_REEXEC="1"))  # no hand-off: on_error decides
+                                 env=dict(os.environ, LUCID_LAB_REEXEC="1"))  # no hand-off: on_error decides
             self.assertEqual(out.returncode, 0, out.stderr)
             return json.loads(out.stdout) if out.stdout.strip() else None
 
         self.assertIsNone(hook())  # no gate here: silent
-        os.makedirs(os.path.join(root, ".mycelium-extra"))
+        os.makedirs(os.path.join(root, ".lucid-lab"))
         for policy, decision in ((None, None), ("deny", "deny")):
-            with open(os.path.join(root, ".mycelium-extra", "gate.json"), "w") as handle:
+            with open(os.path.join(root, ".lucid-lab", "gate.json"), "w") as handle:
                 json.dump({"on_error": policy} if policy else {}, handle)
             result = hook()
             text = json.dumps(result)
@@ -229,8 +229,8 @@ class OldPythonGateTest(unittest.TestCase):
         root, bin_dir = tempfile.mkdtemp(), tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root)
         self.addCleanup(shutil.rmtree, bin_dir)
-        os.makedirs(os.path.join(root, ".mycelium-extra"))
-        with open(os.path.join(root, ".mycelium-extra", "gate.json"), "w") as handle:
+        os.makedirs(os.path.join(root, ".lucid-lab"))
+        with open(os.path.join(root, ".lucid-lab", "gate.json"), "w") as handle:
             handle.write("{}")
         with open(os.path.join(bin_dir, "python3.12"), "w") as handle:
             handle.write("#!/bin/sh\necho \"$@\"\n/bin/cat\n")  # a newer Python that reports what it was given
@@ -241,7 +241,7 @@ class OldPythonGateTest(unittest.TestCase):
                              stderr=subprocess.PIPE, env={"PATH": bin_dir})
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual(out.stdout.decode("utf-8"), GATE_RUN + " tool\n" + event)
-        self.assertFalse(os.path.exists(os.path.join(root, ".mycelium-extra", "gate-errors.jsonl")))
+        self.assertFalse(os.path.exists(os.path.join(root, ".lucid-lab", "gate-errors.jsonl")))
 
 
 if __name__ == "__main__":

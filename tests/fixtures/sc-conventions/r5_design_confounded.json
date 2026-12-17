@@ -1,5 +1,5 @@
 {
-  "schema": "mycelium-extra.fit_design.v1",
+  "schema": "lucid-lab.fit_design.v1",
   "formula": "~ condition + batch + donor",
   "design_columns": ["(Intercept)", "conditionstimulated", "batchb2", "donord2", "donord3", "donord4"],
   "design": [

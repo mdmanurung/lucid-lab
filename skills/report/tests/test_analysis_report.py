@@ -363,7 +363,7 @@ class StepsLayoutTest(unittest.TestCase):
                  {"id": "r-0020", "topic": "py.thing", "scope": {"kind": "language", "language": "python"}, "status": "active"}]
         plugin = self.rules_plugin("if (process.argv.slice(2).join(' ') !== 'list --status active --json') process.exit(1);\n"
                                    "console.log(JSON.stringify({}));\n".format(json.dumps(rules)))
-        with mock.patch.dict(os.environ, {"MX_LUCID_CODER_ROOT": plugin}):
+        with mock.patch.dict(os.environ, {"LL_LUCID_CODER_ROOT": plugin}):
             out = self.run_script("--dry-run")
         line = [l for l in out.splitlines() if l.startswith("info: lucid-coder learned rules")]
         self.assertEqual(len(line), 1, out)
@@ -376,9 +376,9 @@ class StepsLayoutTest(unittest.TestCase):
     def test_learned_rules_fail_open_and_stay_quiet(self):
         if not shutil.which("node"):
             self.skipTest("node is not installed")
-        for env in ({"MX_LUCID_CODER_ROOT": os.path.join(self.root, "missing")},
-                    {"MX_LUCID_CODER_ROOT": self.rules_plugin("process.exit(1);\n")},
-                    {"MX_LUCID_CODER_ROOT": self.rules_plugin("console.log('[]');\n")}):
+        for env in ({"LL_LUCID_CODER_ROOT": os.path.join(self.root, "missing")},
+                    {"LL_LUCID_CODER_ROOT": self.rules_plugin("process.exit(1);\n")},
+                    {"LL_LUCID_CODER_ROOT": self.rules_plugin("console.log('[]');\n")}):
             with mock.patch.dict(os.environ, env):
                 self.assertNotIn("lucid-coder learned rules", self.run_script("--dry-run"))
 

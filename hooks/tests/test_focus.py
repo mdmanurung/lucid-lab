@@ -26,8 +26,8 @@ class FocusTest(unittest.TestCase):
         os.environ["HOME"] = home
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as handle:
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as handle:
             json.dump({}, handle)
         for name in ("a", "b"):
             os.makedirs(os.path.join(self.root, "analysis", name))
@@ -68,7 +68,7 @@ class FocusTest(unittest.TestCase):
             return handle.read()
 
     def record(self, session="s1"):
-        with open(os.path.join(self.root, ".mycelium-extra", "focus", session + ".json")) as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "focus", session + ".json")) as handle:
             return json.load(handle)
 
     def test_start_status_switch_end_keeps_history(self):  # F05
@@ -82,7 +82,7 @@ class FocusTest(unittest.TestCase):
         self.assertEqual([e["analysis_path"] for e in episodes], ["analysis/a", "analysis/b"])
         self.assertTrue(all(e["ended_at"] for e in episodes))
         self.assertIn("focus none (last: analysis/b)", self.text(self.say("focus status")))
-        self.assertEqual(oct(os.stat(os.path.join(self.root, ".mycelium-extra", "focus", "s1.json")).st_mode & 0o777), "0o600")
+        self.assertEqual(oct(os.stat(os.path.join(self.root, ".lucid-lab", "focus", "s1.json")).st_mode & 0o777), "0o600")
 
     def test_status_is_for_the_user_only(self):
         result = self.say("focus status")
@@ -101,7 +101,7 @@ class FocusTest(unittest.TestCase):
         self.assertIn("not authorized: no approved plan names this folder", self.text(self.say("focus status")))
         denied = self.hook("tool", {"tool_name": "Bash", "tool_input": {"command": "python analysis/a/run.py"}})
         self.assertEqual(denied["hookSpecificOutput"]["permissionDecision"], "deny")
-        self.assertFalse(os.path.isdir(os.path.join(self.root, ".mycelium-extra", "approvals")))
+        self.assertFalse(os.path.isdir(os.path.join(self.root, ".lucid-lab", "approvals")))
 
     def test_runs_row_names_the_session_that_holds_the_approval(self):  # F28
         digest = self.approve("s1")
@@ -109,7 +109,7 @@ class FocusTest(unittest.TestCase):
         self.say("focus analysis/a", "s2")
         self.assertIn("is active in this session (focus did not grant it", self.text(self.say("focus status", "s1")))
         self.assertIn("belongs to another session", self.text(self.say("focus status", "s2")))
-        path = os.path.join(self.root, ".mycelium-extra", "approvals", digest + ".json")
+        path = os.path.join(self.root, ".lucid-lab", "approvals", digest + ".json")
         with open(path) as handle:
             record = json.load(handle)
         record["approved_at"] = time.time() - 3 * 86400
@@ -126,17 +126,17 @@ class FocusTest(unittest.TestCase):
             self.assertEqual(result["decision"], "block", prompt)
             self.assertIn("no focus", result["reason"], prompt)
         self.assertIn("there are: analysis/a, analysis/b", self.text(self.say("focus analysis/nope")))
-        self.assertFalse(os.path.isdir(os.path.join(self.root, ".mycelium-extra", "focus")))
+        self.assertFalse(os.path.isdir(os.path.join(self.root, ".lucid-lab", "focus")))
 
     def test_no_session_id_is_never_a_shared_focus(self):  # F07
         for session in (None, "", "unknown"):
             result = self.hook("prompt", {"prompt": "focus analysis/a"}, session)
             self.assertIn("no session id", result["reason"])
-        self.assertFalse(os.path.isdir(os.path.join(self.root, ".mycelium-extra", "focus")))
+        self.assertFalse(os.path.isdir(os.path.join(self.root, ".lucid-lab", "focus")))
 
     def test_odd_session_ids_get_their_own_safe_file(self):
         self.say("focus analysis/a", "../../evil")
-        files = os.listdir(os.path.join(self.root, ".mycelium-extra", "focus"))
+        files = os.listdir(os.path.join(self.root, ".lucid-lab", "focus"))
         self.assertEqual(len(files), 1)
         self.assertRegex(files[0], r"^______evil-[0-9a-f]{8}\.json$")  # a hash keeps two odd ids from sharing a file
 
@@ -145,7 +145,7 @@ class FocusTest(unittest.TestCase):
                        "approve plan deadbeef", "freeze deadbeef"):
             result = self.say(prompt)
             self.assertNotIn("focus started", self.text(result), prompt)
-        self.assertFalse(os.path.isdir(os.path.join(self.root, ".mycelium-extra", "focus")))
+        self.assertFalse(os.path.isdir(os.path.join(self.root, ".lucid-lab", "focus")))
 
     def test_second_start_asks_for_switch(self):
         self.say("focus analysis/a")
@@ -166,16 +166,16 @@ class FocusTest(unittest.TestCase):
         self.say("focus analysis/a")
         self.say("hints on")
         result = self.say("let's hand off now")
-        self.assertTrue(result["systemMessage"].startswith("mycelium-extra hint"), result)  # the hint did fire
+        self.assertTrue(result["systemMessage"].startswith("lucid-lab hint"), result)  # the hint did fire
         extra = result["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("mycelium-extra focus: analysis/a", extra)
+        self.assertIn("lucid-lab focus: analysis/a", extra)
         self.assertIn("request fits", extra)
 
     def test_plan_option_needs_a_plan_that_names_the_folder(self):
         digest = self.approve()
         self.assertIn("no approved plan deadbeef", self.say("focus analysis/a plan deadbeef")["reason"])
         self.assertIn("names no path inside analysis/b", self.say("focus analysis/b plan " + digest)["reason"])
-        self.assertFalse(os.path.isdir(os.path.join(self.root, ".mycelium-extra", "focus")))
+        self.assertFalse(os.path.isdir(os.path.join(self.root, ".lucid-lab", "focus")))
         self.say("focus analysis/a plan " + digest)
         episode = self.record()["episodes"][0]
         self.assertEqual((episode["original_plan_hash"], episode["plan_selection"]), (digest, "explicit"))
@@ -183,7 +183,7 @@ class FocusTest(unittest.TestCase):
 
     def test_a_focus_command_changes_no_approval_state(self):
         digest = self.approve()
-        folder = os.path.join(self.root, ".mycelium-extra", "approvals")
+        folder = os.path.join(self.root, ".lucid-lab", "approvals")
         before = {n: self.slurp(folder, n) for n in os.listdir(folder)}
         self.say("focus analysis/a plan " + digest)
         self.say("focus switch analysis/b")
@@ -193,7 +193,7 @@ class FocusTest(unittest.TestCase):
 
     def test_malformed_record_is_reported_not_repaired(self):
         self.say("focus analysis/a")
-        path = os.path.join(self.root, ".mycelium-extra", "focus", "s1.json")
+        path = os.path.join(self.root, ".lucid-lab", "focus", "s1.json")
         data = self.record()
         data["episodes"].append(dict(data["episodes"][0], focus_id="second"))  # two open episodes
         with open(path, "w") as handle:
@@ -217,21 +217,21 @@ class FocusTest(unittest.TestCase):
         self.assertIn("focus started on nbs/09_factorizations", self.text(self.say("focus nbs/09_factorizations.")))
         self.assertIn("focus nbs/09_factorizations", self.text(self.say("focus status")))
         self.assertIn("(was nbs/09_factorizations)", self.text(self.say("focus switch analysis/a")))
-        for outside in ("src/tools", "notes/x", ".mycelium-extra/focus", "README.md/x"):
+        for outside in ("src/tools", "notes/x", ".lucid-lab/focus", "README.md/x"):
             result = self.say("focus switch " + outside)
             self.assertIn("no focus", result["reason"], outside)
         self.assertIn("not under a gated folder (analysis/, nbs/)", self.say("focus switch src/tools")["reason"])
 
     def test_gated_roots_follow_gate_json(self):
         os.makedirs(os.path.join(self.root, "work", "a"))
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as handle:
             json.dump({"gated_paths": ["work/**"]}, handle)
         self.assertIn("started on work/a", self.text(self.say("focus work/a")))
         self.assertIn("not under a gated folder (work/)", self.say("focus switch analysis/a")["reason"])
 
     def test_a_busy_lock_is_a_message_and_changes_nothing(self):
         import fcntl
-        folder = os.path.join(self.root, ".mycelium-extra", "locks")
+        folder = os.path.join(self.root, ".lucid-lab", "locks")
         os.makedirs(folder)
         fd = os.open(os.path.join(folder, "focus-s1.lock"), os.O_CREAT | os.O_RDWR, 0o600)
         self.addCleanup(os.close, fd)
@@ -239,7 +239,7 @@ class FocusTest(unittest.TestCase):
         result = self.say("focus analysis/a")
         self.assertEqual(result["decision"], "block")
         self.assertIn("could not lock the focus record", result["reason"])
-        self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra", "focus", "s1.json")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".lucid-lab", "focus", "s1.json")))
 
     def test_runs_row_asks_the_gates_question_not_just_whether_a_plan_names_the_folder(self):
         choice_only = ("## Plan\n| # | Step | Choice | Source | Validation |\n|---|---|---|---|---|\n"
@@ -261,7 +261,7 @@ class FocusTest(unittest.TestCase):
     def test_two_session_ids_that_sanitise_alike_do_not_collide(self):
         self.say("focus analysis/a", "x/y")
         self.assertIn("focus started on analysis/b", self.text(self.say("focus analysis/b", "x_y")))
-        self.assertEqual(len(os.listdir(os.path.join(self.root, ".mycelium-extra", "focus"))), 2)
+        self.assertEqual(len(os.listdir(os.path.join(self.root, ".lucid-lab", "focus"))), 2)
         before = sorted(os.path.join(d, f) for d, _, fs in os.walk(self.root) for f in fs)
         os.makedirs(os.path.join(self.root, "nbs", "t1"))
         out = subprocess.run([sys.executable, os.path.join(HERE, "..", "focus.py"), "list", "--repo", self.root],
@@ -286,7 +286,7 @@ class FocusTest(unittest.TestCase):
                            "tool_response": {"stdout": "", "stderr": "", "interrupted": False}})
 
     def last_receipt(self):
-        with open(os.path.join(self.root, ".mycelium-extra", "receipts.jsonl")) as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl")) as handle:
             return json.loads(handle.read().splitlines()[-1])
 
     def stop_notice(self, session="s1"):
@@ -325,7 +325,7 @@ class FocusTest(unittest.TestCase):
         self.run_script("a", "t1")
         self.run_script("b", "t2")
         self.assertEqual(self.stop_notice(), "")  # off by default
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as handle:
             json.dump({"focus_notices": True}, handle)
         notice = self.stop_notice()
         self.assertIn("focus analysis/a: observed run of scripts under analysis/b while this focus was open", notice)
@@ -341,12 +341,12 @@ class FocusTest(unittest.TestCase):
         self.approve_text(self.TWO)
         self.say("focus analysis/a")
         self.run_script("b", "t1")
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as handle:
             json.dump({"focus_notices": True}, handle)
-        with open(os.path.join(self.root, ".mycelium-extra", "receipts.jsonl"), "w") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl"), "w") as handle:
             handle.write("not json\n[1]\n")
         self.assertEqual(self.stop_notice(), "")
-        with open(os.path.join(self.root, ".mycelium-extra", "focus", "s1.json"), "w") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "focus", "s1.json"), "w") as handle:
             handle.write("{")
         self.assertEqual(self.stop_notice(), "")  # a malformed focus record: no notice, no error
 

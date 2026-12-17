@@ -17,7 +17,7 @@ TEMPLATES = os.path.join(SKILL, "templates")
 GATE = os.path.join(SKILL, "..", "..", "hooks", "gate.py")
 AUDIT = os.path.join(SKILL, "..", "verify", "scripts", "manuscript_audit.py")
 STEPS = ["01_prepare.R", "02_fit.R", "03_show.R"]
-os.environ.setdefault("MX_LUCID_CODER_ROOT", "")  # the learned-rules reader finds no lucid-coder here, so the shipped theme is written
+os.environ.setdefault("LL_LUCID_CODER_ROOT", "")  # the learned-rules reader finds no lucid-coder here, so the shipped theme is written
 MIXED = "--steps=01_prepare.R,02_fit.py,03_explore.ipynb"  # one step of each kind, for the tests that need Python and a notebook
 
 
@@ -353,9 +353,9 @@ class NewAnalysisTest(ScaffoldCase):
             self.assertTrue(os.path.isfile(os.path.join(self.dest, "reports", theme)))
 
     def test_format_names_the_default_steps_and_a_flag_beats_gate_json(self):
-        write(os.path.join(self.root, ".mycelium-extra", "gate.json"), json.dumps({"step_format": "qmd"}))
+        write(os.path.join(self.root, ".lucid-lab", "gate.json"), json.dumps({"step_format": "qmd"}))
         out = self.scaffold()
-        self.assertIn("step_format in .mycelium-extra/gate.json", out)
+        self.assertIn("step_format in .lucid-lab/gate.json", out)
         self.assertEqual(sorted(os.listdir(os.path.join(self.dest, "code"))),
                          ["01_prepare.qmd", "02_fit.qmd", "03_show.qmd", "theme.R", "theme.py"])
         self.assertIn("```{r}", read(os.path.join(self.dest, "code", "01_prepare.qmd")))
@@ -367,7 +367,7 @@ class NewAnalysisTest(ScaffoldCase):
     def test_refuses_a_bare_step_name_with_no_format_and_a_bad_step_format(self):
         proc = run(self.root, "--dest=analysis/demo-run", "--steps=01_a")
         self.assertIn("refused", proc.stdout)
-        write(os.path.join(self.root, ".mycelium-extra", "gate.json"), json.dumps({"step_format": "docx"}))
+        write(os.path.join(self.root, ".lucid-lab", "gate.json"), json.dumps({"step_format": "docx"}))
         proc = run(self.root, "--dest=analysis/demo-run")
         self.assertIn('"step_format"', proc.stdout)
         self.assertFalse(os.path.exists(self.dest))
@@ -443,7 +443,7 @@ class NewAnalysisTest(ScaffoldCase):
         self.check_stub_renders_from_source_only(shutil.which("Rscript"), "Fig1a.R")
 
     def gate_decision(self, command):
-        write(os.path.join(self.root, ".mycelium-extra", "gate.json"), "{}\n")
+        write(os.path.join(self.root, ".lucid-lab", "gate.json"), "{}\n")
         event = {"cwd": self.root, "hook_event_name": "PreToolUse", "tool_name": "Bash",
                  "tool_input": {"command": command}}
         out = subprocess.run([sys.executable, GATE, "tool"], input=json.dumps(event),
@@ -578,7 +578,7 @@ class NewAnalysisTest(ScaffoldCase):
         self.assertIn("could not be read", self.scaffold())
 
     def test_unparsable_gate_json_is_noted(self):
-        write(os.path.join(self.root, ".mycelium-extra", "gate.json"), "{not json")
+        write(os.path.join(self.root, ".lucid-lab", "gate.json"), "{not json")
         self.assertIn("gate.json does not parse", self.scaffold())
 
     def test_scaffold_writes_the_layout_marker(self):
@@ -666,7 +666,7 @@ class NewAnalysisTest(ScaffoldCase):
                          "| `demo-run.qmd` | the record | | analysis-report |\n"
                          "| `demo-run.html` | its render | | quarto render |\n"
                          "| `report.scss`, `report-dark.scss` | theme, DESIGN.md tokens | \u2014 | you |\n\n"
-                         "The Artifact evaluation page lives in `.mycelium-extra-artifacts/` and is not a record.\n")
+                         "The Artifact evaluation page lives in `.lucid-lab-artifacts/` and is not a record.\n")
 
     def test_sources_say_not_listed_without_a_manifest_and_qmd_steps_add_no_site_row(self):
         self.scaffold("--steps=01_a.qmd", "--data=data/anndatas/cells.h5ad")
@@ -717,7 +717,7 @@ class LearnedThemeTest(unittest.TestCase):
         write(os.path.join(self.coder, "scripts", "rules.js"), RULES_JS % body)
 
     def scaffold(self, *args, **env):
-        with mock.patch.dict(os.environ, dict({"MX_LUCID_CODER_ROOT": self.coder}, **env)):
+        with mock.patch.dict(os.environ, dict({"LL_LUCID_CODER_ROOT": self.coder}, **env)):
             proc = run(self.root, "--dest=analysis/demo-run", *args)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         return proc.stdout
@@ -799,7 +799,7 @@ class LearnedThemeTest(unittest.TestCase):
 
     def test_a_slow_rules_script_times_out(self):
         self.fake_rules("setTimeout(() => console.log('[]'), 5000);")
-        self.check_fallback(self.scaffold(MX_RULES_SECONDS="0.3"), "took more than 0.3 s")
+        self.check_fallback(self.scaffold(LL_RULES_SECONDS="0.3"), "took more than 0.3 s")
 
     def test_no_lucid_coder_and_no_node_fall_back(self):
         shutil.rmtree(self.coder, ignore_errors=True)
@@ -817,7 +817,7 @@ class LearnedThemeTest(unittest.TestCase):
         self.fake_rules("""const rules = process.env.CLAUDE_PLUGIN_DATA === %s ? [%s] : [];
 console.log(JSON.stringify(rules));""" % (json.dumps(os.path.join(self.root, "store")), json.dumps(R_RULE)))
         with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": config, "CLAUDE_PLUGIN_DATA": "/wrong/place"}):
-            os.environ.pop("MX_LUCID_CODER_ROOT")
+            os.environ.pop("LL_LUCID_CODER_ROOT")
             proc = run(self.root, "--dest=analysis/demo-run")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("theme from learned rule r-0017", proc.stdout)

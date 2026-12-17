@@ -1,18 +1,18 @@
 # Platform
 
-What mycelium-extra needs to run, and where each value is written. Each row quotes one file. When two files disagree, the file named in the row is the source and this page is wrong. `tests/test_ci_pins.py` fails when the floor, the CI images, the Node version or the tested Mycelium versions on this page differ from those files.
+What lucid-lab needs to run, and where each value is written. Each row quotes one file. When two files disagree, the file named in the row is the source and this page is wrong. `tests/test_ci_pins.py` fails when the floor, the CI images, the Node version or the tested Mycelium versions on this page differ from those files.
 
 ## Python
 
 | Topic | Value | Source |
 |---|---|---|
-| Floor | 3.12 | `hooks/mxpy`: `sys.version_info < (3, 12)`; `hooks/gate_run.py`: `sys.version_info < (3, 12)` |
+| Floor | 3.12 | `hooks/llpy`: `sys.version_info < (3, 12)`; `hooks/gate_run.py`: `sys.version_info < (3, 12)` |
 | Applies to | all 1.x releases | decision UD-33 |
-| Launcher candidates | `python3.14`, `python3.13`, `python3.12` | `hooks/mxpy`: `for name in python3.14 python3.13 python3.12; do` |
-| Override | `MYCELIUM_EXTRA_PYTHON`, used as is | `hooks/mxpy` header comment |
+| Launcher candidates | `python3.14`, `python3.13`, `python3.12` | `hooks/llpy`: `for name in python3.14 python3.13 python3.12; do` |
+| Override | `LUCID_LAB_PYTHON`, used as is | `hooks/llpy` header comment |
 | CI image | `python:3.12-bookworm` | `.github/workflows/ci.yml`: `{image: "python:3.12-bookworm", locale: C}`, the oldest supported, run under C as bare HPC shells do |
 | CI image | `python:3.14-bookworm` | `.github/workflows/ci.yml`: `{image: "python:3.14-bookworm", locale: C.UTF-8}` |
-| Older interpreters | reported, not run | `hooks/gate_run.py` stays parseable by Python 3.6 and reports through `on_error`: "mycelium-extra needs Python 3.12 or later, but the hook ran" |
+| Older interpreters | reported, not run | `hooks/gate_run.py` stays parseable by Python 3.6 and reports through `on_error`: "lucid-lab needs Python 3.12 or later, but the hook ran" |
 | Dependencies | standard library only | `docs/archive/roadmap/README.md`: "Stdlib only; Python 3.12 or later for hooks and skill scripts" |
 
 ## Node

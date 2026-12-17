@@ -55,7 +55,7 @@ def test_step_numbers_cited_by_the_guides_match_analyze() -> None:
     steps = _steps(ANALYZE)
     planning_step = 1 + next(i for i, s in enumerate(steps) if "planning discussion" in s)
     contract_step = 1 + next(i for i, s in enumerate(steps) if "data assumptions" in s)
-    assert f"step {planning_step} of `$mycelium-extra:analyze`" in _flat(PLANNING)
+    assert f"step {planning_step} of `$lucid-lab:analyze`" in _flat(PLANNING)
     # Every other analyze step a guide cites is the data contract step.
     for path in (PLANNING, DECISIONS):
         cited = re.findall(r"step (\d+) of analyze|analyze step (\d+)", _flat(path))
@@ -333,7 +333,7 @@ def test_port_drops_mycelium_extra_only_machinery_and_credits_the_author() -> No
     for path in (PLANNING, DECISIONS, FAILURE_MODES):
         text = _flat(path)
         for absent in (
-            ".mycelium-extra",
+            ".lucid-lab",
             "approval gate",
             "approve plan",
             "lucid-coder",

@@ -24,7 +24,7 @@
   },
   "denied": {
     "command": "python3 analysis/vaccine-response/scripts/01_select_samples.py",
-    "reason_first_line": "mycelium-extra gate: blocked because no active approved plan covers this run."
+    "reason_first_line": "lucid-lab gate: blocked because no active approved plan covers this run."
   },
   "donors": 12,
   "genes_tested": 60,

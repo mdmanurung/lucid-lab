@@ -1,6 +1,6 @@
 interface:
-  display_name: "Mycelium Extra Report"
+  display_name: "Lucid Lab Report"
   short_description: "Fill the Quarto report or generate a shareable Mycelium PDF/HTML report"
-  default_prompt: "Use $mycelium-extra:report to fill analysis/<name>/reports/<name>.qmd or build a shareable report."
+  default_prompt: "Use $lucid-lab:report to fill analysis/<name>/reports/<name>.qmd or build a shareable report."
 policy:
   allow_implicit_invocation: false

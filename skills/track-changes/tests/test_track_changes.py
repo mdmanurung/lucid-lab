@@ -48,8 +48,8 @@ class Base(unittest.TestCase):
         os.environ.pop("ANTIGRAVITY_CONVERSATION_ID", None)
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
-        self.write(".mycelium-extra/gate.json", "{}")
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
+        self.write(".lucid-lab/gate.json", "{}")
         self.write(FIT, "min_cells = 500\n", mtime=time.time() - 3600)
         self.write("analysis/a/A.md", "Objective: Characterize interferon response.\n")
         os.makedirs(os.path.join(self.root, "analysis", "b"))
@@ -118,7 +118,7 @@ class Base(unittest.TestCase):
 
     def tree(self):
         found = {}
-        top = os.path.join(self.root, ".mycelium-extra")
+        top = os.path.join(self.root, ".lucid-lab")
         for folder, dirs, files in os.walk(top):
             if os.path.join("", "track-changes") in folder.replace(top, ""):
                 continue
@@ -223,7 +223,7 @@ class RunStatusTest(Base):
         os.symlink(target or self.B, link)
 
     def prior(self, data):
-        self.write(".mycelium-extra/track-changes/analysis__a/snapshot.json", json.dumps(dict(data, analysis_path="analysis/a")))
+        self.write(".lucid-lab/track-changes/analysis__a/snapshot.json", json.dumps(dict(data, analysis_path="analysis/a")))
 
     def found(self, data):
         return self.items(data, "run")
@@ -237,7 +237,7 @@ class RunStatusTest(Base):
         self.assertEqual((found[0]["bucket"], found[0]["baseline"], found[0]["current"]), ("attention", "current", "superseded"))
         self.assertIn(self.B, found[0]["title"])
         self.assertEqual(data["runs"], {"status": {self.A: "current", self.B: "superseded"}, "current": self.B})
-        self.assertEqual(data["schema"], "mycelium-extra.track-changes.v1")
+        self.assertEqual(data["schema"], "lucid-lab.track-changes.v1")
 
     def test_the_normal_lifecycle_moves_are_routine_and_a_removed_run_is_not(self):
         self.runs(a="status: done", b="status: running")
@@ -260,7 +260,7 @@ class RunStatusTest(Base):
         self.runs()
         self.prior({"runs": {"status": {self.A: "current", self.B: "current"}, "current": self.B}})
         self.assertEqual(self.found(self.collect(analysis="analysis/a")), [])
-        shutil.rmtree(os.path.join(self.root, ".mycelium-extra", "track-changes"))
+        shutil.rmtree(os.path.join(self.root, ".lucid-lab", "track-changes"))
         data = self.collect(analysis="analysis/a")
         self.assertEqual(self.found(data), [])
         self.assertTrue(any("no earlier snapshot" in l and "run status" in l for l in data["coverage"]["limitations"]))
@@ -278,7 +278,7 @@ class ChangeLogTest(Base):
         self.write("analysis/a/logs/.code-hashes.tsv", "deadbeef\tcode/01_fit.R\n")
 
     def prior(self, heads):
-        self.write(".mycelium-extra/track-changes/analysis__a/snapshot.json", json.dumps(
+        self.write(".lucid-lab/track-changes/analysis__a/snapshot.json", json.dumps(
             {"analysis_path": "analysis/a", "runs": {"status": {}, "current": None, "changes": heads}}))
 
     def found(self, data):
@@ -303,14 +303,14 @@ class ChangeLogTest(Base):
         self.log(self.OLD)
         self.prior([self.OLD])
         self.assertEqual(self.found(self.collect(analysis="analysis/a")), [])
-        shutil.rmtree(os.path.join(self.root, ".mycelium-extra", "track-changes"))
+        shutil.rmtree(os.path.join(self.root, ".lucid-lab", "track-changes"))
         data = self.collect(analysis="analysis/a")
         self.assertEqual(self.found(data), [])
         self.assertTrue(any("CHANGES.md" in l and "no earlier snapshot" in l for l in data["coverage"]["limitations"]))
 
     def test_an_old_snapshot_without_the_key_reports_no_entries(self):
         self.log(self.OLD)
-        self.write(".mycelium-extra/track-changes/analysis__a/snapshot.json", json.dumps(
+        self.write(".lucid-lab/track-changes/analysis__a/snapshot.json", json.dumps(
             {"analysis_path": "analysis/a", "runs": {"status": {}, "current": None}}))
         data = self.collect(analysis="analysis/a")
         self.assertEqual(self.found(data), [])
@@ -323,7 +323,7 @@ class ReportSectionsTest(Base):
     FULL = "# A\n\n## Overview\n\n```{r}\n## not a heading\n```\n\n## Results\n\n### 1. Fit\n"
 
     def prior(self, reports):
-        self.write(".mycelium-extra/track-changes/analysis__a/snapshot.json",
+        self.write(".lucid-lab/track-changes/analysis__a/snapshot.json",
                    json.dumps({"analysis_path": "analysis/a", "reports": reports}))
 
     def report_items(self, data):
@@ -366,7 +366,7 @@ class ReportSectionsTest(Base):
         self.cli("--analysis", "analysis/a")
         self.write(self.QMD, "# A\n")
         self.cli("--analysis", "analysis/a")
-        with open(os.path.join(self.root, ".mycelium-extra/track-changes/analysis__a/snapshot.json")) as handle:
+        with open(os.path.join(self.root, ".lucid-lab/track-changes/analysis__a/snapshot.json")) as handle:
             data = json.load(handle)
         self.assertEqual(len(self.report_items(data)), 1)
 
@@ -378,7 +378,7 @@ class PlansAndCodeTest(Base):
         self.assertIn(first, message)
         self.assertIn(second, message)
         self.assertIn("--original", message)
-        self.assertFalse(os.path.isdir(os.path.join(self.root, ".mycelium-extra", "track-changes")))
+        self.assertFalse(os.path.isdir(os.path.join(self.root, ".lucid-lab", "track-changes")))
         self.assertIn("no approved plan deadbeef", self.cli("--analysis", "analysis/a", "--original", "deadbeef", fail=True))
         self.assertRegex(message, r"{} \(approved \d\d-\d\d \d\d:\d\d; Fit the model".format(second))
 
@@ -438,7 +438,7 @@ class PlansAndCodeTest(Base):
 
     def test_missing_snapshot_is_unavailable_not_fabricated(self):  # F08
         first, second = self.two_plans()
-        shutil.rmtree(os.path.join(self.root, ".mycelium-extra", "scripts"))
+        shutil.rmtree(os.path.join(self.root, ".lucid-lab", "scripts"))
         self.write(FIT, "min_cells = 7\n", mtime=time.time())
         data = self.collect(analysis="analysis/a", original=first)
         code = self.items(data, "code")[0]
@@ -451,7 +451,7 @@ class PlansAndCodeTest(Base):
         secret = "sk-abcdefghijklmnopqrstuvwxyz0123"
         self.write(FIT, 'min_cells = 200\nAPI_KEY = "{}"\npassword = hunter2xyz\n'.format(secret), mtime=time.time())
         out = self.cli("--analysis", "analysis/a", "--original", first)
-        folder = os.path.join(self.root, ".mycelium-extra", "track-changes", "analysis__a")
+        folder = os.path.join(self.root, ".lucid-lab", "track-changes", "analysis__a")
         blob = out
         for name in ("snapshot.json", "brief.md", "report.html"):
             with open(os.path.join(folder, name)) as handle:
@@ -476,7 +476,7 @@ class ReviewFixesTest(Base):
 
     def test_a_malformed_approval_is_a_message_not_a_traceback(self):
         digest = self.approve(plan("min_cells 500"))
-        with open(os.path.join(self.root, ".mycelium-extra", "approvals", digest + ".json"), "w") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "approvals", digest + ".json"), "w") as handle:
             json.dump({"hash": digest, "plan": 5}, handle)
         message = self.cli("--analysis", "analysis/a", fail=True)
         self.assertIn("invalid approval state", message)
@@ -485,7 +485,7 @@ class ReviewFixesTest(Base):
     def test_a_failed_write_still_shows_the_card(self):
         outside = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, outside)
-        folder = os.path.join(self.root, ".mycelium-extra", "track-changes", "analysis__a")
+        folder = os.path.join(self.root, ".lucid-lab", "track-changes", "analysis__a")
         os.makedirs(folder)
         os.symlink(os.path.join(outside, "brief.md"), os.path.join(folder, "brief.md"))  # the state writer refuses
         out = self.cli("--analysis", "analysis/a")
@@ -510,7 +510,7 @@ class ReviewFixesTest(Base):
     def test_legacy_receipts_and_multi_plan_receipts_are_not_misread(self):
         first, second = self.two_plans()
         now = time.time()
-        with open(os.path.join(self.root, ".mycelium-extra", "receipts.jsonl"), "a") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl"), "a") as handle:
             for record in ({"ts": now, "plans": [second], "kind": "python", "paths": [FIT], "launch_match": "matched", "explore": False},
                            {"ts": now + 1, "plans": [first, second], "kind": "python", "paths": [FIT], "exit_status": 0,
                             "launch_match": "matched", "approval_instance": "deadbeefdeadbeef", "explore": False}):
@@ -534,7 +534,7 @@ class ReviewFixesTest(Base):
         for rel in ("analysis/a-b", "analysis/a/b"):
             os.makedirs(os.path.join(self.root, rel), exist_ok=True)
             self.cli("--analysis", rel)
-        folders = sorted(os.listdir(os.path.join(self.root, ".mycelium-extra", "track-changes")))
+        folders = sorted(os.listdir(os.path.join(self.root, ".lucid-lab", "track-changes")))
         self.assertEqual(folders, ["analysis__a-b", "analysis__a__b"])
 
     def test_scripts_nothing_pinned_are_listed_as_not_observed(self):
@@ -558,10 +558,10 @@ class ExplainTest(Base):
         first, item = self.edited()
         before = self.tree()
         out = self.cli("--analysis", "analysis/a", "--original", first, "--explain", item["id"])
-        heads = [l for l in out.splitlines() if l and not l.startswith(" ") and not l.startswith("mycelium-extra")]
+        heads = [l for l in out.splitlines() if l and not l.startswith(" ") and not l.startswith("lucid-lab")]
         self.assertEqual(heads[:5], ["Observed", "Potential", "Unknown", "Authorization", "Evidence"])
         self.assertIn("Potential analytical implication", out)
-        self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra", "track-changes")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".lucid-lab", "track-changes")))
         self.assertEqual(before, self.tree())
         for word in ("safe", "validated", "in scope", "no impact"):
             self.assertNotRegex(out.replace("approves, freezes and validates nothing", ""), r"\b" + word + r"\b")
@@ -647,7 +647,7 @@ class ExecutionAndOutputsTest(Base):
     def test_unmatched_launch_and_sbatch_claim_nothing_about_completion(self):  # F18, F19
         digest = self.approve(plan("min_cells 500"))
         self.run_cmd("python " + FIT, pre=False)  # no Pre: the gate never saw the launch
-        with open(os.path.join(self.root, ".mycelium-extra", "receipts.jsonl"), "a") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl"), "a") as handle:
             handle.write(json.dumps({"ts": time.time(), "plans": [digest], "kind": "sbatch", "paths": [FIT], "exit_status": "unknown",
                                      "launch_match": "matched", "explore": False}) + "\n")
         item = self.items(self.collect(analysis="analysis/a"), "execution")[0]
@@ -772,7 +772,7 @@ class FocusAndTranscriptTest(Base):
 class DamagedApprovalTest(Base):
     def test_a_damaged_approval_record_is_reported_not_skipped_silently(self):
         digest = self.approve("Plan\n\n| 1 | run `{}` | x | repo | check |\n\nPlan status: READY".format(FIT))
-        self.write(".mycelium-extra/approval-instances/{}/000.json".format(digest), "{not json")
+        self.write(".lucid-lab/approval-instances/{}/000.json".format(digest), "{not json")
         snap = self.collect(analysis="analysis/a")
         lines = snap["coverage"]["limitations"]
         self.assertTrue(any("damaged" in l and "000.json" in l for l in lines), lines)
@@ -783,20 +783,20 @@ class SafetyTest(Base):
         first, second = self.two_plans()
         self.hook("prompt", {"prompt": "focus analysis/a"})
         before = self.tree()
-        mtimes = {p: os.path.getmtime(os.path.join(self.root, ".mycelium-extra", p)) for p in before}
+        mtimes = {p: os.path.getmtime(os.path.join(self.root, ".lucid-lab", p)) for p in before}
         scripts = os.path.getmtime(os.path.join(self.root, FIT))
         self.cli("--original", first)
         self.assertEqual(self.tree(), before)
-        self.assertEqual({p: os.path.getmtime(os.path.join(self.root, ".mycelium-extra", p)) for p in before}, mtimes)
+        self.assertEqual({p: os.path.getmtime(os.path.join(self.root, ".lucid-lab", p)) for p in before}, mtimes)
         self.assertEqual(os.path.getmtime(os.path.join(self.root, FIT)), scripts)
-        folder = os.path.join(self.root, ".mycelium-extra", "track-changes", "analysis__a")
+        folder = os.path.join(self.root, ".lucid-lab", "track-changes", "analysis__a")
         self.assertEqual(sorted(os.listdir(folder)), ["brief.md", "report.html", "snapshot.json"])
         self.assertTrue(all(oct(os.stat(os.path.join(folder, n)).st_mode & 0o777) == "0o600" for n in os.listdir(folder)))
 
     def test_a_linked_output_folder_is_refused(self):
         outside = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, outside)
-        os.symlink(outside, os.path.join(self.root, ".mycelium-extra", "track-changes"))
+        os.symlink(outside, os.path.join(self.root, ".lucid-lab", "track-changes"))
         self.assertIn("refusing to write", self.cli("--analysis", "analysis/a", fail=True))
         self.assertEqual(os.listdir(outside), [])
 
@@ -806,7 +806,7 @@ class SafetyTest(Base):
         self.write(FIT, "min_cells = 500\n", mtime=time.time() - 3600)
         second = self.approve(plan(evil, outputs="analysis/a/outputs2/"))
         self.cli("--analysis", "analysis/a", "--original", first)
-        with open(os.path.join(self.root, ".mycelium-extra", "track-changes", "analysis__a", "report.html"), encoding="utf-8") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "track-changes", "analysis__a", "report.html"), encoding="utf-8") as handle:
             page = handle.read()
         self.assertEqual(page.count("</script>"), 2)  # the data block and the viewer: nothing inside a value can end one
         self.assertNotIn("<img", page)
@@ -830,14 +830,14 @@ class SafetyTest(Base):
 
     def test_viewer_runs_and_every_control_clicks(self):
         node = shutil.which("node")
-        if not node and os.environ.get("MX_REQUIRE_NODE"):  # set by the CI job that has Node: the viewer must not go untested
-            self.fail("node is required here (MX_REQUIRE_NODE is set)")
+        if not node and os.environ.get("LL_REQUIRE_NODE"):  # set by the CI job that has Node: the viewer must not go untested
+            self.fail("node is required here (LL_REQUIRE_NODE is set)")
         if not node:
             self.skipTest("node not installed")
         first, second = self.two_plans()
         self.write(FIT, "min_cells = 50\nalpha = 0.01\n", mtime=time.time())
         self.cli("--analysis", "analysis/a", "--original", first)
-        page = os.path.join(self.root, ".mycelium-extra", "track-changes", "analysis__a", "report.html")
+        page = os.path.join(self.root, ".lucid-lab", "track-changes", "analysis__a", "report.html")
         proc = subprocess.run([node, os.path.join(HERE, "viewer_smoke.js"), page], stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, universal_newlines=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -845,8 +845,8 @@ class SafetyTest(Base):
 
     def test_viewer_draws_the_plan_walkthrough(self):
         node = shutil.which("node")
-        if not node and os.environ.get("MX_REQUIRE_NODE"):  # set by the CI job that has Node: the viewer must not go untested
-            self.fail("node is required here (MX_REQUIRE_NODE is set)")
+        if not node and os.environ.get("LL_REQUIRE_NODE"):  # set by the CI job that has Node: the viewer must not go untested
+            self.fail("node is required here (LL_REQUIRE_NODE is set)")
         if not node:
             self.skipTest("node not installed")
         block = "<!-- plan-evidence " + json.dumps({"version": 1, "rows": [
@@ -854,7 +854,7 @@ class SafetyTest(Base):
                 {"claim": "one script", "cmd": "ls analysis/a/scripts", "out": "01_fit.py"}]}]}) + " -->"
         self.approve(plan("min_cells 500") + "\n\n" + block)
         self.cli("--analysis", "analysis/a")
-        page = os.path.join(self.root, ".mycelium-extra", "track-changes", "analysis__a", "report.html")
+        page = os.path.join(self.root, ".lucid-lab", "track-changes", "analysis__a", "report.html")
         with open(page, encoding="utf-8") as handle:
             text = handle.read()
         self.assertIn("ls analysis/a/scripts", text)  # the recorded command and its output reach the page
@@ -867,8 +867,8 @@ class SafetyTest(Base):
     def draw_states(self, page, *labels):
         """Draw a report page under the DOM stub (viewer_states.js); one dict per step: text, pills, dots."""
         node = shutil.which("node")
-        if not node and os.environ.get("MX_REQUIRE_NODE"):
-            self.fail("node is required here (MX_REQUIRE_NODE is set)")
+        if not node and os.environ.get("LL_REQUIRE_NODE"):
+            self.fail("node is required here (LL_REQUIRE_NODE is set)")
         if not node:
             self.skipTest("node not installed")
         proc = subprocess.run([node, os.path.join(HERE, "viewer_states.js"), page] + list(labels), stdout=subprocess.PIPE,
@@ -1019,8 +1019,8 @@ class SafetyTest(Base):
 
     def test_viewer_script_parses(self):
         node = shutil.which("node")
-        if not node and os.environ.get("MX_REQUIRE_NODE"):  # set by the CI job that has Node: the viewer must not go untested
-            self.fail("node is required here (MX_REQUIRE_NODE is set)")
+        if not node and os.environ.get("LL_REQUIRE_NODE"):  # set by the CI job that has Node: the viewer must not go untested
+            self.fail("node is required here (LL_REQUIRE_NODE is set)")
         if not node:
             self.skipTest("node not installed")
         js = os.path.join(PLUGIN, "skills", "track-changes", "assets", "viewer.js")
@@ -1068,14 +1068,14 @@ class SafetyTest(Base):
                                   cwd=bare, universal_newlines=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         data = json.loads(proc.stdout)
-        self.assertTrue(any("no .mycelium-extra/gate.json" in l for l in data["coverage"]["limitations"]))
+        self.assertTrue(any("no .lucid-lab/gate.json" in l for l in data["coverage"]["limitations"]))
         self.assertEqual(data["coverage"]["mycelium"], "absent")
 
     def test_card_shape(self):
         first, second = self.two_plans()
         card = self.cli("--analysis", "analysis/a", "--original", first)
         lines = card.splitlines()
-        self.assertTrue(lines[0].startswith("mycelium-extra · track-changes analysis/a · snapshot "))
+        self.assertTrue(lines[0].startswith("lucid-lab · track-changes analysis/a · snapshot "))
         self.assertTrue(lines[1].startswith("Baseline   original {} · current {}".format(first, second)))
         self.assertTrue(any(l.startswith("Attention  ") for l in lines))
         self.assertTrue(any(l.startswith("Unknown    ") for l in lines))

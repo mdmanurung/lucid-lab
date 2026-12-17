@@ -52,7 +52,7 @@ Full Python sweep at commit `06435d8` (the CI loop over `hooks/tests`, `skills/*
 - `tests/test_end_to_end.py`: `Defects.test_F_06` and `Defects.test_V_02b` expect `CONFORMS_WITH_GAPS` and get `DOES_NOT_CONFORM`. They fail 3 of 3 times both on this branch and on the base commit `c1d6bfd` in a clean worktree, so the failure predates the branch in this sandbox. Not investigated further; whether upstream CI passes them was not checked.
 - `skills/verify/tests/test_verify.py`: `test_unknown_exit_status_is_a_gap` failed once during the sweep, while another test sweep was running at the same time. Re-run alone it failed 2 of 4 times on the base commit too, then passed 3 of 3 on both once the machine was quiet. It depends on timing (writers within verify's 5 s clock-skew window).
 
-Skipped tests need tools this sandbox lacks, such as real scilintr with `MX_E2E_REAL_TOOLS`, or a Python 3.6 interpreter.
+Skipped tests need tools this sandbox lacks, such as real scilintr with `LL_E2E_REAL_TOOLS`, or a Python 3.6 interpreter.
 
 Errata: the commit message of `06435d8` says "22 tests" for the validator suite; the suite has 21. The OpenCode skill-count change (14 to 15) was not in the first version of this ledger.
 

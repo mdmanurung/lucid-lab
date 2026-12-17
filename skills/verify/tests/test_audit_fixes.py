@@ -121,7 +121,7 @@ class AuditFixTest(Harness):
     def test_malformed_receipts_are_skipped_not_crashes(self):
         digest = self.approve(test_verify.plan("run `{}`".format(test_verify.FIT)))
         self.run_cmd("python " + test_verify.FIT)
-        path = os.path.join(self.root, ".mycelium-extra", "receipts.jsonl")
+        path = os.path.join(self.root, ".lucid-lab", "receipts.jsonl")
         with open(path, "rb") as handle:
             good = json.loads(handle.read().splitlines()[-1])
         bad = [b'{"ts": 1, \xff}\n']
@@ -256,7 +256,7 @@ class AuditFixTest(Harness):
         self.assertRegex(text, r"\| x \|\n\| provenance/verify-%s\.md \| verify \w+ \(\d{4}-\d\d-\d\d\) \|\n\n## Next" % digest)
 
     def test_corrupt_gate_json_is_one_verify_line_not_a_traceback(self):
-        gate_json = os.path.join(self.root, ".mycelium-extra", "gate.json")
+        gate_json = os.path.join(self.root, ".lucid-lab", "gate.json")
         for raw in (b"{bad", b"[]", b"null", b'"s"', b"\xff\xfe{[not json"):
             with open(gate_json, "wb") as handle:
                 handle.write(raw)

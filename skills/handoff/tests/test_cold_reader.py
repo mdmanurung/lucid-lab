@@ -56,7 +56,7 @@ class ColdReader(unittest.TestCase):
 
     def test_track_changes_brief_path_uses_the_double_underscore_encoding(self):
         grill = read(SKILLS, "grill", "SKILL.md")
-        path = ".mycelium-extra/track-changes/<analysis path with `/` written as `__`>/brief.md"
+        path = ".lucid-lab/track-changes/<analysis path with `/` written as `__`>/brief.md"
         self.assertIn(path, HANDOFF)
         self.assertIn(path, grill)
         self.assertNotIn("track-changes/<analysis>/brief.md", HANDOFF)

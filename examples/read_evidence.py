@@ -43,7 +43,7 @@ def read(folder, plan):
     semantic = {k: v for k, v in value.items() if k not in
                 ("generated_at", "snapshot_digest", "producer", "references")}
     canonical = json.dumps(semantic, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode()
-    if (value["schema"] != "mycelium-extra.evidence-handoff.v1" or value["plan_hash"] != plan
+    if (value["schema"] != "lucid-lab.evidence-handoff.v1" or value["plan_hash"] != plan
             or sha(canonical) != value["snapshot_digest"]):
         raise ValueError("invalid handoff schema or semantic identity")
     if pending.exists() or completion.read_bytes() != before:

@@ -4,7 +4,7 @@ disable-model-invocation: true
 description: Turn on the plan-approval gate, set up a new analysis or Python repo, or generate an interactive cluster setup wizard.
 ---
 
-# Mycelium Extra: Init
+# Lucid Lab: Init
 
 Initialize the repository or turn on the approval gate in one pass. Choose the mode from the user's request (`gate` by default, `repo` to lay out a new repository, `wizard` to generate an interactive bash script for human-only cluster setup).
 
@@ -14,7 +14,7 @@ Initialize the repository or turn on the approval gate in one pass. Choose the m
 - Run a dry run from stdin, from the repository root, so Mycelium's hooks stay closed:
 
   ```bash
-  <skill-dir>/../../hooks/mxpy - --dry-run < <skill-dir>/scripts/gate_init.py
+  <skill-dir>/../../hooks/llpy - --dry-run < <skill-dir>/scripts/gate_init.py
   ```
 
   Running the script by path opens Mycelium's post-action cycle, so never do that.
@@ -29,34 +29,34 @@ Initialize the repository or turn on the approval gate in one pass. Choose the m
 ## 3. Turn it on
 
 ```bash
-<skill-dir>/../../hooks/mxpy - [--paths 'scripts/**' 'workflow/**'] [--commands sbatch snakemake] [--hours 24] < <skill-dir>/scripts/gate_init.py
+<skill-dir>/../../hooks/llpy - [--paths 'scripts/**' 'workflow/**'] [--commands sbatch snakemake] [--hours 24] < <skill-dir>/scripts/gate_init.py
 ```
 
 Pass only the options that differ from the defaults; with none, `gate.json` is `{}`. The script never overwrites an existing `gate.json` and never commits.
 
 ## 3b. Find the linters (optional)
 
-`verify` and the approval card run scilintr, and on a cluster neither `scilintr` nor an `Rscript` whose R has the `scilintr` package is usually on `PATH`. Run, from stdin as above, `<skill-dir>/../../hooks/mxpy - --tools < <skill-dir>/scripts/gate_init.py` (on a gate that is already on it leaves `gate.json` alone; in a repository with no gate it also turns the gate on, so run init first). It looks at `$MX_SCILINTR`, `$MX_RSCRIPT`, then `PATH`, checks that each tool works, and writes `.mycelium-extra/tools.json`. For one it cannot find, ask the user for its path (a venv's `bin/scilintr`; after `module load R`, `which Rscript`) and rerun with `--scilintr PATH` or `--rscript PATH`. Never install packages without asking.
+`verify` and the approval card run scilintr, and on a cluster neither `scilintr` nor an `Rscript` whose R has the `scilintr` package is usually on `PATH`. Run, from stdin as above, `<skill-dir>/../../hooks/llpy - --tools < <skill-dir>/scripts/gate_init.py` (on a gate that is already on it leaves `gate.json` alone; in a repository with no gate it also turns the gate on, so run init first). It looks at `$LL_SCILINTR`, `$LL_RSCRIPT`, then `PATH`, checks that each tool works, and writes `.lucid-lab/tools.json`. For one it cannot find, ask the user for its path (a venv's `bin/scilintr`; after `module load R`, `which Rscript`) and rerun with `--scilintr PATH` or `--rscript PATH`. Never install packages without asking.
 
 ## 3c. Diagnose (optional, read-only)
 
-When the user asks why the gate seems off, or what this install can see, run `<skill-dir>/../../hooks/mxpy - --diagnose < <skill-dir>/scripts/gate_init.py` (add `--plugin-root DIR` if it cannot find the plugin's `hooks/`). It writes nothing and reports the effective config (invalid values flagged), the hook registrations in `hooks/hooks.json`, `hooks/codex.json` and root `hooks.json` (the OpenCode adapter in `opencode/` is not checked), the Mycelium version, which of h5py, scilintr, Rscript and sacct are present, and the newest receipt's host and exit status and the last gate error. Pass its output on as printed, including its closing note: a registration or a `gate.json` does not prove the host has enabled or trusted the hooks. Do not combine it with options that write.
+When the user asks why the gate seems off, or what this install can see, run `<skill-dir>/../../hooks/llpy - --diagnose < <skill-dir>/scripts/gate_init.py` (add `--plugin-root DIR` if it cannot find the plugin's `hooks/`). It writes nothing and reports the effective config (invalid values flagged), the hook registrations in `hooks/hooks.json`, `hooks/codex.json` and root `hooks.json` (the OpenCode adapter in `opencode/` is not checked), the Mycelium version, which of h5py, scilintr, Rscript and sacct are present, and the newest receipt's host and exit status and the last gate error. Pass its output on as printed, including its closing note: a registration or a `gate.json` does not prove the host has enabled or trusted the hooks. Do not combine it with options that write.
 
 ## 4. Report
 
 - Any `note: Mycelium <version> is installed here...` line, passed on as printed: the Mycelium here is not one mycelium-extra was tested with. Do not act on it.
-- The files it created or changed (`.mycelium-extra/gate.json`, `.gitignore`, and `tools.json` when `--tools` ran) and the effective config, and which linters were found.
+- The files it created or changed (`.lucid-lab/gate.json`, `.gitignore`, and `tools.json` when `--tools` ran) and the effective config, and which linters were found.
 - The gate is live on the next tool call in any Claude Code, Codex, OpenCode or Antigravity session that loaded and enabled this plugin's hooks at start (OpenCode: the `opencode/` plugin directory in `plugins`, see the installation page); a session started before the plugin was installed needs a restart.
-- How to use it: a grill plan that ends with `Plan status: READY` or `READY_WITH_ASSUMPTIONS` shows a card with `approve plan <hash>`; typing `approve` (or that line) allows the runs it names for `approval_hours`; a bare `approve` takes the card shown last. `allow explore` lets `MYCELIUM_EXTRA_EXPLORE=1` runs through for the session; `allow explore <plan hash>` bounds it to that plan's analysis paths.
-- Offer to commit `.gitignore`; `.mycelium-extra/` itself stays untracked.
+- How to use it: a grill plan that ends with `Plan status: READY` or `READY_WITH_ASSUMPTIONS` shows a card with `approve plan <hash>`; typing `approve` (or that line) allows the runs it names for `approval_hours`; a bare `approve` takes the card shown last. `allow explore` lets `LUCID_LAB_EXPLORE=1` runs through for the session; `allow explore <plan hash>` bounds it to that plan's analysis paths.
+- Offer to commit `.gitignore`; `.lucid-lab/` itself stays untracked.
 
 ## 5. Mode `repo`: Lay out a new repository
 
 Use when the user asks to set up a new repository (analysis repository or Python package). Show each command and wait for a yes before running it; stop at the first failure.
 
-- **Analysis repository**: `git init` if needed, run `/mycelium-extra:core init` (Mycelium owns `.living/`, `MYCELIUM.md`, `CLAUDE.md`, `AGENTS.md`, `data/`, `analysis/`), then run `init` (gate mode, `--preset standard|strict|minimal`).
+- **Analysis repository**: `git init` if needed, run `/lucid-lab:core init` (Mycelium owns `.living/`, `MYCELIUM.md`, `CLAUDE.md`, `AGENTS.md`, `data/`, `analysis/`), then run `init` (gate mode, `--preset standard|strict|minimal`).
 - **Python package**: warn that `cookiecutter gh:ericmjl/cookiecutter-python-project` needs network access, `cookiecutter`, and `git`/`gh` config; run it, `cd` into the folder, and run `init` only if analyses will also run there.
-- **Style and environment**: run `/lucid-coder:align` to write `lucid-coder.yaml`; optionally set `step_format` (`R`, `py`, `ipynb`, `qmd`, `marimo`) in `.mycelium-extra/gate.json`; end with `bash analysis/<name>/run.sh -n` + `/mycelium-extra:grill` (analysis) or `pixi run test` + `pixi run lint` (package).
+- **Style and environment**: run `/lucid-coder:align` to write `lucid-coder.yaml`; optionally set `step_format` (`R`, `py`, `ipynb`, `qmd`, `marimo`) in `.lucid-lab/gate.json`; end with `bash analysis/<name>/run.sh -n` + `/lucid-lab:grill` (analysis) or `pixi run test` + `pixi run lint` (package).
 
 ## 6. Mode `wizard`: Cluster setup wizard
 
@@ -64,4 +64,8 @@ Use when the user needs an interactive bash script for human-only setup (SLURM a
 
 - Copy `templates/template.sh` to `setup/<topic>.sh` at the project root (never under gated `analysis/` or `nbs/`); keep helper library above `# STAGES:` untouched (`references/helpers.md`, `references/stages.md`).
 - Every irreversible step sits behind `confirm`; secrets use `ask_secret` and go only to mode-600 files outside the repo or gitignored paths, never `log_setup`.
-- Confirm the ordered stage list with the user first, author one `stage` per step (`TOTAL_STAGES`, `SETUP_LOG=analysis/<name>/logs/SETUP.md`), verify `bash -n setup/<topic>.sh` (and `shellcheck` if available), and hand off `bash setup/<topic>.sh` (never set `MX_WIZARD_YES=1` in real runs).
+- Confirm the ordered stage list with the user first, author one `stage` per step (`TOTAL_STAGES`, `SETUP_LOG=analysis/<name>/logs/SETUP.md`), verify `bash -n setup/<topic>.sh` (and `shellcheck` if available), and hand off `bash setup/<topic>.sh` (never set `LL_WIZARD_YES=1` in real runs).
+
+## 7. Mode `migrate`: Upgrade legacy Mycelium or `mycelium-extra` repos
+
+Use when upgrading an existing Mycelium or `mycelium-extra` repository to `lucid-lab`. Runs idempotently (`hooks/ll migrate --dry-run`, then `hooks/ll migrate [--repo . | --scan <parent-dir>]`): moves/merges `.mycelium-extra/` -> `.lucid-lab/` and `.mycelium-extra-artifacts/` -> `.lucid-lab-artifacts/`, updates `.gitignore` and state schema IDs, runs bundled Mycelium's `.living/` backfill, points `.mycelium/plugin-root` at `<plugin-root>/mycelium`, and rewrites `/mycelium:` / `/mycelium-extra:` skill commands in `CLAUDE.md`, `AGENTS.md`, and `MYCELIUM.md` to `/lucid-lab:<skill>`.

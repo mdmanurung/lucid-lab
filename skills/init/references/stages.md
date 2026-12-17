@@ -6,7 +6,7 @@ Read this when mapping stages (step 2). Each recipe says what to ask the user an
 
 - Ask: which account, which partition, who approves requests (a person, a ticket system, an email). Do not guess the site's process or address.
 - Human steps: submit the request through the site's channel; later, list what they have with `sacctmgr show assoc user=$USER format=account,partition` (check that the command is allowed on this cluster).
-- End with `sbatch_test` on the granted account and partition (`MX_SBATCH_OPTS`), so success means a job ran.
+- End with `sbatch_test` on the granted account and partition (`LL_SBATCH_OPTS`), so success means a job ran.
 - Log: the account and partition names, the request date, the test job result.
 
 ## Environment (conda, pixi, uv)
@@ -25,7 +25,7 @@ Read this when mapping stages (step 2). Each recipe says what to ask the user an
 - Check: `verify_checksums <manifest> <dir>`. Without a manifest, log `no provider checksum` and the sha256 you computed, and say so.
 - Never delete or overwrite existing data. A re-download goes to a new folder.
 - Log: accession, date, path, checksum result, access decision.
-- Follow-up to suggest: `/mycelium-extra:ingest` to register the data.
+- Follow-up to suggest: `/lucid-lab:ingest` to register the data.
 
 ## API keys
 
@@ -48,4 +48,4 @@ Read this when mapping stages (step 2). Each recipe says what to ask the user an
 
 ## Register data in Mycelium
 
-- Suggest `/mycelium-extra:ingest` as the last stage. The wizard does not run it and does not write to `.living/`.
+- Suggest `/lucid-lab:ingest` as the last stage. The wizard does not run it and does not write to `.living/`.

@@ -1,6 +1,6 @@
 # Gaps and passes
 
-A clean result and a missing result look the same if you only count the failures. Mycelium Extra counts them apart. The rule is short: **a gap is never clean.** When the tool could not check something, it says "gap" and keeps it visible. It does not call it a pass.
+A clean result and a missing result look the same if you only count the failures. Lucid Lab counts them apart. The rule is short: **a gap is never clean.** When the tool could not check something, it says "gap" and keeps it visible. It does not call it a pass.
 
 ![A supported check says what the inspected evidence establishes. A gap says evidence is absent or too weak. A blocking finding records a contradiction or failure. Scientific validity is a separate question.](../figures/evidence-states.svg)
 
@@ -33,7 +33,7 @@ The top of the report has rows (`Ran as planned`, `Numbers match`, `Code checks`
 
 **In track-changes.** Every item keeps three things apart: what was observed, what is only a potential analytical implication, and what is unknown. Each report ends with a line of what it did not see (shell-made edits, file reads, subagent work not marked in the transcript). A changed number is an observed edit, not a changed conclusion. "No warning" is never evidence of no drift. See [Focus and track changes](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/focus-and-track-changes.md).
 
-**In the gate.** A hook that failed open writes a record to `.mycelium-extra/gate-errors.jsonl` and says so. `verify` later turns that into a gap for the window it covers.
+**In the gate.** A hook that failed open writes a record to `.lucid-lab/gate-errors.jsonl` and says so. `verify` later turns that into a gap for the window it covers.
 
 ## How to read a status
 

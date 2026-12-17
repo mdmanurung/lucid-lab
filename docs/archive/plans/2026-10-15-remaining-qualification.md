@@ -1,7 +1,7 @@
 # Locale repairs, fail-closed gate, and host qualification
 
 Date: 2026-10-15
-Project: /exports/para-lipg-hpc/mdmanurung/mycelium-extra
+Project: /exports/para-lipg-hpc/mdmanurung/lucid-lab
 Status: done 2026-10-15 (0.9.66, pushed b312d75); H1 native display not observed
 
 Historical record. H1 was closed as covered by A06 on 2026-10-16; native host qualification of the newer approval and attempt records is still open and listed in [07 · Execution fidelity](../roadmap/07-execution-fidelity.md#blocked-or-deferred-with-return-condition).

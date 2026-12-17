@@ -28,7 +28,7 @@ researcher must type an accepted approval command for the displayed plan.
 The researcher agreed in chat to scaffold a new analysis folder. The agent tried a dry run of the scaffold script, and the PreToolUse hook denied it before anything was written:
 
 ```text
-mycelium-extra gate: blocked because no active approved plan covers this run.
+lucid-lab gate: blocked because no active approved plan covers this run.
   - python3 analysis/example/scripts/01_prepare.py
 Active approved plans (last 24 h): none.
 Present a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve plan <hash>`. Do not work around this block; if the user wants an exploratory run instead, they will say so.

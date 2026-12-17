@@ -27,10 +27,10 @@ class ExampleTest(unittest.TestCase):
 
     def test_quoted_commands_still_exist(self):
         grill = read("skills", "grill", "SKILL.md") + read("docs", "skills.md")
-        for command in set(re.findall(r"/mycelium-extra:(\w[\w-]*)", self.example)):
+        for command in set(re.findall(r"/lucid-lab:(\w[\w-]*)", self.example)):
             self.assertTrue(os.path.isdir(os.path.join(REPO, "skills", command)), command)
         self.assertIn("approve plan", read("hooks", "gate.py"))
-        self.assertIn("mycelium-extra:grill", grill)
+        self.assertIn("lucid-lab:grill", grill)
 
     def test_readme_links_the_example(self):
         self.assertIn("docs/example.md", read("README.md"))

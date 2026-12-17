@@ -48,7 +48,7 @@ Production build, with Sphinx 9.1.1 and the pinned documentation requirements:
 
 ```bash
 /tmp/journal-docs/bin/python -m sphinx -b html -W --keep-going -c docs . /tmp/mycelium-doc-rollout-site
-python3.12 tests/check_links.py $(git ls-files '*.md' ':!:mycelium-extra-improvements/**')
+python3.12 tests/check_links.py $(git ls-files '*.md' ':!:lucid-lab-improvements/**')
 python3.12 tests/test_ci_pins.py
 python3.12 hooks/tests/test_gate_diff.py
 python3.12 tests/test_versions.py

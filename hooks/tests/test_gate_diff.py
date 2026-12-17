@@ -42,8 +42,8 @@ class VolatileTextTest(unittest.TestCase):
         self.assertEqual(normalized(POSITIONAL_MAXSPLIT), "")
         self.assertEqual(normalized(POSITIONAL_MAXSPLIT.replace("<GATE>:<LINE>:", "<GATE>:2520:")), "")
         # A decision's own stderr survives next to it, and another warning is not this warning.
-        self.assertEqual(normalized(POSITIONAL_MAXSPLIT + "mycelium-extra gate: deny\n"),
-                         "mycelium-extra gate: deny\n")
+        self.assertEqual(normalized(POSITIONAL_MAXSPLIT + "lucid-lab gate: deny\n"),
+                         "lucid-lab gate: deny\n")
         other = "<GATE>:<LINE>: DeprecationWarning: some other api\n"
         self.assertEqual(normalized(other), other)
 

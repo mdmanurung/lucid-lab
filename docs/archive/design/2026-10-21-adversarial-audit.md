@@ -45,7 +45,7 @@ defect.
 From the repository root, with an available supported interpreter:
 
 ```bash
-MYCELIUM_EXTRA_PYTHON=/usr/bin/python3.12 python3.12 tests/adversarial_audit.py --output /tmp/mx-adversarial.json
+LUCID_LAB_PYTHON=/usr/bin/python3.12 python3.12 tests/adversarial_audit.py --output /tmp/mx-adversarial.json
 ```
 
 Exit 1 means a probe found a contract violation; the JSON retains each expected
@@ -98,7 +98,7 @@ shell reader: these fixes cannot establish a general shell sandbox.
 ### 3. P1: pending-write preparation follows a state-directory symlink
 
 `hooks/confirm_write.py:31` uses a direct `open()` under
-`.mycelium-extra/write-pending/`. If that directory links outside project state,
+`.lucid-lab/write-pending/`. If that directory links outside project state,
 preparation succeeds and writes its pending JSON there. This bypasses the
 symlink refusal already used by the shared state writer.
 

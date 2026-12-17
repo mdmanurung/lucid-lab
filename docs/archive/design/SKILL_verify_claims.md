@@ -108,7 +108,7 @@ claims: reports/week3.md — 41 verified (3 via transform), 2 mismatch, 17 unver
 End with a status line of its own: `Claims: PASS`, `Claims: PASS_WITH_GAPS (N
 unverified)`, or `Claims: FAIL (N mismatch[, M explore-only])`. Cite line numbers;
 do not paste the JSON. The machine-readable record is `claims_report.json` (schema
-`mycelium-extra.claims.v1`); under `verify <hash>` it joins the provenance bundle
+`lucid-lab.claims.v1`); under `verify <hash>` it joins the provenance bundle
 after the user confirms.
 
 ## 6. Guardrails

@@ -7,7 +7,7 @@ Manurung, MIT License. See issue #91. Hook-enforced plan approval stays in
 mycelium-extra; here the user confirms the plan in chat.
 -->
 
-Use this guide at step 3 of `$mycelium-extra:analyze`. It turns a request into a
+Use this guide at step 3 of `$lucid-lab:analyze`. It turns a request into a
 short plan where every consequential choice says where it came from, so the
 user can correct a wrong assumption before anything runs rather than after.
 

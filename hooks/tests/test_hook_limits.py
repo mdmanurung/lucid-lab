@@ -1,7 +1,7 @@
 """Run: python3 hooks/tests/test_hook_limits.py
 
 Stress-test regressions: a hook answers inside its time limit (watchdog), never hashes a FIFO,
-caps Stop blocks for hosts without stop_hook_active, and survives a bad MYCELIUM_EXTRA_PYTHON.
+caps Stop blocks for hosts without stop_hook_active, and survives a bad LUCID_LAB_PYTHON.
 """
 
 import json
@@ -36,9 +36,9 @@ class HookLimitsTest(unittest.TestCase):
 
         gate_run.run, gate_run.LIMITS["stop"] = hang, 1
         self.addCleanup(setattr, gate_run, "run", old_run)
-        scale = os.environ.pop("MYCELIUM_EXTRA_TEST_HOOK_SCALE", None)  # this test times the real limit
+        scale = os.environ.pop("LUCID_LAB_TEST_HOOK_SCALE", None)  # this test times the real limit
         if scale is not None:
-            self.addCleanup(os.environ.__setitem__, "MYCELIUM_EXTRA_TEST_HOOK_SCALE", scale)
+            self.addCleanup(os.environ.__setitem__, "LUCID_LAB_TEST_HOOK_SCALE", scale)
         self.addCleanup(gate_run.LIMITS.update, old_limit)
         start = time.time()
         with open(os.devnull, "w") as sink:
@@ -52,10 +52,10 @@ class HookLimitsTest(unittest.TestCase):
 
     def test_the_test_scale_raises_the_limit_and_ignores_bad_values(self):
         for value, expected in (("3", 24), ("1.5", 12), ("0.1", 8), ("x", 8)):
-            os.environ["MYCELIUM_EXTRA_TEST_HOOK_SCALE"] = value
-            self.addCleanup(os.environ.pop, "MYCELIUM_EXTRA_TEST_HOOK_SCALE", None)
+            os.environ["LUCID_LAB_TEST_HOOK_SCALE"] = value
+            self.addCleanup(os.environ.pop, "LUCID_LAB_TEST_HOOK_SCALE", None)
             self.assertEqual(gate_run.limit("tool"), expected, value)
-        del os.environ["MYCELIUM_EXTRA_TEST_HOOK_SCALE"]
+        del os.environ["LUCID_LAB_TEST_HOOK_SCALE"]
         self.assertEqual(gate_run.limit("tool"), 8)
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "needs mkfifo")
@@ -66,7 +66,7 @@ class HookLimitsTest(unittest.TestCase):
 
     def test_a_bad_python_override_is_ignored_in_hook_mode(self):
         launcher = os.path.join(HOOKS, "py.sh")
-        env = dict(os.environ, MYCELIUM_EXTRA_PYTHON=os.path.join(self.base, "missing"))
+        env = dict(os.environ, LUCID_LAB_PYTHON=os.path.join(self.base, "missing"))
         result = subprocess.run(["sh", launcher, "--hook", "-c", "print('ok')"], env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, timeout=20)
         self.assertNotIn(result.returncode, (126, 127))
@@ -82,8 +82,8 @@ class HookLimitsTest(unittest.TestCase):
 
     def test_stop_blocks_are_capped_without_stop_hook_active(self):
         root = os.path.join(self.base, "repo")
-        os.makedirs(os.path.join(root, ".mycelium-extra", "pending"))
-        counter = os.path.join(root, ".mycelium-extra", "pending", "s.lint-stop-count")
+        os.makedirs(os.path.join(root, ".lucid-lab", "pending"))
+        counter = os.path.join(root, ".lucid-lab", "pending", "s.lint-stop-count")
         gate.write_json(counter, {"n": 2, "ts": time.time()})
         event = {"session_id": "s"}
         with open(os.path.join(root, "fit.py"), "w") as handle:  # a finding that is still open, so the cap decides

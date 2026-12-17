@@ -48,10 +48,10 @@ class PostActionDetector(unittest.TestCase):
         self.assertIn(result.returncode, (0, 1), result.stderr)
         return result.returncode == 0
 
-    def test_old_sh_py_sh_form_opens_the_cycle_and_mxpy_does_not(self):
+    def test_old_sh_py_sh_form_opens_the_cycle_and_llpy_does_not(self):
         # VERDICT 2026-11-13, Mycelium 0.9.3: the detector reads `sh <file>.sh` as a shell runner, so the old
         # helper form `sh .../hooks/py.sh` opens the cycle. Extra's skills now call the extensionless
-        # `hooks/mxpy`, which the detector ignores. py.sh stays for hooks, which are not agent Bash calls.
+        # `hooks/llpy`, which the detector ignores. py.sh stays for hooks, which are not agent Bash calls.
         skill = ROOT / "skills/verify"
         for command in (
             "sh {}/../../hooks/py.sh - --plugin-root {}/../.. status < {}/scripts/verify.py".format(skill, skill, skill),
@@ -60,9 +60,9 @@ class PostActionDetector(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(self.opens_cycle(command))
         for command in (
-            "{}/../../hooks/mxpy - --plugin-root {}/../.. status < {}/scripts/verify.py".format(skill, skill, skill),
-            "{}/hooks/mxpy - status < script.py".format(ROOT),
-            "{}/hooks/mxpy script.py status".format(ROOT),
+            "{}/../../hooks/llpy - --plugin-root {}/../.. status < {}/scripts/verify.py".format(skill, skill, skill),
+            "{}/hooks/llpy - status < script.py".format(ROOT),
+            "{}/hooks/llpy script.py status".format(ROOT),
         ):
             with self.subTest(command=command):
                 self.assertFalse(self.opens_cycle(command))
@@ -74,11 +74,11 @@ class PostActionDetector(unittest.TestCase):
 
     def test_extensionless_launcher_does_not_open_the_cycle(self):
         # A real extensionless executable: no .sh suffix, not an interpreter word, so the detector ignores it.
-        launcher = self.project / "mxpy"
+        launcher = self.project / "llpy"
         launcher.write_text("#!/bin/sh\nexec python \"$@\"\n")
         launcher.chmod(0o755)
-        for command in ("{}/mxpy - status < script.py".format(self.project), "./mxpy script.py status",
-                        "mxpy script.py status"):
+        for command in ("{}/llpy - status < script.py".format(self.project), "./llpy script.py status",
+                        "llpy script.py status"):
             with self.subTest(command=command):
                 self.assertFalse(self.opens_cycle(command))
 

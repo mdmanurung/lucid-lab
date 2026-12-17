@@ -100,7 +100,7 @@ class TrackerTest(unittest.TestCase):
         self.say("generate the table for the report")
         self.put("table.tsv", "a\n")
         self.ran("python make.py")
-        self.assertIn("python make.py", self.get(".mycelium-extra/tasks/{}.log.jsonl".format(
+        self.assertIn("python make.py", self.get(".lucid-lab/tasks/{}.log.jsonl".format(
             os.path.basename(self.task())[:-3])))
 
     def test_a_read_only_command_files_nothing_and_a_redirect_does(self):
@@ -140,7 +140,7 @@ class TrackerTest(unittest.TestCase):
         self.say("make the downloader retry on errors")
         self.edit("src/a.py")
         self.assertIn("Open tasks", self.hook("start", session_id="s2")["hookSpecificOutput"]["additionalContext"])
-        self.put(".mycelium-extra/resume.json", json.dumps({"state": "armed"}))
+        self.put(".lucid-lab/resume.json", json.dumps({"state": "armed"}))
         self.assertEqual(self.hook("start", session_id="s2"), {})
 
     def test_a_background_ampersand_or_a_negation_proves_nothing(self):
@@ -165,11 +165,11 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(os.stat(index).st_mtime_ns, before)
 
     def test_reading_the_log_with_a_redirect_is_allowed(self):
-        for command in ("ls .mycelium-extra/tasks 2>/dev/null", "cat .mycelium-extra/tasks/a.log.jsonl > /tmp/copy",
-                        "grep -c ok .mycelium-extra/tasks/a.log.jsonl 2>&1", "rm x; ls .mycelium-extra/tasks"):
+        for command in ("ls .lucid-lab/tasks 2>/dev/null", "cat .lucid-lab/tasks/a.log.jsonl > /tmp/copy",
+                        "grep -c ok .lucid-lab/tasks/a.log.jsonl 2>&1", "rm x; ls .lucid-lab/tasks"):
             self.assertEqual(self.hook("pre", tool_name="Bash", tool_input={"command": command}), {}, command)
-        for command in ("echo x >.mycelium-extra/tasks/off", "sed -i s/a/b/ .mycelium-extra/tasks/a.log.jsonl",
-                        "true && tee -a .mycelium-extra/tasks/a.log.jsonl"):
+        for command in ("echo x >.lucid-lab/tasks/off", "sed -i s/a/b/ .lucid-lab/tasks/a.log.jsonl",
+                        "true && tee -a .lucid-lab/tasks/a.log.jsonl"):
             reply = self.hook("pre", tool_name="Bash", tool_input={"command": command})
             self.assertEqual(reply["hookSpecificOutput"]["permissionDecision"], "deny", command)
 
@@ -250,7 +250,7 @@ class TrackerTest(unittest.TestCase):
         self.say("use API_KEY=supersecretvalue in the downloader config")
         self.edit("src/a.py")
         self.ran("curl -H 'Authorization: Bearer zzzz' x")
-        everything = self.get(self.task()) + self.get(".mycelium-extra/tasks/{}.log.jsonl".format(
+        everything = self.get(self.task()) + self.get(".lucid-lab/tasks/{}.log.jsonl".format(
             os.path.basename(self.task())[:-3]))
         self.assertNotIn("supersecretvalue", everything)
         self.assertNotIn("zzzz", everything)
@@ -266,12 +266,12 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(len(self.tasks()), 1)
 
     def test_the_agent_cannot_write_the_log(self):
-        for event in ({"tool_name": "Write", "tool_input": {"file_path": ".mycelium-extra/tasks/off"}},
-                      {"tool_name": "Bash", "tool_input": {"command": "echo x >> .mycelium-extra/tasks/a.log.jsonl"}},
-                      {"tool_name": "Bash", "tool_input": {"command": "rm -r .mycelium-extra/tasks"}}):
+        for event in ({"tool_name": "Write", "tool_input": {"file_path": ".lucid-lab/tasks/off"}},
+                      {"tool_name": "Bash", "tool_input": {"command": "echo x >> .lucid-lab/tasks/a.log.jsonl"}},
+                      {"tool_name": "Bash", "tool_input": {"command": "rm -r .lucid-lab/tasks"}}):
             self.assertEqual(self.hook("pre", **event)["hookSpecificOutput"]["permissionDecision"], "deny", event)
         self.assertEqual(self.hook("pre", tool_name="Bash",
-                                   tool_input={"command": "cat .mycelium-extra/tasks/a.log.jsonl"}), {})
+                                   tool_input={"command": "cat .lucid-lab/tasks/a.log.jsonl"}), {})
 
     def test_mycelium_project_commits_todo_and_r_package_ignores_it(self):
         os.makedirs(os.path.join(self.root, ".living"))
@@ -290,7 +290,7 @@ class TrackerTest(unittest.TestCase):
     def test_weekly_draft_once(self):
         monday = datetime.date.today() - datetime.timedelta(days=datetime.date.today().weekday() + 7)
         self.put("labbook/{}.md".format(monday), "# d\n\n## 10:00 Retry (done)\n\n- Result: works\n")
-        os.makedirs(os.path.join(self.root, ".mycelium-extra", "tasks"))
+        os.makedirs(os.path.join(self.root, ".lucid-lab", "tasks"))
         out = self.hook("start")["hookSpecificOutput"]["additionalContext"]
         name = re.search(r"labbook/week-\S+\.md", out).group(0)
         self.assertIn("- Result: works", self.get(name))

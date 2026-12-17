@@ -1,15 +1,15 @@
-"""mycelium-extra plan-approval gate for Claude Code, Codex, and OpenCode hooks.
+"""lucid-lab plan-approval gate for Claude Code, Codex, and OpenCode hooks.
 
 Usage (from hooks/hooks.json): gate.py stop | prompt | tool | post
 Reads the hook JSON on stdin. Stdlib-only; runs on Python 3.12+.
 
-Active only in a repository with .mycelium-extra/gate.json. It never emits
+Active only in a repository with .lucid-lab/gate.json. It never emits
 "allow": a command passes by the hook staying silent, so the user's own
 permission prompts still apply. It catches mistakes; it is not security.
 
 The Stop hook also pins the files on a plan's `Inputs:` line; the tool hook
 blocks a launch whose pinned inputs changed; the post hook appends one run
-receipt per gated run to .mycelium-extra/receipts.jsonl.
+receipt per gated run to .lucid-lab/receipts.jsonl.
 
 After `hints on`, the prompt and Stop hooks also suggest the command to run next.
 `gate off` silences every hook in the repository until `gate on`; `/goal <condition>` silences them for
@@ -54,9 +54,9 @@ from plantable import (  # noqa: F401
     MAX_SCRIPT_PINS, SOURCE_CITATION, TABLE_ROW, TABLE_RULE, covered_scripts, names_command, path_in_plan,
     plan_grants, plan_paths, plan_paths_in, plan_rows, plan_table, table_cells)
 
-STATE_DIR = ".mycelium-extra"
+STATE_DIR = ".lucid-lab"
 SCHEMA_VERSION = 1  # integer marker on the frozen records this file writes (RC-23); readers never require it
-# the folder name as a whole word: `.mycelium-extra-artifacts/` (UD-08) and `.mycelium-extras` are other folders
+# the folder name as a whole word: `.lucid-lab-artifacts/` (UD-08) and `.lucid-labs` are other folders
 STATE_WORD = re.compile(re.escape(STATE_DIR) + r"(?![\w-])")
 DEFAULTS = {
     "gated_paths": ["analysis/**", "nbs/**"],
@@ -89,7 +89,7 @@ TOOL_HASH_SECONDS = 8  # pin re-checks in one PreToolUse call, whatever `pin_sec
 SCAN_MEMO = {}  # one approvals scan per process and folder state; every approval write path clears it
 SCAN_NOTE = {}  # what the last timed-out scan saw, for the SCAN_TIMEOUT message
 LAUNCH_SECONDS = 24 * 3600  # a launch record older than this belongs to a call that never reported back
-EXPLORE_VAR = "MYCELIUM_EXTRA_EXPLORE"
+EXPLORE_VAR = "LUCID_LAB_EXPLORE"
 APPROVE = re.compile(r"^\s*approve(?:\s+(?:plan|amendment|freeze))?(?:\s+([0-9a-f]{8}))?(?:\s+(\d{1,4}))?\s*[.!]?\s*$", re.IGNORECASE)
 EXPLORE_GRANT = re.compile(r"^\s*(?:(allow|stop)\s+explore|explore\s+(on|off))(?:\s+([0-9a-f]{8}))?\s*[.!]?\s*$", re.IGNORECASE)
 SEND_PACKET = re.compile(r"send packet ([0-9a-f]{12,64})")  # no looser than review_packet.py's consent check
@@ -107,17 +107,17 @@ HANDOFF_TOKENS = 120000  # context size at which the Stop hint suggests a handof
 # (pattern, command, condition); first match wins. "living": only where .living/ exists;
 # "unplanned": only with no active approval. Specific rules go before the broad analysis one.
 PROMPT_HINTS = [(re.compile(pattern, re.IGNORECASE), command, condition) for pattern, command, condition in (
-    (r"\b(wrap up|hand ?off|new session|fresh session|continue later)\b", "/mycelium-extra:handoff", None),
-    (r"\bnew analysis\b|\bscaffold", "/mycelium-extra:new-analysis", None),
+    (r"\b(wrap up|hand ?off|new session|fresh session|continue later)\b", "/lucid-lab:handoff", None),
+    (r"\bnew analysis\b|\bscaffold", "/lucid-lab:new-analysis", None),
     (r"\bwhich decisions?\b|\bconflicting decisions?\b|\bdecisions? (still )?binds?\b",
-     "/mycelium-extra:decision-status", None),
-    (r"\bsample (table|sheet)\b|\bcohort counts?\b", "/mycelium-extra:data-contract-check", None),
-    (r"\b(brainstorm|ideas|what are we missing)\b", "/mycelium-extra:ideas", None),
-    (r"\bingest\b|\bregister (the |a )?data(set)?\b|\bnew data\b", "/mycelium-extra:ingest", "living"),
-    (r"\b(write[- ]?up|report)\b", "/mycelium-extra:report", None),
-    (r"\b(review|audit|sanity[- ]check)\b", "/mycelium-extra:review", "living"),
+     "/lucid-lab:decision-status", None),
+    (r"\bsample (table|sheet)\b|\bcohort counts?\b", "/lucid-lab:data-contract-check", None),
+    (r"\b(brainstorm|ideas|what are we missing)\b", "/lucid-lab:ideas", None),
+    (r"\bingest\b|\bregister (the |a )?data(set)?\b|\bnew data\b", "/lucid-lab:ingest", "living"),
+    (r"\b(write[- ]?up|report)\b", "/lucid-lab:report", None),
+    (r"\b(review|audit|sanity[- ]check)\b", "/lucid-lab:review", "living"),
     (r"\b(analy[sz]e|analysis|differential|pseudobulk|clustering|regression|enrichment|re-?run)\b",
-     "/mycelium-extra:grill", "unplanned"),
+     "/lucid-lab:grill", "unplanned"),
 )]
 PLAN_STATUS = re.compile(
     r"^[\s>*_`]*plan status[\s*_`]*:[\s*_`]*(READY_WITH_ASSUMPTIONS|READY|DECISION_REQUIRED)[\s*_`.]*$",
@@ -207,17 +207,17 @@ def load_config(root):
         if preset in PRESETS:
             config.update(PRESETS[preset])
         else:
-            notices.append('mycelium-extra gate: "preset" in gate.json must be "standard", "strict" or "minimal"; '
+            notices.append('lucid-lab gate: "preset" in gate.json must be "standard", "strict" or "minimal"; '
                            'using "standard".')
             loaded = dict(loaded, preset="standard")
         config.update(loaded)
     for key, wants, ok in CONFIG_CHECKS:
         if not ok(config[key]):
-            notices.append('mycelium-extra gate: "{}" in gate.json must be {}; using the default ({}).'.format(
+            notices.append('lucid-lab gate: "{}" in gate.json must be {}; using the default ({}).'.format(
                 key, wants, json.dumps(DEFAULTS[key])))
             config[key] = DEFAULTS[key]
     if config.get("on_error", "allow") not in ("allow", "deny"):
-        notices.append('mycelium-extra gate: "on_error" in gate.json must be "allow" or "deny"; allowing.')
+        notices.append('lucid-lab gate: "on_error" in gate.json must be "allow" or "deny"; allowing.')
     config["_notices"] = notices
     return config
 
@@ -235,7 +235,7 @@ def read_json(path, default):
 
 
 def lint_tools(root):
-    """(scilintr, rscript): the paths `gate_init.py --tools` recorded in .mycelium-extra/tools.json,
+    """(scilintr, rscript): the paths `gate_init.py --tools` recorded in .lucid-lab/tools.json,
     else the bare names, looked up on PATH."""
     tools = read_json(state_path(root, "tools.json"), {})
     tools = tools if isinstance(tools, dict) else {}
@@ -589,11 +589,11 @@ def _classify(tokens, root, cwd, config, info=None):
             return gated_rel(root, cwd, token, config)
         # in an unknown folder any script counts, not only one under a gated path: the folder may be one
         return repo_relative(root, cwd, token) if direct or SCRIPT_EXT.search(token) else None
-    # the plugin's launcher (`sh <plugin>/hooks/py.sh|mxpy [--hook] ARGS`) runs `python3 ARGS`; a gated py.sh stays a script
+    # the plugin's launcher (`sh <plugin>/hooks/py.sh|llpy [--hook] ARGS`) runs `python3 ARGS`; a gated py.sh stays a script
     if word in SHELLS and rest and os.path.basename(rest[0]) in LAUNCHERS and not script_rel(rest[0], True):
         word, rest = "python3", rest[2:] if rest[1:2] == ["--hook"] else rest[1:]
-    # the same launcher called directly (`<plugin>/hooks/mxpy ARGS`, no `sh`: the form Mycelium's detector ignores)
-    elif word == "mxpy" and not script_rel(head, True):
+    # the same launcher called directly (`<plugin>/hooks/llpy ARGS`, no `sh`: the form Mycelium's detector ignores)
+    elif word == "llpy" and not script_rel(head, True):
         word, rest = "python3", rest[1:] if rest[:1] == ["--hook"] else rest
     for j, token in enumerate(rest):
         if token == "<" and j + 1 < len(rest):
@@ -1350,7 +1350,7 @@ def git_wipes_state(args, ancestor):
     elif not (re.search(r"a", shorts) or "--all" in flags) or flags[:1] in (["pop"], ["apply"], ["list"], ["drop"],
                                                                             ["show"]):
         return False
-    if any(STATE_WORD.search(t) for t in flags):  # `-e .mycelium-extra`, `:(exclude).mycelium-extra`
+    if any(STATE_WORD.search(t) for t in flags):  # `-e .lucid-lab`, `:(exclude).lucid-lab`
         return False
     values = {flags[k + 1] for k, t in enumerate(flags[:-1]) if t in ("-e", "--exclude", "-m", "--message")}
     pathspecs = [t for t in flags if not t.startswith("-") and t not in values and t not in ("push", "save")]
@@ -1415,7 +1415,7 @@ def segment_writes(tokens, bodies, command, inside, root, cwd, ancestor=lambda t
         skip = token in (">", ">>", "<", "<<", "<<-", "<<<")
         if not skip and not token.startswith("-") and not token.startswith(">"):
             positional.append(token)
-        elif token.startswith("-") and "=" in token:  # `--out=.mycelium-extra/x`: the value is a path
+        elif token.startswith("-") and "=" in token:  # `--out=.lucid-lab/x`: the value is a path
             positional.append(token.split("=", 1)[1])
     if head in SHELLS:
         if any(writes_state(payload, root, cwd) for payload in code + bodies):
@@ -1462,7 +1462,7 @@ def segment_writes(tokens, bodies, command, inside, root, cwd, ancestor=lambda t
             ancestor(t) for t in args if not t.startswith(("-", "!", "(")))
     if head == "git":
         return git_wipes_state(args, ancestor)
-    if head in ("make", "gmake"):  # runs in the folder (`make -C .mycelium-extra x`) or builds a target in it
+    if head in ("make", "gmake"):  # runs in the folder (`make -C .lucid-lab x`) or builds a target in it
         return inside(".") or any(inside(t) for t in positional)
     if head in INLINE_CODE and any(STATE_WORD.search(text) for text in code + bodies + positional[:1 if head.endswith("awk") else 0]):
         return True  # such a program cannot be traced; any mention of the folder counts as a write
@@ -1513,13 +1513,13 @@ def read_approval(path):
             or record["approved_at"] < 0
             or isinstance(record["approved_at"], float) and not math.isfinite(record["approved_at"])
             or any(record.get(key) is not None and not valid_pins(record[key]) for key in ("pins", "scripts"))):
-        raise InvalidApproval("mycelium-extra gate: invalid approval state in {}. Restore the record "
+        raise InvalidApproval("lucid-lab gate: invalid approval state in {}. Restore the record "
                               "or move it aside before running; do not work around this block.".format(path))
     try:
         if not 1 <= time.localtime(record["approved_at"]).tm_year <= 9999:
             raise ValueError("year outside the supported calendar")
     except (OverflowError, OSError, ValueError):
-        raise InvalidApproval("mycelium-extra gate: invalid approval state in {}: timestamp outside the "
+        raise InvalidApproval("lucid-lab gate: invalid approval state in {}: timestamp outside the "
                               "supported calendar. Restore the record before running.".format(path))
     return record
 
@@ -1528,7 +1528,7 @@ def read_script_pins(root, digest):
     path = state_path(root, "script-pins", digest + ".json")
     pins = read_json(path, None) if os.path.isfile(path) else {}
     if not valid_pins(pins):
-        raise InvalidApproval("mycelium-extra gate: invalid approval state in {}. Restore the script pins "
+        raise InvalidApproval("lucid-lab gate: invalid approval state in {}. Restore the script pins "
                               "before running; do not work around this block.".format(path))
     return pins
 
@@ -1938,7 +1938,7 @@ def write_instance(root, record, complete):
         limitations.append("prepared before readiness was recorded (legacy entry without `ready`): that pinning "
                            "and the card finished is not established")
     limitations += pin_limitations(record.get("pins"), "input") + pin_limitations(record.get("scripts"), "script")
-    body = {"schema": "mycelium-extra.approval-instance.v1", "hash": record["hash"],
+    body = {"schema": "lucid-lab.approval-instance.v1", "hash": record["hash"],
             "plan_sha256": sha256(record["plan"].encode("utf-8")).hexdigest(),
             "pins": record.get("pins") or {}, "scripts": record.get("scripts") or {},
             "limitations": limitations, "prepared": "complete" if complete else "legacy-no-ready"}
@@ -1983,7 +1983,7 @@ def prepare_blocks(root, text):
 
 def invalid_card(digest, errors):
     """The card of a plan whose blocks are invalid: the problems, and no offer to approve."""
-    lines = ["mycelium-extra \u00b7 plan {} cannot be approved: its validation-bindings or exact-execution "
+    lines = ["lucid-lab \u00b7 plan {} cannot be approved: its validation-bindings or exact-execution "
              "block is invalid".format(digest)]
     lines += ["  - " + clean(error, 300) for error in errors[:12]]
     lines += ["  \u2026 and {} more".format(len(errors) - 12)] * (len(errors) > 12)
@@ -2034,7 +2034,7 @@ def exact_step_check(root, config, record, label, paths, tokens, cwd):
     steps = [step for step in execution["steps"] if step_names_run(step, label, paths)]
     if not steps:
         return {"exact_match": False}, []
-    head = "mycelium-extra gate: blocked because plan {} froze the command of row {} (exact-execution) and this run ".format(
+    head = "lucid-lab gate: blocked because plan {} froze the command of row {} (exact-execution) and this run ".format(
         record["hash"], steps[0]["row"])
     if isinstance(cwd, UnknownFolder):
         return {}, [head + "starts in an unresolved folder (`{}`, a shell expansion the gate cannot resolve), which "
@@ -2093,7 +2093,7 @@ def validation_denial(stale):
     """The deny text for pinned validation files that changed: [(plan hash, [(check id, path, state)])]."""
     lines = []
     for digest, changes in stale:
-        lines.append("mycelium-extra gate: blocked because a validation file pinned by plan {} is no longer as "
+        lines.append("lucid-lab gate: blocked because a validation file pinned by plan {} is no longer as "
                      "approved:".format(digest))
         lines.extend("  - check {}: {} {}".format(check, path, state) for check, path, state in changes)
         lines.append("An approved acceptance expectation is frozen with the plan, and a changed expectation does "
@@ -2369,7 +2369,7 @@ def output_lines(text):
 
 
 UNIGNORED = ("Warning: `{0}/` is not in .gitignore, so Mycelium's stop check counts the gate's receipts "
-             "as session changes. Fix: add `{0}/` to .gitignore (mycelium-extra init does this).").format(STATE_DIR)
+             "as session changes. Fix: add `{0}/` to .gitignore (lucid-lab init does this).").format(STATE_DIR)
 
 
 def state_unignored(root):
@@ -2384,7 +2384,7 @@ def approval_card(root, text, config, digest, pins, outside, previous, scripts=N
     card, details = procedure_card(root, text, config, digest, pins, outside, previous, scripts or {}, blocks or {},
                                    session_id=session_id)
     if not card:
-        card = "\n".join(["mycelium-extra \u00b7 plan ready for approval",
+        card = "\n".join(["lucid-lab \u00b7 plan ready for approval",
                           "  \u25b6 approve  (or approve plan {})".format(digest), ""]
                          + scope_lines(root, text, config) + pin_lines(pins, outside, previous)
                          + script_lines(root, scripts, config) + output_lines(text)
@@ -2862,7 +2862,7 @@ def amendment_card(root, config, digest, text, record, paths, commands, outputs,
         same_scripts += pin is not None
     keys = set(row_key(r) for r in before)
     new_rows = [r for r in rows if row_key(r) not in keys]
-    lines = ["mycelium-extra \u00b7 plan {} \u00b7 amendment to {} \u00b7 +{} step{}{}".format(
+    lines = ["lucid-lab \u00b7 plan {} \u00b7 amendment to {} \u00b7 +{} step{}{}".format(
         digest, record["hash"], len(new_rows), "" if len(new_rows) == 1 else "s",
         ", +{} script{}".format(len(added), "" if len(added) == 1 else "s") if added else "")]
     for rel in added:
@@ -3006,7 +3006,7 @@ def procedure_card(root, text, config, digest, pins, outside, previous, scripts,
     pinned_lines, script_changes, script_diff_lines = script_state(root, scripts, config)
     changes = pin_changes(pins, previous) + script_changes
     defaults = [row["num"] for row in rows if needs_confirm(row["source"])]
-    lines = ["mycelium-extra \u00b7 plan {} ready for approval".format(digest)]
+    lines = ["lucid-lab \u00b7 plan {} ready for approval".format(digest)]
     found = baseline_plan(root, config, digest, text, paths, outputs)
     baseline = baseline_lines(root, config, digest, text, paths, outputs, pins, scripts, rows, short, found)
     lines += baseline
@@ -3116,7 +3116,7 @@ def procedure_card(root, text, config, digest, pins, outside, previous, scripts,
         body = textwrap.wrap(text_, CARD_WRAP) or [""]
         return [label.ljust(10) + body[0]] + [" " * 10 + more_ for more_ in body[1:]]
 
-    compact = ["mycelium-extra \u00b7 plan {} \u00b7 {} step{} \u00b7 ready for approval".format(
+    compact = ["lucid-lab \u00b7 plan {} \u00b7 {} step{} \u00b7 ready for approval".format(
         digest, len(rows), "" if len(rows) == 1 else "s")]
     compact += changes
     asked = QUESTION_LINE.search(text)
@@ -3267,7 +3267,7 @@ def run_limit(config):
         return None, None
     if isinstance(value, int) and not isinstance(value, bool) and value >= 1:
         return value, None
-    return None, ('mycelium-extra gate: "max_runs_per_approval" in gate.json must be a whole number of 1 or '
+    return None, ('lucid-lab gate: "max_runs_per_approval" in gate.json must be a whole number of 1 or '
                   "more; no limit applies.")
 
 
@@ -3280,7 +3280,7 @@ def checkpoint_steps(config):
         return None, None
     if whole and value >= 1:
         return value, None
-    return None, ('mycelium-extra gate: "checkpoint_steps" in gate.json must be a whole number of 1 or '
+    return None, ('lucid-lab gate: "checkpoint_steps" in gate.json must be a whole number of 1 or '
                   "more; no comprehension checkpoint applies.")
 
 
@@ -3444,7 +3444,7 @@ def checkpoint_reply(root, session, plan, steps, answer):
         pass
     if passed:
         return None, {"asked": True, "passed": True, "wrong_attempts": wrong}
-    return ("mycelium-extra: plan {h} is not approved yet. {shown}One question first: {q} Answer with "
+    return ("lucid-lab: plan {h} is not approved yet. {shown}One question first: {q} Answer with "
             "`approve <number>` (or `approve plan {h} <number>`).".format(h=plan["hash"], shown=shown, q=question)), None
 
 
@@ -3477,7 +3477,7 @@ def script_pinning(config):
     value = config.get("pin_scripts", True)
     if isinstance(value, bool):
         return value, None
-    return True, ('mycelium-extra gate: "pin_scripts" in gate.json must be true or false; '
+    return True, ('lucid-lab gate: "pin_scripts" in gate.json must be true or false; '
                   "pinning scripts.")
 
 
@@ -3607,7 +3607,7 @@ def repin_notice(root, record, rel, old, new):
     """(the notice lines, counts) for one script re-pinned at a run: its size of change, the numbers that moved
     and whether the plan's rows hold them. A pin without a kept snapshot says so instead of guessing."""
     diff = script_diff(root, rel, old)
-    head = "mycelium-extra: {} re-pinned under plan {}".format(rel, record["hash"])
+    head = "lucid-lab: {} re-pinned under plan {}".format(rel, record["hash"])
     if diff is None:
         return [head + " (diff not kept).", "  Runs now use the new version; numeric changes were not checked "
                 "(pinned by size and time, or over {} KiB). `freeze {}` shows what it can.".format(
@@ -3746,7 +3746,7 @@ def on_tool(event, root, config):
         for _, target in PATCH_TARGET.findall(tool_input.get("command", "")):
             target = os.path.realpath(os.path.join(event.get("cwd") or root, target.strip()))
             if target == state or target.startswith(state + os.sep):
-                return deny("mycelium-extra: {} is gate state. Only the user's approval "
+                return deny("lucid-lab: {} is gate state. Only the user's approval "
                             "and the gate's hooks write there.".format(
                                 os.path.relpath(target, os.path.realpath(root))))
         return None
@@ -3754,7 +3754,7 @@ def on_tool(event, root, config):
         target = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
         target = os.path.realpath(os.path.join(event.get("cwd") or root, target))
         if target == state or target.startswith(state + os.sep):
-            return deny("mycelium-extra: {} is gate state. Only the user's approval "
+            return deny("lucid-lab: {} is gate state. Only the user's approval "
                         "(typing `approve`) and the gate's hooks write there.".format(
                             os.path.relpath(target, os.path.realpath(root))))
         return protected_write_notice(root, event, target)
@@ -3763,11 +3763,11 @@ def on_tool(event, root, config):
     command = tool_input.get("command", "")
     if writes_state(command, root, event.get("cwd") or root) or shell_patch_writes_state(
             command, root, event.get("cwd") or root):
-        return deny("mycelium-extra: this command appears to modify {}/, which holds gate state. "
+        return deny("lucid-lab: this command appears to modify {}/, which holds gate state. "
                     "Reading it is fine; changing it is the user's call.".format(STATE_DIR))
     phrase = hands_consent_to_host(command)
     if phrase:
-        return deny("mycelium-extra: this command sends `{}` to a host CLI (claude, codex, opencode or agy). That "
+        return deny("lucid-lab: this command sends `{}` to a host CLI (claude, codex, opencode or agy). That "
                     "text is the user's consent word, and a host reads it as the user's own message. Ask the "
                     "user to type it.".format(phrase))
     approvals = None
@@ -3804,7 +3804,7 @@ def on_tool(event, root, config):
             explore_logs.append((segment, paths, extra))
             continue
         if explore:
-            return deny("mycelium-extra gate: the exploratory-run prefix works only after the user "
+            return deny("lucid-lab gate: the exploratory-run prefix works only after the user "
                         "types `allow explore` in this session, and they have not. Do not work "
                         "around this block; ask the user.")
         if approvals is None:
@@ -3877,10 +3877,10 @@ def on_tool(event, root, config):
                 waiting = open_launches(root, newest["hash"], newest.get("approved_at", 0))
                 if unread and not (limit_notice and "receipt line(s)" in limit_notice):
                     limit_notice = ((limit_notice + " ") if limit_notice else "") + (
-                        "mycelium-extra gate: {} receipt line(s) in receipts.jsonl could not be read, so the run count "
+                        "lucid-lab gate: {} receipt line(s) in receipts.jsonl could not be read, so the run count "
                         "under max_runs_per_approval may be low.".format(unread))
             except Exception as error:  # fail open on the limit alone, and say so
-                limit_notice = ("mycelium-extra gate: max_runs_per_approval not checked ({}: {})."
+                limit_notice = ("lucid-lab gate: max_runs_per_approval not checked ({}: {})."
                                 .format(type(error).__name__, error))
                 limit = None
             else:
@@ -3893,7 +3893,7 @@ def on_tool(event, root, config):
     if (stale or capped) and not blocked:
         lines = []
         for digest, changes in stale:
-            lines.append("mycelium-extra gate: blocked because inputs pinned by plan {} changed after "
+            lines.append("lucid-lab gate: blocked because inputs pinned by plan {} changed after "
                          "the plan was written:".format(digest))
             lines.extend("  - " + change for change in changes)
         if stale:
@@ -3901,7 +3901,7 @@ def on_tool(event, root, config):
                          "present the plan again; the user approves the new pins with `approve`. "
                          "Do not work around this block.")
         for digest, used, changes in capped:
-            lines.append("mycelium-extra gate: blocked because plan {} has been used for {} run(s), its limit "
+            lines.append("lucid-lab gate: blocked because plan {} has been used for {} run(s), its limit "
                          "(`max_runs_per_approval` in gate.json). Changes since its first run:".format(digest, used))
             lines.extend("  - " + change for change in changes)
             lines.append("The user reviews this and re-approves: present the plan again, and they approve it "
@@ -3912,7 +3912,7 @@ def on_tool(event, root, config):
         note_first_runs(root, firsts, budget)
         messages = []
         if unchecked:  # fail open, but say so
-            messages.append("mycelium-extra gate: pinned inputs not re-checked before this run "
+            messages.append("lucid-lab gate: pinned inputs not re-checked before this run "
                             "(time or size limit, `pin_seconds` up to {} s, `pin_hash_mb`; an unhashed file "
                             "matched by size and mtime): {}.".format(TOOL_HASH_SECONDS, listing(unchecked)))
         if notice and approvals is not None:  # a gated run was checked
@@ -3941,7 +3941,7 @@ def on_tool(event, root, config):
             result["hookSpecificOutput"] = {"hookEventName": "PreToolUse", "additionalContext": agent_note}
         return result
     hashes = ", ".join(r["hash"] for r in approvals) or "none"
-    lines = ["mycelium-extra gate: blocked because no active approved plan covers this run."]
+    lines = ["lucid-lab gate: blocked because no active approved plan covers this run."]
     for label, paths in blocked:
         lines.append("  - {}".format(", ".join(paths) if label in paths else
                                      label + ((" " + ", ".join(paths)) if paths else "")))
@@ -4004,11 +4004,11 @@ def lint_before_run(root, rels, config):
     if mode is False:
         return None, None, None
     if mode not in LINT_RUN_MODES:
-        return None, 'mycelium-extra gate: "lint_before_run" in gate.json must be "warn" or "block"; it is off.', None
+        return None, 'lucid-lab gate: "lint_before_run" in gate.json must be "warn" or "block"; it is off.', None
     open_ = open_findings_before_run(root, rels)
     if not open_:
         return None, None, None
-    lines = ["mycelium-extra: scilintr findings recorded at write time are still open in a script this run uses:"]
+    lines = ["lucid-lab: scilintr findings recorded at write time are still open in a script this run uses:"]
     for rel, rows in sorted(open_.items()):
         lines.append("  {}:".format(rel))
         lines += ["    " + row for row in rows[:5]] + (["    ..."] if len(rows) > 5 else [])
@@ -4036,7 +4036,7 @@ def scan_timeout_message(root=None):
     seen = ""
     if note:
         seen = " (it had seen {} files after {:.1f} s)".format(note.get("files", 0), note.get("seconds", 0.0))
-    return ("mycelium-extra gate: blocked because reading {}/approvals/ took longer than {:g} s{}, so the gate "
+    return ("lucid-lab gate: blocked because reading {}/approvals/ took longer than {:g} s{}, so the gate "
             "cannot tell whether an approved plan covers this run. This happens when that folder holds very "
             "many files or sits on a slow filesystem. The user can move approvals older than {} hours out of "
             "it with `{}`, or raise `scan_seconds` in gate.json (at most 8). Do not work around this "
@@ -4076,7 +4076,7 @@ def make_explore_scope(root, config, session_id, digest):
         return None, scan_timeout_message(root)
     record = next((r for r in approvals if r["hash"] == digest), None)
     if record is None:
-        return None, ("mycelium-extra: no active approved plan {} in this session (active: {}), so no scoped "
+        return None, ("lucid-lab: no active approved plan {} in this session (active: {}), so no scoped "
                       "exploration was allowed. Approve it first (`approve plan {}`), or type `allow explore` "
                       "alone for the broader session-wide development grant.".format(
                           digest, ", ".join(r["hash"] for r in approvals) or "none", digest))
@@ -4104,7 +4104,7 @@ def scoped_explore(root, config, scope, label, paths, tokens, cwd):
     for other_label, other_paths in getattr(cwd, "readings", ()) if found else ():
         found = found and outside(other_label, other_paths)  # an unresolved folder counts if any reading is in scope
     if found:
-        return ("mycelium-extra gate: blocked because exploration is scoped to approved plan {} and this run touches "
+        return ("lucid-lab gate: blocked because exploration is scoped to approved plan {} and this run touches "
                 "{}, outside the analysis paths that plan grants ({}). The user decides: they can approve a plan "
                 "that names it (widening the scope), or type `allow explore` for the broader session-wide grant. Do "
                 "not work around this block.".format(scope["hash"], ", ".join(found),
@@ -4125,7 +4125,7 @@ def scoped_explore(root, config, scope, label, paths, tokens, cwd):
             notes.append("this run differs from the frozen exact-execution command of row {}".format(steps[0]["row"]))
     if not notes:
         return None, []
-    return None, ["mycelium-extra: exploration under plan {} (scoped): {}. Exploration continues, but reportable "
+    return None, ["lucid-lab: exploration under plan {} (scoped): {}. Exploration continues, but reportable "
                   "runs will need re-approval: the plan is shown and approved again with `approve`, then "
                   "re-run with fresh outputs. Exploratory runs never count as validation or as a reportable run; "
                   "this check is path-and-declared-file based, advisory beyond that.".format(
@@ -4140,7 +4140,7 @@ def protected_write_notice(root, event, target):
              for path in check.get("files") or {}]
     if rel not in files:
         return None
-    message = ("mycelium-extra: {} is a protected test or expectation file of plan {} (the scoped exploration "
+    message = ("lucid-lab: {} is a protected test or expectation file of plan {} (the scoped exploration "
                "grant). Editing it changes the approved contract: reportable runs will need re-approval "
                "(`approve`).".format(rel, scope["hash"]))
     return {"systemMessage": message,
@@ -4185,19 +4185,19 @@ def goal_pause(argv, event, root):
         except (OSError, TypeError):
             offset = 0
         write_json(path, {"set_at": time.time(), "condition": match.group(1)[:200], "transcript_offset": offset})
-        return True, ("mycelium-extra: gate paused for this goal. Runs need no approved plan and no receipts are "
+        return True, ("lucid-lab: gate paused for this goal. Runs need no approved plan and no receipts are "
                       "written until the goal is met or fails, or `/goal clear`.")
     if not os.path.isfile(path):
         return False, None
     if match and match.group(1):
         os.remove(path)
-        return True, "mycelium-extra: goal cleared, so the gate's pause ends."
+        return True, "lucid-lab: goal cleared, so the gate's pause ends."
     record = read_json(path, None)
     since = record.get("transcript_offset") if isinstance(record, dict) else None
     since = since if isinstance(since, int) else 0  # absent in files from before 0.22.2: count from 0
     if argv[1] in ("prompt", "stop") and goal_ended(event, since):
         os.remove(path)
-        return False, "mycelium-extra: the goal ended, so the gate applies again."
+        return False, "lucid-lab: the goal ended, so the gate applies again."
     return True, None
 
 
@@ -4215,9 +4215,9 @@ def prompt_hint(prompt, root, config):
             continue
         if condition == "unplanned" and active_approvals(root, config) != []:
             continue
-        return {"systemMessage": "mycelium-extra hint: this fits {}".format(command),
+        return {"systemMessage": "lucid-lab hint: this fits {}".format(command),
                 "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": (
-                    "mycelium-extra hint: this request fits `{}`. Name it to the user in one line and ask "
+                    "lucid-lab hint: this request fits `{}`. Name it to the user in one line and ask "
                     "before switching to it; do not invoke it unasked.".format(command))}}
     return None
 
@@ -4270,10 +4270,10 @@ def stop_hints(root, event):
     for digest in plans:
         if digest not in shown["verify"]:
             shown["verify"].append(digest)
-            hints.append("mycelium-extra hint: next, `/mycelium-extra:verify {}`".format(digest))
+            hints.append("lucid-lab hint: next, `/lucid-lab:verify {}`".format(digest))
     if not shown["handoff"] and context_tokens(event.get("transcript_path")) >= HANDOFF_TOKENS:
         shown["handoff"] = True
-        hints.append("mycelium-extra hint: context is large; next, `/mycelium-extra:handoff`, then /clear")
+        hints.append("lucid-lab hint: context is large; next, `/lucid-lab:handoff`, then /clear")
     if hints:
         write_json(marker, shown)
     return hints
@@ -4300,16 +4300,16 @@ def packet_consent(event, root, prefix):
                if re.fullmatch(r"[0-9a-f]{64}", name) and name.startswith(prefix)
                and os.path.isfile(os.path.join(folder, name, "manifest.json"))]
     if not digests:
-        return ("mycelium-extra: no consent recorded: no prepared review packet matches `{}`. Prepare it with "
+        return ("lucid-lab: no consent recorded: no prepared review packet matches `{}`. Prepare it with "
                 "`review_packet.py prepare` and type the exact line `review_packet.py preview` prints.".format(prefix))
     if len(digests) > 1:
-        return ("mycelium-extra: no consent recorded: {} prepared packets match `{}`, so nothing was recorded; "
+        return ("lucid-lab: no consent recorded: {} prepared packets match `{}`, so nothing was recorded; "
                 "type a longer prefix.".format(len(digests), prefix))
     digest = digests[0]
     write_json(state_path(root, "review-consent", digest + ".json"),
-               {"schema": "mycelium-extra.review-consent.v1", "digest": digest,
+               {"schema": "lucid-lab.review-consent.v1", "digest": digest,
                 "session_id": event.get("session_id") or "unknown", "ts": time.time(), "prompt": event.get("prompt")})
-    return ("mycelium-extra: consent recorded for review packet {}. Next: run `review_packet.py verify --digest {}` "
+    return ("lucid-lab: consent recorded for review packet {}. Next: run `review_packet.py verify --digest {}` "
             "immediately before sending, and send exactly the files it lists.".format(digest, digest[:12]))
 
 
@@ -4331,12 +4331,12 @@ def write_consent(event, root, ident):
     """Record the user's consent to one pending write (`write-consent/<id>.json`), the only place it is written."""
     record = read_json(state_path(root, "write-pending", ident + ".json"), None)
     if not isinstance(record, dict) or time.time() - record.get("ts", 0) > WRITE_CONSENT_HOURS * 3600:
-        return ("mycelium-extra: no consent recorded: no unexpired pending write `{}`. The skill prepares it with "
+        return ("lucid-lab: no consent recorded: no unexpired pending write `{}`. The skill prepares it with "
                 "`confirm_write.py prepare` and prints the exact line to type.".format(ident))
     write_json(state_path(root, "write-consent", ident + ".json"),
-               {"schema": "mycelium-extra.write-consent.v1", "id": ident, "kind": record.get("kind"),
+               {"schema": "lucid-lab.write-consent.v1", "id": ident, "kind": record.get("kind"),
                 "session_id": event.get("session_id") or "unknown", "ts": time.time(), "prompt": event.get("prompt")})
-    return ("mycelium-extra: consent recorded for the {} write to {}. It is valid for {} hour; the agent may "
+    return ("lucid-lab: consent recorded for the {} write to {}. It is valid for {} hour; the agent may "
             "write now.".format(record.get("kind"), ", ".join(record.get("targets") or []), WRITE_CONSENT_HOURS))
 
 
@@ -4360,14 +4360,14 @@ def confirm_denial(root, event, config):
     command = tool_input.get("command", "") if tool == "Bash" else ""
     if tool == "Bash" and VERIFY_WRITE.search(command) and re.search(r"(?:^|\s)write(?:\s|$)", command):
         if not any(r.get("kind") == "verify-write" for r in pending_writes(root, True)):
-            return deny("mycelium-extra: confirm_writes is on, so `verify write` needs your confirmation. Run "
+            return deny("lucid-lab: confirm_writes is on, so `verify write` needs your confirmation. Run "
                         "`hooks/confirm_write.py prepare --kind verify-write --target <analysis folder>`, "
                         "show the user the line it prints, and wait for them to type it.")
     for record in pending_writes(root, False):
         hit = [t for t in record.get("targets") or []
                if (command and t in command) or any(r and (r == t or r.startswith(t + "/")) for r in rels)]
         if hit:
-            return deny("mycelium-extra: confirm_writes is on and the {} write to {} is not confirmed. Ask the "
+            return deny("lucid-lab: confirm_writes is on and the {} write to {} is not confirmed. Ask the "
                         "user to type exactly `confirm write {}`, then write.".format(
                             record.get("kind"), ", ".join(hit), record.get("id")))
     return None
@@ -4438,7 +4438,7 @@ def freeze_card(root, config, record, scripts, changed, new, deleted):
         if entry.get("ts", 0) >= record.get("approved_at", 0):
             journal[entry["rel"]].append(entry["ts"])
     stamp = lambda ts: time.strftime("%m-%d %H:%M", time.localtime(ts))
-    lines = ["mycelium-extra · freeze {} · {} script{} changed, {} new since approval {}".format(
+    lines = ["lucid-lab · freeze {} · {} script{} changed, {} new since approval {}".format(
         digest, len(changed), "" if len(changed) == 1 else "s", len(new), stamp(record.get("approved_at", 0)))]
     shown, budget_left = 0, FREEZE_DIFF_TOTAL
     for rel, approved, now in changed:
@@ -4500,21 +4500,21 @@ def freeze_entry(root, config, digest):
     except InvalidApproval as error:
         return None, str(error)
     if not record or not record.get("plan"):
-        return None, "mycelium-extra: no approved plan {}; nothing to freeze.".format(digest)
+        return None, "lucid-lab: no approved plan {}; nothing to freeze.".format(digest)
     budget, cache = hash_budget(config), {}
     moved, skipped = changed_pins(root, record.get("pins") or {}, budget, cache)
     if moved:
-        return None, ("mycelium-extra: inputs pinned by plan {} changed ({}). A freeze covers scripts only: show the "
+        return None, ("lucid-lab: inputs pinned by plan {} changed ({}). A freeze covers scripts only: show the "
                       "plan again so the user approves the new pins with `approve`.".format(
                           digest, "; ".join(moved[:3])))
     if record.get("validation"):
         stale = blocks_module().changes(root, record["validation"])
         if stale:
-            return None, ("mycelium-extra: a test or expectation file pinned by plan {} changed. A freeze covers "
+            return None, ("lucid-lab: a test or expectation file pinned by plan {} changed. A freeze covers "
                           "scripts only: show the plan again.".format(digest))
     scripts, changed, new, deleted = freeze_state(root, config, record, budget)
     if not changed and not new:
-        return None, ("mycelium-extra: nothing to freeze: the scripts of plan {} are as approved{}.".format(
+        return None, ("lucid-lab: nothing to freeze: the scripts of plan {} are as approved{}.".format(
             digest, " ({} deleted)".format(len(deleted)) if deleted else ""))
     card = freeze_card(root, config, record, scripts, changed, new, deleted)
     entry = {"hash": digest, "ts": time.time(), "text": record["plan"], "pins": record.get("pins") or {},
@@ -4558,7 +4558,7 @@ def where_card(event, root, config, prompt):
             name = whereami.locate(root, cwd, event.get("session_id"))
         except Exception:
             pass
-        return "where: could not build the card for {} ({}: {}). Run /mycelium-extra:where to see the full error.".format(
+        return "where: could not build the card for {} ({}: {}). Run /lucid-lab:where to see the full error.".format(
             name or "this folder", type(error).__name__, error)
 
 
@@ -4588,7 +4588,7 @@ def on_prompt(event, root, config):
         word = (bare.group(1) or "").rstrip(".!")
         near = ["{}/{}".format(top, word) for top in module.roots_of(config)
                 if word and re.fullmatch(module.PART, word) and os.path.isdir(os.path.join(root, top, word))]
-        reason = ("mycelium-extra: nothing changed. `focus` needs a folder with a slash, such as `focus analysis/<name>` "
+        reason = ("lucid-lab: nothing changed. `focus` needs a folder with a slash, such as `focus analysis/<name>` "
                   "(also `focus status`, `focus end`, `focus switch <folder>`).")
         if near:
             reason += " Did you mean `focus {}`?".format(near[0])
@@ -4599,7 +4599,7 @@ def on_prompt(event, root, config):
             return {"decision": "block", "reason": card}
     result = prompt_commands(event, root, config)
     if os.path.isdir(state_path(root, "focus")) and (
-            result is None or str(result.get("systemMessage", "")).startswith("mycelium-extra hint")):
+            result is None or str(result.get("systemMessage", "")).startswith("lucid-lab hint")):
         line = focus_module().context_line(root, event.get("session_id"))
         if line:
             extra = ((result or {}).get("hookSpecificOutput") or {}).get("additionalContext")
@@ -4625,12 +4625,12 @@ def prompt_commands(event, root, config):
         path = state_path(root, "hints.json")
         if toggle.group(1).lower() == "on":
             write_json(path, {"on_at": time.time()})
-            message = ("mycelium-extra: command hints on for this repository. "
+            message = ("lucid-lab: command hints on for this repository. "
                        "`hints off` turns them off.")
         else:
             if os.path.isfile(path):
                 os.remove(path)
-            message = "mycelium-extra: command hints off for this repository."
+            message = "lucid-lab: command hints off for this repository."
         return {"systemMessage": message,
                 "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
     toggle = GATE_TOGGLE.match(prompt)
@@ -4638,7 +4638,7 @@ def prompt_commands(event, root, config):
         path = state_path(root, "off.json")
         if toggle.group(1).lower() == "off":
             write_json(path, {"off_at": time.time()})
-            message = ("mycelium-extra: gate off for this repository. Runs need no approved plan; no plans are "
+            message = ("lucid-lab: gate off for this repository. Runs need no approved plan; no plans are "
                        "pinned and no receipts are written. Approvals already given are kept. `gate on` turns it "
                        "back on.")
         else:
@@ -4646,7 +4646,7 @@ def prompt_commands(event, root, config):
             for done in (path, goal):  # `gate on` also ends this session's /goal pause
                 if os.path.isfile(done):
                     os.remove(done)
-            message = "mycelium-extra: gate on for this repository. Gated runs need an approved plan again."
+            message = "lucid-lab: gate on for this repository. Gated runs need an approved plan again."
         return {"systemMessage": message,
                 "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
     grant = EXPLORE_GRANT.match(prompt)
@@ -4662,7 +4662,7 @@ def prompt_commands(event, root, config):
                 message = problem
             elif scope:
                 write_json(path, dict(record, scope=scope))
-                message = ("mycelium-extra: exploratory runs allowed for this session, scoped to approved plan {} "
+                message = ("lucid-lab: exploratory runs allowed for this session, scoped to approved plan {} "
                            "(approval instance {}). Prefix a gated run with {}=1; runs on {} need no further "
                            "approval, a run outside them is denied, and a change to the plan's protected test or "
                            "exact-execution files is reported (reportable runs then need re-approval). Scope "
@@ -4672,14 +4672,14 @@ def prompt_commands(event, root, config):
                                ", ".join(scope["analysis_paths"]) or "no gated path"))
             else:
                 write_json(path, record)
-                message = ("mycelium-extra: exploratory runs allowed for this session. Prefix a gated run "
+                message = ("lucid-lab: exploratory runs allowed for this session. Prefix a gated run "
                            "with {}=1; each one is logged and listed as not reportable. This is the broader, "
                            "session-wide development grant (any gated path); `allow explore <plan hash>` "
                            "limits it to an approved plan. `stop explore` ends this.".format(EXPLORE_VAR))
         else:
             if os.path.isfile(path):
                 os.remove(path)
-            message = "mycelium-extra: exploratory runs are no longer allowed in this session."
+            message = "lucid-lab: exploratory runs are no longer allowed in this session."
         return {"systemMessage": message,
                 "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
     freeze = FREEZE.match(prompt)
@@ -4704,13 +4704,13 @@ def prompt_commands(event, root, config):
         plan = next((p for p in pending if p["hash"] == ask.group(1).lower()), None)
         part = (ask.group(2) or "full").lower()
         if plan is None:
-            shown = "mycelium-extra: no pending plan {} in this session.".format(ask.group(1))
+            shown = "lucid-lab: no pending plan {} in this session.".format(ask.group(1))
         elif plan.get("invalid"):  # it has no approvable card: do not claim it showed one
-            shown = ("mycelium-extra: plan {} has an invalid validation-bindings or exact-execution block ({}), so "
+            shown = ("lucid-lab: plan {} has an invalid validation-bindings or exact-execution block ({}), so "
                      "it has no full card. Nothing was approved.".format(
                          plan["hash"], clean(plan["invalid"][0], 160)))
         else:
-            shown = (plan.get("card") or {}).get(part) or "mycelium-extra: plan {} showed its full card.".format(
+            shown = (plan.get("card") or {}).get(part) or "lucid-lab: plan {} showed its full card.".format(
                 plan["hash"])
             path = state_path(root, "pending", session + ".json")
             with state_lock(root, "pending-" + session):  # the card just shown is the plan a bare `approve` takes
@@ -4721,12 +4721,12 @@ def prompt_commands(event, root, config):
                       for p in pending) or "none"
     if not match:
         if re.search(r"\bapprove (?:plan|amendment|freeze)\b", prompt, re.IGNORECASE) and len(prompt) < 200:
-            message = ("mycelium-extra: nothing approved. To approve, send only `approve` "
+            message = ("lucid-lab: nothing approved. To approve, send only `approve` "
                        "(pending in this session: {}).".format(known))
             return {"systemMessage": message}
         near = NEAR_COMMAND.match(prompt)
         if near and len(prompt.split()) <= 4:  # a near-miss command must not be ignored in silence; longer is prose
-            message = ("mycelium-extra: `{}` did not parse as a command, so nothing changed. Use `approve` "
+            message = ("lucid-lab: `{}` did not parse as a command, so nothing changed. Use `approve` "
                        "(or `approve plan <8-hex>`, `approve amendment <hash>`, `approve freeze <hash>`), `allow explore` "
                        "or `allow explore <8-hex>`, `stop explore`, `send packet <hash>`, `hints on|off`, `gate on|off`, or `card "
                        "<hash> [full|checks|diff]`.".format(clean(prompt.strip(), 40)))
@@ -4741,13 +4741,13 @@ def prompt_commands(event, root, config):
     waiting = [p for p in pending if plan_ready(p) and not p.get("invalid") and not approved_since_shown(p)]
     if match.group(1) is None and pending and pending[-1] not in waiting and plan_ready(pending[-1]) and (
             not pending[-1].get("invalid") and approved_since_shown(pending[-1])):
-        message = "mycelium-extra: plan {} is already approved; nothing to do.{}".format(
+        message = "lucid-lab: plan {} is already approved; nothing to do.{}".format(
             pending[-1]["hash"], " Other plans still waiting in this session: {}.".format(
                 ", ".join(p["hash"] for p in waiting)) if waiting else "")
         return {"systemMessage": message,
                 "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
     if match.group(1) is None and not (pending and pending[-1] in waiting):
-        message = ("mycelium-extra: nothing approved. `approve` takes the plan shown last, and it is not waiting "
+        message = ("lucid-lab: nothing approved. `approve` takes the plan shown last, and it is not waiting "
                    "(pending in this session: {}). Show the plan again, or send `approve plan <hash>`.".format(known))
         return {"systemMessage": message,
                 "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
@@ -4757,22 +4757,22 @@ def prompt_commands(event, root, config):
     verb = said.group(1).lower() if said else None
     kind = "freeze" if plan and plan.get("freeze") else plan.get("kind") if plan else None
     if plan is None:
-        message = ("mycelium-extra: no pending plan {} in this session (pending: {}). "
+        message = ("lucid-lab: no pending plan {} in this session (pending: {}). "
                    "Nothing was approved.".format(wanted, known))
     elif verb and kind and verb != kind:  # the verb names a narrower or different consent than the card shows
-        message = ("mycelium-extra: plan {} is {} {} card, so approve it with `approve {} {}`; nothing was "
+        message = ("lucid-lab: plan {} is {} {} card, so approve it with `approve {} {}`; nothing was "
                    "approved.".format(wanted, "an" if kind == "amendment" else "a", kind, kind, wanted))
     elif plan.get("invalid"):  # its validation-bindings or exact-execution block did not pass
-        message = ("mycelium-extra: plan {} has an invalid validation-bindings or exact-execution block ({}). "
+        message = ("lucid-lab: plan {} has an invalid validation-bindings or exact-execution block ({}). "
                    "Nothing was approved. Fix the block and show the plan again.".format(
                        wanted, clean(plan["invalid"][0], 160)))
     elif plan.get("freeze") and freeze_moved(root, config, plan):  # a script changed after the card was shown
-        message = ("mycelium-extra: {} changed after the freeze card for plan {} was shown ({}). Nothing was "
+        message = ("lucid-lab: {} changed after the freeze card for plan {} was shown ({}). Nothing was "
                    "approved: send `freeze {}` to review the current code.".format(
                        "a script" if len(freeze_moved(root, config, plan)) == 1 else "scripts", wanted,
                        ", ".join(freeze_moved(root, config, plan)[:3]), wanted))
     elif not plan_ready(plan):  # preparation was interrupted; approving would drop the pins
-        message = ("mycelium-extra: plan {} was not fully prepared (inputs, scripts or card). Nothing was "
+        message = ("lucid-lab: plan {} was not fully prepared (inputs, scripts or card). Nothing was "
                    "approved. Show the plan again so it is prepared, then approve it.".format(wanted))
     else:
         reply, checkpoint = checkpoint_reply(root, session, plan, 0 if plan.get("freeze") else steps, match.group(2))
@@ -4794,17 +4794,17 @@ def prompt_commands(event, root, config):
         ledger = state_path(root, "script-pins", wanted + ".json")  # approving again re-baselines
         if os.path.isfile(ledger):
             os.remove(ledger)
-        message = ("mycelium-extra: plan {} approved. Gated runs whose paths appear in that plan "
+        message = ("lucid-lab: plan {} approved. Gated runs whose paths appear in that plan "
                    "may run for {} h. {}{}".format(
                        wanted, config["approval_hours"],
                        "Pinned inputs: {}.".format(listing(pins)) if pins else "No inputs pinned.",
                        " Pinned scripts: {}.".format(listing(scripts)) if scripts else ""))
         if plan.get("freeze"):
-            message = ("mycelium-extra: plan {} frozen: the scripts as reviewed are pinned ({}). Run the plan's "
+            message = ("lucid-lab: plan {} frozen: the scripts as reviewed are pinned ({}). Run the plan's "
                        "steps again under this approval, then verify. Edits after this re-pin with a notice, as "
                        "before.".format(wanted, listing(scripts)))
         if not event.get("session_id"):  # runs are matched by session, so this approval cannot authorize one
-            message = ("mycelium-extra: plan {} is recorded, but this event carried no session id, so no gated run "
+            message = ("lucid-lab: plan {} is recorded, but this event carried no session id, so no gated run "
                        "can be authorized by it: a run is matched to its approval by session. Approve again from a "
                        "session that carries one.".format(wanted))
         if steps_notice:
@@ -4861,7 +4861,7 @@ def on_stop(event, root, config):
         for command in fresh:
             counts[command] = counts.get(command, 0) + 1
         listed = [c + (" ({} runs)".format(n) if n > 1 else "") for c, n in counts.items()]
-        notices.append("mycelium-extra: {} exploratory run(s) this session are not reportable: {}. "
+        notices.append("lucid-lab: {} exploratory run(s) this session are not reportable: {}. "
                        "Say \"promote explore runs\" to plan a reportable re-run.".format(
                            len(fresh), "; ".join(listed[:5]) + (" ..." if len(listed) > 5 else "")))
     open_lint = open_lint_notice(root, event, config)
@@ -4919,9 +4919,9 @@ def focus_notice(root, event, config):
         if not found:
             return None
         write_json(marker, (told + [focus_id + "|" + other for other in found])[-200:])
-        return ("mycelium-extra \u00b7 focus {}: observed run of scripts under {} while this focus was open. "
+        return ("lucid-lab \u00b7 focus {}: observed run of scripts under {} while this focus was open. "
                 "This may be a supporting dependency or a different analysis; the relationship is not "
-                "established. /mycelium-extra:track-changes shows details.".format(
+                "established. /lucid-lab:track-changes shows details.".format(
                     folder, ", ".join(sorted(found)[:3]) + (" (+{} more)".format(len(found) - 3) if len(found) > 3 else "")))
     except Exception:
         return None
@@ -5076,11 +5076,11 @@ def lint_on_write(event, root, config):
         return None
     text = ""
     if lines:
-        text += ("mycelium-extra: scilintr reports after this write:\n{}\nFix each one, or waive it with "
+        text += ("lucid-lab: scilintr reports after this write:\n{}\nFix each one, or waive it with "
                  "`ANALYSIS_OK[rule]: <what is done, why it is valid, where it is checked>` where the choice is "
                  "deliberate. {}".format("\n".join(lines), VERIFY_ON_FINDINGS))
     if notes:
-        text += ("\n" if text else "mycelium-extra: ") + (
+        text += ("\n" if text else "lucid-lab: ") + (
             "scilintr could not check everything just written, so this is not a clean result:\n{}\n`verify` "
             "reports it as a gap until it can be checked.".format("\n".join("  " + n for n in notes[:4])))
     return {"hookSpecificOutput": {"hookEventName": event.get("hook_event_name") or "PostToolUse",
@@ -5115,7 +5115,7 @@ def open_lint_notice(root, event, config):
         return None
     counts = {rel: collections.Counter(re.search(r"\[([\w-]+)\]", r).group(1) for r in rows if "[" in r)
               for rel, rows in still.items()}
-    message = ("mycelium-extra: scilintr findings are still open in script(s) written this session: {}. "
+    message = ("lucid-lab: scilintr findings are still open in script(s) written this session: {}. "
                "`verify` blocks on them unless they are fixed or waived with `ANALYSIS_OK[rule]: reason`.".format(
                    listing(("{} ({})".format(os.path.basename(rel), ", ".join(
                        "{} {}".format(r, n) if n > 1 else r for r, n in rules.most_common(3)))
@@ -5150,7 +5150,7 @@ def lint_stop_block(root, event, config):
     for rel, rows in sorted(still.items())[:5]:
         lines.append("  {}:".format(rel))
         lines += ["    " + row for row in rows[:5]] + (["    ..."] if len(rows) > 5 else [])
-    reason = ("mycelium-extra: scilintr findings are still open in script(s) you wrote this session:\n{}\n"
+    reason = ("lucid-lab: scilintr findings are still open in script(s) you wrote this session:\n{}\n"
               "Fix each one, or waive it with `ANALYSIS_OK[rule]: <what is done, why it is valid, where it is "
               "checked>` where the choice is deliberate, then finish. {} "
               "This stop is blocked once per change (gate.json `lint_before_stop`).".format("\n".join(lines), VERIFY_ON_FINDINGS))
@@ -5228,7 +5228,7 @@ def on_post(event, root, config):
         if records and not explore and records[-1]["hash"] not in planned:
             planned.append(records[-1]["hash"])
         receipt = {
-            "schema": "mycelium-extra.receipt.v1",
+            "schema": "lucid-lab.receipt.v1",
             "ts": time.time(),
             "session_id": event.get("session_id"),
             "cwd": repo_relative(root, root, cwd) or ".",
@@ -5293,36 +5293,36 @@ def on_post(event, root, config):
         failed = ", failed (exit {})".format(status) if isinstance(status, int) and not isinstance(status, bool) and status else ""
         notes.append("{} ({}){}".format(what, "plan " + receipt["plans"][-1] if records
                                         else "explore run" if explore else "no approved plan", failed))
-    result = {"systemMessage": "mycelium-extra: run receipt recorded: {}.".format("; ".join(notes))}
+    result = {"systemMessage": "lucid-lab: run receipt recorded: {}.".format("; ".join(notes))}
     if coverage:
-        result["systemMessage"] += "\nmycelium-extra: coverage: " + "; ".join(sorted(set(coverage))) + "."
+        result["systemMessage"] += "\nlucid-lab: coverage: " + "; ".join(sorted(set(coverage))) + "."
     context = []
     unseen = sorted({run[1] for run in runs if not MYCELIUM_SEES.match(run[1])})
     if unseen and os.path.isdir(os.path.join(root, ".living")):
         # Mycelium's hooks do not detect these runners (python, R, jupyter, bash/sh scripts, snakemake, sbatch
         # and nextflow are detected since 0.8.2), so they stay silent here.
         context.append(
-            "mycelium-extra: Mycelium's post-action protocol did not fire for this {} run (its hooks "
+            "lucid-lab: Mycelium's post-action protocol did not fire for this {} run (its hooks "
             "do not detect it). Once the run has finished (check its log or job "
             "status), follow that protocol: learnings, decisions, findings, the manifest, and the "
             "analysis doc.".format(", ".join(unseen)))
     if any(run[1] == "sbatch" for run in runs) and os.path.isdir(os.path.join(root, ".living")):
         # Mycelium opens its cycle at submission, but a submitted job has produced nothing yet.
         context.append(
-            "mycelium-extra: the sbatch job may not have finished. Record no result before it has (check "
+            "lucid-lab: the sbatch job may not have finished. Record no result before it has (check "
             "the job status). If Mycelium opened its post-action protocol for this submission, follow it "
             "then: learnings, decisions, findings, the manifest, and the analysis doc.")
     if any(run[0] for run in runs):
         # Mycelium's post-action protocol asks for findings after any run; keep this one out of results.
         context.append(
-            "mycelium-extra: that was an exploratory run, not reportable. If you record a learning or "
+            "lucid-lab: that was an exploratory run, not reportable. If you record a learning or "
             "finding from it (for example under Mycelium's post-action protocol), label it "
             "`Exploratory run (not reportable)`, and do not cite its outputs as results.")
     if planned and os.path.isdir(os.path.join(root, ".living")):
         # Mycelium parses only the ledger's date cell, so the Run/Session and Result cells can carry
         # the plan and the provenance tag (D7).
         context.append(
-            "mycelium-extra: if you record a finding from this run, write its Evidence Ledger "
+            "lucid-lab: if you record a finding from this run, write its Evidence Ledger "
             "Run/Session cell as {}, so `verify stale` can link the finding to its plan, and end its "
             "Result cell with `[agent-derived: <output path>]`.".format(
                 " or ".join("`{}; plan {}`".format(event.get("session_id"), digest) for digest in planned)))

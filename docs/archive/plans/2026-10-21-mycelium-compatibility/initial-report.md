@@ -17,7 +17,7 @@ and scientific effectiveness remain unverified.**
   installer, analysis template, analyze skill and folder-structure reference.
   Hashes: [interfaces.json](interfaces.json).
 - The Codex configuration currently disables `mycelium@mycelium` and enables
-  `mycelium-extra@mycelium-extra`. Cache parity does not establish simultaneous
+  `lucid-lab@lucid-lab`. Cache parity does not establish simultaneous
   hook dispatch. Configuration was inspected, not changed.
 
 ## Compatibility checks

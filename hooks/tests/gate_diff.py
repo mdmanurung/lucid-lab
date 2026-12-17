@@ -113,9 +113,10 @@ def write(root, rel, text):
     os.utime(path, (FIXED, FIXED))
 
 
-def build(root, c):
-    state = os.path.join(root, ".mycelium-extra")
-    write(root, ".mycelium-extra/gate.json", "{}")
+def build(root, c, is_lucid=False):
+    dirname = ".lucid-lab" if is_lucid else ".mycelium-extra"
+    state = os.path.join(root, dirname)
+    write(root, f"{dirname}/gate.json", "{}")
     for rel, text in sorted(c["files"].items()):
         write(root, rel, text)
     for i, (age, plan, *scripts) in enumerate(c["approvals"]):
@@ -126,19 +127,19 @@ def build(root, c):
             record["scripts"] = {rel: {"size": len(text.encode()), "mtime": 0,
                                        "sha256": hashlib.sha256(text.encode()).hexdigest()}
                                  for rel, text in scripts[0].items()}
-        write(root, ".mycelium-extra/approvals/%s.json" % digest, json.dumps(record))
+        write(root, f"{dirname}/approvals/%s.json" % digest, json.dumps(record))
     if c["explore"]:
-        write(root, ".mycelium-extra/explore.log", "".join(
+        write(root, f"{dirname}/explore.log", "".join(
             json.dumps({"ts": 1.0, "session_id": sid, "command": cmd, "paths": []}, sort_keys=True) + "\n"
             for sid, cmd in c["explore"]))
     if c["seen"] is not None:
-        write(root, ".mycelium-extra/pending/s1.explore-seen", str(c["seen"]))
+        write(root, f"{dirname}/pending/s1.explore-seen", str(c["seen"]))
     if c["symlinks"]:
         os.symlink(os.path.join(root, "analysis"), os.path.join(root, "link"))
         os.symlink(state, os.path.join(root, "alias"))
         os.symlink("/nonexistent/dead", os.path.join(root, "dead"))
     if c["git"]:
-        write(root, ".gitignore", ".mycelium-extra/\nlogs/\n*.dat\n")
+        write(root, ".gitignore", f"{dirname}/\nlogs/\n*.dat\n")
         for args in (("init", "-q"), ("add", ".gitignore", "analysis/x.py", "renv.lock", "job.sh"),
                      ("commit", "-qm", "init")):
             subprocess.run(("git", "-C", root) + args, stdout=subprocess.DEVNULL,
@@ -155,9 +156,14 @@ def run(gate, c):
     root = tempfile.mkdtemp(prefix="gate-diff-")
     elsewhere = tempfile.mkdtemp(prefix="gate-diff-out-")
     try:
+        with open(gate, encoding="utf-8") as fh:
+            is_lucid = '".lucid-lab"' in fh.read()
         # Never fingerprint a host account file: both sides see the same fixed external fixture.
-        c = json.loads(json.dumps(c).replace("/etc/passwd", os.path.join(elsewhere, "fixture.dat")))
-        state = build(root, c)
+        raw = json.dumps(c).replace("/etc/passwd", os.path.join(elsewhere, "fixture.dat"))
+        if is_lucid:
+            raw = raw.replace("MYCELIUM_EXTRA_EXPLORE", "LUCID_LAB_EXPLORE").replace(".mycelium-extra", ".lucid-lab")
+        c = json.loads(raw)
+        state = build(root, c, is_lucid=is_lucid)
         write(elsewhere, "analysis/y.py", "print(9)\n")
         write(elsewhere, "fixture.dat", "synthetic external input\n")
         event = dict(c["payload"], session_id=c["session"], cwd=elsewhere if c["outside"] else root)

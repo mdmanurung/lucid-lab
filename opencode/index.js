@@ -1,5 +1,5 @@
 /**
- * Mycelium Extra approval-gate adapter for OpenCode V2.
+ * Lucid Lab approval-gate adapter for OpenCode V2.
  *
  * Thin host glue: every decision stays in the shared Python gate. This plugin maps OpenCode's
  * tool and prompt events onto `hooks/gate_run.py --host opencode` and the reply back onto
@@ -8,10 +8,10 @@
  * package is not needed at runtime.
  *
  * Load it from opencode.json(c) as a plugin directory:
- *   { "plugins": ["/absolute/path/to/mycelium-extra/opencode"] }
- * For a checkout in a nonstandard place, pass { "package": "...opencode", "options": { "root": "/path/to/mycelium-extra" } }.
+ *   { "plugins": ["/absolute/path/to/lucid-lab/opencode"] }
+ * For a checkout in a nonstandard place, pass { "package": "...opencode", "options": { "root": "/path/to/lucid-lab" } }.
  *
- * The adapter is inert unless the repository has `.mycelium-extra/gate.json`; it never runs
+ * The adapter is inert unless the repository has `.lucid-lab/gate.json`; it never runs
  * the gate for repositories without one, so an ungated checkout pays only a directory walk.
  * The server's event stream is service-wide on 2.0.32, so the stop handler keeps only events
  * whose location is this plugin instance's, and its turn-end boundary is
@@ -29,7 +29,7 @@ const MAX_OUTPUT = 1 << 20 // the gate's replies are small; cap a runaway stream
 function findRoot(start) {
   let dir = start || "/"
   for (;;) {
-    if (existsSync(join(dir, ".mycelium-extra", "gate.json"))) return dir
+    if (existsSync(join(dir, ".lucid-lab", "gate.json"))) return dir
     const parent = dirname(dir)
     if (parent === dir) return null
     dir = parent
@@ -40,7 +40,7 @@ function runGate(paths, action, payload, timeout) {
   return new Promise((resolve) => {
     let child
     try {
-      // Run in the call's folder: with no Python, hooks/mxpy looks for gate.json from there.
+      // Run in the call's folder: with no Python, hooks/llpy looks for gate.json from there.
       const cwd = payload && typeof payload.cwd === "string" && existsSync(payload.cwd) ? payload.cwd : undefined
       child = spawn("sh", [paths.py, "--hook", paths.gate, "--host", "opencode", action], {
         stdio: ["pipe", "pipe", "ignore"],
@@ -97,7 +97,7 @@ function hookOutput(reply) {
 function promptMessage(reply) {
   const context = hookOutput(reply).additionalContext
   if (!reply.systemMessage) return context
-  const focus = typeof context === "string" ? context.split("\n").find((line) => line.startsWith("mycelium-extra focus:")) : null
+  const focus = typeof context === "string" ? context.split("\n").find((line) => line.startsWith("lucid-lab focus:")) : null
   return focus && !String(reply.systemMessage).includes(focus) ? reply.systemMessage + "\n" + focus : reply.systemMessage
 }
 
@@ -105,14 +105,14 @@ function promptMessage(reply) {
 function onErrorDeny(cwd) {
   try {
     const root = findRoot(cwd)
-    return JSON.parse(readFileSync(join(root, ".mycelium-extra", "gate.json"), "utf8")).on_error === "deny"
+    return JSON.parse(readFileSync(join(root, ".lucid-lab", "gate.json"), "utf8")).on_error === "deny"
   } catch {
     return false
   }
 }
 
 function gateFailure(action) {
-  return "mycelium-extra gate error (" + action + "): the gate did not run (timeout, spawn failure, or an unreadable reply)" +
+  return "lucid-lab gate error (" + action + "): the gate did not run (timeout, spawn failure, or an unreadable reply)" +
     (action === "tool" ? "; this call was not checked and pinned inputs were not re-checked." :
       action === "post" ? "; no run receipt was recorded for this call." : ".")
 }
@@ -127,7 +127,7 @@ function toolNotice(reply) {
 function denyReason(reply) {
   const output = hookOutput(reply)
   if (output.permissionDecision !== "deny") return null
-  return output.permissionDecisionReason || "mycelium-extra: blocked."
+  return output.permissionDecisionReason || "lucid-lab: blocked."
 }
 
 function contentText(content) {
@@ -150,7 +150,7 @@ function appendContent(result, text) {
 
 function blockedPromptText(reason) {
   return [
-    "mycelium-extra handled the user's message itself; it was not an instruction to you.",
+    "lucid-lab handled the user's message itself; it was not an instruction to you.",
     "For the user: " + reason,
     "Take no action beyond passing that on. Do not start, approve, or run anything.",
   ].join("\n\n")
@@ -185,7 +185,7 @@ function requestedDir(event, input, place) {
   return place
 }
 
-/** One command per skill folder, mirroring `/mycelium-extra:<skill>` in Claude Code. The
+/** One command per skill folder, mirroring `/lucid-lab:<skill>` in Claude Code. The
  *  description is the skill's own first sentence, so the command list reads like the skills. */
 // Extra's skills and the Mycelium skills it ships, mirroring the two folders in plugin.json.
 const SKILL_DIRS = [["skills"], ["mycelium", "skills"]]
@@ -208,7 +208,7 @@ function skillCommands(root) {
   })
   return ids
     .map((id) => {
-      let description = "Run the mycelium-extra " + id + " skill"
+      let description = "Run the lucid-lab " + id + " skill"
       try {
         const match = /^description:[ \t]*(.+)$/m.exec(readFileSync(join(skillDir(root, id), "SKILL.md"), "utf8"))
         if (match) {
@@ -224,7 +224,7 @@ function skillCommands(root) {
 }
 
 function commandText(root, id, arguments_) {
-  return "Load the mycelium-extra skill `" + id + "` with the skill tool (its folder is " +
+  return "Load the lucid-lab skill `" + id + "` with the skill tool (its folder is " +
     skillDir(root, id) + "), then carry it out for this request:\n\n" + (arguments_ || "")
 }
 
@@ -271,7 +271,7 @@ function executionEnded(event) {
 }
 
 export default {
-  id: "mycelium-extra",
+  id: "lucid-lab",
   async setup(ctx) {
     const derived = dirname(dirname(fileURLToPath(import.meta.url)))
     const root = (ctx.options && ctx.options.root) || derived
@@ -279,8 +279,8 @@ export default {
       loop: join(root, "hooks", "loop_guard.py") }
     const loopPaths = { ...paths, gate: paths.loop }
     if (!existsSync(paths.py) || !existsSync(paths.gate)) {
-      console.error("mycelium-extra: hooks not found under " + root +
-        "; set the plugin option root to the mycelium-extra checkout.")
+      console.error("lucid-lab: hooks not found under " + root +
+        "; set the plugin option root to the lucid-lab checkout.")
       // Stay loaded: every gate call then fails visibly (a note, or a deny under on_error) instead of the adapter going inert.
     }
     const place = (ctx.location && ctx.location.directory) || process.cwd()
@@ -291,15 +291,15 @@ export default {
       return findRoot(cwd || place) !== null
     }
 
-    // Command entry points: `/mycelium-extra:<skill>` here, as `/mycelium-extra:<skill>` in
-    // Claude Code and `$mycelium-extra:<skill>` in Codex. Each submits the skill's name and
+    // Command entry points: `/lucid-lab:<skill>` here, as `/lucid-lab:<skill>` in
+    // Claude Code and `$lucid-lab:<skill>` in Codex. Each submits the skill's name and
     // folder, so the command works whether or not the checkout is also a `skills` source.
     const skills = skillCommands(root)
     if (skills.length && ctx.command && typeof ctx.command.transform === "function") {
       await ctx.command.transform((editor) => {
         for (const skill of skills) {
           editor.add({
-            name: "mycelium-extra:" + skill.id,
+            name: "lucid-lab:" + skill.id,
             description: skill.description,
             execute: async ({ sessionID, prompt, delivery }) => {
               await ctx.session.prompt(
@@ -319,7 +319,7 @@ export default {
       if (!cwd) return
       const reply = await runGate(paths, "tool", toolEvent(event, cwd), TIMEOUTS.tool)
       let notice
-      // hooks/mxpy answers with a systemMessage alone when there is no Python and on_error is not deny;
+      // hooks/llpy answers with a systemMessage alone when there is no Python and on_error is not deny;
       // under deny it carries the deny itself. Either way a reply without a decision counts as a failure.
       const noPython = reply && !denyReason(reply) && /no Python interpreter was found/.test(String(reply.systemMessage))
       if (!reply || noPython) {

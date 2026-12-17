@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-Mycelium Extra sits between a plan and its execution. A small change to command
+Lucid Lab sits between a plan and its execution. A small change to command
 recognition or a hook payload can change which runs are allowed, so development
 starts with the behavior you intend to change and the checks that demonstrate
 it. The shared gate should keep the same meaning in Claude Code, Codex, OpenCode, and Antigravity.
@@ -19,7 +19,7 @@ python3 hooks/tests/test_gate.py
 For the OpenCode adapter (`opencode/index.js`), run `python3 hooks/tests/test_opencode_gate.py` and
 `node --test opencode/tests/gate.test.js` (CI uses Node 22; `package.json` has no `test` script). For the Antigravity adapter (`hooks/antigravity.py`), run `python3.12 hooks/tests/test_antigravity_gate.py` and `agy plugin validate .`. The
 adapter spawns `hooks/py.sh`, so the Node tests need Python 3.12 or later on `PATH` or in
-`MYCELIUM_EXTRA_PYTHON`, and their spawn cases skip without it.
+`LUCID_LAB_PYTHON`, and their spawn cases skip without it.
 
 Then run `python3 tests/test_end_to_end.py` on the fixture project (about two
 minutes) and `python3 tests/test_fixture_data.py`. The 17 ablations in
@@ -40,7 +40,7 @@ changed difference.
 `docs/examples/track-changes-report.html` is generated too, from a synthetic analysis with no real data: run `python3 tests/e2e/make_track_changes_example.py` when the track-changes report changes shape.
 
 `docs/example.md` is generated: with a real `scilintr` and an `Rscript` whose R has it, run
-`MX_E2E_SCILINTR=<path> MX_E2E_RSCRIPT=<path> python3 tests/e2e/make_example.py` when an output format
+`LL_E2E_SCILINTR=<path> LL_E2E_RSCRIPT=<path> python3 tests/e2e/make_example.py` when an output format
 changes (the gate it runs needs Python 3.12 or later: on RHEL 8, use `python3.12`). `python3 tests/test_example.py` checks that what it quotes still exists in the code.
 
 `python3.12 tests/test_versions.py` checks that the four manifests (the Claude Code and Codex plugin manifests, the marketplace entry, and `opencode/package.json`), `CITATION.cff` and the newest `CHANGELOG.md` heading name the same version, and `python3.12 tests/check_links.py $(git ls-files '*.md')` that every relative link and anchor resolves.
@@ -54,7 +54,7 @@ CI (`.github/workflows/ci.yml`) runs on every push to `main`, every pull request
 | `python:3.12-bookworm` | `C` (the oldest supported; as on a bare HPC shell; PEP 538 switches Python to UTF-8 there, as it does for users) |
 | `python:3.14-bookworm` | `C.UTF-8` |
 
-Each leg first installs `h5py` and sets `MX_REQUIRE_H5PY=1`, so the 21 `.h5ad` tests in `skills/data-contract-check/tests/test_data_contract_check.py` run and a missing h5py fails the file instead of skipping them. Then it runs, in order: every `hooks/tests/test_*.py`, `skills/*/tests/test_*.py`, and `tests/test_*.py` file with `python3` (a failure is reported and the loop goes on, then the step fails); the `.h5ad` test classes again with `-v`, so the log lists each test and an h5py skip fails the step (the one anndata round-trip test still skips there, as expected); `python3 tests/e2e/ablate.py`; `python3 tests/adversarial_audit.py` (every locked contract; the run prints the count); and `tests/check_links.py` over the tracked Markdown files. Files outside those patterns, such as `tests/integration_workflows.py`, are not run by CI. The tests that need the gitignored convention pack under `plans/` or a Mycelium checkout (`MYCELIUM_UPSTREAM`) cannot run on CI or in a fresh clone; their skip reason starts with `local-only:`, and `tests/test_ci_pins.py` keeps it so. The Sphinx build is a separate workflow, `docs.yml`.
+Each leg first installs `h5py` and sets `LL_REQUIRE_H5PY=1`, so the 21 `.h5ad` tests in `skills/data-contract-check/tests/test_data_contract_check.py` run and a missing h5py fails the file instead of skipping them. Then it runs, in order: every `hooks/tests/test_*.py`, `skills/*/tests/test_*.py`, and `tests/test_*.py` file with `python3` (a failure is reported and the loop goes on, then the step fails); the `.h5ad` test classes again with `-v`, so the log lists each test and an h5py skip fails the step (the one anndata round-trip test still skips there, as expected); `python3 tests/e2e/ablate.py`; `python3 tests/adversarial_audit.py` (every locked contract; the run prints the count); and `tests/check_links.py` over the tracked Markdown files. Files outside those patterns, such as `tests/integration_workflows.py`, are not run by CI. The tests that need the gitignored convention pack under `plans/` or a Mycelium checkout (`MYCELIUM_UPSTREAM`) cannot run on CI or in a fresh clone; their skip reason starts with `local-only:`, and `tests/test_ci_pins.py` keeps it so. The Sphinx build is a separate workflow, `docs.yml`.
 
 **`gate-diff`** runs on pull requests and on demand (`gh workflow run CI`, or the Actions button), in `python:3.14-bookworm` with full history. It compares the working tree's gate against the **fixed** base `267d9e244d1f50abef2d024c9632c50df1911823` (the 0.10.2 release), not the pull request's base commit. The pin must name the same commit as `hooks/tests/gate_diff_expected.json`; `tests/test_ci_pins.py` fails if the two drift apart:
 
@@ -69,7 +69,7 @@ The first command fails unless every difference from that base matches `hooks/te
 
 The comparison skips `denies.jsonl` (the deny log records no decision), so a new line there is never a difference.
 
-**`opencode-plugin`** runs `node --test opencode/tests/gate.test.js` and the two track-changes viewer tests with `MX_REQUIRE_NODE=1` on Node 22 (`actions/setup-node`). The runner's `python3` is recorded in `MYCELIUM_EXTRA_PYTHON` by the test, so the gate runs even where the default `python3` is too old.
+**`opencode-plugin`** runs `node --test opencode/tests/gate.test.js` and the two track-changes viewer tests with `LL_REQUIRE_NODE=1` on Node 22 (`actions/setup-node`). The runner's `python3` is recorded in `LUCID_LAB_PYTHON` by the test, so the gate runs even where the default `python3` is too old.
 
 Before changing `hooks/gate.py`, also run `python3 hooks/tests/gate_diff.py`: with no options it compares the committed gate (`HEAD`) with the working tree and must report every case identical, except the decisions you meant to change. To reproduce the CI result locally, run the two commands above.
 
@@ -77,7 +77,7 @@ Before changing `hooks/gate.py`, also run `python3 hooks/tests/gate_diff.py`: wi
 
 `python3.12 tests/e2e_real.py` scaffolds an analysis in a temporary git repository, runs it with real Snakemake, Rscript, Python and Quarto, and reads the results back. The fake-tool tests cannot catch a scaffold whose stubs or rules do not run, which is how two 0.25 bugs got through. It takes about 3 to 10 minutes on a quiet machine and longer on a busy one.
 
-It is opt-in. The name does not start with `test_`, so no CI loop picks it up, and CI images have no R, Snakemake or Quarto. A missing tool fails the run with a message and is never skipped. Tools come from `MX_RSCRIPT`, `MX_SNAKEMAKE`, `MX_QUARTO` and `MX_PYTHON`; each falls back to `Rscript`, `snakemake`, `quarto` or `python3` on `PATH`, and no machine path is built in. Pass an absolute `quarto`, because the shim in the R4_51 env is broken. Set `MX_E2E_KEEP=1` to keep the temporary folder. The tiny working scripts are in `tests/fixtures/smoke/`.
+It is opt-in. The name does not start with `test_`, so no CI loop picks it up, and CI images have no R, Snakemake or Quarto. A missing tool fails the run with a message and is never skipped. Tools come from `LL_RSCRIPT`, `LL_SNAKEMAKE`, `MX_QUARTO` and `MX_PYTHON`; each falls back to `Rscript`, `snakemake`, `quarto` or `python3` on `PATH`, and no machine path is built in. Pass an absolute `quarto`, because the shim in the R4_51 env is broken. Set `MX_E2E_KEEP=1` to keep the temporary folder. The tiny working scripts are in `tests/fixtures/smoke/`.
 
 Each stage prints its name. The run checks that:
 
@@ -138,7 +138,7 @@ The base stays the 0.10.2 release; `python3.12 tests/test_ci_pins.py` fails if `
 
 #### Oracle regeneration, 2026-11-12
 
-The `gate-diff` job runs only on pull requests, so the oracle went stale unnoticed: 95 of 173 cases were identical and 15 listed differences had changed. All 15 changed in one way. Each now also leaves an empty `.mycelium-extra/locks/pending-<session>.lock` in its state, and nothing else differs. Exit status and output are the same as in the old oracle.
+The `gate-diff` job runs only on pull requests, so the oracle went stale unnoticed: 95 of 173 cases were identical and 15 listed differences had changed. All 15 changed in one way. Each now also leaves an empty `.lucid-lab/locks/pending-<session>.lock` in its state, and nothing else differs. Exit status and output are the same as in the old oracle.
 
 | Difference | Cause commit | Why intended |
 |---|---|---|
@@ -196,12 +196,12 @@ Keep both modules free of imports that cost time: `gate_run.py` loads `gate` on 
 
 A skill's `description:` loads into the agent's context on every turn in every host, so it is a pointer, not a summary. Keep it to one line (OpenCode reads it with a one-line regex) and at most about 60 words: a first sentence that says what the skill does and when it fires, within 150 characters (OpenCode shows only that sentence, cut at 150), then one sentence for the boundary. The body carries everything else.
 
-A skill only a human types is user-invoked in both hosts, and the two flags stay in sync: `disable-model-invocation: true` in the frontmatter (Claude Code) and `policy.allow_implicit_invocation: false` in `agents/openai.yaml` (Codex). Its description is then human-facing: a one-line summary. OpenCode ignores the flag; its `/mycelium-extra:<skill>` commands are typed by the user anyway. The list is `USER_INVOKED` in `tests/test_skill_frontmatter.py`. A skill another skill tells the model to run (grill runs `track-changes`) stays model-invoked. `tests/test_skill_frontmatter.py` checks all of this.
+A skill only a human types is user-invoked in both hosts, and the two flags stay in sync: `disable-model-invocation: true` in the frontmatter (Claude Code) and `policy.allow_implicit_invocation: false` in `agents/openai.yaml` (Codex). Its description is then human-facing: a one-line summary. OpenCode ignores the flag; its `/lucid-lab:<skill>` commands are typed by the user anyway. The list is `USER_INVOKED` in `tests/test_skill_frontmatter.py`. A skill another skill tells the model to run (grill runs `track-changes`) stays model-invoked. `tests/test_skill_frontmatter.py` checks all of this.
 
 ## Release steps
 
 1. Work in a worktree and land on `main`; do not edit `hooks/` in a tree that live sessions run from.
-2. Run the whole CI set with `python3.12`: every `hooks/tests/test_*.py`, `skills/*/tests/test_*.py` and `tests/test_*.py`, `python3.12 tests/e2e/ablate.py`, `python3.12 tests/adversarial_audit.py --output /tmp/audit.json`, `python3.12 tests/check_links.py $(git ls-files '*.md')`, `node --test opencode/tests/gate.test.js`, and the Sphinx build in [Documentation website](#documentation-website). With a gate change, add the `gate_diff` commands above. `tests/run_suite.py` sets `MYCELIUM_EXTRA_TEST_HOOK_SCALE=3`, which triples the hooks' watchdog limits in tests only, so a loaded machine does not fail `LauncherTest` or ablation A-10; a host session never sets it.
+2. Run the whole CI set with `python3.12`: every `hooks/tests/test_*.py`, `skills/*/tests/test_*.py` and `tests/test_*.py`, `python3.12 tests/e2e/ablate.py`, `python3.12 tests/adversarial_audit.py --output /tmp/audit.json`, `python3.12 tests/check_links.py $(git ls-files '*.md')`, `node --test opencode/tests/gate.test.js`, and the Sphinx build in [Documentation website](#documentation-website). With a gate change, add the `gate_diff` commands above. `tests/run_suite.py` sets `LUCID_LAB_TEST_HOOK_SCALE=3`, which triples the hooks' watchdog limits in tests only, so a loaded machine does not fail `LauncherTest` or ablation A-10; a host session never sets it.
 3. One feature, two commits: the change, then the version bump. Bump `version` in the four manifests and `CITATION.cff` together and add the `CHANGELOG.md` entry in the same commit; `python3.12 tests/test_versions.py` checks they agree.
 4. Require a green CI run on the commit to tag: its `mycelium` job is the only run of Mycelium's own tests, which the suite runner leaves out. Run `python3.12 tests/run_suite.py release --verdict release-verdict.json --tag vX.Y.Z` on the commit to tag. It runs every stage, checks versions and the tag, and writes the verdict file; quote it in the release notes.
 5. Push and tag only on request. The installed plugin follows `origin/main`, so a push is a release.
@@ -209,7 +209,7 @@ A skill only a human types is user-invoked in both hosts, and the two flags stay
 
 ## Python compatibility and versions
 
-The plugin needs Python 3.12 or later. Hooks go through `hooks/py.sh`, which delegates to `mxpy`. Skill commands run through `hooks/mxpy`, which uses `MYCELIUM_EXTRA_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip this probe), else the newest `python3.N` on `PATH`; on RHEL 8, bare `python3` is 3.6. `hooks/gate_run.py` up to its version check stays parseable by Python 3.6, so an old interpreter is not a SyntaxError: a hook registration from before 0.9.76 (`python3 gate_run.py`, which a directory marketplace keeps until the plugin is updated) first hands the event to `py.sh --hook` once (guarded by `MYCELIUM_EXTRA_REEXEC`), and only if that also lands on an old Python is it reported through `on_error`; `hooks/tests/test_py_launcher.py` runs it under `/usr/bin/python3.6` when that exists.
+The plugin needs Python 3.12 or later. Hooks go through `hooks/py.sh`, which delegates to `llpy`. Skill commands run through `hooks/llpy`, which uses `LUCID_LAB_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip this probe), else the newest `python3.N` on `PATH`; on RHEL 8, bare `python3` is 3.6. `hooks/gate_run.py` up to its version check stays parseable by Python 3.6, so an old interpreter is not a SyntaxError: a hook registration from before 0.9.76 (`python3 gate_run.py`, which a directory marketplace keeps until the plugin is updated) first hands the event to `py.sh --hook` once (guarded by `LUCID_LAB_REEXEC`), and only if that also lands on an old Python is it reported through `on_error`; `hooks/tests/test_py_launcher.py` runs it under `/usr/bin/python3.6` when that exists.
 
 Bump `version` in `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and `opencode/package.json` together with `CITATION.cff`, so `claude plugin update` picks up the change and every host reports the same version. The same commit adds a [CHANGELOG.md](../CHANGELOG.md) entry for the new version.
 
@@ -242,7 +242,7 @@ a `plugins` entry naming a `.js` file draws a `configured plugin path must be a
 directory` warning, so ship and test the directory form. `node --test
 opencode/tests/gate.test.js` checks payload mapping, handler wiring, the event
 envelope (`data.sessionID`, `data.text`), location filtering, the
-`/mycelium-extra:<skill>` commands, and the spawn contract against the real
+`/lucid-lab:<skill>` commands, and the spawn contract against the real
 `gate_run.py`; `hooks/tests/test_opencode_gate.py`
 checks the launcher's mapping, approvals, receipts, and state protection; CI
 runs the first as the `opencode-plugin` job. The 2.0.32 server event stream is
@@ -282,15 +282,15 @@ approval card arrived as a synthetic message, a `approve plan c260d4cc` user
 prompt registered the approval (a quote-wrapped `"approve plan c260d4cc"` was
 refused with "nothing approved"), and the approved `python3 analysis/x.py` ran
 and wrote a receipt with `host: opencode`, the plan credited, and
-`launch_match: matched`. A `write` into `.mycelium-extra/` was denied and left
+`launch_match: matched`. A `write` into `.lucid-lab/` was denied and left
 no file. The first attempt recorded `exit_status: unknown` for both a failed run
 (`python` missing) and the successful run; a review pass then found the code in
 the shell result's `metadata.exit` (mirrored in `output.exit`), a launcher
 mapping gap rather than a host gap, and the adapter maps it to `exit_code`.
 Re-running recorded `exit_status: 127` and `exit_status: 0`, both
-`exit_source: response`. The plugin's `/mycelium-extra:<skill>` commands
+`exit_source: response`. The plugin's `/lucid-lab:<skill>` commands
 registered and listed, the same names Claude Code uses, and invoking
-`/mycelium-extra:verify status` submitted the skill-loading prompt for that
+`/lucid-lab:verify status` submitted the skill-loading prompt for that
 skill. The shell tool reports the outcome `completed` even for
 a nonzero exit, so no status is ever inferred from that word. Notices delivered
 as synthetic messages persist in the transcript and
@@ -315,7 +315,7 @@ the shortest exposure before the ~2026-10-31 review and a low reading for them
 says more about the calendar than about the feature. Nothing in the gate records a "feature was
 used" event, and none of the state files is written for this purpose, so the
 measurement is assembled read-only from what the gate already keeps. Run it
-against each live project that has a `.mycelium-extra/` folder; the two in use
+against each live project that has a `.lucid-lab/` folder; the two in use
 are `/exports/para-lipg-hpc/mdmanurung/bmv_pilot_cytof_integration` and
 `/exports/para-lipg-hpc/mdmanurung/scale`.
 
@@ -330,28 +330,28 @@ cd "$P"
 # Approvals per day, and the latency between a plan being shown and approved.
 # approvals.jsonl holds one line per approval: shown_ts, approved_ts, latency_s,
 # plan_chars and plan_rows — how big the plan was is part of the cost of approving one.
-jq -r '.approved_ts | strftime("%Y-%m-%d")' .mycelium-extra/approvals.jsonl 2>/dev/null | sort | uniq -c
+jq -r '.approved_ts | strftime("%Y-%m-%d")' .lucid-lab/approvals.jsonl 2>/dev/null | sort | uniq -c
 jq -s '{n: length, median_latency_s: (map(.latency_s // 0) | sort | .[length/2 | floor]),
-        mean_plan_rows: (map(.plan_rows) | if length > 0 then add / length else 0 end)}' .mycelium-extra/approvals.jsonl 2>/dev/null
+        mean_plan_rows: (map(.plan_rows) | if length > 0 then add / length else 0 end)}' .lucid-lab/approvals.jsonl 2>/dev/null
 
 # A second, independent approval count: one frozen plan per approval.
-ls .mycelium-extra/approvals/ 2>/dev/null | wc -l
+ls .lucid-lab/approvals/ 2>/dev/null | wc -l
 
 # Denials the gate made, and why. The file only exists once a denial has happened.
-{ wc -l < .mycelium-extra/denies.jsonl; } 2>/dev/null || echo "no denial recorded yet"
-jq -r .reason .mycelium-extra/denies.jsonl 2>/dev/null | sort | uniq -c | sort -rn
+{ wc -l < .lucid-lab/denies.jsonl; } 2>/dev/null || echo "no denial recorded yet"
+jq -r .reason .lucid-lab/denies.jsonl 2>/dev/null | sort | uniq -c | sort -rn
 
 # Re-pins and freezes per plan (one line per re-pin), and plans frozen without one.
-wc -l .mycelium-extra/repins/*.jsonl 2>/dev/null || echo "no re-pin recorded yet"
-ls .mycelium-extra/approvals/ 2>/dev/null | wc -l
+wc -l .lucid-lab/repins/*.jsonl 2>/dev/null || echo "no re-pin recorded yet"
+ls .lucid-lab/approvals/ 2>/dev/null | wc -l
 
 # A gate that could not decide. Anything here is a gate bug or a host problem, not a denial.
-{ wc -l < .mycelium-extra/gate-errors.jsonl; } 2>/dev/null || echo "no gate errors"
-jq -r '.reason // .error // "?"' .mycelium-extra/gate-errors.jsonl 2>/dev/null | sort | uniq -c | sort -rn
+{ wc -l < .lucid-lab/gate-errors.jsonl; } 2>/dev/null || echo "no gate errors"
+jq -r '.reason // .error // "?"' .lucid-lab/gate-errors.jsonl 2>/dev/null | sort | uniq -c | sort -rn
 
 # Read-only work: explore grants, and the runs a launch hook recorded.
-ls .mycelium-extra/explore-grants 2>/dev/null | wc -l
-ls .mycelium-extra/launches 2>/dev/null | wc -l
+ls .lucid-lab/explore-grants 2>/dev/null | wc -l
+ls .lucid-lab/launches 2>/dev/null | wc -l
 
 # Reportable work that was verified. `verify` itself leaves no record — it is read-only
 # by design — so the only trace of verification is the provenance folder `verify write`
@@ -394,10 +394,10 @@ builds the site.
 Use Python 3.12 for the website tooling. Every page is listed in `include_patterns` in `docs/conf.py`, and the site navigation is the toctrees in `index.md`; add a new page to both.
 
 ```bash
-python3.12 -m venv /tmp/mycelium-extra-docs
-/tmp/mycelium-extra-docs/bin/python -m pip install -r docs/requirements.txt
-/tmp/mycelium-extra-docs/bin/python -m sphinx -b html -W --keep-going -c docs . docs/_build/html
-/tmp/mycelium-extra-docs/bin/python -m http.server 8000 --directory docs/_build/html
+python3.12 -m venv /tmp/lucid-lab-docs
+/tmp/lucid-lab-docs/bin/python -m pip install -r docs/requirements.txt
+/tmp/lucid-lab-docs/bin/python -m sphinx -b html -W --keep-going -c docs . docs/_build/html
+/tmp/lucid-lab-docs/bin/python -m http.server 8000 --directory docs/_build/html
 ```
 
 Open `http://localhost:8000/`. The build treats warnings as errors and checks
@@ -405,7 +405,7 @@ internal document links. Developer instructions, decisions, roadmap, changelog, 
 repository README are excluded from the website and its search index; the site links to the first three on GitHub.
 Generated HTML is ignored by Git.
 
-Diagram style: on a new machine, copy `docs/archive/design/diagram-profile.md` to `~/.diagram-design/profiles/mycelium-extra.md`; the repo's `.diagram-design` marker then selects it for the diagram-design skill.
+Diagram style: on a new machine, copy `docs/archive/design/diagram-profile.md` to `~/.diagram-design/profiles/lucid-lab.md`; the repo's `.diagram-design` marker then selects it for the diagram-design skill.
 
 The Documentation workflow builds every pull request and publishes pushes to
 `main`. In GitHub repository **Settings → Pages**, choose **GitHub Actions**

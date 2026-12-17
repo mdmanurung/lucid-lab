@@ -72,7 +72,7 @@ def envelope(inputs, checks, limit):
         code, status = 2, 'block'
     else:
         code, status = 0, 'pass'
-    return {'schema': 'mycelium-extra.contract_result.v1', 'status': status, 'exit_code': code,
+    return {'schema': 'lucid-lab.contract_result.v1', 'status': status, 'exit_code': code,
             'contract': {k: inputs[0][k] for k in ('path', 'sha256')}, 'inputs': inputs,
             'checks': checks, 'message': limit}
 
@@ -85,8 +85,8 @@ def compare(expected_path, observed_path):
         return compare_design(inputs, expected, observed, observed_error)
     errors = []
     for role, record, error, schema in (
-            ('expected', expected, expected_error, 'mycelium-extra.method_expectations.v1'),
-            ('observed', observed, observed_error, 'mycelium-extra.executed_model.v1')):
+            ('expected', expected, expected_error, 'lucid-lab.method_expectations.v1'),
+            ('observed', observed, observed_error, 'lucid-lab.executed_model.v1')):
         try:
             if error:
                 raise ValueError(error.split(': ', 1)[1])
@@ -108,8 +108,8 @@ def compare(expected_path, observed_path):
 
 # R5: design matrix and contrast from the fit itself ------------------------------------------------
 
-DESIGN_EXPECTED = 'mycelium-extra.design_expectations.v1'
-FIT_DESIGN = 'mycelium-extra.fit_design.v1'
+DESIGN_EXPECTED = 'lucid-lab.design_expectations.v1'
+FIT_DESIGN = 'lucid-lab.fit_design.v1'
 DESIGN_LIMIT = ('Checks that the design matrix and contrast the fitting code wrote match the approved ones, '
                 'and that the contrast is estimable and not aliased with batch. Matches columns by name and reads '
                 'no coding: a sum or Helmert column under a treatment-style name passes. Does not authenticate '

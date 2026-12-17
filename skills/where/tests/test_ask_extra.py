@@ -29,7 +29,7 @@ spec.loader.exec_module(mrt)
 def table_names(text):
     names = set()
     for cell in re.findall(r"^\| (.+?) \| .* \|$", text, re.M):
-        names.update(re.findall(r"/mycelium-extra:([a-z0-9-]+)", cell))
+        names.update(re.findall(r"/lucid-lab:([a-z0-9-]+)", cell))
         names.update(re.findall(r"`([a-z][a-z-]*)(?: <\w+>)?`", cell))
     return names
 
@@ -66,14 +66,14 @@ class RouterTable(unittest.TestCase):
     def test_mapped_but_missing_names_are_skipped(self):
         for name in self.missing:
             warnings.warn(f"group map names '{name}' but skills/{name}/ does not exist")
-            self.assertNotIn(f"/mycelium-extra:{name}`", self.text)
+            self.assertNotIn(f"/lucid-lab:{name}`", self.text)
 
     def test_unknown_skill_lands_in_other(self):
         skills = dict(self.skills, brand_new={"user": True, "description": "A new thing. More text."})
         text, unmapped, _ = mrt.build(skills)
         self.assertIn("brand_new", unmapped)
         self.assertIn("## Other", text)
-        self.assertIn("/mycelium-extra:brand_new", text)
+        self.assertIn("/lucid-lab:brand_new", text)
 
     def test_cli_check_and_print(self):
         run = lambda *a: subprocess.run(

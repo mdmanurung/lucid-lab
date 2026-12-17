@@ -24,19 +24,19 @@ Focus supplies context, not ownership or approval. Open one observation to inspe
    focus end
    ```
 
-   The folder must exist. A plan is linked only if you name it, and only if its table names a path inside the folder. `/mycelium-extra:focus` lists the folders you can name.
+   The folder must exist. A plan is linked only if you name it, and only if its table names a path inside the folder. `/lucid-lab:focus` lists the folders you can name.
 2. Run `track-changes` on the folder:
 
    ```text
-   /mycelium-extra:track-changes analysis/vaccine-response
+   /lucid-lab:track-changes analysis/vaccine-response
    ```
 
    It uses this session's open focus, or the folder you name. If several approved plans name paths inside it, it asks which one states the original intent: pass `--original <hash>`. It never picks by date.
-3. Read the card: Baseline, Attention, Also, Unknown. Open `report.html` from `.mycelium-extra/track-changes/<analysis>/` in a browser; `brief.md` is the same evidence as one file you can hand to a reviewer.
+3. Read the card: Baseline, Attention, Also, Unknown. Open `report.html` from `.lucid-lab/track-changes/<analysis>/` in a browser; `brief.md` is the same evidence as one file you can hand to a reviewer.
 4. For the evidence behind one item, ask for it by id (ids are in `brief.md`; a unique prefix works):
 
    ```text
-   /mycelium-extra:track-changes analysis/pbmc-ifn --explain P-512a94d6
+   /lucid-lab:track-changes analysis/pbmc-ifn --explain P-512a94d6
    ```
 
    It prints Observed, Potential, Unknown, Authorization and Evidence, reads the same records, and writes nothing. Under the hood the flag is `track_changes.py --explain <item_id>`.
@@ -49,7 +49,7 @@ An [example report.html](../examples/track-changes-report.html) shows the report
 Real output from `tests/e2e/make_track_changes_example.py`, regenerated for this page on a synthetic analysis (`analysis/pbmc-ifn`, invented names, no data). The plan's cell threshold was changed from 500 to 200 and re-approved, with one failed run and its retry. The card:
 
 ```text
-mycelium-extra · track-changes analysis/pbmc-ifn · snapshot 10-25 11:47
+lucid-lab · track-changes analysis/pbmc-ifn · snapshot 10-25 11:47
 Baseline   original d587f5e7 · current 5a8c61c8 (instance ea5a44dc) (newest approved plan naming this folder; --current to choose)
 Attention  3
   ⚠ Possible lost plan coverage between plans d587f5e7 and 5a8c61c8
@@ -57,8 +57,8 @@ Attention  3
   ⚠ Execution record: 3 run(s), 1 failed, 0 unmatched
 Also       1 authorized change(s) · 1 routine
 Unknown    shell-made edits; file reads; scripts no approval pinned and no run touched; pinned inputs (use verify report); edits to other analyses (no transcript read) · 2 coverage limit(s) in the brief
-▶ decide whether the plan change is intended; `/mycelium-extra:grill` revises it
-Files      .mycelium-extra/track-changes/analysis__pbmc-ifn (brief.md, report.html: open the HTML in a browser)
+▶ decide whether the plan change is intended; `/lucid-lab:grill` revises it
+Files      .lucid-lab/track-changes/analysis__pbmc-ifn (brief.md, report.html: open the HTML in a browser)
 ```
 
 And `--explain P-512a94d6` on the plan-change item (ids differ from run to run):
@@ -87,7 +87,7 @@ Notice the wording: an observed change, a potential implication, an unknown. It 
 
 ## What this does not guarantee
 
-No warning is not evidence of no drift: shell-made edits, file reads and unmarked subagent work are not observed, and edits to other analyses need a recorded Claude Code transcript (other hosts have none). A changed number is an observed edit, not a changed conclusion. Reports hold code diffs and live under `.mycelium-extra/`, which should be git-ignored. See [what this does not guarantee](../concepts/not-guaranteed.md).
+No warning is not evidence of no drift: shell-made edits, file reads and unmarked subagent work are not observed, and edits to other analyses need a recorded Claude Code transcript (other hosts have none). A changed number is an observed edit, not a changed conclusion. Reports hold code diffs and live under `.lucid-lab/`, which should be git-ignored. See [what this does not guarantee](../concepts/not-guaranteed.md).
 
 ## Reference
 

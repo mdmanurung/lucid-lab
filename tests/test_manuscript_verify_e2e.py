@@ -44,7 +44,7 @@ class ManuscriptProject(harness.Project):
         self.git("commit", "-q", "-m", "manuscript scenario " + self.scenario)
         self.init_output = self.init()
         self.git("add", "-A")
-        self.git("commit", "-q", "-m", "mycelium-extra init")
+        self.git("commit", "-q", "-m", "lucid-lab init")
 
 
 def rewrite_evidence(project):

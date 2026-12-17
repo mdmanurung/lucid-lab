@@ -1,4 +1,4 @@
 interface:
   display_name: "Mycelium Development"
   short_description: "Develop and verify Mycelium across hosts"
-  default_prompt: "Use $mycelium-extra:develop to change Mycelium safely with cross-host TDD and regression review."
+  default_prompt: "Use $lucid-lab:develop to change Mycelium safely with cross-host TDD and regression review."

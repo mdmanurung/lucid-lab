@@ -1,5 +1,5 @@
 {
-  "schema": "mycelium-extra.data_contract.v1",
+  "schema": "lucid-lab.data_contract.v1",
   "table": "tests/fixtures/sc-conventions/counts.h5ad",
   "checks": [
     {

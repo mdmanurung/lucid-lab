@@ -1,8 +1,8 @@
-# Mycelium Extra
+# Lucid Lab
 
 **Use an LLM for analysis without handing it your judgement.**
 
-Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested.
+Lucid Lab keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested.
 
 It is a plugin for Claude Code, Codex, OpenCode and Antigravity. It includes [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory): project memory, analysis, review and reports. It also works in an ordinary repository.
 
@@ -12,11 +12,11 @@ The agent proposes and runs. You decide what the analysis is. The record shows w
 
 | Step | You type | What happens |
 |---|---|---|
-| [Plan](docs/plan.md) | `/mycelium-extra:grill <question>` | The agent writes a numbered plan. Each choice says who made it: you, the repository, or a labelled default. Nothing runs. |
+| [Plan](docs/plan.md) | `/lucid-lab:grill <question>` | The agent writes a numbered plan. Each choice says who made it: you, the repository, or a labelled default. Nothing runs. |
 | [Approve](docs/approve.md) | `approve` | You read one summary card and approve it. Until then the gate denies the runs the plan covers. |
 | Run | ask the agent | The approved steps run. Each leaves a receipt: what ran, on which inputs, with what result. |
-| [Verify](docs/verify.md) | `/mycelium-extra:verify <hash>` | The receipts are compared with the plan. A planned run with no receipt shows as a gap, not a pass. |
-| [Hand off](docs/handoff.md) | `/mycelium-extra:handoff` | A short file tells the next session where you stopped. |
+| [Verify](docs/verify.md) | `/lucid-lab:verify <hash>` | The receipts are compared with the plan. A planned run with no receipt shows as a gap, not a pass. |
+| [Hand off](docs/handoff.md) | `/lucid-lab:handoff` | A short file tells the next session where you stopped. |
 
 [Why it works this way](docs/why.md) explains the idea behind the loop. You can follow it with any tool, or by hand.
 
@@ -30,15 +30,15 @@ Every host needs Python 3.12 or later.
 
 ```bash
 # Claude Code
-claude plugin marketplace add mdmanurung/mycelium-extra
-claude plugin install mycelium-extra@mycelium-extra
+claude plugin marketplace add mdmanurung/lucid-lab
+claude plugin install lucid-lab@lucid-lab
 
 # Codex (CLI 0.160.0 or later; then trust the plugin hooks in /hooks)
-codex plugin marketplace add mdmanurung/mycelium-extra
-codex plugin add mycelium-extra@mycelium-extra
+codex plugin marketplace add mdmanurung/lucid-lab
+codex plugin add lucid-lab@lucid-lab
 
 # Antigravity (CLI 1.6.0 or later)
-agy plugin install /path/to/mycelium-extra
+agy plugin install /path/to/lucid-lab
 ```
 
 OpenCode points its `skills` and `plugins` settings at a checkout. Updates, OpenCode, Antigravity App/IDE and older systems are in [Installation](docs/installation.md).

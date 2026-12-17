@@ -4,7 +4,7 @@ Writes the check that would catch a wrong result before the analysis code, one s
 
 ## Synopsis
 
-You type this skill; the agent does not start it on its own (`disable-model-invocation: true`, and Codex's `allow_implicit_invocation: false`). Run it as `/mycelium-extra:check-first` when a step will decide something.
+You type this skill; the agent does not start it on its own (`disable-model-invocation: true`, and Codex's `allow_implicit_invocation: false`). Run it as `/lucid-lab:check-first` when a step will decide something.
 
 The skill has no script. Its example runs on the standard library:
 
@@ -38,7 +38,7 @@ A check is a plan row: the grill Validation column and, when frozen, a `validati
 
 ## Reads and writes
 
-Reads the plan, the validation docs and the step's outputs. Writes check files you agreed, outside the gated paths. Nothing is written to `.mycelium-extra/` or `.living/`.
+Reads the plan, the validation docs and the step's outputs. Writes check files you agreed, outside the gated paths. Nothing is written to `.lucid-lab/` or `.living/`.
 
 ## Default on or off
 

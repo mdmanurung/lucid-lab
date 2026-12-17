@@ -3,7 +3,7 @@
 Covers transactional locking, containment/symlink/special-file safety, DAG
 validation, human-only `contingent` sign-off bound to assumption text,
 crystallization gating, conclusion-scoped prose anchors with CommonMark fence
-awareness, validated 6- and 7-category `/mycelium-extra:review` report ingestion,
+awareness, validated 6- and 7-category `/lucid-lab:review` report ingestion,
 evidence binding, digest caching, and multi-session staleness propagation.
 """
 

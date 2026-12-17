@@ -56,7 +56,7 @@ Statuses: **done**, **parked**, **dropped**.
 | F17 to F19 | failed then retried; unmatched launch; `sbatch` submission only |
 | F22 | big transcript read in part, corrupt lines skipped, caps |
 | F23, F24, F29 | hostile values, secret strings, no network, no `innerHTML`, copy-only buttons |
-| F25 | nothing under `.mycelium-extra/` outside `track-changes/` changes |
+| F25 | nothing under `.lucid-lab/` outside `track-changes/` changes |
 | F26, F30, F32 | no gate; no observation is not "on task"; explicit analysis works without focus |
 | F27 | `gate_diff` identical; codex and opencode suites unchanged |
 | F04, F21, F31 | done (M3): `test_receipt_carries_the_focus_at_launch_not_at_completion`, `test_a_job_started_before_the_focus_is_never_assigned_to_it`, `test_the_turn_end_notice_is_opt_in_plain_and_told_once` in `hooks/tests/test_focus.py`; `gate_diff` 173/173 identical with `card_coverage` off |
@@ -83,7 +83,7 @@ Both milestones are opt-in or additive by design: neither changes an allow, deny
 ### M3 as built
 
 - `hooks/gate.py`: `open_focus` reads this session's open focus (one directory test when there is none; any error means none). `write_launch` keeps `focus_id` and `focus_folder` in the launch record; `on_post` copies them into a *matched* receipt only, so a switch while a job runs, a focus opened after the launch, and an unmatched receipt never get a label.
-- `focus_notice` (Stop hook, `"focus_notices": true`, default `false`): reads the last MiB of `receipts.jsonl`, takes receipts carrying the current `focus_id`, and for script paths under another gated analysis folder (not the focus folder, not a parent of it) adds one plain line, aggregated per turn and told once per (focus, folder) through `.mycelium-extra/pending/<session>.focus-notices.json`. Any failure is no notice.
+- `focus_notice` (Stop hook, `"focus_notices": true`, default `false`): reads the last MiB of `receipts.jsonl`, takes receipts carrying the current `focus_id`, and for script paths under another gated analysis folder (not the focus folder, not a parent of it) adds one plain line, aggregated per turn and told once per (focus, folder) through `.lucid-lab/pending/<session>.focus-notices.json`. Any failure is no notice.
 - `skills/init/scripts/gate_init.py` knows `focus_notices` (and the previously missing `card_coverage`), so `--diagnose` no longer calls them typos.
 - Not built from the spec's M3 list: the editable draft-action templates and a notice for direct edits (that needs the transcript, which a hook must not scan); `track-changes` still shows those on request.
 - Evidence: `gate_diff` 173/173 identical with `card_coverage` off, so M3 changes no allow, deny or message decision; `hooks/tests/test_focus.py` 26 tests OK.

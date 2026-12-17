@@ -22,11 +22,11 @@ Read this when authoring stages. The library lives above the `STAGES` marker in 
 | Name | Default | Meaning |
 |---|---|---|
 | `SETUP_LOG` | `logs/SETUP.md` | Setup log. No secrets. |
-| `SECRETS_FILE` | `~/.config/mycelium-extra/setup.env` | Secrets file, mode 600. |
-| `MX_SBATCH_OPTS` | empty | Extra `sbatch` options, for example `--partition=short --account=lab`. |
-| `MX_TEST_WALLTIME` | `00:05:00` | Walltime of the test job. |
-| `MX_POLL_SECS` | `5` | Seconds between job polls. |
-| `MX_WIZARD_YES` | unset | **Test only.** Auto-confirms every gate, skips pauses and browser opening. Never set it in a real run. |
+| `SECRETS_FILE` | `~/.config/lucid-lab/setup.env` | Secrets file, mode 600. |
+| `LL_SBATCH_OPTS` | empty | Extra `sbatch` options, for example `--partition=short --account=lab`. |
+| `LL_TEST_WALLTIME` | `00:05:00` | Walltime of the test job. |
+| `LL_POLL_SECS` | `5` | Seconds between job polls. |
+| `LL_WIZARD_YES` | unset | **Test only.** Auto-confirms every gate, skips pauses and browser opening. Never set it in a real run. |
 
 ## Tests
 

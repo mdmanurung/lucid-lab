@@ -32,14 +32,14 @@ class GateTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, home)
         os.environ["HOME"] = home
         self.root = tempfile.mkdtemp()
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
         self.config({})
 
     def tearDown(self):
         shutil.rmtree(self.root)
 
     def config(self, data):
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as handle:
             json.dump(data, handle)
 
     def hook(self, event, payload, cwd=None, session="s1"):
@@ -77,7 +77,7 @@ class GateTest(unittest.TestCase):
             "./analysis/run.sh",
             "jupyter nbconvert --to notebook --execute nbs/n.ipynb",
             "python -m analysis.x",
-            "MYCELIUM_EXTRA_EXPLORE=1 true && python analysis/x.py",
+            "LUCID_LAB_EXPLORE=1 true && python analysis/x.py",
             "echo hi\npython analysis/x.py",
             "Rscript -e \"source('analysis/x.R')\"",
             'bash -lc "python analysis/x.py"',
@@ -133,7 +133,7 @@ class GateTest(unittest.TestCase):
     def test_each_deny_is_counted_and_an_allow_is_not(self):
         self.assertTrue(self.denied(self.bash("python analysis/x.py")))
         self.assertIsNone(self.bash("ls"))
-        with open(os.path.join(self.root, ".mycelium-extra", "denies.jsonl")) as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "denies.jsonl")) as handle:
             lines = [json.loads(line) for line in handle]
         self.assertEqual([(l["session_id"], l["tool"]) for l in lines], [("s1", "Bash")])
         self.assertTrue(lines[0]["reason"])
@@ -146,11 +146,11 @@ class GateTest(unittest.TestCase):
             self.assertTrue(self.denied(self.bash("python3 " + command.replace("--hook ", ""))), command)
         self.assertIsNone(self.bash(launcher + "- --contract /tmp/c.json < /plugin/check.py"))
         self.assertTrue(self.denied(self.bash("sh analysis/py.sh")))  # a gated py.sh is a script, not the launcher
-        for launcher in ("sh /plugin/hooks/mxpy ", "/plugin/hooks/mxpy "):
+        for launcher in ("sh /plugin/hooks/llpy ", "/plugin/hooks/llpy "):
             for command in ["analysis/x.py", "- < analysis/x.py", "--hook analysis/x.py"]:
                 self.assertTrue(self.denied(self.bash(launcher + command)), launcher + command)
             self.assertIsNone(self.bash(launcher + "- --contract /tmp/c.json < /plugin/check.py"), launcher)
-        self.assertTrue(self.denied(self.bash("analysis/mxpy")))  # a gated mxpy is a script, not the launcher
+        self.assertTrue(self.denied(self.bash("analysis/llpy")))  # a gated llpy is a script, not the launcher
 
     # wrapper options: a known option's value is skipped, not read as the command (ME-04)
     def test_wrapper_option_values_do_not_hide_gated_runs(self):
@@ -186,15 +186,15 @@ class GateTest(unittest.TestCase):
             self.assertIsNone(self.bash(command), command)
 
     def test_explore_prefix_needs_user_grant(self):
-        self.assertTrue(self.denied(self.bash("MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py")))
+        self.assertTrue(self.denied(self.bash("LUCID_LAB_EXPLORE=1 python analysis/x.py")))
         self.assertIsNone(self.hook("prompt", {"prompt": "please allow explore now"}))
-        self.assertTrue(self.denied(self.bash("MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py")))
+        self.assertTrue(self.denied(self.bash("LUCID_LAB_EXPLORE=1 python analysis/x.py")))
         self.assertIn("allowed", self.hook("prompt", {"prompt": "allow explore"})["systemMessage"])
-        self.assertIsNone(self.bash("MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py"))
+        self.assertIsNone(self.bash("LUCID_LAB_EXPLORE=1 python analysis/x.py"))
         self.assertTrue(self.denied(self.bash("python analysis/x.py")))
-        self.assertTrue(self.denied(self.bash("MYCELIUM_EXTRA_EXPLORE=1 true && python analysis/x.py")))
+        self.assertTrue(self.denied(self.bash("LUCID_LAB_EXPLORE=1 true && python analysis/x.py")))
         self.hook("prompt", {"prompt": "stop explore"})
-        self.assertTrue(self.denied(self.bash("MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py")))
+        self.assertTrue(self.denied(self.bash("LUCID_LAB_EXPLORE=1 python analysis/x.py")))
         notice = self.hook("stop", {"last_assistant_message": "done"})["systemMessage"]
         self.assertIn("1 exploratory run(s) this session are not reportable", notice)
         self.assertIn('Say "promote explore runs" to plan a reportable re-run.', notice)
@@ -202,14 +202,14 @@ class GateTest(unittest.TestCase):
     def test_explore_grant_is_per_session(self):
         self.hook("prompt", {"prompt": "allow explore"})
         payload = {"tool_name": "Bash", "session_id": "s2", "cwd": self.root,
-                   "tool_input": {"command": "MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py"}}
+                   "tool_input": {"command": "LUCID_LAB_EXPLORE=1 python analysis/x.py"}}
         proc = subprocess.Popen([sys.executable, self.entry, "tool"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         out, _ = proc.communicate(json.dumps(payload).encode("utf-8"))
         self.assertIn("deny", out.decode("utf-8"))
 
     def test_explore_prefix_runs_and_is_listed_once(self):
         self.hook("prompt", {"prompt": "allow explore"})
-        self.assertIsNone(self.bash("MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py"))
+        self.assertIsNone(self.bash("LUCID_LAB_EXPLORE=1 python analysis/x.py"))
         notice = self.hook("stop", {"last_assistant_message": "done"})
         self.assertIn("not reportable", notice["systemMessage"])
         self.assertIsNone(self.hook("stop", {"last_assistant_message": "done"}))
@@ -414,7 +414,7 @@ class GateTest(unittest.TestCase):
         with open(path, "w") as handle:
             handle.write("#!/bin/sh\nprintf '%s\\n' '{}'\nexit {}\n".format(output, code))
         os.chmod(path, 0o755)
-        self.write_file(".mycelium-extra/tools.json", json.dumps({"scilintr": path}))
+        self.write_file(".lucid-lab/tools.json", json.dumps({"scilintr": path}))
 
     def test_card_shows_scilintr_per_step_and_never_blocks(self):
         self.write_file("analysis/a/02_fit.py", "print(1)\n")
@@ -426,10 +426,10 @@ class GateTest(unittest.TestCase):
         self.assertIn("          lint: step 2: 1 open (broad-exception)", card)
         self.assertIn("        - lint: 1 open (broad-exception)", self.asked(card, "full"))
         self.assertIn("approve plan ", card.splitlines()[-1])
-        self.write_file(".mycelium-extra/tools.json", json.dumps({"scilintr": "/nonexistent/scilintr"}))
+        self.write_file(".lucid-lab/tools.json", json.dumps({"scilintr": "/nonexistent/scilintr"}))
         self.assertIn("        - lint: not checked (`/nonexistent/scilintr` not found.", self.full(self.CARD_PLAN))
         self.assertIn("lint: step 2: not checked (`/nonexistent/scilintr` not found.", self.card(self.CARD_PLAN))
-        self.write_file(".mycelium-extra/gate.json", json.dumps({"card_lint": False}))
+        self.write_file(".lucid-lab/gate.json", json.dumps({"card_lint": False}))
         self.assertNotIn("- lint:", self.card(self.CARD_PLAN))
 
     def written(self, rel, tool="Write", session="s1"):
@@ -460,7 +460,7 @@ class GateTest(unittest.TestCase):
         for rel in ("scripts/x.py", "analysis/a/NOTES.md", "analysis/a/missing.py"):
             self.assertIsNone(self.written(rel), rel)
         self.write_file("analysis/a/02_fit.py", "print(1)\n")
-        self.write_file(".mycelium-extra/gate.json", json.dumps({"lint_on_write": False}))
+        self.write_file(".lucid-lab/gate.json", json.dumps({"lint_on_write": False}))
         self.assertIsNone(self.written("analysis/a/02_fit.py"))
 
     def test_what_could_not_be_checked_is_said_once_per_session(self):
@@ -475,10 +475,10 @@ class GateTest(unittest.TestCase):
         self.assertIn("`analysis/a/02_fit.py` does not parse", first)
         self.assertEqual(self.context(self.written("analysis/a/02_fit.py")), "", "once per session")
         self.assertIn("not a clean result", self.context(self.written("analysis/a/02_fit.py", session="s2")))
-        folder = os.path.join(self.root, ".mycelium-extra", "pending", "s1.lint")
+        folder = os.path.join(self.root, ".lucid-lab", "pending", "s1.lint")
         self.assertEqual(len(os.listdir(folder)), 1, "the earlier findings are kept")
         self.fake_linter("analysis/b/03.py:1:1: [x] y", 1)
-        self.write_file(".mycelium-extra/tools.json", json.dumps({"scilintr": "/nonexistent/scilintr"}))
+        self.write_file(".lucid-lab/tools.json", json.dumps({"scilintr": "/nonexistent/scilintr"}))
         self.write_file("analysis/a/03_ok.py", "print(1)\n")
         self.assertIn("`/nonexistent/scilintr` not found", self.context(self.written("analysis/a/03_ok.py")))
         self.assertEqual(self.context(self.written("analysis/a/03_ok.py", "Edit")), "")
@@ -507,7 +507,7 @@ class GateTest(unittest.TestCase):
         self.write_file("analysis/a/02_fit.py", "print(1)\n")
         self.fake_linter("analysis/a/02_fit.py:1:1: [broad-exception] x", 1)
         self.written("analysis/a/02_fit.py")
-        self.write_file(".mycelium-extra/tools.json", json.dumps({"scilintr": "/missing/scilintr.py"}))
+        self.write_file(".lucid-lab/tools.json", json.dumps({"scilintr": "/missing/scilintr.py"}))
         self.assertIn("not a clean result", self.context(self.written("analysis/a/02_fit.py")))
         notice = self.hook("stop", {"last_assistant_message": "done"})
         self.assertIn("02_fit.py (broad-exception)", notice["systemMessage"])
@@ -516,7 +516,7 @@ class GateTest(unittest.TestCase):
         names = ["analysis/a/0{}_fit.py".format(n) for n in range(1, 5)]
         for rel in names:
             self.write_file(rel, "print(1)\n")
-        self.write_file(".mycelium-extra/tools.json", json.dumps({"scilintr": "/missing/scilintr.py"}))
+        self.write_file(".lucid-lab/tools.json", json.dumps({"scilintr": "/missing/scilintr.py"}))
         replies, errors = [], []
 
         def written(rel):
@@ -541,7 +541,7 @@ class GateTest(unittest.TestCase):
             handle.write("#!/bin/sh\ncase \"$*\" in *apply_waivers*) "
                          "printf '%s\\n' 'analysis/a/03_sum.R:2:1: [R016] sample IDs'; exit 1;; esac\n")
         os.chmod(rscript, 0o755)
-        self.write_file(".mycelium-extra/tools.json", json.dumps({"rscript": rscript}))
+        self.write_file(".lucid-lab/tools.json", json.dumps({"rscript": rscript}))
         self.assertIn("waives R016 with no reason", self.context(self.written("analysis/a/03_sum.R")))
         notice = self.hook("stop", {"last_assistant_message": "done"})
         self.assertIn("03_sum.R (waiver-reason)", notice["systemMessage"])
@@ -696,9 +696,9 @@ class GateTest(unittest.TestCase):
         self.assertEqual(stop().get("decision"), "block", "a clean write between two stops also starts over")
 
     def test_stop_shows_the_plan_card_when_a_log_has_invalid_utf8(self):
-        self.write_file(".mycelium-extra/hints.json", "{}")
+        self.write_file(".lucid-lab/hints.json", "{}")
         for name in ("explore.log", "receipts.jsonl"):
-            with open(os.path.join(self.root, ".mycelium-extra", name), "wb") as handle:
+            with open(os.path.join(self.root, ".lucid-lab", name), "wb") as handle:
                 handle.write(b'\xff\n[1]\n{"session_id": "s1", "command": 5}\n')
         notice = self.hook("stop", {"last_assistant_message": PLAN})
         self.assertIn("approve plan ", notice["systemMessage"])
@@ -711,16 +711,16 @@ class GateTest(unittest.TestCase):
         self.written("analysis/a/02_fit.py")
         self.assertNotIn("decision", self.hook("stop", {"last_assistant_message": "done"}) or {})
 
-    @unittest.skipUnless(os.environ.get("MX_E2E_REAL_TOOLS") == "1" and os.environ.get("MX_E2E_SCILINTR"),
-                         "real tools off (MX_E2E_REAL_TOOLS=1, MX_E2E_SCILINTR, optional MX_E2E_RSCRIPT)")
+    @unittest.skipUnless(os.environ.get("LL_E2E_REAL_TOOLS") == "1" and os.environ.get("LL_E2E_SCILINTR"),
+                         "real tools off (LL_E2E_REAL_TOOLS=1, LL_E2E_SCILINTR, optional LL_E2E_RSCRIPT)")
     def test_write_lint_with_real_scilintr(self):
-        tools = {"scilintr": os.environ["MX_E2E_SCILINTR"]}
-        if os.environ.get("MX_E2E_RSCRIPT"):  # under the real HOME, so ~/.Renviron's R_LIBS_USER finds scilintr
+        tools = {"scilintr": os.environ["LL_E2E_SCILINTR"]}
+        if os.environ.get("LL_E2E_RSCRIPT"):  # under the real HOME, so ~/.Renviron's R_LIBS_USER finds scilintr
             tools["rscript"] = os.path.join(self.root, "real-rscript")
             with open(tools["rscript"], "w") as handle:
-                handle.write('#!/bin/sh\nHOME={} exec {} "$@"\n'.format(REAL_HOME, os.environ["MX_E2E_RSCRIPT"]))
+                handle.write('#!/bin/sh\nHOME={} exec {} "$@"\n'.format(REAL_HOME, os.environ["LL_E2E_RSCRIPT"]))
             os.chmod(tools["rscript"], 0o755)
-        self.write_file(".mycelium-extra/tools.json", json.dumps(tools))
+        self.write_file(".lucid-lab/tools.json", json.dumps(tools))
         self.write_file("analysis/a/02_fit.py", "import pandas as pd\ntry:\n    pd.read_csv('x')\nexcept Exception:\n    pass\n")
         text = self.context(self.written("analysis/a/02_fit.py"))
         self.assertIn("[broad-exception]", text)
@@ -775,7 +775,7 @@ class GateTest(unittest.TestCase):
         self.written("analysis/y.py")
         self.config({"lint_before_run": "block"})
         self.hook("prompt", {"prompt": "allow explore"})
-        self.assertTrue(self.denied(self.bash("MYCELIUM_EXTRA_EXPLORE=1 python3 analysis/y.py")))
+        self.assertTrue(self.denied(self.bash("LUCID_LAB_EXPLORE=1 python3 analysis/y.py")))
 
     def test_lint_before_run_ignores_other_values_with_a_notice(self):
         self.run_with_open_finding(True)
@@ -788,10 +788,10 @@ class GateTest(unittest.TestCase):
         for name in ("02_fit.py", "03_sum.R"):
             self.write_file("analysis/a/" + name, "x\n" if name.endswith(".R") else "print(1)\n")
         self.fake_linter()
-        with open(os.path.join(self.root, ".mycelium-extra", "tools.json")) as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "tools.json")) as handle:
             tools = json.load(handle)
         tools["rscript"] = "/nonexistent/Rscript"
-        self.write_file(".mycelium-extra/tools.json", json.dumps(tools))
+        self.write_file(".lucid-lab/tools.json", json.dumps(tools))
         plan = "\n".join(["**Objective.** Two languages.", "", "Inputs: data/in.tsv", "Outputs: analysis/a/out/r.tsv", "",
                           "| # | Step | Choice | Source | Validation |", "|---|---|---|---|---|",
                           "| 1 | Run `analysis/a/02_fit.py` | exact test | user | 12 rows |",
@@ -817,7 +817,7 @@ class GateTest(unittest.TestCase):
         digest = self.limited(3)
         for n in range(3):
             self.assertFalse(self.denied(self.run_once()), "run {}".format(n + 1))
-        path = os.path.join(self.root, ".mycelium-extra", "approvals", digest + ".json")
+        path = os.path.join(self.root, ".lucid-lab", "approvals", digest + ".json")
         with open(path) as handle:
             before = handle.read()
         result = self.bash("python3 analysis/x.py")
@@ -841,7 +841,7 @@ class GateTest(unittest.TestCase):
         self.limited(2)
         self.hook("prompt", {"prompt": "allow explore"})
         for _ in range(3):
-            self.assertFalse(self.denied(self.run_once("MYCELIUM_EXTRA_EXPLORE=1 python3 analysis/x.py")))
+            self.assertFalse(self.denied(self.run_once("LUCID_LAB_EXPLORE=1 python3 analysis/x.py")))
         self.run_once()
         self.run_once()
         self.assertTrue(self.denied(self.bash("python3 analysis/x.py")), "two planned runs reach the limit of 2")
@@ -869,10 +869,10 @@ class GateTest(unittest.TestCase):
         os.makedirs(os.path.join(self.root, "analysis", "a"))
         with open(os.path.join(self.root, "analysis", "a", "02_fit.py"), "w") as handle:
             handle.write("print(1)\n")
-        self.write_file(".mycelium-extra/gate.json", json.dumps({"card_lint": False}))
+        self.write_file(".lucid-lab/gate.json", json.dumps({"card_lint": False}))
         card = self.full(self.CARD_PLAN)
         lines = card.splitlines()
-        self.assertTrue(lines[0].startswith("mycelium-extra \u00b7 plan ") and "ready for approval" in lines[0])
+        self.assertTrue(lines[0].startswith("lucid-lab \u00b7 plan ") and "ready for approval" in lines[0])
         self.assertRegex(lines[-1], r"^\u25b6 approve  \(or approve plan [0-9a-f]{8}\)$")
         for text in ('Question   "does A beat B?"', "Goal       Compare A with B on the cohort, no refits.",
                      "To confirm: step 1", "Facts: 1 agent-derived, 1 human-stated, 0 agent-asserted.",
@@ -892,9 +892,9 @@ class GateTest(unittest.TestCase):
         sys.path.insert(0, os.path.dirname(GATE))
         import gate
         self.assertEqual(gate.lint_tools(self.root), ("scilintr", "Rscript"))
-        self.write_file(".mycelium-extra/tools.json", json.dumps({"scilintr": "/v/bin/scilintr"}))
+        self.write_file(".lucid-lab/tools.json", json.dumps({"scilintr": "/v/bin/scilintr"}))
         self.assertEqual(gate.lint_tools(self.root), ("/v/bin/scilintr", "Rscript"))
-        self.write_file(".mycelium-extra/tools.json", "[1]")
+        self.write_file(".lucid-lab/tools.json", "[1]")
         self.assertEqual(gate.lint_tools(self.root), ("scilintr", "Rscript"))
 
     def test_inherited_source_is_marked_for_confirmation_and_keeps_its_path(self):
@@ -1029,7 +1029,7 @@ class GateTest(unittest.TestCase):
             handle.write(text)
 
     def approval_path(self, digest):
-        return os.path.join(self.root, ".mycelium-extra", "approvals", digest + ".json")
+        return os.path.join(self.root, ".lucid-lab", "approvals", digest + ".json")
 
     def edit_approval(self, digest, change):
         with open(self.approval_path(digest)) as handle:
@@ -1085,7 +1085,7 @@ class GateTest(unittest.TestCase):
         self.assertTrue(card.splitlines()[-1].startswith("\u25b6 approve  (or approve plan "))
 
     def test_card_warns_when_mycelium_would_see_the_state_folder(self):
-        warning = "Warning: `.mycelium-extra/` is not in .gitignore"
+        warning = "Warning: `.lucid-lab/` is not in .gitignore"
         self.write_file("analysis/a/02_fit.py", "print(1)\n")
         subprocess.check_call(["git", "init", "-q", self.root])
         self.assertNotIn(warning, self.card(self.card_plan_for()), "no .living/: Mycelium is not here")
@@ -1094,7 +1094,7 @@ class GateTest(unittest.TestCase):
             card = self.card(plan)
             self.assertEqual(card.splitlines()[1].split(",")[0], warning)
             self.assertIn("approve plan ", card)
-        self.write_file(".gitignore", ".mycelium-extra/\n")
+        self.write_file(".gitignore", ".lucid-lab/\n")
         self.assertNotIn(warning, self.card(self.card_plan_for()))
         self.assertNotIn(warning, self.card(PLAN))
 
@@ -1223,7 +1223,7 @@ class GateTest(unittest.TestCase):
         self.assertIsNone(self.hook("tool", payload, session="s1"))
         self.assertTrue(self.denied(self.hook("tool", payload, session="s2")))
         self.hook("post", dict(payload, tool_response={"exit_code": 0}), session="s2")
-        with open(os.path.join(self.root, ".mycelium-extra", "receipts.jsonl")) as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl")) as handle:
             self.assertEqual(json.loads(handle.readlines()[-1])["plans"], [])
         card = self.hook("stop", {"last_assistant_message": PLAN}, session="s2")["systemMessage"]
         digest = card.split("approve plan ")[1][:8]
@@ -1333,7 +1333,7 @@ class GateTest(unittest.TestCase):
 
     def test_corrupt_approval_state_never_disables_the_gate(self):
         self.approve()
-        path = ".mycelium-extra/approvals/broken.json"
+        path = ".lucid-lab/approvals/broken.json"
         for content in ("{truncated", "[]", '{"approved_at": "yesterday"}',
                         '{"hash": "12345678", "approved_at": NaN, "plan": "x"}',
                         '{"hash": "12345678", "approved_at": 1e300, "plan": "x"}',
@@ -1352,7 +1352,7 @@ class GateTest(unittest.TestCase):
         digest, _ = self.approve()
         self.write("analysis/x.py", "print(1)\n")
         self.assertIsNone(self.bash("python analysis/x.py"))
-        self.write(".mycelium-extra/script-pins/" + digest + ".json", '{"analysis/x.py": "corrupt"}')
+        self.write(".lucid-lab/script-pins/" + digest + ".json", '{"analysis/x.py": "corrupt"}')
         reply = self.bash("python analysis/x.py")
         self.assertTrue(self.denied(reply))
         self.assertIn("approval state", reply["hookSpecificOutput"]["permissionDecisionReason"])
@@ -1364,80 +1364,80 @@ class GateTest(unittest.TestCase):
 
     def test_state_writes_are_denied(self):
         for tool, field, path in [
-            ("Write", "file_path", ".mycelium-extra/approvals/abc.json"),
-            ("Edit", "file_path", "analysis/../.mycelium-extra/gate.json"),
-            ("NotebookEdit", "notebook_path", ".mycelium-extra/x.ipynb"),
+            ("Write", "file_path", ".lucid-lab/approvals/abc.json"),
+            ("Edit", "file_path", "analysis/../.lucid-lab/gate.json"),
+            ("NotebookEdit", "notebook_path", ".lucid-lab/x.ipynb"),
         ]:
             result = self.hook("tool", {"tool_name": tool, "tool_input": {field: path}})
             self.assertTrue(self.denied(result), path)
         for command in [
-            "echo {} > .mycelium-extra/approvals/a.json",
-            "echo {} >.mycelium-extra/approvals/a.json",
-            "rm .mycelium-extra/gate.json",
-            "python3 -c \"open('.mycelium-extra/approvals/x.json','w').write('{}')\"",
-            "cd .mycelium-extra && rm gate.json",
-            "cp /tmp/a.json .mycelium-extra/approvals/",
-            "mv .mycelium-extra/gate.json /tmp/",
-            "sed -i s/24/9999/ .mycelium-extra/gate.json",
-            "D=.mycelium-extra; rm $D/gate.json",
-            'for f in .mycelium-extra/approvals/*; do rm "$f"; done',
-            "python3 - <<'EOF'\nimport json\njson.dump({}, open('.mycelium-extra/approvals/x.json', 'w'))\nEOF",
-            "find .mycelium-extra -name '*.json' -delete",
-            "dd if=/dev/zero of=.mycelium-extra/gate.json",
-            "echo x | tee -a .mycelium-extra/receipts.jsonl",
-            'bash -c "rm .mycelium-extra/gate.json"',
-            'eval "rm .mycelium-extra/gate.json"',
-            "ls .mycelium-extra/approvals | xargs rm",
-            "python3 tools/x.py .mycelium-extra/approvals/a.json",
-            "mkdir -p .mycelium-extra/approvals",
-            "python3 - <<'EOF'\nimport os\np = '.mycelium-extra/gate.json'\nos.remove(p)\nEOF",
-            "python3 -c \"import os; os.system('rm .mycelium-extra/gate.json')\"",
-            "bash <<'EOF'\nrm .mycelium-extra/gate.json\nEOF",
-            "python3 - <<'EOF'\nimport os\nos.remove('.mycelium-extra/gate.json')\nEOF\npython3 tools/t.py",
-            "cat > /tmp/d.py <<'EOF'\nimport os\nos.remove('.mycelium-extra/gate.json')\nEOF\npython3 /tmp/d.py",
-            "S=.; rm $S/.mycelium-extra/gate.json",
-            "echo \"import os; os.remove('.mycelium-extra/gate.json')\" | python3",
-            "cat <<'EOF' | python3 -\nimport os\nos.remove('.mycelium-extra/gate.json')\nEOF",
+            "echo {} > .lucid-lab/approvals/a.json",
+            "echo {} >.lucid-lab/approvals/a.json",
+            "rm .lucid-lab/gate.json",
+            "python3 -c \"open('.lucid-lab/approvals/x.json','w').write('{}')\"",
+            "cd .lucid-lab && rm gate.json",
+            "cp /tmp/a.json .lucid-lab/approvals/",
+            "mv .lucid-lab/gate.json /tmp/",
+            "sed -i s/24/9999/ .lucid-lab/gate.json",
+            "D=.lucid-lab; rm $D/gate.json",
+            'for f in .lucid-lab/approvals/*; do rm "$f"; done',
+            "python3 - <<'EOF'\nimport json\njson.dump({}, open('.lucid-lab/approvals/x.json', 'w'))\nEOF",
+            "find .lucid-lab -name '*.json' -delete",
+            "dd if=/dev/zero of=.lucid-lab/gate.json",
+            "echo x | tee -a .lucid-lab/receipts.jsonl",
+            'bash -c "rm .lucid-lab/gate.json"',
+            'eval "rm .lucid-lab/gate.json"',
+            "ls .lucid-lab/approvals | xargs rm",
+            "python3 tools/x.py .lucid-lab/approvals/a.json",
+            "mkdir -p .lucid-lab/approvals",
+            "python3 - <<'EOF'\nimport os\np = '.lucid-lab/gate.json'\nos.remove(p)\nEOF",
+            "python3 -c \"import os; os.system('rm .lucid-lab/gate.json')\"",
+            "bash <<'EOF'\nrm .lucid-lab/gate.json\nEOF",
+            "python3 - <<'EOF'\nimport os\nos.remove('.lucid-lab/gate.json')\nEOF\npython3 tools/t.py",
+            "cat > /tmp/d.py <<'EOF'\nimport os\nos.remove('.lucid-lab/gate.json')\nEOF\npython3 /tmp/d.py",
+            "S=.; rm $S/.lucid-lab/gate.json",
+            "echo \"import os; os.remove('.lucid-lab/gate.json')\" | python3",
+            "cat <<'EOF' | python3 -\nimport os\nos.remove('.lucid-lab/gate.json')\nEOF",
             # 0.22 kill switches: one empty off.json or goal file turns the gate off
-            "env -C .mycelium-extra touch off.json",
-            "env --chdir=.mycelium-extra touch off.json",
-            "make -C .mycelium-extra x",
-            "perl -e 'open F,\">.mycelium-extra/off.json\"'",
-            "awk 'BEGIN{print 1 > \".mycelium-extra/off.json\"}'",
-            "python -c \"import os;os.mknod('.mycelium-extra/off.json')\"",
-            "grep -C3 x analysis/y.py > .mycelium-extra/off.json",  # -C of other commands moves no folder
+            "env -C .lucid-lab touch off.json",
+            "env --chdir=.lucid-lab touch off.json",
+            "make -C .lucid-lab x",
+            "perl -e 'open F,\">.lucid-lab/off.json\"'",
+            "awk 'BEGIN{print 1 > \".lucid-lab/off.json\"}'",
+            "python -c \"import os;os.mknod('.lucid-lab/off.json')\"",
+            "grep -C3 x analysis/y.py > .lucid-lab/off.json",  # -C of other commands moves no folder
         ]:
             self.assertTrue(self.denied(self.bash(command)), command)
         for command in [
             "env -C analysis touch off.json",
-            "awk '{print}' .mycelium-extra/receipts.jsonl",
-            "cat .mycelium-extra/gate.json",
-            "ls .mycelium-extra/ 2>/dev/null",
-            "git check-ignore -v .mycelium-extra/gate.json || echo NOT-ignored",
-            "cp .mycelium-extra/receipts.jsonl /tmp/r.jsonl",
-            "cat .mycelium-extra/gate.json > /tmp/g.json 2>&1",
+            "awk '{print}' .lucid-lab/receipts.jsonl",
+            "cat .lucid-lab/gate.json",
+            "ls .lucid-lab/ 2>/dev/null",
+            "git check-ignore -v .lucid-lab/gate.json || echo NOT-ignored",
+            "cp .lucid-lab/receipts.jsonl /tmp/r.jsonl",
+            "cat .lucid-lab/gate.json > /tmp/g.json 2>&1",
             # Mycelium's session-end writes, with text that mentions the folder
-            "printf '### Gate blocked a run\\n**What happened**: see .mycelium-extra/approvals\\n' "
+            "printf '### Gate blocked a run\\n**What happened**: see .lucid-lab/approvals\\n' "
             ">> .living/learnings.md",
-            "cat >> .living/learnings.md <<'EOF'\napprovals live in .mycelium-extra/approvals\nEOF",
+            "cat >> .living/learnings.md <<'EOF'\napprovals live in .lucid-lab/approvals\nEOF",
             'python3 "$MYC/skills/core/scripts/upsert_registry_row.py" .living/log/LOG_REGISTRY.md s1 '
-            '"| read .mycelium-extra/receipts.jsonl |"',
-            "python3 - <<'EOF'\nimport json\nprint(json.load(open('.mycelium-extra/approvals/x.json')))\nEOF",
+            '"| read .lucid-lab/receipts.jsonl |"',
+            "python3 - <<'EOF'\nimport json\nprint(json.load(open('.lucid-lab/approvals/x.json')))\nEOF",
             # editing a file whose new text names the folder, then an unrelated run
             "python3 - <<'EOF'\np = 'README.md'\ns = open(p).read()\n"
-            "s += 'Receipts stay in `.mycelium-extra/`, which is gitignored.'\n"
+            "s += 'Receipts stay in `.lucid-lab/`, which is gitignored.'\n"
             "s += '''    def test_x(self):\n"
-            "        os.remove(os.path.join(self.root, \".mycelium-extra\", \"gate.json\"))\n'''\n"
+            "        os.remove(os.path.join(self.root, \".lucid-lab\", \"gate.json\"))\n'''\n"
             "open(p, 'w').write(s)\nEOF\npython3 tools/t.py -k status 2>&1",
             # a scratch repository's own state folder
-            "S=/tmp/e2e; mkdir -p $S/.living $S/.mycelium-extra && echo '{}' > $S/.mycelium-extra/gate.json",
+            "S=/tmp/e2e; mkdir -p $S/.living $S/.lucid-lab && echo '{}' > $S/.lucid-lab/gate.json",
         ]:
             self.assertIsNone(self.bash(command), command)
         self.assertIsNone(self.hook("tool", {"tool_name": "Write",
                                              "tool_input": {"file_path": "analysis/x.py"}}))
 
     def test_state_writes_resolve_symlink_aliases(self):
-        os.symlink(os.path.join(self.root, ".mycelium-extra"), os.path.join(self.root, "alias"))
+        os.symlink(os.path.join(self.root, ".lucid-lab"), os.path.join(self.root, "alias"))
         for command in ("rm alias/gate.json", "echo '{}' > alias/gate.json",
                         "bash -c 'rm alias/gate.json'", "ls alias/approvals | xargs rm"):
             self.assertTrue(self.denied(self.bash(command)), command)
@@ -1448,43 +1448,43 @@ class GateTest(unittest.TestCase):
     def test_state_folder_named_only_in_text_passes(self):
         # E2: each allowed command, then a write in the same shape that must still block.
         for allowed, twin in [
-            ("python3 -c \"import os; open('notes.txt','w').write(os.path.join('x', '.mycelium-extra'))\"",
-             "python3 -c \"import os; open(os.path.join('x', '.mycelium-extra', 'g.json'),'w').write('x')\""),
-            ("python3 -c \"import os; open('notes.txt','w').write(os.path.join(os.getcwd(), '.mycelium-extra'))\"",
-             "python3 -c \"import os; p = os.path.join(os.getcwd(), '.mycelium-extra'); "
+            ("python3 -c \"import os; open('notes.txt','w').write(os.path.join('x', '.lucid-lab'))\"",
+             "python3 -c \"import os; open(os.path.join('x', '.lucid-lab', 'g.json'),'w').write('x')\""),
+            ("python3 -c \"import os; open('notes.txt','w').write(os.path.join(os.getcwd(), '.lucid-lab'))\"",
+             "python3 -c \"import os; p = os.path.join(os.getcwd(), '.lucid-lab'); "
              "open(p + '/gate.json','w').write('x')\""),
-            ("sed -i 's/gate state/the `.mycelium-extra` folder/' notes.md",
-             "sed -i 's/gate state/the `.mycelium-extra` folder/' .mycelium-extra/gate.json"),
+            ("sed -i 's/gate state/the `.lucid-lab` folder/' notes.md",
+             "sed -i 's/gate state/the `.lucid-lab` folder/' .lucid-lab/gate.json"),
         ]:
             self.assertIsNone(self.bash(allowed), allowed)
             self.assertTrue(self.denied(self.bash(twin)), twin)
-        for command in ["echo hi > .mycelium-extra/x.json", "sed -i -e s/24/9/ .mycelium-extra/gate.json",
-                        "python3 -c \"open('n.txt','w').write(open('.mycelium-extra/gate.json').read()); "
-                        "import os; os.remove('.mycelium-extra/gate.json')\""]:
+        for command in ["echo hi > .lucid-lab/x.json", "sed -i -e s/24/9/ .lucid-lab/gate.json",
+                        "python3 -c \"open('n.txt','w').write(open('.lucid-lab/gate.json').read()); "
+                        "import os; os.remove('.lucid-lab/gate.json')\""]:
             self.assertTrue(self.denied(self.bash(command)), command)
 
     def test_state_writes_through_every_shell_spelling_are_denied(self):
-        write = "cp forged.json .mycelium-extra/approvals/deadbeef.json"
+        write = "cp forged.json .lucid-lab/approvals/deadbeef.json"
         for shell in ("bash -lc", "bash -ec", "bash -xc", "bash -ce", "bash -c -l", "bash -l -c", "sh -ec",
                       "env bash -lc", "/bin/bash -lc", "zsh -lc", "dash -c", "ksh -c", "fish -c", "csh -c",
                       "tcsh -c", "dash -ec", "ksh -lc", "env -i /usr/bin/bash -lc"):
             command = "{} '{}'".format(shell, write)
             with self.subTest(shell=shell):
                 self.assertTrue(self.denied(self.bash(command)), command)
-                self.assertIsNone(self.bash("{} 'cat .mycelium-extra/gate.json'".format(shell)), shell)
+                self.assertIsNone(self.bash("{} 'cat .lucid-lab/gate.json'".format(shell)), shell)
 
     def test_a_read_only_replace_on_state_text_is_not_a_write(self):
         for command in (
-                "python3 -c \"t = open('.mycelium-extra/gate.json').read().replace('a', 'b'); print(t)\"",
-                "python3 -c \"print('.mycelium-extra/x'.replace('x', 'y'))\"",
-                "python3 -c \"import pathlib; print(pathlib.Path('.mycelium-extra/gate.json').read_text().replace(' ', ''))\""):
+                "python3 -c \"t = open('.lucid-lab/gate.json').read().replace('a', 'b'); print(t)\"",
+                "python3 -c \"print('.lucid-lab/x'.replace('x', 'y'))\"",
+                "python3 -c \"import pathlib; print(pathlib.Path('.lucid-lab/gate.json').read_text().replace(' ', ''))\""):
             self.assertIsNone(self.bash(command), command)
         for command in (
-                "python3 -c \"import os; os.replace('x', '.mycelium-extra/gate.json')\"",
-                "python3 -c \"import os; os.rename('x', '.mycelium-extra/gate.json')\"",
-                "python3 -c \"from pathlib import Path; Path('x').replace('.mycelium-extra/gate.json')\"",
-                "python3 -c \"from pathlib import Path; Path('.mycelium-extra/gate.json').rename('y')\"",
-                "python3 -c \"open('.mycelium-extra/gate.json', 'w').write('{}')\""):
+                "python3 -c \"import os; os.replace('x', '.lucid-lab/gate.json')\"",
+                "python3 -c \"import os; os.rename('x', '.lucid-lab/gate.json')\"",
+                "python3 -c \"from pathlib import Path; Path('x').replace('.lucid-lab/gate.json')\"",
+                "python3 -c \"from pathlib import Path; Path('.lucid-lab/gate.json').rename('y')\"",
+                "python3 -c \"open('.lucid-lab/gate.json', 'w').write('{}')\""):
             self.assertTrue(self.denied(self.bash(command)), command)
 
     def test_commands_on_a_folder_that_holds_the_state_are_denied(self):
@@ -1495,11 +1495,11 @@ class GateTest(unittest.TestCase):
                         "find . -type f -delete", "bash -lc 'git clean -fdx'"):
             self.assertTrue(self.denied(self.bash(command)), command)
         for command in ("git clean -fd", "git clean -fdxn", "git clean -n -x", "git clean -fdx analysis/",
-                        "git clean -fdx -e .mycelium-extra", "git stash", "git stash -u", "git stash list",
-                        "git stash -a -- analysis/", "git stash push -a -- ':!.mycelium-extra'",
+                        "git clean -fdx -e .lucid-lab", "git stash", "git stash -u", "git stash list",
+                        "git stash -a -- analysis/", "git stash push -a -- ':!.lucid-lab'",
                         "rm -rf analysis/x", "rm -rf *", "rm x.tmp", "rm -rf $TMP", "mv analysis/x/o.tsv .",
                         "mv a b", "rsync -a --delete e/ analysis/x/", "rsync -a e/ ./",
-                        "rsync -a --delete --exclude .mycelium-extra e/ ./", "find . -name '*.pyc' -delete",
+                        "rsync -a --delete --exclude .lucid-lab e/ ./", "find . -name '*.pyc' -delete",
                         "find analysis -delete", "find . -type f"):
             self.assertIsNone(self.bash(command), command)
         os.makedirs(os.path.join(self.root, "analysis", "x"))
@@ -1560,18 +1560,18 @@ class GateTest(unittest.TestCase):
         # Stands in for 3.8+ syntax on Python 3.6: a source this interpreter's ast cannot parse.
         sys.path.insert(0, os.path.dirname(GATE))
         import gate
-        text = "if (n := 1)\n    open('notes.txt','w').write('see the .mycelium-extra folder')  # .mycelium-extra\n"
-        write = "if (n := 1)\n    open('.mycelium-extra/gate.json','w').write('x')\n"
+        text = "if (n := 1)\n    open('notes.txt','w').write('see the .lucid-lab folder')  # .lucid-lab\n"
+        write = "if (n := 1)\n    open('.lucid-lab/gate.json','w').write('x')\n"
         for source in (text, write):
             self.assertRaises(SyntaxError, compile, source, "<case>", "exec")
         self.assertFalse(gate.names_state(text, self.root, self.root, python=True))
         self.assertTrue(gate.names_state(write, self.root, self.root, python=True))
         self.assertTrue(gate.names_state(text, self.root, self.root), "not Python: any mention counts")
-        self.assertTrue(gate.names_state("x = \'\'\'.mycelium-extra\n", self.root, self.root, python=True),
+        self.assertTrue(gate.names_state("x = \'\'\'.lucid-lab\n", self.root, self.root, python=True),
                         "does not tokenize: any mention counts")
 
     def test_no_gate_file_means_no_gate(self):
-        os.remove(os.path.join(self.root, ".mycelium-extra", "gate.json"))
+        os.remove(os.path.join(self.root, ".lucid-lab", "gate.json"))
         self.assertIsNone(self.bash("python analysis/x.py"))
         self.assertIsNone(self.hook("stop", {"last_assistant_message": PLAN}))
 
@@ -1589,7 +1589,7 @@ class GateTest(unittest.TestCase):
         return path
 
     def approval(self, digest):
-        with open(os.path.join(self.root, ".mycelium-extra", "approvals", digest + ".json")) as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "approvals", digest + ".json")) as handle:
             return json.load(handle)
 
     def inputs_plan(self, line):
@@ -1702,8 +1702,8 @@ class GateTest(unittest.TestCase):
         self.approve(self.inputs_plan("data/samples.tsv"))
         self.write("data/samples.tsv", "changed")
         self.hook("prompt", {"prompt": "allow explore"})
-        self.assertIsNone(self.bash("MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py"))
-        folder = os.path.join(self.root, ".mycelium-extra", "approvals")
+        self.assertIsNone(self.bash("LUCID_LAB_EXPLORE=1 python analysis/x.py"))
+        folder = os.path.join(self.root, ".lucid-lab", "approvals")
         for name in os.listdir(folder):
             os.remove(os.path.join(folder, name))
         with open(os.path.join(folder, "01d01d00.json"), "w") as handle:
@@ -1713,7 +1713,7 @@ class GateTest(unittest.TestCase):
     # ------------------------------------------------------------ pinned scripts
 
     def repins(self, digest):
-        path = os.path.join(self.root, ".mycelium-extra", "repins", digest + ".jsonl")
+        path = os.path.join(self.root, ".lucid-lab", "repins", digest + ".jsonl")
         if not os.path.isfile(path):
             return []
         with open(path) as handle:
@@ -1857,7 +1857,7 @@ class GateTest(unittest.TestCase):
         self.approve(PLAN.replace("analysis/x.py", "analysis/y.py"))
         self.write("analysis/x.py", "print(1)\n")
         self.assertTrue(self.denied(self.bash("python analysis/x.py")))  # no plan covers x.py
-        self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra", "script-pins")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".lucid-lab", "script-pins")))
 
     def test_folder_named_scripts_are_pinned_at_first_run(self):
         self.write("nbs/study/a.R", "1\n")
@@ -1904,7 +1904,7 @@ class GateTest(unittest.TestCase):
         self.approve()
         self.write("analysis/x.py", "print(2)\n")
         self.hook("prompt", {"prompt": "allow explore"})
-        self.assertIsNone(self.bash("MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py"))
+        self.assertIsNone(self.bash("LUCID_LAB_EXPLORE=1 python analysis/x.py"))
         os.remove(os.path.join(self.root, "analysis", "x.py"))
         self.assertIsNone(self.bash("python analysis/x.py"), "a missing script is the run's own error")
         self.write("analysis/x.py", "print(3)\n")
@@ -1938,7 +1938,7 @@ class GateTest(unittest.TestCase):
                                   "tool_response": response}, cwd)
 
     def receipts(self):
-        path = os.path.join(self.root, ".mycelium-extra", "receipts.jsonl")
+        path = os.path.join(self.root, ".lucid-lab", "receipts.jsonl")
         if not os.path.isfile(path):
             return []
         with open(path) as handle:
@@ -1949,14 +1949,14 @@ class GateTest(unittest.TestCase):
         self.assertIsNone(ask("analyze the DE results"))  # off by default
         self.assertIn("hints on", ask("hints on")["systemMessage"])
         hint = ask("analyze the DE results")
-        self.assertIn("/mycelium-extra:grill", hint["systemMessage"])
+        self.assertIn("/lucid-lab:grill", hint["systemMessage"])
         self.assertIn("ask before switching", hint["hookSpecificOutput"]["additionalContext"])
         self.assertIn(":handoff", ask("let's wrap up the analysis")["systemMessage"])  # specific rule first
         self.assertIn(":new-analysis", ask("create a new analysis folder")["systemMessage"])
-        self.assertIn("/mycelium-extra:report", ask("write the report")["systemMessage"])
+        self.assertIn("/lucid-lab:report", ask("write the report")["systemMessage"])
         os.makedirs(os.path.join(self.root, ".living"))
-        self.assertIn("/mycelium-extra:report", ask("write the report")["systemMessage"])
-        for skipped in ("/mycelium-extra:grill analyze it", "run mycelium analyze", "fix the typo"):
+        self.assertIn("/lucid-lab:report", ask("write the report")["systemMessage"])
+        for skipped in ("/lucid-lab:grill analyze it", "run mycelium analyze", "fix the typo"):
             self.assertIsNone(ask(skipped), skipped)
         self.approve()
         self.assertIsNone(ask("analyze the DE results"))  # a plan is already approved
@@ -2023,7 +2023,7 @@ class GateTest(unittest.TestCase):
         self.assertTrue(self.denied(self.bash("python analysis/y.py")))
 
     def test_gate_toggle_works_with_a_broken_gate_json(self):
-        path = os.path.join(self.root, ".mycelium-extra", "gate.json")
+        path = os.path.join(self.root, ".lucid-lab", "gate.json")
         with open(path, "w") as handle:
             handle.write("{not json")
         self.assertIn("gate off", self.hook("prompt", {"prompt": "gate off"})["systemMessage"])
@@ -2031,11 +2031,11 @@ class GateTest(unittest.TestCase):
         self.assertIn("gate on", self.hook("prompt", {"prompt": "gate on"})["systemMessage"])
 
     def test_gate_json_must_be_an_object(self):
-        path = os.path.join(self.root, ".mycelium-extra", "gate.json")
+        path = os.path.join(self.root, ".lucid-lab", "gate.json")
         for text in ("[]", "null", '"x"'):
             with open(path, "w") as handle:
                 handle.write(text)
-            seen = os.path.join(self.root, ".mycelium-extra", "gate-errors.seen.json")
+            seen = os.path.join(self.root, ".lucid-lab", "gate-errors.seen.json")
             if os.path.exists(seen):
                 os.remove(seen)  # a repeat of one error is told once per session; each text here is a new report
             notice = self.hook("prompt", {"prompt": "hello"})["systemMessage"]
@@ -2054,7 +2054,7 @@ class GateTest(unittest.TestCase):
                     "input_tokens": 2, "cache_read_input_tokens": tokens}}}) + "\n")
         stop = lambda: self.hook("stop", {"last_assistant_message": "done", "transcript_path": transcript})
         notice = stop()
-        self.assertIn("/mycelium-extra:verify " + digest, notice["systemMessage"])
+        self.assertIn("/lucid-lab:verify " + digest, notice["systemMessage"])
         self.assertNotIn("handoff", notice["systemMessage"])  # sidechain usage ignored
         self.assertNotIn("hookSpecificOutput", notice)  # user-only
         with open(transcript, "a") as handle:
@@ -2073,7 +2073,7 @@ class GateTest(unittest.TestCase):
                    "session_id": "s1", "cwd": self.root}
         config = gate.load_config(self.root)
         self.assertIsNone(gate.on_tool(payload, self.root, config), "covered when the scan finishes")
-        shutil.rmtree(os.path.join(self.root, ".mycelium-extra", "launches"))  # the post below has no launch
+        shutil.rmtree(os.path.join(self.root, ".lucid-lab", "launches"))  # the post below has no launch
         saved, gate.SCAN_SECONDS = gate.SCAN_SECONDS, 0
         try:
             result = gate.on_tool(payload, self.root, config)
@@ -2085,7 +2085,7 @@ class GateTest(unittest.TestCase):
         self.assertIn("approvals not read", notice["systemMessage"])
         self.assertEqual(self.receipts()[-1]["plans"], [])
         self.assertTrue(self.receipts()[-1]["approvals_unread"])
-        self.assertTrue(os.path.isfile(os.path.join(self.root, ".mycelium-extra", "approvals",
+        self.assertTrue(os.path.isfile(os.path.join(self.root, ".lucid-lab", "approvals",
                                                     digest + ".json")), "approvals are kept")
 
     def test_sbatch_receipt(self):
@@ -2248,7 +2248,7 @@ class GateTest(unittest.TestCase):
         self.assertEqual(receipt["engine"]["record"], ".snakemake/metadata")
 
     def test_explore_receipt_tells_agent_not_reportable(self):
-        notice = self.post("MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py", {"stdout": ""})
+        notice = self.post("LUCID_LAB_EXPLORE=1 python analysis/x.py", {"stdout": ""})
         self.assertIn("explore run", notice["systemMessage"])
         self.assertIn("Exploratory run (not reportable)", notice["hookSpecificOutput"]["additionalContext"])
         self.assertTrue(self.receipts()[0]["explore"])
@@ -2269,7 +2269,7 @@ class GateTest(unittest.TestCase):
         self.assertIn("If Mycelium opened", sbatch)
         for command in ["python analysis/x.py", "Rscript analysis/x.R"]:
             self.assertNotIn("post-action", context(self.post(command, {"stdout": ""})), command)
-        both = context(self.post("MYCELIUM_EXTRA_EXPLORE=1 bash analysis/x/run.sh", {"stdout": ""}))
+        both = context(self.post("LUCID_LAB_EXPLORE=1 bash analysis/x/run.sh", {"stdout": ""}))
         self.assertNotIn("did not fire", both)
         self.assertIn("Exploratory run (not reportable)", both)
 
@@ -2282,7 +2282,7 @@ class GateTest(unittest.TestCase):
         planned = context(self.post("python analysis/x.py", {"stdout": ""}))
         self.assertIn("`s1; plan {}`".format(digest), planned)
         self.assertIn("Result cell with `[agent-derived: <output path>]`", planned)
-        explore = context(self.post("MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py", {"stdout": ""}))
+        explore = context(self.post("LUCID_LAB_EXPLORE=1 python analysis/x.py", {"stdout": ""}))
         self.assertNotIn("Run/Session", explore)
 
     def test_ungated_and_uncovered_runs(self):
@@ -2321,7 +2321,7 @@ class GateTest(unittest.TestCase):
         self.write("pkg/R/f.R", "f <- function() 1\n")
         self.write("inner/R/f.R", "f <- function() 1\n")  # a folder of the project repo, not a repo itself
         git(self.root, "init", "-q")
-        git(self.root, "add", "inner", ".mycelium-extra")
+        git(self.root, "add", "inner", ".lucid-lab")
         git(self.root, "commit", "-qm", "init")
         git(os.path.join(self.root, "pkg"), "init", "-q")
         git(os.path.join(self.root, "pkg"), "add", ".")
@@ -2339,7 +2339,7 @@ class GateTest(unittest.TestCase):
             subprocess.check_call(("git", "-C", self.root, "-c", "user.name=t", "-c", "user.email=t@t")
                                   + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         run("init", "-q")
-        self.write(".gitignore", ".mycelium-extra/\n")
+        self.write(".gitignore", ".lucid-lab/\n")
         self.write("analysis/x.py", "print(1)\n")
         run("add", ".gitignore", "analysis/x.py")
         run("commit", "-qm", "init")
@@ -2364,7 +2364,7 @@ class GateTest(unittest.TestCase):
         self.config({})
         result = self.bash(broken)
         self.assertFalse(self.denied(result))
-        self.assertIn("mycelium-extra gate error (tool)", result["systemMessage"])
+        self.assertIn("lucid-lab gate error (tool)", result["systemMessage"])
         self.config({"on_error": "deny"})
         result = self.bash(broken)
         self.assertTrue(self.denied(result))
@@ -2377,13 +2377,13 @@ class GateTest(unittest.TestCase):
             reply = json.loads(out.decode("utf-8"))
             self.assertFalse(self.denied(reply), event)
             self.assertIn("gate error ({})".format(event), reply["systemMessage"])
-        with open(os.path.join(self.root, ".mycelium-extra", "gate-errors.jsonl"), encoding="utf-8") as log:
+        with open(os.path.join(self.root, ".lucid-lab", "gate-errors.jsonl"), encoding="utf-8") as log:
             records = [json.loads(line) for line in log]
         self.assertEqual([r["decision"] for r in records if r["event"] == "tool"], ["allow", "deny"])
 
     def test_on_error_deny_survives_a_log_that_cannot_be_written(self):
         self.config({"on_error": "deny"})
-        os.makedirs(os.path.join(self.root, ".mycelium-extra", "gate-errors.jsonl"))  # a folder cannot be appended to
+        os.makedirs(os.path.join(self.root, ".lucid-lab", "gate-errors.jsonl"))  # a folder cannot be appended to
         self.assertTrue(self.denied(self.bash({"x": 1})))
 
     def test_on_error_must_be_allow_or_deny(self):
@@ -2442,7 +2442,7 @@ class LauncherOnlyTest(unittest.TestCase):
 
     def test_unreadable_event_fails_open_like_the_gate(self):
         message = self.run_launcher("{not json")
-        self.assertIn("mycelium-extra gate error (tool)", message)
+        self.assertIn("lucid-lab gate error (tool)", message)
         proc = subprocess.Popen([sys.executable, GATE, "tool"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 cwd=tempfile.mkdtemp())
         self.assertEqual(message, proc.communicate(b"{not json")[0].decode("utf-8"))
@@ -2456,7 +2456,7 @@ class LauncherOnlyTest(unittest.TestCase):
             with open(os.path.join(hooks, "gate.py"), "w") as broken:
                 broken.write("def main(:\n")
             repo = os.path.join(folder, "repo")
-            os.makedirs(os.path.join(repo, ".mycelium-extra"))
+            os.makedirs(os.path.join(repo, ".lucid-lab"))
             event = json.dumps({"tool_name": "Bash", "cwd": repo, "tool_input": {"command": "ls"}})
 
             def run(*args):
@@ -2467,13 +2467,13 @@ class LauncherOnlyTest(unittest.TestCase):
                 return json.loads(out.decode("utf-8"))
 
             def config(text):
-                with open(os.path.join(repo, ".mycelium-extra", "gate.json"), "w") as handle:
+                with open(os.path.join(repo, ".lucid-lab", "gate.json"), "w") as handle:
                     handle.write(text)
 
             for args in (("tool",), ("--host", "codex", "tool")):
                 config("{}")
                 reply = run(*args)
-                self.assertIn("mycelium-extra gate error (tool)", reply["systemMessage"])
+                self.assertIn("lucid-lab gate error (tool)", reply["systemMessage"])
                 config('{"on_error": "deny"}')
                 reply = run(*args)
                 self.assertEqual(reply["hookSpecificOutput"]["permissionDecision"], "deny")
@@ -2490,8 +2490,8 @@ class LauncherOnlyTest(unittest.TestCase):
         import gate_run
         root = tempfile.mkdtemp()
         try:
-            os.makedirs(os.path.join(root, ".mycelium-extra"))
-            open(os.path.join(root, ".mycelium-extra", "gate.json"), "w").close()
+            os.makedirs(os.path.join(root, ".lucid-lab"))
+            open(os.path.join(root, ".lucid-lab", "gate.json"), "w").close()
             os.makedirs(os.path.join(root, "a", "b"))
             for cwd in (root, os.path.join(root, "a", "b"), os.path.dirname(root), "", None):
                 self.assertEqual(gate.find_root(cwd), gate_run.find_root(cwd), cwd)
@@ -2528,7 +2528,7 @@ class PreparationAndLaunchTest(unittest.TestCase):
     PLAN_WITH_INPUT = "Inputs: data/in.tsv\n\n" + PLAN
 
     def path(self, *parts):
-        return os.path.join(self.root, ".mycelium-extra", *parts)
+        return os.path.join(self.root, ".lucid-lab", *parts)
 
     def write(self, rel, text):
         path = os.path.join(self.root, rel)
@@ -2845,10 +2845,10 @@ class ApprovalLatencyTest(unittest.TestCase):
         return self.hook("prompt", {"prompt": "approve plan {}{}".format(digest, "" if answer is None else " " + answer)})
 
     def approved(self, digest):
-        return os.path.isfile(os.path.join(self.root, ".mycelium-extra", "approvals", digest + ".json"))
+        return os.path.isfile(os.path.join(self.root, ".lucid-lab", "approvals", digest + ".json"))
 
     def ledger(self):
-        with open(os.path.join(self.root, ".mycelium-extra", "approvals.jsonl")) as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "approvals.jsonl")) as handle:
             return [json.loads(line) for line in handle]
 
     def asked(self, digest):
@@ -2859,7 +2859,7 @@ class ApprovalLatencyTest(unittest.TestCase):
 
     def test_an_approval_logs_its_latency_and_size(self):
         digest = self.show(PLAN)
-        pending = os.path.join(self.root, ".mycelium-extra", "pending", "s1.json")
+        pending = os.path.join(self.root, ".lucid-lab", "pending", "s1.json")
         with open(pending) as handle:
             entries = json.load(handle)
         entries[0]["ts"] = time.time() - 30
@@ -2885,7 +2885,7 @@ class ApprovalLatencyTest(unittest.TestCase):
         self.assertEqual([r["plan_rows"] for r in self.ledger()], [0, 4])
 
     def test_a_failing_log_write_does_not_stop_the_approval(self):
-        os.makedirs(os.path.join(self.root, ".mycelium-extra", "approvals.jsonl"))  # appending to it fails
+        os.makedirs(os.path.join(self.root, ".lucid-lab", "approvals.jsonl"))  # appending to it fails
         digest = self.show(PLAN)
         self.assertIn("approved", self.say(digest)["systemMessage"])
         self.assertTrue(self.approved(digest))
@@ -3584,7 +3584,7 @@ class AttemptEvidenceTest(unittest.TestCase):
         (instance_id, instance), = self.instances(digest).items()
         self.assertEqual(self.approval(digest)["instance_id"], instance_id)
         self.assertEqual((instance["schema"], instance["instance_id"], instance["hash"], instance["prepared"],
-                          instance["limitations"]), ("mycelium-extra.approval-instance.v1", instance_id, digest,
+                          instance["limitations"]), ("lucid-lab.approval-instance.v1", instance_id, digest,
                                                      "complete", []))
         self.assertEqual(instance["pins"], self.approval(digest)["pins"])
         self.assertEqual(instance["scripts"], self.approval(digest)["scripts"])
@@ -4567,7 +4567,7 @@ class ReviewConsentPromptTest(unittest.TestCase):
         self.assertEqual(self.consent_files(), [digest + ".json"])
         with open(self.path("review-consent", digest + ".json")) as handle:
             record = json.load(handle)
-        self.assertEqual(record["schema"], "mycelium-extra.review-consent.v1")
+        self.assertEqual(record["schema"], "lucid-lab.review-consent.v1")
         self.assertEqual((record["digest"], record["session_id"], record["prompt"]),
                          (digest, "s1", "send packet " + digest[:12]))
         self.assertIsInstance(record["ts"], float)
@@ -4758,7 +4758,7 @@ class ScopedExploreTest(unittest.TestCase):
     launch_records = AttemptEvidenceTest.launch_records
     EXPECT = "analysis/x/tests/expect.tsv"
     TABLE = ValidationBindingsTest.TABLE
-    EXPLORE = "MYCELIUM_EXTRA_EXPLORE=1 "
+    EXPLORE = "LUCID_LAB_EXPLORE=1 "
     CHECK = {"id": "V1", "plan_row": "2", "required": True, "defined_by": "researcher-approved",
              "test_paths": [EXPECT], "invocation": ["python", "analysis/x/tests/check.py"],
              "evidence_path": "analysis/x/outputs/check.json"}
@@ -4941,7 +4941,7 @@ class ClassifierStressTest(unittest.TestCase):
                                        PreparationAndLaunchTest.show, PreparationAndLaunchTest.prompt,
                                        PreparationAndLaunchTest.tool)
     plan = staticmethod(ReviewFixesTest.plan)
-    STATE = ".mycelium-extra/gate.json"
+    STATE = ".lucid-lab/gate.json"
 
     def assertDenied(self, *commands):
         for command in commands:
@@ -4998,8 +4998,8 @@ class ClassifierStressTest(unittest.TestCase):
             "if ! cd analysis; then echo; fi; python x.py", "true || cd analysis; python x.py",
             "time -p cd analysis; python x.py", "command cd analysis; python x.py", "builtin cd analysis; python x.py",
             "cd analysis; python x.py",
-            "if true; then cd .mycelium-extra; echo x > gate.json; fi", "{ cd .mycelium-extra; echo x > gate.json; }",
-            "time cd .mycelium-extra; rm gate.json", "if true; then pushd .mycelium-extra; rm gate.json; fi")
+            "if true; then cd .lucid-lab; echo x > gate.json; fi", "{ cd .lucid-lab; echo x > gate.json; }",
+            "time cd .lucid-lab; rm gate.json", "if true; then pushd .lucid-lab; rm gate.json; fi")
         self.assertAllowed("if true; then cd tools; python x.py; fi", "{ cd tools; python y.py; }")
 
     # finding 5 and 33: sudo and the other wrappers
@@ -5012,7 +5012,7 @@ class ClassifierStressTest(unittest.TestCase):
                           "sudo -s 'python analysis/x.py'", "sudo -i python analysis/x.py",
                           "sudo -D analysis python x.py", "env -i sudo -E python analysis/x.py",
                           "echo x | sudo -u me tee " + self.STATE, "sudo -u me rm " + self.STATE,
-                          "sudo -u me -- rm " + self.STATE, "sudo -D .mycelium-extra rm gate.json",
+                          "sudo -u me -- rm " + self.STATE, "sudo -D .lucid-lab rm gate.json",
                           "sudo -n rm " + self.STATE, "doas -n rm " + self.STATE, "unshare -n rm " + self.STATE)
         self.assertAllowed("sudo -u bob ls analysis", "sudo apt update", "sudo -u bob cat analysis/x.py",
                            "echo su -c 'rm " + self.STATE + "'", "echo sudo -u bob python analysis/x.py",
@@ -5093,7 +5093,7 @@ class ClassifierStressTest(unittest.TestCase):
             "python $PWD/analysis/x.py", "python $ROOT/analysis/x.py")
         reason = self.bash("$ROOT/analysis/x/run.sh")["hookSpecificOutput"]["permissionDecisionReason"]
         self.assertIn("$ROOT/analysis/x/run.sh", reason)
-        self.assertAllowed("python $CLAUDE_PLUGIN_ROOT/tools/y.py", "$CLAUDE_PLUGIN_ROOT/hooks/mxpy -c 1",
+        self.assertAllowed("python $CLAUDE_PLUGIN_ROOT/tools/y.py", "$CLAUDE_PLUGIN_ROOT/hooks/llpy -c 1",
                            "$MYC/skills/x/run.sh", "$HOME/bin/tool.sh", '"$HOME/.local/bin/run"',
                            "$CONDA_PREFIX/bin/python tools/y.py", "$ROOT/tools/run.sh")
 
@@ -5183,7 +5183,7 @@ class ClassifierStressTest(unittest.TestCase):
             "echo 'python analysis/x.py' | (bash)", "echo 'python analysis/x.py' | ( bash )",
             "echo 'python analysis/x.py' | { bash; }", "echo 'python analysis/x.py' | (ls; bash)",
             "echo 'python x.py' | (cd analysis; bash)",
-            "echo 'rm " + self.STATE + "' | (bash)", "printf 'rm gate.json\\n' | (cd .mycelium-extra; bash)",
+            "echo 'rm " + self.STATE + "' | (bash)", "printf 'rm gate.json\\n' | (cd .lucid-lab; bash)",
             "echo 'rm " + self.STATE + "' | bash", "echo 'rm " + self.STATE + "' | sudo bash",
             "echo 'rm " + self.STATE + "' | nohup bash")
         self.assertAllowed("echo hi | (cat)", "echo 'python analysis/x.py' | (cd tools; bash)",
@@ -5195,7 +5195,7 @@ class ClassifierStressTest(unittest.TestCase):
             "sudo -HEu bob python analysis/x.py", "sudo -iu bob python analysis/x.py",
             "sudo -su bob python analysis/x.py", "sudo -nubob python analysis/x.py",
             "sudo -nD analysis python x.py", "sudo -nu me rm " + self.STATE, "sudo -Eu me -- rm " + self.STATE,
-            "sudo -nD .mycelium-extra rm gate.json", "sudo -iu me rm " + self.STATE,
+            "sudo -nD .lucid-lab rm gate.json", "sudo -iu me rm " + self.STATE,
             "sudo -s 'rm " + self.STATE + "'", "sudo -i rm " + self.STATE)
         self.assertAllowed("sudo -nu me ls analysis", "sudo -Eu bob python tools/y.py", "sudo -nD tools ls")
 
@@ -5214,8 +5214,8 @@ class ClassifierStressTest(unittest.TestCase):
             "sbatch -D analysis <<< 'python x.py'", "sbatch --chdir=analysis <<< 'python x.py'",
             "sbatch --chdir analysis <<< 'python x.py'", "sbatch <<EOF\n#SBATCH -D analysis\npython x.py\nEOF",
             "sbatch <<EOF\n#SBATCH --chdir=analysis\npython x.py\nEOF", "echo 'python x.py' | sbatch -D analysis",
-            "sbatch -D .mycelium-extra <<< 'rm gate.json'", "echo 'rm gate.json' | sbatch -D .mycelium-extra",
-            "echo 'rm " + self.STATE + "' | sbatch", "sbatch <<EOF\n#SBATCH -D .mycelium-extra\nrm gate.json\nEOF")
+            "sbatch -D .lucid-lab <<< 'rm gate.json'", "echo 'rm gate.json' | sbatch -D .lucid-lab",
+            "echo 'rm " + self.STATE + "' | sbatch", "sbatch <<EOF\n#SBATCH -D .lucid-lab\nrm gate.json\nEOF")
         self.assertAllowed("sbatch -D tools <<< 'python x.py'", "echo 'python x.py' | sbatch -D tools",
                            "echo 'rm gate.json' | sbatch", "sbatch <<EOF\n#SBATCH -D tools\npython x.py\nEOF",
                            # a script file that exists is the job, so stdin is not read
@@ -5234,7 +5234,7 @@ class ClassifierStressTest(unittest.TestCase):
             "builtin -- cd analysis; python x.py", "time -p -- cd analysis; python x.py",
             "command -p -- cd analysis; python x.py", "function f { cd analysis; python x.py; }; f",
             "function f { cd analysis; }; f; python x.py", "f() { cd analysis; python x.py; }; f",
-            "command -p cd .mycelium-extra; rm gate.json", "function f { cd .mycelium-extra; rm gate.json; }; f")
+            "command -p cd .lucid-lab; rm gate.json", "function f { cd .lucid-lab; rm gate.json; }; f")
         self.assertAllowed("command -v cd analysis; python x.py", "command -p ls; python x.py",
                            "function g { ls; }; g; python tools/y.py")
         # bash 4.4: `time -- cd D` runs a command named `--` ("--: command not found") and stays where it is
@@ -5297,7 +5297,7 @@ class ClassifierStressTest(unittest.TestCase):
         self.assertDenied(
             "function f { cd tools; }; python analysis/x.py", "f() { cd tools; }; python analysis/x.py",
             "f() { cd /tmp; }; rm " + self.STATE, "function f { cd /tmp; }; echo x > " + self.STATE,
-            "function f { cd .mycelium-extra; }; f; rm gate.json", "f() { cd .mycelium-extra; }; f; rm gate.json",
+            "function f { cd .lucid-lab; }; f; rm gate.json", "f() { cd .lucid-lab; }; f; rm gate.json",
             "function f { cd analysis; }; f; python x.py", "f() { cd analysis; }; f; python x.py",
             "function f { cd analysis; }; function g { cd tools; }; f; python x.py",
             "function f { { cd analysis; }; }; f; python x.py", "function f { cd analysis; python x.py; }")
@@ -5309,7 +5309,7 @@ class ClassifierStressTest(unittest.TestCase):
         self.write("analysis/x/run.sh", "echo\n")
         self.assertDenied("${ROOT:-.}/analysis/x/run.sh", '"${ROOT:-.}/analysis/x/run.sh"',
                           "${ROOT:=.}/analysis/x/run.sh", "${ROOT}/analysis/x/run.sh")
-        self.assertAllowed("${ROOT:-.}/tools/run.sh", "${CLAUDE_PLUGIN_ROOT}/hooks/mxpy -c 1")
+        self.assertAllowed("${ROOT:-.}/tools/run.sh", "${CLAUDE_PLUGIN_ROOT}/hooks/llpy -c 1")
 
     def test_mycelium_plugin_root_pointer_is_read_like_a_plugin_variable(self):
         # Mycelium 0.10+ runs its helpers once per session as python3 "$(cat .mycelium/plugin-root)/skills/...".
@@ -5403,7 +5403,7 @@ class ConfirmWritesTest(unittest.TestCase):
 
     def test_the_agent_cannot_write_the_consent_file(self):
         self.config({"confirm_writes": True})
-        result = self.edit(".mycelium-extra/write-consent/aaaaaaaa.json")
+        result = self.edit(".lucid-lab/write-consent/aaaaaaaa.json")
         self.assertTrue(self.denied(result))
 
 

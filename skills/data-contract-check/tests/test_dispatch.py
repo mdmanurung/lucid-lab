@@ -17,9 +17,9 @@ FIXTURES = os.path.join(HERE, "fixtures")
 MYCELIUM = os.environ.get("MYCELIUM_UPSTREAM") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "mycelium"))
 with open(os.path.join(MYCELIUM, ".claude-plugin", "plugin.json"), encoding="utf-8") as _manifest:
     MYCELIUM_VERSION = json.load(_manifest)["version"]
-UNIQUE = {"schema": "mycelium-extra.data_contract.v1", "table": "samples.tsv",
+UNIQUE = {"schema": "lucid-lab.data_contract.v1", "table": "samples.tsv",
           "checks": [{"kind": "unique", "columns": ["sample"]}]}
-SCHEMA_ONLY = {"schema": "mycelium-extra.data_contract.v1", "table": "samples.tsv",
+SCHEMA_ONLY = {"schema": "lucid-lab.data_contract.v1", "table": "samples.tsv",
                "checks": [{"kind": "schema", "columns": ["sample"]}]}
 
 

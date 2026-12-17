@@ -1,4 +1,4 @@
-"""Unified CLI entrypoint (`hooks/mx <subcommand> [args...]`) for Mycelium Extra.
+"""Unified CLI entrypoint (`hooks/ll <subcommand> [args...]`) for Lucid Lab.
 
 Standardizes invocation across all hosts and skills, auto-resolves
 `--plugin-root`, and prints clear subcommand help. Stdlib only; Python 3.12+.
@@ -18,6 +18,7 @@ if HERE not in sys.path:
 
 COMMANDS = {
     "init": ("Initialize gate.json, presets, linters, or --diagnose", "skills/init/scripts/gate_init.py"),
+    "migrate": ("Migrate a mycelium and/or mycelium-extra repo to lucid-lab", "skills/init/scripts/migrate.py"),
     "verify": ("Verify runs against an approved plan, or audit a manuscript", "skills/verify/scripts/verify.py"),
     "track-changes": ("Show changes and analysis journal vs the approved plan", "skills/track-changes/scripts/track_changes.py"),
     "new-analysis": ("Scaffold a new analysis folder with stubs and Snakefile", "skills/new-analysis/scripts/new_analysis.py"),
@@ -34,7 +35,7 @@ COMMANDS = {
 
 
 def usage():
-    lines = ["usage: mx <command> [args...]", "", "commands:"]
+    lines = ["usage: ll <command> [args...]", "", "commands:"]
     for name, (desc, _) in COMMANDS.items():
         lines.append("  {:16s} {}".format(name, desc))
     return "\n".join(lines) + "\n"
@@ -55,7 +56,7 @@ def run_where(args):
     elif "--all" in args or "all" in args:
         mode = "all"
     cfg = {}
-    has_gate = os.path.isfile(os.path.join(root, ".mycelium-extra", "gate.json"))
+    has_gate = os.path.isfile(os.path.join(root, ".lucid-lab", "gate.json"))
     if has_gate:
         import gate
         try:
@@ -69,7 +70,7 @@ def run_where(args):
 def _run_script(rel_or_abs, args):
     path = rel_or_abs if os.path.isabs(rel_or_abs) else os.path.join(REPO, rel_or_abs)
     if not os.path.isfile(path):
-        sys.stderr.write("mx: script not found: {}\n".format(path))
+        sys.stderr.write("ll: script not found: {}\n".format(path))
         return 2
     saved = sys.argv
     try:
@@ -89,7 +90,7 @@ def main(argv):
         return 0
     cmd, rest = argv[0], list(argv[1:])
     if cmd not in COMMANDS:
-        sys.stderr.write("mx: unknown command {!r}\n{}".format(cmd, usage()))
+        sys.stderr.write("ll: unknown command {!r}\n{}".format(cmd, usage()))
         return 2
     if cmd == "where":
         return run_where(rest)

@@ -90,11 +90,11 @@ def rscript_dirs():
 
 
 def real_rscript():
-    """The real Rscript for lint cases, or None: only under MX_E2E_REAL_TOOLS=1 (design section 1).
-    MX_E2E_RSCRIPT names it when it is not on PATH."""
-    if os.environ.get("MX_E2E_REAL_TOOLS") != "1":
+    """The real Rscript for lint cases, or None: only under LL_E2E_REAL_TOOLS=1 (design section 1).
+    LL_E2E_RSCRIPT names it when it is not on PATH."""
+    if os.environ.get("LL_E2E_REAL_TOOLS") != "1":
         return None
-    path = os.environ.get("MX_E2E_RSCRIPT") or shutil.which("Rscript")
+    path = os.environ.get("LL_E2E_RSCRIPT") or shutil.which("Rscript")
     return path if path and os.path.isfile(path) else None
 
 
@@ -167,7 +167,7 @@ class Project(object):
         self.git("commit", "-q", "-m", "fixture project")
         self.init_output = self.init()
         self.git("add", "-A")
-        self.git("commit", "-q", "-m", "mycelium-extra init")
+        self.git("commit", "-q", "-m", "lucid-lab init")
 
     def close(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -295,7 +295,7 @@ class Project(object):
         return (reply or {}).get("reason", "")
 
     def read_jsonl(self, name):
-        path = self.path(".mycelium-extra", name)
+        path = self.path(".lucid-lab", name)
         if not os.path.isfile(path):
             return []
         with open(path, encoding="utf-8") as handle:
@@ -306,7 +306,7 @@ class Project(object):
 
     def approval(self, digest):
         """The gate's approval record for `digest`, or None."""
-        path = self.path(".mycelium-extra", "approvals", digest + ".json")
+        path = self.path(".lucid-lab", "approvals", digest + ".json")
         if not os.path.isfile(path):
             return None
         with open(path, encoding="utf-8") as handle:
@@ -521,7 +521,7 @@ class Project(object):
 
     def restamp_output(self, rel, ts):
         """Give the receipt stamped `ts` the file's new size and mtime in `outputs_after`, as its Post saw them."""
-        path = self.path(".mycelium-extra", "receipts.jsonl")
+        path = self.path(".lucid-lab", "receipts.jsonl")
         records = self.receipts()
         info = os.stat(self.path(rel))
         for record in records:

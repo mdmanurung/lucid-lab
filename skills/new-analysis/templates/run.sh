@@ -4,7 +4,7 @@
 #        SNAKEMAKE="conda run -n snakemake snakemake" CORES=8 bash run.sh
 # Each real run adds one entry to logs/CHANGES.md: which code/ files changed since the last run and
 # which outputs/ step folders were rewritten. logs/.code-hashes.tsv holds the state it compares with.
-# Layout: docs/concepts/analysis-layout.md in the mycelium-extra plugin.
+# Layout: docs/concepts/analysis-layout.md in the lucid-lab plugin.
 set -euo pipefail
 cd "$(dirname "$0")"
 

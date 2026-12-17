@@ -5,7 +5,7 @@ like a secret, a contact detail, a home-directory path, or a participant identif
 input tables. It is conservative and pattern-based: a clean result is not evidence that nothing sensitive
 remains. It reports, the user decides, and it never prints a matched value in full.
 
-    <plugin>/hooks/mxpy - --packet <(cat <<'EOF'
+    <plugin>/hooks/llpy - --packet <(cat <<'EOF'
     <the packet>
     EOF
     ) [--repo <repository root>] < presend_check.py
@@ -233,7 +233,7 @@ def analyse(raw, repo=None):
     listed = redactions_listed(packet)
     matches = list(REDACTIONS.finditer(packet))
     valid = len(matches) == 1 and (re.sub(r"\s+#.*$", "", matches[0].group("rest")).strip() == "[]" or listed)
-    return {"schema": "mycelium-extra.presend-check.v1", "packet_sha256": hashlib.sha256(raw).hexdigest(),
+    return {"schema": "lucid-lab.presend-check.v1", "packet_sha256": hashlib.sha256(raw).hexdigest(),
             "packet_bytes": len(raw), "flags": flags, "unread": unread, "redactions_listed": listed,
             "redactions_valid": valid, "inputs_unread": unread_reasons(unread, repo) if repo else [],
             "inputs_without_id_column": [mask(rel) for rel in sorted(set(quiet))],

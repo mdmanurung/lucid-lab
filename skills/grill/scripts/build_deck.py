@@ -1,11 +1,11 @@
 """Build the grill-visual deck: one self-contained HTML page, one grill question per column.
 
 Run:
-  <skill-dir>/../../hooks/mxpy - --questions=<file> --skill=<skill-dir> [--root=<repo>] [--out=<file>] < <skill-dir>/scripts/build_deck.py
+  <skill-dir>/../../hooks/llpy - --questions=<file> --skill=<skill-dir> [--root=<repo>] [--out=<file>] < <skill-dir>/scripts/build_deck.py
   python3 skills/grill-visual/scripts/build_deck.py questions.json [--root <repo>] [--out <file>]
 
 Input: a questions JSON file (schema in skills/grill-visual/references/questions-schema.md).
-Output: .mycelium-extra-artifacts/grill-<slug>.html under --root (default: the current folder), or --out.
+Output: .lucid-lab-artifacts/grill-<slug>.html under --root (default: the current folder), or --out.
 Figures are embedded as base64. The page grants and approves nothing; it only copies answer lines.
 Python 3.12+, standard library only. Exit 1 with every problem listed when the file does not validate.
 """
@@ -25,7 +25,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-# Run from stdin (hooks/mxpy - < build_deck.py) there is no __file__: pass --skill=<skill-dir> instead.
+# Run from stdin (hooks/llpy - < build_deck.py) there is no __file__: pass --skill=<skill-dir> instead.
 SKILL_DIR = Path(__file__).resolve().parent.parent if "__file__" in globals() else None
 
 TAGS = ("measured", "stated", "estimate", "judgement", "unknown", "na", "note")
@@ -42,13 +42,13 @@ MIN_FIGURE_BYTES = 200  # a 4-byte stub is not a figure
 MIN_FIGURE_PX = 50
 MAX_FIGURE_BYTES = 11_000_000  # raw bytes; base64 adds a third and the Artifact page limit is 16 MB
 MAX_HOURS = 1000
-ARTIFACT_DIR = ".mycelium-extra-artifacts"
+ARTIFACT_DIR = ".lucid-lab-artifacts"
 ID_RE = re.compile(r"[a-z][a-z0-9-]{0,40}")
 SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,60}")
 KEY_RE = re.compile(r"[A-Za-z0-9]{1,8}")
 UD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,15}")
 BAD_VERSIONS = {"latest", "n/a", "na", "unknown", "0", "0.0", "0.0.0", "x", "none", "current"}
-OWN_PACKAGES = {"mycelium-extra", "mycelium"}
+OWN_PACKAGES = {"lucid-lab", "mycelium"}
 RECOMMEND_WORDS = re.compile(r"\b(recommend\w*|best)\b", re.I)
 NEGATED_RECOMMEND = re.compile(r"\b(no|not|neither|nor|without)\b[^.]{0,40}?\brecommend\w*", re.I)  # "No option is recommended"
 SEED_WORDS = re.compile(r"\b(seeds?|random[_ ]state|set\.seed)\b", re.I)
@@ -913,7 +913,7 @@ def render(deck, root, skill_dir=None):
 
 
 def target_path(deck, root, out=None):
-    """The page path: --out (a relative one resolves against root) or <root>/.mycelium-extra-artifacts/grill-<slug>.html."""
+    """The page path: --out (a relative one resolves against root) or <root>/.lucid-lab-artifacts/grill-<slug>.html."""
     root = Path(root).resolve()
     if out:
         out = Path(out)
@@ -952,7 +952,7 @@ def main():
     ap.add_argument("--questions", dest="questions_opt", help="same, as an option (for runs from stdin)")
     ap.add_argument("--skill", help="skill folder; needed only when the script runs from stdin")
     ap.add_argument("--root", default=".", help="repository root: figure paths, a relative --out and the default output resolve here")
-    ap.add_argument("--out", help="output file (default: <root>/.mycelium-extra-artifacts/grill-<slug>.html)")
+    ap.add_argument("--out", help="output file (default: <root>/.lucid-lab-artifacts/grill-<slug>.html)")
     args = ap.parse_args()
     args.questions = args.questions_opt or args.questions
     if not args.questions or (SKILL_DIR is None and not args.skill):

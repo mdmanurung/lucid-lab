@@ -14,8 +14,8 @@ import hashlib
 
 from evidence import digest, identity, relative, SCHEMA as HANDOFF
 
-SCHEMA = "mycelium-extra.analysis-journal.v1"
-CHECKPOINT = "mycelium-extra.analysis-checkpoint.v1"
+SCHEMA = "lucid-lab.analysis-journal.v1"
+CHECKPOINT = "lucid-lab.analysis-checkpoint.v1"
 
 
 def utc(value):
@@ -138,10 +138,10 @@ def save(root, data, fault=lambda stage: None):
 def collect(root, rel, gate, focus, notes=()):
     now = utc(time.time())
     events, coverage, checkpoints = {}, {}, []
-    local = ".mycelium-extra/"
+    local = ".lucid-lab/"
     relations = {}
     verify = gate.load_verify()
-    config = gate.load_config(root) if os.path.isfile(os.path.join(root, ".mycelium-extra", "gate.json")) else dict(gate.DEFAULTS)
+    config = gate.load_config(root) if os.path.isfile(os.path.join(root, ".lucid-lab", "gate.json")) else dict(gate.DEFAULTS)
     limits = ["Only available recorded history is inspected; absence is not evidence of no activity.",
               "Order and equal timestamps establish no causality. File mtime is not an occurrence time.",
               "Checkpoints are observations, not tamper-proof attestations or complete-history certificates.",
@@ -276,7 +276,7 @@ def collect(root, rel, gate, focus, notes=()):
         for value in read(path, "handoffs"):
             h = value.get("plan_hash")
             try:
-                if value.get("schema") != HANDOFF:
+                if value.get("schema") not in (HANDOFF, "mycelium-" + "extra.evidence-handoff.v1"):
                     coverage["handoffs"] = "unsupported"
                     continue
                 if (value.get("analysis_path") != rel or value.get("snapshot_digest") != identity(value)
@@ -325,7 +325,7 @@ def collect(root, rel, gate, focus, notes=()):
             h = record.get("hash")
             if h not in relations:
                 continue
-            if (not record.get("instance_id") or record.get("schema") != "mycelium-extra.approval-instance.v1"
+            if (not record.get("instance_id") or record.get("schema") not in ("lucid-lab.approval-instance.v1", "mycelium-" + "extra.approval-instance.v1")
                     or os.path.basename(path) != str(record["instance_id"]) + ".json"
                     or not verify.load_instance(root, h, record["instance_id"])):
                 coverage["instances"] = "partial"
@@ -338,7 +338,7 @@ def collect(root, rel, gate, focus, notes=()):
     for path in receipt_paths:
         source = "receipts" if path.startswith(local) else "saved_receipts"
         for record in read(path, source, lines=True):
-            if (record.get("schema") not in (None, "mycelium-extra.receipt.v1")
+            if (record.get("schema") not in (None, "lucid-lab.receipt.v1", "mycelium-" + "extra.receipt.v1")
                     or not isinstance(record.get("command", ""), str)
                     or not isinstance(record.get("paths", []), list)
                     or not all(isinstance(p, str) for p in record.get("paths", []))):

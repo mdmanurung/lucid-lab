@@ -3,7 +3,7 @@
 After the approved steps have run, `verify` compares what ran with what you approved. It reads the receipts the gate wrote, not the chat.
 
 ```text
-/mycelium-extra:verify 84bb5fce
+/lucid-lab:verify 84bb5fce
 ```
 
 ## What you get

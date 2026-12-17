@@ -4,11 +4,11 @@ disable-model-invocation: true
 description: Fill the Quarto report after a run or route a Mycelium LaTeX/HTML report with claim-ledger checks. Narrative, quoted script excerpts, step diagram, and inspected figures.
 ---
 
-# Mycelium Extra: Report
+# Lucid Lab: Report
 
 Fill `analysis/<name>/reports/<name>.qmd` after a run, or generate a shareable Mycelium PDF/HTML report via the installed convention pack. This file is the literate record of the analysis: what each step does, the lines that do it, and the figures that support each conclusion. `engine: markdown` executes nothing; code blocks are quotations and figures are files already under `outputs/`.
 
-Invoke with `/mycelium-extra:report <folder>` (the working Quarto report) or ask for a shareable LaTeX/HTML report (Mycelium report mode below).
+Invoke with `/lucid-lab:report <folder>` (the working Quarto report) or ask for a shareable LaTeX/HTML report (Mycelium report mode below).
 
 ## Pre-report claim-ledger check (strongly recommended)
 
@@ -21,7 +21,7 @@ For a shareable PDF/HTML report in a Mycelium repository, read `.living/conventi
 Run from the repository root, from stdin, every option as `--flag=value` (a bare path is read as a script run and blocked):
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --dest=<folder> --templates=<skill-dir>/../new-analysis/templates [--overwrite] [--dry-run] < <skill-dir>/scripts/analysis_report.py
+<skill-dir>/../../hooks/llpy - --dest=<folder> --templates=<skill-dir>/../new-analysis/templates [--overwrite] [--dry-run] < <skill-dir>/scripts/analysis_report.py
 ```
 
 It prints an inventory (analysis doc, numbered steps at the root, in `code/` or in `scripts/`, each `Snakefile*` with its rules, scripts and step folder, the `outputs/` layout read through the shared resolver (step folders; an `outputs/current` link or the newest `run_<date>` folder in an older analysis; a flat `outputs/` still works), the newest `logs/CHANGES.md` heading (or, for a legacy run, the label from `RUN.txt`), PNG figures, any figure with no `source_data/` table, `*REPORT*.md`, `numbers.json`) and writes `reports/<name>.qmd`: a mermaid chain per Snakefile, one Methods tab per step, one Results tab per step that has figures or a report. When every step is `.qmd` it writes nothing: those step pages (each rendered into its own `outputs/<stem>/` folder) carry their own Methods and Results, so fill the Question / Approach / Conclusion prose inside each step. It keeps an existing report unless `--overwrite`; a report you have already filled is replaced only when you ask. Never run it by path.
@@ -49,7 +49,7 @@ Then read what the inventory names, and run nothing else:
 - **Open items.** A figure whose stem has no `source_data/` table is listed as `source data missing: <figure>` and its Results tab says so; keep those lines (layout contract rule 3). What stays unresolved, each with the plot or check that would settle it; the same list goes to Open Questions in `<NAME>.md`.
 - **Reproducibility.** Leave as scaffolded unless the run commands changed.
 
-Write nothing outside `reports/` except the `## Outputs` row in step 3 and, for the artifact verb (section 5), the page under `.mycelium-extra-artifacts/` and its `TRACKER.md` line.
+Write nothing outside `reports/` except the `## Outputs` row in step 3 and, for the artifact verb (section 5), the page under `.lucid-lab-artifacts/` and its `TRACKER.md` line.
 
 ## 3. Render and record
 
@@ -58,17 +58,17 @@ Run `quarto render <folder>/reports/<name>.qmd`. The gate lets it through withou
 After a render, record it with the script, not by hand (same stdin form as step 1; `--date=YYYY-MM-DD` is optional and defaults to today):
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --dest=<folder> --templates=<skill-dir>/../new-analysis/templates --outputs-row < <skill-dir>/scripts/analysis_report.py
+<skill-dir>/../../hooks/llpy - --dest=<folder> --templates=<skill-dir>/../new-analysis/templates --outputs-row < <skill-dir>/scripts/analysis_report.py
 ```
 
-It adds `| reports/<name>.html | Quarto report (rendered <date>, run <run>) |` to the `## Outputs` table of the analysis doc, once per render: a row for the same path is replaced, never doubled. The run is the date and hash in the newest `logs/CHANGES.md` heading, or, for a legacy run, the label in the current run's `RUN.txt`. A flat `outputs/` has no run name, so the row reads `run: not labelled (flat layout)`. When `reports/README.md` exists, it also sets the run cell of the `<name>.qmd` and `<name>.html` rows. Mycelium's `analysis/ANALYSIS_MANIFEST.md` has a `report:` field; suggest the HTML path for it and let `/mycelium-extra:analyze` or the user write it.
+It adds `| reports/<name>.html | Quarto report (rendered <date>, run <run>) |` to the `## Outputs` table of the analysis doc, once per render: a row for the same path is replaced, never doubled. The run is the date and hash in the newest `logs/CHANGES.md` heading, or, for a legacy run, the label in the current run's `RUN.txt`. A flat `outputs/` has no run name, so the row reads `run: not labelled (flat layout)`. When `reports/README.md` exists, it also sets the run cell of the `<name>.qmd` and `<name>.html` rows. Mycelium's `analysis/ANALYSIS_MANIFEST.md` has a `report:` field; suggest the HTML path for it and let `/lucid-lab:analyze` or the user write it.
 
 ## 4. Hand off
 
 Before the hand-off, check the report's numbers and citations against the run. Get the plan hash from `verify list`, then run, from the repository root:
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --plugin-root <skill-dir>/../.. report <hash> --analysis-dir <folder> --claims <folder>/reports/<name>.qmd --resolve-citations < <skill-dir>/../verify/scripts/verify.py
+<skill-dir>/../../hooks/llpy - --plugin-root <skill-dir>/../.. report <hash> --analysis-dir <folder> --claims <folder>/reports/<name>.qmd --resolve-citations < <skill-dir>/../verify/scripts/verify.py
 ```
 
 It is read-only. `--resolve-citations` sends one request per DOI, PMID or arXiv id to Crossref, NCBI and arXiv; leave out `--contact` unless the user gives an address. Quote the five rows at the top of its output as printed. A claim the cell contradicts is a report error to fix in the text (ask the user which side is wrong; never edit the output). A claim or citation it could not check stays an open item in the hand-off. If no approved plan covers the run, say `numbers not checked: no approved plan` and skip it.
@@ -77,18 +77,18 @@ Then say which tabs are filled, which conclusions are `unsupported: no inspected
 
 ## 5. Artifact: a one-off evaluation page
 
-`/mycelium-extra:analysis-report artifact <folder>` builds a Claude Artifact for a quick read of whether the run answered the question. The `.qmd` and its HTML stay the record; the page is an evaluation copy and is not stored as documentation.
+`/lucid-lab:analysis-report artifact <folder>` builds a Claude Artifact for a quick read of whether the run answered the question. The `.qmd` and its HTML stay the record; the page is an evaluation copy and is not stored as documentation.
 
 It runs only in Claude Code, where the Artifact tool exists. On Codex or OpenCode, print `The artifact verb needs Claude Code's Artifact tool; the record is reports/<name>.html.` and stop.
 
 1. **Read, add nothing.** Read the filled `reports/<name>.qmd`, the numbers file (`numbers(folder, run)`: the flat `outputs/numbers.json`; a legacy run's `<run>/numbers.json` first), the run label (the newest `logs/CHANGES.md` heading, or a legacy run's `RUN.txt`), every cited PNG and the verify status (`verify status`, else `provenance/PROVENANCE.md`; no provenance means `not verified`). The page holds no conclusion, number or figure that the report lacks. Stop and say so if the report is still the scaffold.
-2. **Write the page in one pass** to `.mycelium-extra-artifacts/<name>.html` at the repository root (`init` gitignores `.mycelium-extra-artifacts/`; if `git check-ignore .mycelium-extra-artifacts` finds nothing, say so in one line and write there anyway), following [references/artifact-page.md](references/artifact-page.md): the contract, the tokens, the Read-mode rules and the evaluator's order (answer in brief, each question with its figure and conclusion, open items and what is not verified, then methods quotes and reproducibility folded). The layout is free; the design is fixed. No template, no Quarto post-processing.
+2. **Write the page in one pass** to `.lucid-lab-artifacts/<name>.html` at the repository root (`init` gitignores `.lucid-lab-artifacts/`; if `git check-ignore .lucid-lab-artifacts` finds nothing, say so in one line and write there anyway), following [references/artifact-page.md](references/artifact-page.md): the contract, the tokens, the Read-mode rules and the evaluator's order (answer in brief, each question with its figure and conclusion, open items and what is not verified, then methods quotes and reproducibility folded). The layout is free; the design is fixed. No template, no Quarto post-processing.
 3. **Banner.** Every page opens with a banner naming the run label, the plan hash, and the `.qmd` path with its short hash (`git hash-object <qmd>`, first 8 characters). It says `Evaluation copy. The record is reports/<name>.html`. An unverified run says `not verified`.
 4. **Figures** go in as data URIs (`data:image/png;base64,...`). The page may not pass 16 MB. When it would, stop, name the largest figures with their sizes, and ask the user which to drop or shrink. Do not downsample on your own.
 5. **Check before publishing**, from the repository root, with every option as `--flag=value`:
 
    ```bash
-   <skill-dir>/../../hooks/mxpy - --page=.mycelium-extra-artifacts/<name>.html --report=<folder>/reports/<name>.qmd --hooks=<skill-dir>/../../hooks < <skill-dir>/scripts/artifact_check.py
+   <skill-dir>/../../hooks/llpy - --page=.lucid-lab-artifacts/<name>.html --report=<folder>/reports/<name>.qmd --hooks=<skill-dir>/../../hooks < <skill-dir>/scripts/artifact_check.py
    ```
 
    Without `--numbers`, `--hooks` makes the check read the numbers file through `numbers()`. It checks the contract, the banner, and that every number on the page is in the `.qmd` or `numbers.json`; a list like `1,2,3` is checked number by number. A finding stops the publish: fix the page and run it again. Never edit the check to pass.

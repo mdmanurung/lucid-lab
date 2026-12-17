@@ -92,9 +92,9 @@ The shared skills (`skills/*/SKILL.md`), hooks (`skills/core/hooks/`), scripts, 
    migration, session accounting, or data lineage must use the
    [cross-host compatibility review checklist](docs/cross-host-review-checklist.md)
    before merge
-7. Maintainers can invoke `/mycelium-extra:develop` or `$mycelium-extra:develop` to apply
-   the cross-host TDD workflow, and `/mycelium-extra:lifecycle-audit` or
-   `$mycelium-extra:lifecycle-audit` for a natural-dispatch real-host smoke test
+7. Maintainers can invoke `/lucid-lab:develop` or `$lucid-lab:develop` to apply
+   the cross-host TDD workflow, and `/lucid-lab:lifecycle-audit` or
+   `$lucid-lab:lifecycle-audit` for a natural-dispatch real-host smoke test
 
 ## Code of Conduct
 

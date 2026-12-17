@@ -1,6 +1,6 @@
 # Review checklists
 
-These files are loaded by the sub-agents dispatched from `/mycelium-extra:review`
+These files are loaded by the sub-agents dispatched from `/lucid-lab:review`
 (seven specialist checklists; the three lighter-tier ones share one sub-agent).
 The main skill (`skills/review/SKILL.md`) does NOT read them directly — it passes
 the path to the appropriate sub-agent.

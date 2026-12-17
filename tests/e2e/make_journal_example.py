@@ -33,10 +33,10 @@ def main():
         records = case.gate.read_receipts(case.root)
         legacy = dict(records[-2], attempt_id=None, exit_status="unknown")
         conflict = dict(records[0], exit_status=99)
-        with open(os.path.join(case.root, ".mycelium-extra/receipts.jsonl"), "a") as handle:
+        with open(os.path.join(case.root, ".lucid-lab/receipts.jsonl"), "a") as handle:
             handle.write(json.dumps(legacy) + "\n" + json.dumps(conflict) + "\n{malformed synthetic line\n")
         case.cli("--journal", "--analysis", "analysis/a", "--original", first)
-        report = Path(case.root) / ".mycelium-extra/track-changes/analysis__a/report.html"
+        report = Path(case.root) / ".lucid-lab/track-changes/analysis__a/report.html"
         shutil.copyfile(report, out / "analysis-journal.html")
         journal.save(case.root, case.collect_journal())
         demo = out / "journal-demo"
@@ -45,12 +45,12 @@ def main():
         shutil.copytree(Path(case.root) / "analysis", demo / "analysis",
                         ignore=shutil.ignore_patterns(".save.lock", ".publish.lock", ".transactions"))
         shutil.copytree(Path(case.root) / "notes", demo / "notes")
-        (demo / ".gitignore").write_text(".mycelium-extra/\n")
+        (demo / ".gitignore").write_text(".lucid-lab/\n")
         # A demo nested in a live gated checkout would inherit its ancestor's gate.
         with tempfile.TemporaryDirectory(prefix="journal-portable-") as portable:
             shutil.copytree(demo, portable, dirs_exist_ok=True)
             result = case.cli("--journal", "--analysis", "analysis/a", repo=portable)
-            shutil.copyfile(Path(portable) / ".mycelium-extra/track-changes/analysis__a/report.html",
+            shutil.copyfile(Path(portable) / ".lucid-lab/track-changes/analysis__a/report.html",
                             out / "analysis-journal-missing.html")
         print("Generated", out / "analysis-journal.html")
         print("Fresh-clone report:", result.strip())

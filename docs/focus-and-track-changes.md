@@ -15,11 +15,11 @@ Type each line as the whole prompt. The gate answers it, so the agent never runs
 | `focus end` | Closes it. The analysis is not thereby complete or reportable. |
 
 ```text
-mycelium-extra · focus analysis/pbmc-ifn · since 10-19 09:12
+lucid-lab · focus analysis/pbmc-ifn · since 10-19 09:12
 Objective  Characterize interferon response in PBMC. (analysis/pbmc-ifn/PBMC_IFN.md)
 Plan       original 84bb5fce (selected)  ·  newest approved naming this folder: aabbccdd
 Runs       not authorized in this session (an active approval belongs to another session)
-Next       /mycelium-extra:track-changes analysis/pbmc-ifn   ·   focus switch|end
+Next       /lucid-lab:track-changes analysis/pbmc-ifn   ·   focus switch|end
 ```
 
 What to rely on:
@@ -28,7 +28,7 @@ What to rely on:
 - **It is yours to change.** Only the line you type changes a focus; the agent has no command that does. While one is open, each prompt carries one advisory line asking the agent to stay on that analysis and to propose `focus switch` rather than drift. You can still ask it anything.
 - **One per session.** Two terminals can focus different analyses. A new session starts with none: `handoff` suggests the line to type.
 - **Nothing is guessed.** The folder must exist and sit under a gated root. A plan is linked only if you name it. The objective is quoted from the analysis doc, or reported as not stated.
-- State is one small file per session in `.mycelium-extra/focus/` (no prompt text). A malformed file is reported, never repaired.
+- State is one small file per session in `.lucid-lab/focus/` (no prompt text). A malformed file is reported, never repaired.
 - **Receipts keep the focus at launch.** A run launched while a focus is open has that `focus_id` and `focus_folder` in its matched receipt. Switching or ending the focus while the job runs does not relabel it, and a job started before any focus is never assigned to one later; an unmatched receipt carries none.
 - **A turn-end notice, off by default.** With `"focus_notices": true` in `gate.json`, the Stop hook adds one plain line when scripts under another analysis folder ran under this focus: "observed run of scripts under analysis/other while this focus was open ... the relationship is not established". It reads receipts already written, tells each folder once per focus, never blocks, and a failure to compute it shows nothing. It is a pointer to `track-changes`, not a finding.
 
@@ -37,13 +37,13 @@ What to rely on:
 To see the evidence behind one item, add `--explain <item_id>` (a unique id prefix works; ids are in `brief.md`). It prints five headings (Observed, Potential, Unknown, Authorization, Evidence), reads the same records, and writes nothing.
 
 ```text
-/mycelium-extra:track-changes [analysis/pbmc-ifn]
+/lucid-lab:track-changes [analysis/pbmc-ifn]
 ```
 
 It uses this session's open focus (from `$CLAUDE_CODE_SESSION_ID`, or `--session`); a focus an earlier session left open is never picked up. Without one, name the folder. If more than one approved plan names a path inside it, you are asked which states the original intent (`--original <hash>`, or type `focus <folder> plan <hash>` once); dates are not used to guess. On a broad folder that many plans name, focus a deeper folder instead.
 
 ```text
-mycelium-extra · track-changes analysis/pbmc-ifn · snapshot 10-19 11:02
+lucid-lab · track-changes analysis/pbmc-ifn · snapshot 10-19 11:02
 Baseline   original 84bb5fce · current aabbccdd (instance 1a2b3c4d)
 Attention  3
   ⚠ Plan step 1 choice: min_cells 500 → min_cells 200
@@ -51,8 +51,8 @@ Attention  3
   ⚠ Observed work under analysis/other-classifier while analysis/pbmc-ifn was in focus
 Also       1 authorized change(s) · 2 routine
 Unknown    shell-made edits; file reads; subagent work not marked in the transcript
-▶ review the diffs, then `freeze aabbccdd`   (or `/mycelium-extra:grill` to amend the plan)
-Files      .mycelium-extra/track-changes/analysis__pbmc-ifn (brief.md, report.html: open the HTML in a browser)
+▶ review the diffs, then `freeze aabbccdd`   (or `/lucid-lab:grill` to amend the plan)
+Files      .lucid-lab/track-changes/analysis__pbmc-ifn (brief.md, report.html: open the HTML in a browser)
 ```
 
 Open [an example `report.html`](examples/track-changes-report.html) to see the report itself: it is the real output on a synthetic analysis (invented names, no data), a single offline file you can open from disk. Regenerate it with `python3 tests/e2e/make_track_changes_example.py`.
@@ -77,7 +77,7 @@ The HTML report has Review, Plan, Diff, Timeline and Evidence tabs, filters and 
 - **No warning is not evidence of no drift.** Shell-made edits, file reads and subagent work not marked in the transcript are not observed; every report says so.
 - Cross-analysis edits need the transcript recorded at the focus start (or `--transcript`); other hosts have none.
 - Between two approved plans the report raises one item for a validation binding that was removed or redefined, or an output that is no longer declared. That is a historical change in scope, not an unauthorized run, and the report does not say whether a new check replaces the old one. A plan whose bindings cannot be read gets a limitation, never "no losses". Plan inputs and exact-execution blocks are not compared here; use `verify diff <old> <new>`.
-- Reports hold code diffs. Strings that look like keys, tokens or passwords are replaced by `[redacted]`, which is a heuristic, not a guarantee. They live under `.mycelium-extra/`, which should be git-ignored; the command warns if it is not.
+- Reports hold code diffs. Strings that look like keys, tokens or passwords are replaced by `[redacted]`, which is a heuristic, not a guarantee. They live under `.lucid-lab/`, which should be git-ignored; the command warns if it is not.
 - Reports are regenerable views, not records. `verify` stays the authority on what the runs establish.
 - The viewer was exercised in Node against a DOM stub, not in a browser. Open `report.html` once from disk on your own machine.
 

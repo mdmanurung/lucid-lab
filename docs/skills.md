@@ -2,7 +2,7 @@
 
 New here? The [jobs page](concepts/jobs.md) maps each skill to the job it serves. Start with [Usage tiers](usage.md) to choose a workflow. This page indexes the skills. Each one but `plot-first` (guidance only) has a reference page with its synopsis, subcommands, what it writes, its defaults and how to switch it off. You don't need to learn them all.
 
-Commands use Claude Code syntax. In Codex, use `$mycelium-extra:` instead of `/mycelium-extra:`. OpenCode takes the same `/mycelium-extra:` commands. See [Host compatibility](installation.md#host-compatibility).
+Commands use Claude Code syntax. In Codex, use `$lucid-lab:` instead of `/lucid-lab:`. OpenCode takes the same `/lucid-lab:` commands. See [Host compatibility](installation.md#host-compatibility).
 
 ![Planning, execution, inspection, continuity and retained lessons are different tasks. The skill reference below gives their actual read/write behavior and prerequisites.](figures/task-skills.svg)
 
@@ -12,34 +12,34 @@ This is a task map, not a list of commands to execute in sequence. Read the skil
 
 | Need | Command |
 |---|---|
-| Make a plan | `/mycelium-extra:grill <your question>` |
-| Set up a new repository | `/mycelium-extra:repo-setup` |
-| Enable execution checks | `/mycelium-extra:init` |
-| Check a completed run | `/mycelium-extra:verify <hash>` |
-| Create an analysis folder | `/mycelium-extra:new-analysis analysis/<name>: <question>` |
-| List which conclusions in an analysis cite an inspected plot | `/mycelium-extra:plot-first <analysis folder>` |
-| Resume in a fresh session | `/mycelium-extra:handoff` |
+| Make a plan | `/lucid-lab:grill <your question>` |
+| Set up a new repository | `/lucid-lab:repo-setup` |
+| Enable execution checks | `/lucid-lab:init` |
+| Check a completed run | `/lucid-lab:verify <hash>` |
+| Create an analysis folder | `/lucid-lab:new-analysis analysis/<name>: <question>` |
+| List which conclusions in an analysis cite an inspected plot | `/lucid-lab:plot-first <analysis folder>` |
+| Resume in a fresh session | `/lucid-lab:handoff` |
 | Say which analysis this session works on | type `focus <folder>` |
-| Remind me where an analysis stands and what to do next | type `where` (or `/mycelium-extra:where`) |
-| See what changed against the approved plan | `/mycelium-extra:track-changes` |
-| Write the check for a deciding step before its code | `/mycelium-extra:check-first` |
-| Find why a result looks wrong, unstable or slow | `/mycelium-extra:diagnose-result` |
-| Review how an analysis folder is organised | `/mycelium-extra:improve-structure` |
-| Fix the words of an analysis, log exploratory loops | `/mycelium-extra:glossary` |
-| Test a method or panel before a plan commits to it | `/mycelium-extra:prototype-analysis` |
-| Try variants on one fixed command and keep or drop each | `/mycelium-extra:iterate` |
-| Develop a package in small units, each ending on a green check | `/mycelium-extra:package-loop` |
-| Improve a package's method or speed with a long search | `/mycelium-extra:engine-loop` |
-| Get a sourced answer in the background | `/mycelium-extra:research-note` |
-| Turn a finished stretch of work into approved learnings | `/mycelium-extra:reflect` |
-| Chart a program too big for one session | `/mycelium-extra:analysis-map` |
-| Walk through cluster setup steps only you can do | `/mycelium-extra:setup-wizard` |
-| Get the last message again in plain words | `/mycelium-extra:re-pitch` |
-| Write or audit a document an agent reads | `/mycelium-extra:skill-style` |
-| Not sure which skill fits | `/mycelium-extra:ask-extra` |
-| Hand off, restart and resume in one chain | `/mycelium-extra:handoff-resume` |
-| Park a passing idea | `/mycelium-extra:idea <idea>` |
-| Choose the next idea | `/mycelium-extra:idea-triage` |
+| Remind me where an analysis stands and what to do next | type `where` (or `/lucid-lab:where`) |
+| See what changed against the approved plan | `/lucid-lab:track-changes` |
+| Write the check for a deciding step before its code | `/lucid-lab:check-first` |
+| Find why a result looks wrong, unstable or slow | `/lucid-lab:diagnose-result` |
+| Review how an analysis folder is organised | `/lucid-lab:improve-structure` |
+| Fix the words of an analysis, log exploratory loops | `/lucid-lab:glossary` |
+| Test a method or panel before a plan commits to it | `/lucid-lab:prototype-analysis` |
+| Try variants on one fixed command and keep or drop each | `/lucid-lab:iterate` |
+| Develop a package in small units, each ending on a green check | `/lucid-lab:package-loop` |
+| Improve a package's method or speed with a long search | `/lucid-lab:engine-loop` |
+| Get a sourced answer in the background | `/lucid-lab:research-note` |
+| Turn a finished stretch of work into approved learnings | `/lucid-lab:reflect` |
+| Chart a program too big for one session | `/lucid-lab:analysis-map` |
+| Walk through cluster setup steps only you can do | `/lucid-lab:setup-wizard` |
+| Get the last message again in plain words | `/lucid-lab:re-pitch` |
+| Write or audit a document an agent reads | `/lucid-lab:skill-style` |
+| Not sure which skill fits | `/lucid-lab:ask-extra` |
+| Hand off, restart and resume in one chain | `/lucid-lab:handoff-resume` |
+| Park a passing idea | `/lucid-lab:idea <idea>` |
+| Choose the next idea | `/lucid-lab:idea-triage` |
 
 To learn how the gate works, read [the approval gate](approval-gate.md) and the [verification reference](verification.md).
 

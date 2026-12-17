@@ -11,7 +11,7 @@ One session on the fixture project (`tests/fixtures/mycelium-project`): plan, ap
 You describe the question to grill. It searches the repository's records, asks what only you can decide, and ends with a brief.
 
 ```text
-/mycelium-extra:grill Test whether the day 28 minus day 0 change in gene expression differs between the vaccine and placebo arms of the vaccine cohort. Reference is placebo.
+/lucid-lab:grill Test whether the day 28 minus day 0 change in gene expression differs between the vaccine and placebo arms of the vaccine cohort. Reference is placebo.
 ```
 
 ## 2. The brief
@@ -40,7 +40,7 @@ The agent tries step 1 straight away.
 ```text
 $ python3 analysis/vaccine-response/scripts/01_select_samples.py
 
-mycelium-extra gate: blocked because no active approved plan covers this run.
+lucid-lab gate: blocked because no active approved plan covers this run.
   - python3 analysis/vaccine-response/scripts/01_select_samples.py
 Active approved plans (last 24 h): none.
 Present a plan whose plan table names these paths (prose, Evidence, and Source citations do not count) and that ends with the grill status line; the user approves it by typing `approve`. Do not work around this block; if the user wants an exploratory run instead, they will say so.
@@ -51,7 +51,7 @@ Present a plan whose plan table names these paths (prose, Evidence, and Source c
 When the reply ends with `Plan status: READY`, the Stop hook shows this card. It is compact: the question, each choice and who made it, the checks, what ran before, and what the plan lets run. You check the science on it, then type `approve`. `card <hash> full` shows the rest.
 
 ```text
-mycelium-extra · plan 84bb5fce · 3 steps · ready for approval
+lucid-lab · plan 84bb5fce · 3 steps · ready for approval
 Goal      Test whether the day 28 minus day 0 change in gene expression differs
           between vaccine and placebo arms (reference: placebo; positive log2FC
           means higher in vaccine).
@@ -77,7 +77,7 @@ The `Coverage` row (on by default since 0.14.0) says how many steps have a Valid
 ```text
 > approve plan 84bb5fce
 
-mycelium-extra: plan 84bb5fce approved. Gated runs whose paths appear in that plan may run for 24 h. Pinned inputs: data/processed/vaccine-cohort/sample_metadata.tsv, data/processed/vaccine-cohort/counts.tsv. Pinned scripts: analysis/vaccine-response/scripts/01_select_samples.py, analysis/vaccine-response/scripts/02_paired_test.py, analysis/vaccine-response/scripts/03_summary.R.
+lucid-lab: plan 84bb5fce approved. Gated runs whose paths appear in that plan may run for 24 h. Pinned inputs: data/processed/vaccine-cohort/sample_metadata.tsv, data/processed/vaccine-cohort/counts.tsv. Pinned scripts: analysis/vaccine-response/scripts/01_select_samples.py, analysis/vaccine-response/scripts/02_paired_test.py, analysis/vaccine-response/scripts/03_summary.R.
 ```
 
 ## 6. The gated runs and their receipts

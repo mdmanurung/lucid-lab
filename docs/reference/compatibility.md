@@ -65,7 +65,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `approve <number>` | Answer the comprehension question when `checkpoint_steps` is set. |
 | `card <hash>` | Show the full card. Add `checks` or `diff` for one part. |
 | `freeze <hash>` | Show the freeze card: scripts changed since approval, with diffs. |
-| `allow explore`, `explore on` | Allow exploratory runs (prefixed `MYCELIUM_EXTRA_EXPLORE=1`) for this session. |
+| `allow explore`, `explore on` | Allow exploratory runs (prefixed `LUCID_LAB_EXPLORE=1`) for this session. |
 | `allow explore <hash>`, `explore on <hash>` | The same, limited to that plan's analysis paths. |
 | `stop explore`, `explore off` | End the explore permission. |
 | `gate off`, `gate on` | Switch the whole gate off or on. While off, nothing is checked or recorded. |
@@ -74,7 +74,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `confirm write <8 hex>` | Consent to one pending write, when `confirm_writes` is on. |
 | `hints on`, `hints off` | Turn one-line command suggestions on or off. |
 | `focus <folder>` | Say which analysis this session works on. Also `focus status` and `focus end`. |
-| `where`, `where short`, `where all` | A short card for the focused analysis: aim, where it stands, what to do next. Answered by the gate (the gate must be on; otherwise use `/mycelium-extra:where`); nothing is run. |
+| `where`, `where short`, `where all` | A short card for the focused analysis: aim, where it stands, what to do next. Answered by the gate (the gate must be on; otherwise use `/lucid-lab:where`); nothing is run. |
 
 ### (d) Verify actions
 
@@ -116,9 +116,9 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 | Variable | Read in |
 |---|---|
-| `MYCELIUM_EXTRA_PYTHON` | `hooks/mxpy` |
-| `MYCELIUM_EXTRA_EXPLORE` | `hooks/gate.py` |
-| `MYCELIUM_EXTRA_REEXEC` | `hooks/gate_run.py` |
+| `LUCID_LAB_PYTHON` | `hooks/llpy` |
+| `LUCID_LAB_EXPLORE` | `hooks/gate.py` |
+| `LUCID_LAB_REEXEC` | `hooks/gate_run.py` |
 
 ### (g) Skill names
 

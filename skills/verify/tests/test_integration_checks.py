@@ -165,7 +165,7 @@ class LearnedRules(Tmp):
 
     def line(self, files, root):
         report = verify.Report()
-        with mock.patch.dict(os.environ, {"MX_LUCID_CODER_ROOT": root}):
+        with mock.patch.dict(os.environ, {"LL_LUCID_CODER_ROOT": root}):
             verify.learned_rules_line(self.dir, files, report)
         self.assertEqual({level for level, _ in report.findings} - {"info"}, set())
         return infos(report)
@@ -198,7 +198,7 @@ class LearnedRules(Tmp):
 
     def test_no_node_is_not_a_finding(self):
         report = verify.Report()
-        with mock.patch.dict(os.environ, {"MX_LUCID_CODER_ROOT": self.plugin()}), \
+        with mock.patch.dict(os.environ, {"LL_LUCID_CODER_ROOT": self.plugin()}), \
                 mock.patch.object(verify.shutil, "which", return_value=None):
             verify.learned_rules_line(self.dir, ["a.R"], report)
         self.assertEqual(report.findings, [])
@@ -210,7 +210,7 @@ class LearnedRules(Tmp):
             "lucid-coder@lucid-coder": [{"scope": "project", "installPath": os.path.join(self.dir, "nope")},
                                         {"scope": "user", "installPath": root}]}}))
         with mock.patch.dict(os.environ, {"HOME": home}):
-            os.environ.pop("MX_LUCID_CODER_ROOT", None)
+            os.environ.pop("LL_LUCID_CODER_ROOT", None)
             self.assertEqual(verify.lucid_coder_root(), root)
 
 

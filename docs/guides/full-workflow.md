@@ -1,17 +1,17 @@
 # Full analysis workflow
 
-A reportable analysis from question to report, with Mycelium Extra, including its bundled Mycelium skills. In an ordinary repository, use your own implementation, review and reporting tools in place of the `mycelium-extra:*` commands. This is the long path; [usage tiers](../usage.md) show shorter ones.
+A reportable analysis from question to report, with Lucid Lab, including its bundled Mycelium skills. In an ordinary repository, use your own implementation, review and reporting tools in place of the `lucid-lab:*` commands. This is the long path; [usage tiers](../usage.md) show shorter ones.
 
 **Solid arrows show the main path; dotted arrows show optional steps or revisions.**
 
 ```mermaid
 flowchart TD
-    accTitle: Full data analysis workflow with Mycelium Extra
+    accTitle: Full data analysis workflow with Lucid Lab
     accDescr: Set up inputs, plan and approve, implement, review and freeze code, run, verify, review again only if triggered, report, and record project memory.
     subgraph prepare["1. Set up and plan"]
         question["Analysis question + available data"]
         setup["Install Extra; enable hooks; init once per repository"]
-        inputs["mycelium-extra:ingest or your usual data setup<br/>Register inputs and inspect the sample table"]
+        inputs["lucid-lab:ingest or your usual data setup<br/>Register inputs and inspect the sample table"]
         folder["Use an existing analysis folder<br/>or create one with new-analysis"]
         plan["grill: read project evidence and draft a plan<br/>decision-status + data-contract-check when needed"]
         approval["You approve the displayed plan hash"]
@@ -19,8 +19,8 @@ flowchart TD
     end
 
     subgraph execute["2. Implement, review, and run"]
-        code["mycelium-extra:analyze or your own tools<br/>Implement preparation, models, and plots; lint and test"]
-        review["mycelium-extra:review or your own review, before the freeze<br/>Methods and code against the approved plan; run selected checks"]
+        code["lucid-lab:analyze or your own tools<br/>Implement preparation, models, and plots; lint and test"]
+        review["lucid-lab:review or your own review, before the freeze<br/>Methods and code against the approved plan; run selected checks"]
         freeze["freeze hash: diff of each script since approval<br/>Reruns to do; numbers that moved"]
         runapproval["You approve the freeze"]
         run["Run preparation, models, diagnostics, and figures<br/>Use your normal runner; gate checks inputs and records receipts"]
@@ -31,7 +31,7 @@ flowchart TD
         verify["verify: compare plan, receipts, outputs, lint, and claims<br/>Read CONFORMS, CONFORMS_WITH_GAPS, or DOES_NOT_CONFORM"]
         provenance["Confirm saving the check<br/>Commit analysis + provenance with its recorded status"]
         recheck["Targeted review, only if triggered<br/>Unresolved failures or gaps, a surprising result, or a deeper review you ask for"]
-        report["mycelium-extra:report<br/>Write findings and figures with output-backed claims"]
+        report["lucid-lab:report<br/>Write findings and figures with output-backed claims"]
         memory["Mycelium's normal memory updates<br/>Record findings, decisions, learnings, and verification status"]
         verify -->|"after reading failures and gaps"| provenance --> report --> memory
         provenance -.->|"if triggered"| recheck -.-> report

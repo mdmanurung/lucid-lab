@@ -123,7 +123,7 @@ class BlockTest(unittest.TestCase):
             handle.write("x")
         os.symlink(outside, os.path.join(self.root, "escape"))
         for path in ("/etc/passwd", os.path.join(outside, "e.tsv"), "../elsewhere/e.tsv", "analysis/../../e.tsv",
-                     "escape/e.tsv", "~/e.tsv", "$HOME/e.tsv", ".mycelium-extra/gate.json", ""):
+                     "escape/e.tsv", "~/e.tsv", "$HOME/e.tsv", ".lucid-lab/gate.json", ""):
             self.assertTrue(self.errors(bindings(check(test_paths=[path]))), path)
             self.assertTrue(self.errors(bindings(check(evidence_path=path))), path)
 

@@ -19,7 +19,7 @@ This schematic summarizes the anonymised episode and regenerated card below. A b
 The agent ran a dry-run check with the workflow tool. The plan table had named only the scripts:
 
 ```text
-mycelium-extra gate: blocked because no active approved plan covers this run.
+lucid-lab gate: blocked because no active approved plan covers this run.
   - snakemake analysis/example/Snakefile
 Active approved plans (last 24 h): <hash>.
 ```

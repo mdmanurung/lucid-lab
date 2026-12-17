@@ -40,7 +40,7 @@
   changes (a check ships or is removed, a conventions.md entry is added or
   removed):
     1. structural — a shipped check of a kind listed above enforces it
-       (`$mycelium-extra:harden` ships a test and records `Shipped:`);
+       (`$lucid-lab:harden` ships a test and records `Shipped:`);
     2. otherwise convention — a `.living/conventions.md` entry covers it;
     3. otherwise ambient-awareness.
   One-line form, quoted verbatim (backticks optional) by every instruction

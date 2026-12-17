@@ -68,11 +68,11 @@ def living_root(start):
 
 
 def gate_root(start):
-    """The nearest ancestor of `start` (itself included) with `.mycelium-extra/gate.json`, else None.
+    """The nearest ancestor of `start` (itself included) with `.lucid-lab/gate.json`, else None.
     This is where the approval gate is on."""
     path = os.path.abspath(start)
     while True:
-        if os.path.isfile(os.path.join(path, ".mycelium-extra", "gate.json")):
+        if os.path.isfile(os.path.join(path, ".lucid-lab", "gate.json")):
             return path
         parent = os.path.dirname(path)
         if parent == path:

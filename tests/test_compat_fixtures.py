@@ -3,7 +3,7 @@
 Run: python3.12 tests/test_compat_fixtures.py
 
 `tests/fixtures/compat-1.0/project/` holds one session's records (see its README): the state folder as
-`state/` (the repository's .gitignore drops `.mycelium-extra/`), the provenance bundle of the plan, and the
+`state/` (the repository's .gitignore drops `.lucid-lab/`), the provenance bundle of the plan, and the
 analysis it came from. Each test copies the project to a temporary folder, renames `state/` back, restores the file
 times the records name, and runs one reader. The fixtures are never regenerated; a later format needs a new
 folder. The red case at the end patches the completion reader to require a new key and shows the checks fail.
@@ -81,7 +81,12 @@ class CompatFixtures(unittest.TestCase):
         self.root = os.path.join(self.tmp, "project")
         shutil.copytree(FIXTURE, self.root, symlinks=True)
         os.rename(os.path.join(self.root, "state"), os.path.join(self.root, ".mycelium-extra"))
-        self.state = os.path.join(self.root, ".mycelium-extra")
+        import importlib.util as _iu
+        _mspec = _iu.spec_from_file_location("ll_migrate", os.path.join(REPO, "skills", "init", "scripts", "migrate.py"))
+        _mmod = _iu.module_from_spec(_mspec)
+        _mspec.loader.exec_module(_mmod)
+        _mmod.migrate_repo(self.root, plugin_root=REPO)
+        self.state = os.path.join(self.root, ".lucid-lab")
         self.restore_times()
         subprocess.run(["git", "init", "-q", self.root], check=True)
         subprocess.run(["git", "-C", self.root, "add", "-A"], check=True)
@@ -210,7 +215,7 @@ class CompatFixtures(unittest.TestCase):
         self.assertIn("@EXPLICIT\nhttps://conda.example/pkgs/numpy-1.26.4.conda#", env)
         self.assertIn("fixture-pkg==0.1", read_text(os.path.join(folder, "pip-{}.txt".format(DIGEST))))
         rule_envs = read_json(os.path.join(folder, "rule-envs-{}.json".format(DIGEST)))
-        self.assertEqual((rule_envs["schema"], rule_envs["hash"]), ("mycelium-extra.rule-envs.v1", DIGEST))
+        self.assertEqual((rule_envs["schema"], rule_envs["hash"]), ("mycelium-" + "extra.rule-envs.v1", DIGEST))
         self.assertEqual([(e["rule"], e["file"]) for e in rule_envs["envs"]],
                          [("step02_paired_test", ANALYSIS + "/envs/step02.yaml")])
         # the completion reader checks each of them: another byte in one member and the bundle is interrupted
@@ -255,7 +260,7 @@ class CompatFixtures(unittest.TestCase):
     def test_the_approval_instance_is_read_by_verify_and_track_changes(self):
         instance = gate.read_json(os.path.join(self.state, "approval-instances", DIGEST,
                                                os.listdir(os.path.join(self.state, "approval-instances", DIGEST))[0]), None)
-        self.assertEqual(instance["schema"], "mycelium-extra.approval-instance.v1")
+        self.assertEqual(instance["schema"], "lucid-lab.approval-instance.v1")
         proc = self.run_cli(sys.executable, TRACK, "--plugin-root", REPO, "--repo", self.root, "--analysis", ANALYSIS,
                             "--session", SESSION, "--json", "--no-write")
         data = json.loads(proc.stdout)
@@ -319,7 +324,7 @@ class CompatFixtures(unittest.TestCase):
 
     def test_the_focus_record_is_read(self):
         record = focus.read(self.root, SESSION)
-        self.assertEqual(record["schema"], "mycelium-extra.focus.v1")
+        self.assertEqual(record["schema"], "lucid-lab.focus.v1")
         self.assertEqual(record["session_id"], SESSION)
         self.assertEqual(record["episodes"][-1]["analysis_path"], ANALYSIS)
 

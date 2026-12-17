@@ -4,10 +4,10 @@
     where short      the name, then five lines: aim, state, next, then, block
     where all        one line per analysis
 
-Typed as a whole prompt it is answered by the gate hook (needs the gate on); `/mycelium-extra:where` runs it
+Typed as a whole prompt it is answered by the gate hook (needs the gate on); `/lucid-lab:where` runs it
 from the skill. On Claude Code no model call runs; OpenCode passes the card to the model as the rewritten prompt. Every fact comes from files (`code/` or `scripts/`, `outputs/<step>/`, `logs/CHANGES.md`, `plans/TRACKER.md`, the
 analysis doc, `provenance/`); nothing is written by a model. The one write is the full card to
-`.mycelium-extra/now/<analysis path, "/" as "__">.md`, plugin state outside the analysis and outside git.
+`.lucid-lab/now/<analysis path, "/" as "__">.md`, plugin state outside the analysis and outside git.
 
     python3 hooks/whereami.py [short|all] [--repo DIR] [--cwd DIR] [--session ID] [--no-write]
 
@@ -203,7 +203,7 @@ def tracker_open(folder):
 def pending_entries(root):
     """The stored grill briefs that have no approval yet, as their text, read once."""
     found = []
-    for path in glob.glob(os.path.join(root, ".mycelium-extra", "pending", "*.json")):
+    for path in glob.glob(os.path.join(root, ".lucid-lab", "pending", "*.json")):
         try:
             with open(path, encoding="utf-8") as handle:
                 entries = json.load(handle)
@@ -211,7 +211,7 @@ def pending_entries(root):
             continue
         for entry in entries if isinstance(entries, list) else []:
             if (isinstance(entry, dict) and entry.get("hash") and "Plan status:" in entry.get("text", "")
-                    and not os.path.isfile(os.path.join(root, ".mycelium-extra", "approvals",
+                    and not os.path.isfile(os.path.join(root, ".lucid-lab", "approvals",
                                                         entry["hash"] + ".json"))):
                 found.append(entry["text"])
     return found
@@ -335,10 +335,10 @@ def loose_outputs(folder):
 
 
 def where_mycelium(root):
-    """True when `<root>/.mycelium-extra/gate.json` has `where_mycelium` true. Read as plain JSON, no gate
+    """True when `<root>/.lucid-lab/gate.json` has `where_mycelium` true. Read as plain JSON, no gate
     import; anything unreadable is off."""
     try:
-        with open(os.path.join(root, ".mycelium-extra", "gate.json"), encoding="utf-8") as handle:
+        with open(os.path.join(root, ".lucid-lab", "gate.json"), encoding="utf-8") as handle:
             return json.load(handle).get("where_mycelium") is True
     except (OSError, ValueError, AttributeError):
         return False
@@ -503,7 +503,7 @@ def facts(root, rel, budget=None, pending=None, verify=True, mycelium=None):
     elif record and record.get("next"):  # the newest verify found a blocker: its own Next row says what to do
         nxt.append(record["next"])
     elif marked and steps and record and record["state"] in ("changed", "interrupted", "never", "nonconforming"):
-        nxt.append("Run /mycelium-extra:verify")
+        nxt.append("Run /lucid-lab:verify")
     else:
         nxt.append("Nothing pending")
     later = ["{}: {}".format(i, item) + ("  (blocked)" if st == "blocked" else "") for i, item, st in tracker]
@@ -643,10 +643,10 @@ def subfolders(root, rel):
 
 
 def read_config(root):
-    """`<root>/.mycelium-extra/gate.json` as a dict, or None. Plain JSON, no gate import; `where all` run from
+    """`<root>/.lucid-lab/gate.json` as a dict, or None. Plain JSON, no gate import; `where all` run from
     the command line has no config from the gate, so it reads the roots the gate would use."""
     try:
-        with open(os.path.join(root, ".mycelium-extra", "gate.json"), encoding="utf-8") as handle:
+        with open(os.path.join(root, ".lucid-lab", "gate.json"), encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, ValueError):
         return None
@@ -722,8 +722,8 @@ def render_all(root, config=None, cwd=None, budget=None):
 # ---------------------------------------------------------------- the one write
 
 def save(root, rel, text):
-    """Write the full card to .mycelium-extra/now/<rel with / as __>.md atomically; the path, or None on failure."""
-    folder = os.path.join(root, ".mycelium-extra", "now")
+    """Write the full card to .lucid-lab/now/<rel with / as __>.md atomically; the path, or None on failure."""
+    folder = os.path.join(root, ".lucid-lab", "now")
     path = os.path.join(folder, rel.replace("/", "__") + ".md")
     body = "# Where you are: {}\n\nWritten: {}\n\n```text\n{}\n```\n".format(rel, time.strftime("%Y-%m-%d %H:%M"), text)
     try:

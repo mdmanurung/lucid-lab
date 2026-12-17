@@ -4,7 +4,7 @@
   task_track.py prompt | pre | post | stop | start | end      (event JSON on stdin)
 
 The first file change after a request creates todo/<date>-<slug>.md. Every later command and edit is logged in
-.mycelium-extra/tasks/<slug>.log.jsonl as E1, E2, ... A ticked checklist line must cite a successful E id. When
+.lucid-lab/tasks/<slug>.log.jsonl as E1, E2, ... A ticked checklist line must cite a successful E id. When
 every line is ticked and proven, the task closes and an entry goes to labbook/<date>.md.
 
 Typed words, read only from the user's prompt: `accept [task]`, `note: <text>`, `tracker off`, `tracker on`.
@@ -24,8 +24,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from stateio import atomic, locked, write  # noqa: E402
 
-STATE = os.path.join(".mycelium-extra", "tasks")
-OWN = ("todo/", "labbook/", ".mycelium-extra/", ".mycelium/", ".living/", ".git/")  # changes here start no task
+STATE = os.path.join(".lucid-lab", "tasks")
+OWN = ("todo/", "labbook/", ".lucid-lab/", ".mycelium/", ".living/", ".git/")  # changes here start no task
 JOINABLE = ("open", "waiting")
 STATUSES = ("open", "waiting", "blocked", "dropped", "done")
 BUSY_MINUTES = 30  # a task another session touched this recently is not joined
@@ -212,7 +212,7 @@ def exclude(root, entry):
 def ensure_state(root):
     if not os.path.isdir(state_path(root)):
         os.makedirs(state_path(root), exist_ok=True)
-        exclude(root, ".mycelium-extra/")
+        exclude(root, ".lucid-lab/")
 
 
 # ---------------------------------------------------------------- task file
@@ -501,7 +501,7 @@ def notebook_entry(root, slug, text):
 def index(root):
     folder = os.path.join(root, "labbook")
     days = sorted((n for n in os.listdir(folder) if re.match(r"\d{4}-\d{2}-\d{2}\.md$", n)), reverse=True)
-    out = ["# Lab notebook", "", "Written by the Mycelium Extra task tracker. Day pages are only appended to.", "",
+    out = ["# Lab notebook", "", "Written by the Lucid Lab task tracker. Day pages are only appended to.", "",
            "## Open aims"]
     dead = []
     for slug in slugs(root):
@@ -559,10 +559,10 @@ def on_prompt(root, event):
         ensure_state(root)
         if toggle.group(1).lower() == "off":
             atomic(off, stamp() + "\n")
-            return {"systemMessage": "mycelium-extra: task tracker off in this project. Type `tracker on` to resume."}
+            return {"systemMessage": "lucid-lab: task tracker off in this project. Type `tracker on` to resume."}
         if os.path.exists(off):
             os.remove(off)
-        return {"systemMessage": "mycelium-extra: task tracker on."}
+        return {"systemMessage": "lucid-lab: task tracker on."}
     if os.path.exists(off) or not prompt or prompt.startswith("<"):
         return None
     note = NOTE.match(prompt)
@@ -582,7 +582,7 @@ def on_prompt(root, event):
             matches = [s for s in slugs(root) if wanted.lower() in s]
             slug = matches[-1] if matches else None
         if not slug:
-            return {"systemMessage": "mycelium-extra: no open task to accept."}
+            return {"systemMessage": "lucid-lab: no open task to accept."}
         info = meta(root, slug)
         info["accepted"], info["session"] = True, safe(session)
         save_meta(root, slug, info)
@@ -625,7 +625,7 @@ def on_pre(root, event):
     if not hit:
         return None
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                   "permissionDecisionReason": "mycelium-extra: {} is the task tracker's evidence log; "
+                                   "permissionDecisionReason": "lucid-lab: {} is the task tracker's evidence log; "
                                    "only its hooks write there. Reading it is fine.".format(marker)}}
 
 
@@ -691,7 +691,7 @@ def on_stop(root, event):
         state["task"] = None
         state["baseline"] = dirty(root)
         save_session(root, event.get("session_id"), state)
-        return {"systemMessage": "mycelium-extra: task done, todo/{}.md".format(slug)}
+        return {"systemMessage": "lucid-lab: task done, todo/{}.md".format(slug)}
     status = status_of(text)
     if status in ("waiting", "blocked", "dropped"):
         notebook_entry(root, slug, text)
@@ -704,7 +704,7 @@ def on_stop(root, event):
         return None
     info["reported"] = found
     save_meta(root, slug, info)
-    return {"decision": "block", "reason": "mycelium-extra task tracker, todo/{}.md: {}. This is said once.".format(
+    return {"decision": "block", "reason": "lucid-lab task tracker, todo/{}.md: {}. This is said once.".format(
         slug, "; ".join(found))}
 
 
@@ -712,7 +712,7 @@ def on_start(root, event):
     if not os.path.isdir(state_path(root)):
         return None
     lines = []
-    handoff = read_json(os.path.join(root, ".mycelium-extra", "resume.json"), {}).get("state") == "armed"
+    handoff = read_json(os.path.join(root, ".lucid-lab", "resume.json"), {}).get("state") == "armed"
     for slug in [] if handoff else reversed(slugs(root)):  # an armed HANDOFF.md already says what is next
         text = read(task_path(root, slug))
         if not text or status_of(text) not in ("open", "waiting", "blocked"):
@@ -729,7 +729,7 @@ def on_start(root, event):
         lines.append("- Last week's draft summary is in {}.".format(summary))
     if not lines:
         return None
-    return context("SessionStart", "Open tasks (mycelium-extra task tracker):\n" + "\n".join(lines))
+    return context("SessionStart", "Open tasks (lucid-lab task tracker):\n" + "\n".join(lines))
 
 
 def on_end(root, event):

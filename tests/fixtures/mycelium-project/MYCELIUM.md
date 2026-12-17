@@ -1,6 +1,6 @@
 # MYCELIUM.md (fixture stub)
 
-SIMULATED fixture project for mycelium-extra's end-to-end tests. It follows the layout of
+SIMULATED fixture project for lucid-lab's end-to-end tests. It follows the layout of
 Mycelium 0.8.1 (`skills/core/references/folder-structure.md`). It is a stub, not Mycelium's
 full protocol text.
 

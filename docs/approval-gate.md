@@ -2,7 +2,7 @@
 
 The gate checks covered analysis commands before they run, so an agent cannot start a new run because an earlier chat discussed it. You decide what is approved; the gate records the runs that follow. It catches execution mistakes and shows gaps. It is **not a security boundary**, and the "ask first" steps in skills are instructions to the agent, not rules the gate enforces.
 
-Turn it on per repository with `/mycelium-extra:init` (Codex: `$mycelium-extra:init`). By hand: create `.mycelium-extra/gate.json` (`{}` uses the defaults) and add `.mycelium-extra/`, `.mycelium-extra-artifacts/` (optional, needed only for the artifact pages), `**/provenance/.publish.lock` and `**/provenance/.transactions/` to `.gitignore`. The first holds short-lived execution state, not project knowledge; the other two are verify's write lock and in-flight transaction. `init` never changes a gate that is already on.
+Turn it on per repository with `/lucid-lab:init` (Codex: `$lucid-lab:init`). By hand: create `.lucid-lab/gate.json` (`{}` uses the defaults) and add `.lucid-lab/`, `.lucid-lab-artifacts/` (optional, needed only for the artifact pages), `**/provenance/.publish.lock` and `**/provenance/.transactions/` to `.gitignore`. The first holds short-lived execution state, not project knowledge; the other two are verify's write lock and in-flight transaction. `init` never changes a gate that is already on.
 
 **Full detail** for every section below, including card fields, receipt fields and edge cases, is in the [complete gate reference](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/approval-gate-full.md).
 
@@ -54,11 +54,11 @@ A plan that only adds scripts to an earlier approval gets a change-only card. An
 
 ## Run receipts
 
-After a covered call completes, the gate appends one line to `.mycelium-extra/receipts.jsonl`: the plans that allowed it, the script fingerprint, git state, lockfiles, environment lines, exit status and its source, outputs that changed, and the job ID for `sbatch`. `verify` reads them. Exit status comes from the host's hook event; Codex 0.160.0 gives none, so it is `unknown` and verification reports a gap. A job ID records a submission, not its outcome.
+After a covered call completes, the gate appends one line to `.lucid-lab/receipts.jsonl`: the plans that allowed it, the script fingerprint, git state, lockfiles, environment lines, exit status and its source, outputs that changed, and the job ID for `sbatch`. `verify` reads them. Exit status comes from the host's hook event; Codex 0.160.0 gives none, so it is `unknown` and verification reports a gap. A job ID records a submission, not its outcome.
 
 ## Exploratory runs
 
-Quick experiments belong apart from reportable runs. Type `allow explore` to let runs prefixed `MYCELIUM_EXTRA_EXPLORE=1` through for this session, and `stop explore` to end it. Without your grant the prefix is denied. Explore runs are logged and listed as not reportable, and their outputs are never promoted to results: to make them reportable, ask `grill` to promote them into a normal plan and approve a rerun.
+Quick experiments belong apart from reportable runs. Type `allow explore` to let runs prefixed `LUCID_LAB_EXPLORE=1` through for this session, and `stop explore` to end it. Without your grant the prefix is denied. Explore runs are logged and listed as not reportable, and their outputs are never promoted to results: to make them reportable, ask `grill` to promote them into a normal plan and approve a rerun.
 
 `allow explore <plan hash>` is the scoped form: runs on that plan's own analysis paths need no new approval, however often you fix and rerun; a run outside them is denied.
 
@@ -70,7 +70,7 @@ Claude Code's `/goal <condition>` pauses the gate the same way, for that session
 
 ## Settings
 
-`.mycelium-extra/gate.json` takes these keys. A missing key uses its default.
+`.lucid-lab/gate.json` takes these keys. A missing key uses its default.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -95,7 +95,7 @@ Two keys concern Mycelium repositories:
 | `planning_line` | `true` | In a repository with `.living/`, approving a plan changes the analysis doc's single `**Planning**: pending` line to `**Planning**: discussed <date> (approved plan <hash>)`, so Mycelium's `analyze` does not offer a second planning discussion. It edits only a doc inside the repository that is not a link and holds exactly one such line. `false` turns it off. |
 | `where_mycelium` | `false` | When `true`, `where` also reads open items and findings from Mycelium's registries. |
 
-Other optional keys, the `.mycelium-extra/` file layout, lint-on-write, command hints and Mycelium's post-action reminder are in the [complete reference](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/approval-gate-full.md#settings).
+Other optional keys, the `.lucid-lab/` file layout, lint-on-write, command hints and Mycelium's post-action reminder are in the [complete reference](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/approval-gate-full.md#settings).
 
 ## Limits
 

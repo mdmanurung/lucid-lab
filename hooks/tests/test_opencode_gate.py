@@ -21,8 +21,8 @@ class OpenCodeGateTest(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as f:
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as f:
             json.dump({}, f)
 
     def hook(self, action, **payload):
@@ -36,7 +36,7 @@ class OpenCodeGateTest(unittest.TestCase):
         return json.loads(result.stdout) if result.stdout.strip() else None
 
     def receipt(self):
-        with open(os.path.join(self.root, ".mycelium-extra", "receipts.jsonl")) as f:
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl")) as f:
             return json.loads(f.read().strip().split("\n")[-1])
 
     def test_approval_and_receipts(self):
@@ -58,7 +58,7 @@ class OpenCodeGateTest(unittest.TestCase):
                                                                   "output": {"exit": 3}}},
                         {"status": "error", "error": {"message": "Command failed", "metadata": {}}}):
             self.hook("post", hook_event_name="PostToolUse", **dict(bash, **payload))
-        with open(os.path.join(self.root, ".mycelium-extra", "receipts.jsonl")) as f:
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl")) as f:
             receipts = [json.loads(line) for line in f]
         self.assertEqual([r["exit_status"] for r in receipts], ["unknown", 7, 3, "unknown"])
         self.assertEqual([r["exit_source"] for r in receipts], [None, "response", "response", None])
@@ -141,18 +141,18 @@ class OpenCodeGateTest(unittest.TestCase):
         self.assertNotIn("status", event)
 
     def test_edit_and_write_protect_state(self):
-        for tool, data in (("edit", {"path": ".mycelium-extra/gate.json", "oldString": "{}",
+        for tool, data in (("edit", {"path": ".lucid-lab/gate.json", "oldString": "{}",
                                      "newString": '{"approval_hours": 999}'}),
-                           ("write", {"path": ".mycelium-extra/approvals/fake.json", "content": "{}"})):
+                           ("write", {"path": ".lucid-lab/approvals/fake.json", "content": "{}"})):
             result = self.hook("tool", tool_name=tool, tool_input=dict(data))
             self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny", tool)
         self.assertIsNone(self.hook("tool", tool_name="edit", tool_input={
             "path": "README.md", "oldString": "a", "newString": "b"}))
 
     def test_patch_protects_state_and_move_destination(self):
-        for header in ("Add File: .mycelium-extra/approvals/fake.json",
-                       "Delete File: .mycelium-extra/gate.json",
-                       "Update File: notes.md\n*** Move to: .mycelium-extra/gate.json"):
+        for header in ("Add File: .lucid-lab/approvals/fake.json",
+                       "Delete File: .lucid-lab/gate.json",
+                       "Update File: notes.md\n*** Move to: .lucid-lab/gate.json"):
             result = self.hook("tool", tool_name="patch", tool_input={
                 "patchText": "*** Begin Patch\n*** " + header + "\n+x\n*** End Patch"})
             self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny", header)
@@ -161,7 +161,7 @@ class OpenCodeGateTest(unittest.TestCase):
 
     def test_shell_launcher_blocks_state_writes(self):
         result = self.hook("tool", tool_name="shell", tool_input={
-            "command": "echo x > .mycelium-extra/approvals/fake.json"})
+            "command": "echo x > .lucid-lab/approvals/fake.json"})
         self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
 
 

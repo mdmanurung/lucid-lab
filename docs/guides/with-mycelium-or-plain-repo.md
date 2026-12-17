@@ -1,6 +1,6 @@
 # With Mycelium, or in a plain repository
 
-The Mycelium skills ship inside this plugin, so "with Mycelium" means a repository they set up (it has `.living/`). Mycelium Extra works in both. With Mycelium it reads the project's records; without, it starts from your README, docs, tests, config and code.
+The Mycelium skills ship inside this plugin, so "with Mycelium" means a repository they set up (it has `.living/`). Lucid Lab works in both. With Mycelium it reads the project's records; without, it starts from your README, docs, tests, config and code.
 
 ![A Mycelium repository provides project decisions, findings and memory. A plain repository provides its README, documentation, configuration and code. Both use explicit approvals; project-specific tools remain different.](../figures/repository-context.svg)
 
@@ -10,7 +10,7 @@ Both routes use the same explicit approval method. Mycelium-specific records and
 
 - **Your typed word:** the same approvals in both cases. Mycelium never approves anything for Extra, and Extra never approves for Mycelium.
 - **Shown to you:** where the plan's evidence came from (`repo: <path>`), and what the install can see (`init --diagnose`).
-- **To say no:** Extra never writes `.living/` or Mycelium's manifests, except three confirmed or by-design writes: `decision-status` appends a resolution, `harden` edits one learning, and `idea` and `idea-triage` write under `todo/`. The details are in [Mycelium integration](../mycelium-integration.md#boundaries). Turn the gate off by removing `.mycelium-extra/gate.json`.
+- **To say no:** Extra never writes `.living/` or Mycelium's manifests, except three confirmed or by-design writes: `decision-status` appends a resolution, `harden` edits one learning, and `idea` and `idea-triage` write under `todo/`. The details are in [Mycelium integration](../mycelium-integration.md#boundaries). Turn the gate off by removing `.lucid-lab/gate.json`.
 
 ## Steps
 
@@ -18,12 +18,12 @@ Both routes use the same explicit approval method. Mycelium-specific records and
 2. **Check the install.** Read-only, writes nothing:
 
    ```text
-   /mycelium-extra:init
+   /lucid-lab:init
    ```
 
    run with its `--diagnose` option reports the effective config, hook registrations, the Mycelium version, and which optional tools are present. A registration does not prove the host trusts the hooks; check `/hooks` and restart.
 3. **Plan.** In a Mycelium repository `grill` reads decisions, findings and conventions first. In a plain repository it reads the README, docs, tests, config and code.
-4. **Run.** Use Mycelium's `analyze` (`/mycelium-extra:analyze` in Claude Code, `$mycelium-extra:analyze` in Codex), or your own workflow in a plain repository. The gate applies either way.
+4. **Run.** Use Mycelium's `analyze` (`/lucid-lab:analyze` in Claude Code, `$lucid-lab:analyze` in Codex), or your own workflow in a plain repository. The gate applies either way.
 5. **Review before the freeze.** Use Mycelium's `review`, or your own. Extra does not check that a review happened.
 6. **Record.** `verify write` saves provenance in the analysis folder. In Mycelium, record the verify status and the plan's "Decisions to record" through Mycelium's normal logging.
 
@@ -32,17 +32,17 @@ Both routes use the same explicit approval method. Mycelium-specific records and
 | Decisions and learnings | `.living/decisions.md`, `learnings.md` | `decision-status` and `harden` say so and stop |
 | Plan sources | `.living/`, manifests, findings | README, docs, code |
 | Data lineage | Extra's `verify` reads it for gaps | none, no message |
-| Implement, review, report | `mycelium-extra:analyze`, `review`, `report` | your own tools |
+| Implement, review, report | `lucid-lab:analyze`, `review`, `report` | your own tools |
 
 ## Worked example
 
 Real output of `init --diagnose` from the harness fixture project, which is not a Mycelium install (paths shortened, synthetic project). The Mycelium and hooks lines show what a missing piece looks like:
 
 ```text
-mycelium-extra diagnose (read-only; nothing was written)
-gate: on, from <project>/.mycelium-extra/gate.json
+lucid-lab diagnose (read-only; nothing was written)
+gate: on, from <project>/.lucid-lab/gate.json
 hooks: plugin root not found (/); pass --plugin-root DIR, the folder holding hooks/.
-mycelium: none found here (no .mycelium/plugin-root); mycelium-extra works without it.
+mycelium: none found here (no .mycelium/plugin-root); lucid-lab works without it.
 last observed:
   no run receipt recorded yet.
   no gate error recorded.

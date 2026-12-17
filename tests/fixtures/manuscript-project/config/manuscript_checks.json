@@ -1,5 +1,5 @@
 {
-  "schema": "mycelium-extra.manuscript_checks.v1",
+  "schema": "lucid-lab.manuscript_checks.v1",
   "data_manifest": "data/README.md",
   "figures": [
     {

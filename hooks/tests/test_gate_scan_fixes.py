@@ -35,11 +35,11 @@ class ScanFixTest(unittest.TestCase):
         os.environ["HOME"] = home
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
         self.config({})
 
     def config(self, data):
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as handle:
             json.dump(data, handle)
 
     def hook(self, event, payload, cwd=None, session="s1"):
@@ -157,16 +157,16 @@ class ScanFixTest(unittest.TestCase):
     # C7: every redirect form and `sed --in-place`
     def test_state_folder_writes_are_read(self):
         for command in [
-            "echo hi >| .mycelium-extra/receipts.jsonl",
-            "echo hi >& .mycelium-extra/receipts.jsonl",
-            "echo hi &> .mycelium-extra/receipts.jsonl",
-            "echo hi 1>&2 .mycelium-extra/receipts.jsonl",
-            "sed --in-place s/a/b/ .mycelium-extra/gate.json",
-            "sed --in-place=.bak s/a/b/ .mycelium-extra/gate.json",
-            "sed -i s/a/b/ .mycelium-extra/gate.json",
+            "echo hi >| .lucid-lab/receipts.jsonl",
+            "echo hi >& .lucid-lab/receipts.jsonl",
+            "echo hi &> .lucid-lab/receipts.jsonl",
+            "echo hi 1>&2 .lucid-lab/receipts.jsonl",
+            "sed --in-place s/a/b/ .lucid-lab/gate.json",
+            "sed --in-place=.bak s/a/b/ .lucid-lab/gate.json",
+            "sed -i s/a/b/ .lucid-lab/gate.json",
         ]:
             self.assertTrue(self.denied(self.bash(command)), command)
-        for command in ["cat .mycelium-extra/gate.json", "echo hi >| /tmp/notes.txt",
+        for command in ["cat .lucid-lab/gate.json", "echo hi >| /tmp/notes.txt",
                         "sed --in-place s/a/b/ notes.md"]:
             self.assertIsNone(self.bash(command), command)
 
@@ -231,7 +231,7 @@ class ScanFixTest(unittest.TestCase):
 
     # X5: a crash-truncated receipts tail does not swallow the next receipt
     def test_truncated_receipt_tail_does_not_swallow_the_next(self):
-        path = os.path.join(self.root, ".mycelium-extra", "receipts.jsonl")
+        path = os.path.join(self.root, ".lucid-lab", "receipts.jsonl")
         with open(path, "w") as handle:
             handle.write('{"ts": 1, "call_id": "a"}')  # no newline: a crash mid-write
         gate.append_line(path, {"ts": 2, "call_id": "b"})
@@ -242,7 +242,7 @@ class ScanFixTest(unittest.TestCase):
 
     # C18: a receipt larger than the old 1 MB window is still found
     def test_duplicate_callback_found_beyond_one_megabyte(self):
-        path = os.path.join(self.root, ".mycelium-extra", "receipts.jsonl")
+        path = os.path.join(self.root, ".lucid-lab", "receipts.jsonl")
         gate.append_line(path, {"ts": 1, "call_id": "c1", "session_id": "s1", "output": "x" * (1 << 20)})
         gate.append_line(path, {"ts": 2, "call_id": "c2", "session_id": "s1"})
         self.assertTrue(gate.reported_call(self.root, {"session_id": "s1", "tool_use_id": "c1"}))
@@ -262,9 +262,9 @@ class ScanFixTest(unittest.TestCase):
     # C16: a denied command leaves no explore entry
     def test_denied_command_leaves_no_explore_entry(self):
         self.hook("prompt", {"prompt": "allow explore"})
-        command = "MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py && sbatch job.sh"
+        command = "LUCID_LAB_EXPLORE=1 python analysis/x.py && sbatch job.sh"
         self.assertTrue(self.denied(self.bash(command)))
-        log = os.path.join(self.root, ".mycelium-extra", "explore.log")
+        log = os.path.join(self.root, ".lucid-lab", "explore.log")
         text = open(log).read() if os.path.isfile(log) else ""
         self.assertNotIn("analysis/x.py", text)
 
@@ -470,7 +470,7 @@ class ScanFixTest(unittest.TestCase):
             self.assertIsNone(self.bash(command), command)
 
     def test_an_option_value_that_names_state_is_a_state_write(self):
-        self.assertTrue(self.denied(self.bash("python tools/y.py --out=.mycelium-extra/x.json")))
+        self.assertTrue(self.denied(self.bash("python tools/y.py --out=.lucid-lab/x.json")))
         self.assertIsNone(self.bash("python tools/y.py --out=outputs/x.json"))
 
     def test_list_settings_of_the_wrong_type_fall_back_with_a_notice(self):
@@ -485,7 +485,7 @@ class ScanFixTest(unittest.TestCase):
         self.assertIsNone(self.bash("s analysis/x"))  # no substring match on a string setting
 
     def test_a_pending_file_of_the_wrong_shape_holds_no_plan(self):
-        folder = os.path.join(self.root, ".mycelium-extra", "pending")
+        folder = os.path.join(self.root, ".lucid-lab", "pending")
         os.makedirs(folder)
         for content in ('{"x": 1}', '["a", 1]', '[{"ts": 0}]', '[{"hash": 5}]'):
             with open(os.path.join(folder, "s1.json"), "w") as handle:
@@ -506,7 +506,7 @@ class ScanFixTest(unittest.TestCase):
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=outside)
         result = json.loads(proc.stdout.decode("utf-8"))
         self.assertTrue(self.denied(result), result)
-        self.assertTrue(os.path.isfile(os.path.join(self.root, ".mycelium-extra", "gate-errors.jsonl")))
+        self.assertTrue(os.path.isfile(os.path.join(self.root, ".lucid-lab", "gate-errors.jsonl")))
 
     # RS-01 (1.0 review R2a F5-F10, F12): spellings that ran a covered script and passed
     def touch(self, *rels):
@@ -626,17 +626,17 @@ class ScanFixTest(unittest.TestCase):
 
     def test_rs03_a_lock_that_stayed_busy_is_logged(self):
         import stateio
-        os.makedirs(os.path.join(self.root, ".mycelium-extra", "locks"))
-        with stateio.locked(os.path.join(self.root, ".mycelium-extra", "locks", "demo.lock")):
+        os.makedirs(os.path.join(self.root, ".lucid-lab", "locks"))
+        with stateio.locked(os.path.join(self.root, ".lucid-lab", "locks", "demo.lock")):
             with gate.state_lock(self.root, "demo"):  # waits 2 s, then goes ahead unlocked
                 pass
-        with open(os.path.join(self.root, ".mycelium-extra", "gate-errors.jsonl")) as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "gate-errors.jsonl")) as handle:
             lines = [json.loads(line) for line in handle]
         self.assertEqual([line["event"] for line in lines], ["state_lock"])
         self.assertIn("demo", lines[0]["error"])
 
     def test_rs03_unreadable_receipt_lines_are_counted_and_said(self):
-        folder = os.path.join(self.root, ".mycelium-extra")
+        folder = os.path.join(self.root, ".lucid-lab")
         with open(os.path.join(folder, "receipts.jsonl"), "w") as handle:
             handle.write('{"ts": 1, "plans": ["abc"]}\n{"ts": 2, "pla\n\n[1]\n')
         receipts, unread = gate.read_receipts_checked(self.root)
@@ -745,7 +745,7 @@ class ScanFixTest(unittest.TestCase):
 
     def test_rs02_a_monitor_command_is_gated_like_bash(self):
         self.assertTrue(self.denied(self.launcher("tool", self.monitor("python3 analysis/x.py"))))
-        self.assertTrue(self.denied(self.launcher("tool", self.monitor("cp x .mycelium-extra/approvals/x.json"))))
+        self.assertTrue(self.denied(self.launcher("tool", self.monitor("cp x .lucid-lab/approvals/x.json"))))
         self.assertIsNone(self.launcher("tool", self.monitor("tail -f log.txt")))
         self.assertIsNone(self.launcher("tool", {"tool_name": "Monitor", "tool_input": {  # a socket source has no command
             "ws": {"url": "wss://x"}, "description": "d", "timeout_ms": 60000}}))
@@ -754,7 +754,7 @@ class ScanFixTest(unittest.TestCase):
         # Monitor only starts the command, so its receipt can name no exit status
         done = dict(self.monitor("python3 analysis/x.py"), hook_event_name="PostToolUse", tool_response={})
         self.launcher("post", done)
-        with open(os.path.join(self.root, ".mycelium-extra", "receipts.jsonl"), encoding="utf-8") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl"), encoding="utf-8") as handle:
             receipt = json.loads(handle.readline())
         self.assertEqual((receipt["exit_status"], receipt.get("background")), ("unknown", True))
 

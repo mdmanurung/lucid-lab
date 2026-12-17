@@ -117,7 +117,7 @@ The sections above record the first pass by the Codex session, which stopped on 
 | Pushed | 0.9.72 (`0dc43f0`) is on `origin/main`; 0.9.73 (D10) and 0.9.74 (`verify runs`) are local until pushed |
 | Local checks | every test file on Python 3.6 and 3.12, `ablate.py` 4/4, links, `gate_diff.py --self-check` 168/168 and 42 exact differences against `384e639` |
 | Remote | CI and Pages for `450ccdc` (0.9.71) passed on 3.6, 3.12 and 3.14; the `gate-diff` job runs only on pull requests and was skipped |
-| Archive moves | `mycelium-extra-improvements/` and `mycelium-extra-review-bundle/` removed (`4674ca8`); evidence summaries kept in `evidence/` (`e87d3c5`), logs and traces local |
+| Archive moves | `lucid-lab-improvements/` and `lucid-lab-review-bundle/` removed (`4674ca8`); evidence summaries kept in `evidence/` (`e87d3c5`), logs and traces local |
 | Capacity and diary | lifecycle registrations held back from the manifests (`bd3970b`); still an unqualified draft, D-01 open |
 
 ### Audit findings

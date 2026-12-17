@@ -21,8 +21,8 @@ CRATE_SPEC = "https://w3id.org/ro/crate/1.3"
 CRATE_CONTEXT = "https://w3id.org/ro/crate/1.3/context"
 WFRUN_CONTEXT = "https://w3id.org/ro/terms/workflow-run/context"
 PROCESS_PROFILE = "https://w3id.org/ro/wfrun/process/0.6"
-MX = "urn:mycelium-extra:terms:"  # local terms; the context maps `mx:` to it
-SCHEMA = "mycelium-extra.run-crate.v1"
+MX = "urn:lucid-lab:terms:"  # local terms; the context maps `mx:` to it
+SCHEMA = "lucid-lab.run-crate.v1"
 
 
 class CrateError(Exception):
@@ -54,7 +54,7 @@ def _link(root, crate_dir, repo_path):
 
 def _pins(root, digest, instance):
     """(inputs, scripts, source): the pins of the freeze the bundle was written for, else the approval's own."""
-    state = os.path.join(root, ".mycelium-extra")
+    state = os.path.join(root, ".lucid-lab")
     record = None
     if instance and re.fullmatch(r"[0-9a-f]{16}", instance):
         record = _read_json(os.path.join(state, "approval-instances", digest, instance + ".json"))
@@ -235,7 +235,7 @@ def build(root, folder, digest, version="unknown", crate_dir=None):
 
     for ref, name, version_text in ((CRATE_SPEC, "RO-Crate", "1.3"), (PROCESS_PROFILE, "Process Run Crate", "0.6")):
         add({"@id": ref, "@type": "CreativeWork", "name": name, "version": version_text})
-    tool = add({"@id": "#mycelium-extra", "@type": "SoftwareApplication", "name": "mycelium-extra",
+    tool = add({"@id": "#lucid-lab", "@type": "SoftwareApplication", "name": "lucid-lab",
                 "softwareVersion": version})
 
     graph_ids = sorted(entities)
@@ -243,7 +243,7 @@ def build(root, folder, digest, version="unknown", crate_dir=None):
              and "SoftwareApplication" not in _types(entities[i]) and "CreativeWork" not in _types(entities[i])]
     root_entity = {"@id": "./", "@type": "Dataset",
                    "name": "Run record of plan {}".format(digest),
-                   "description": "Process Run Crate written by mycelium-extra from the saved verify bundle of plan "
+                   "description": "Process Run Crate written by lucid-lab from the saved verify bundle of plan "
                                   "{}. It records what the approval gate saw, with the recorded hashes; it does not "
                                   "judge whether the analysis is right. File ids are paths from this folder; the "
                                   "crate describes files beside it and does not copy them.".format(digest),

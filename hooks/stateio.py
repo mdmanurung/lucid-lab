@@ -9,7 +9,7 @@ import time
 
 
 def _refuses_symlink(path):
-    """Whether the state file, or any folder from it up to the `.mycelium-extra` state folder, is a symlink.
+    """Whether the state file, or any folder from it up to the `.lucid-lab` state folder, is a symlink.
     A symlink above the state folder (a project root that is a link, a mounted path) is normal and must not
     stop the gate from writing its own state."""
     if os.path.islink(path):
@@ -18,7 +18,7 @@ def _refuses_symlink(path):
     links = []
     while True:
         links.append(os.path.islink(folder))
-        if os.path.basename(folder) == ".mycelium-extra":
+        if os.path.basename(folder) == ".lucid-lab":
             return any(links)
         parent = os.path.dirname(folder)
         if parent == folder:  # no state folder above: the file's own folder decides

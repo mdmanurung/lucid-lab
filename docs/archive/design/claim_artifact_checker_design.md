@@ -1,6 +1,6 @@
 # Design: claim-vs-artifact checking for `verify`
 
-**Status:** draft for grilling · **Target:** `skills/verify` · **Schema:** `mycelium-extra.claims.v1`
+**Status:** draft for grilling · **Target:** `skills/verify` · **Schema:** `lucid-lab.claims.v1`
 
 > **v1 as built (0.9.34, plan 923d51b6).** The claims stage lives in `verify.py` and runs under `verify report` and `write`; there is no `verify claims` action or separate skill. Only the authored block (section 3.5) is checked, and each line names its cell: `[<|>|<=|>=]value[%] | file column [row] [| note]`, with `rows` as a row count and a dotted path for JSON. Verdicts are verified, verified via transform (`%` only), mismatch and explore-only (both `block`), and unverified (`gap`). The common-value guard became a rule: a table with more than one row needs a row label. Numbers in the block's section that no claim covers are `info`. Explore-only applies to a cited file on the plan's `Outputs:` line that an explore run wrote last; a file only an explore run wrote, off that line, is a gap (`not an output this plan's runs wrote`), not the failure section 7 asks for. The rest of this document, prose extraction (3.2 to 3.4), context scoring (5.3), log transforms, text artifacts, budgets in `gate.json`, and `claims_report.json`, is parked.
 
@@ -188,11 +188,11 @@ claims: reports/week3.md — 41 verified (3 via transform), 2 mismatch, 17 unver
   EXPLORE   L88  "AUC = 0.91" matches only explore-run output tmp/explore_3/auc.txt
 ```
 
-Machine-readable: `claims_report.json`, schema `mycelium-extra.claims.v1`:
+Machine-readable: `claims_report.json`, schema `lucid-lab.claims.v1`:
 
 ```json
 {
-  "schema": "mycelium-extra.claims.v1",
+  "schema": "lucid-lab.claims.v1",
   "report": "reports/week3.md",
   "plan": "99ddfd42",
   "summary": {"verified": 41, "verified_transform": 3, "mismatch": 2,

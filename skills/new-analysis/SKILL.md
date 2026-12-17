@@ -4,7 +4,7 @@ disable-model-invocation: true
 description: Scaffold a new analysis folder for Mycelium (code stubs, plot theme, plan, Snakefile, run.sh; one overwritten output folder per script).
 ---
 
-# Mycelium Extra: New analysis
+# Lucid Lab: New analysis
 
 Create the folder a new analysis lives in. Use Mycelium's own pieces wherever they exist: its analysis doc template, `outputs/`, `reports/`, and the `run.sh` entry point. Add only what Mycelium lacks: numbered steps run by a Snakefile, a single plan, a tracker, a Quarto report skeleton, and symlinked `data/` and linked shared code.
 
@@ -23,7 +23,7 @@ analysis/<name>/
 └── logs/      CHANGES.md  .code-hashes.tsv  SLURM output
 ```
 
-Each script writes to `outputs/<script stem>/`, with its logs and benchmarks inside, and a rerun overwrites that folder. `run.sh` takes no slug and appends to `logs/CHANGES.md`. `provenance/` appears when `verify` writes. After the create step, tell the user: then `/mycelium-extra:focus analysis/<name>`.
+Each script writes to `outputs/<script stem>/`, with its logs and benchmarks inside, and a rerun overwrites that folder. `run.sh` takes no slug and appends to `logs/CHANGES.md`. `provenance/` appears when `verify` writes. After the create step, tell the user: then `/lucid-lab:focus analysis/<name>`.
 
 ## 1. Gather
 
@@ -37,7 +37,7 @@ Take these from the user's message. Ask only if the destination is missing; the 
   - Each step is `NN_name.R`, `.py`, `.ipynb`, `.qmd` or `.marimo.py`, numbered in increasing order.
   - Use R or Python scripts for work that needs no interaction, scripts for heavy jobs, and notebooks for exploration.
   - **The figure step.** A script step named `NN_show` (`03_show.R`, `03_show.py`) reads the fit table the step before wrote, then writes `figures/NN_show.png` and `.pdf` and `source_data/NN_show.tsv` under its own folder `outputs/NN_show/`, one stem for all three. It sources `code/theme.R` (or `theme.py`). All prose lives in `reports/<name>.qmd`.
-  - **Format.** `--format=R|py|ipynb|qmd|marimo` gives every default step, and every bare name in `--steps`, that extension. With no flag the script reads `step_format` in `.mycelium-extra/gate.json`; set it once there for a repository. An explicit extension in `--steps` always wins.
+  - **Format.** `--format=R|py|ipynb|qmd|marimo` gives every default step, and every bare name in `--steps`, that extension. With no flag the script reads `step_format` in `.lucid-lab/gate.json`; set it once there for a repository. An explicit extension in `--steps` always wins.
   - **marimo steps** (`NN_name.marimo.py`) are plain Python files: the Snakefile runs them headless with `PYTHON`, and `marimo edit` opens them. The stub keeps lucid-coder's notebook layout: a Purpose/Run/Inputs/Outputs docstring, parameters in the `with app.setup:` cell, named cells, a markdown cell before and after each code cell, and it reads the table the step before wrote rather than refitting. The script prints the `marimo export html` line for a page `analysis-report` can link; that export executes the notebook, so it is a gated run like any other.
   - **qmd steps** compute and hold their own Methods and Results prose in one file. `--lang=r|python` (default `r`) picks knitr or jupyter. The scaffold adds `_quarto.yml`, and the Snakefile runs `quarto render` on each step and renders the page into the step's own folder, `outputs/NN_name/NN_name.html`, next to its `.rds` or `.parquet`. No `reports/<name>.qmd` is written when every step is qmd: the step pages are the report.
 - **Links.**
@@ -50,7 +50,7 @@ Take these from the user's message. Ask only if the destination is missing; the 
   - Declare each panel's `outputs/panels/source_data/<panel>.tsv` on the plan's `Outputs:` line, beside its figure. Verify then gives each table a producer. The scaffold prints these paths.
   - On a folder that already exists, `--panels` adds only the missing manuscript files and keeps every existing one byte for byte. Use it to retrofit a manuscript folder. Edit a scaffolded file you have since filled (`<NAME>.md`, `PLAN.md`, a report) with Edit, not a whole-file Write; `analysis-report` gives the check for when a rewrite is needed.
 - **Pipeline-skill wrapper.** `--wrapper=NN_name:skill-name` (repeatable) adds `code/NN_name.sh`, a stub that runs a script of a pipeline skill, such as `--wrapper=04_de:pseudobulk-de`.
-  - The approval gate ignores scripts outside the repository (mycelium-extra#5), so the plan's Step column names this wrapper and the skill script runs from inside it. The stub calls `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/...`, writes only `outputs/NN_name/`, and fails until you write the call.
+  - The approval gate ignores scripts outside the repository (lucid-lab#5), so the plan's Step column names this wrapper and the skill script runs from inside it. The stub calls `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/...`, writes only `outputs/NN_name/`, and fails until you write the call.
   - The wrapper gets a plan row and a tracker row (`SNN`). It is not in the Snakefile: run it with `bash code/NN_name.sh`, or add a rule. The number and name must not repeat a step's. It applies to a new scaffold only.
 - **Aim.** Settled in section 2 before anything is written.
 
@@ -67,7 +67,7 @@ Take these from the user's message. Ask only if the destination is missing; the 
 Run from the repository root, from stdin:
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --dest=analysis/<name> [--steps=01_a.R,02_b.py,03_c.ipynb,04_d.qmd] [--format=R|py|ipynb|qmd|marimo] [--lang=r|python] [--data=PATH ...] [--code=PATH ...] [--panels=Fig1a.R,...] [--wrapper=04_de:pseudobulk-de] \
+<skill-dir>/../../hooks/llpy - --dest=analysis/<name> [--steps=01_a.R,02_b.py,03_c.ipynb,04_d.qmd] [--format=R|py|ipynb|qmd|marimo] [--lang=r|python] [--data=PATH ...] [--code=PATH ...] [--panels=Fig1a.R,...] [--wrapper=04_de:pseudobulk-de] \
   --templates=<skill-dir>/templates --dry-run < <skill-dir>/scripts/new_analysis.py
 ```
 
@@ -85,11 +85,11 @@ The analysis doc comes from Mycelium's `skills/core/templates/analysis-readme.md
 
 Use Edit; the files already exist.
 
-Read [../check-first/SKILL.md](../check-first/SKILL.md) (plot-first evidence) for analysis outputs and conclusions. Carry its figure deliverables into `PLAN.md` and the analysis doc. Keep this rule in the analysis doc so `/mycelium-extra:analyze` reads it when continuing.
+Read [../check-first/SKILL.md](../check-first/SKILL.md) (plot-first evidence) for analysis outputs and conclusions. Carry its figure deliverables into `PLAN.md` and the analysis doc. Keep this rule in the analysis doc so `/lucid-lab:analyze` reads it when continuing.
 
 - **`<NAME>.md`.** Write the Purpose from section 2: the user's words quoted verbatim and tagged `[human-stated]`, the claim they hope to make beside the aim, also `[human-stated]`, then the confirmed aim, then its assumptions with their status. Write the "Does" column of the Steps table.
 - **`plans/PLAN.md` Objective.** Without an approved brief, put the confirmed aim there too.
-- **`plans/PLAN.md` and `plans/TRACKER.md`.** If this conversation holds an approved mycelium-extra grill brief for this analysis, copy it in:
+- **`plans/PLAN.md` and `plans/TRACKER.md`.** If this conversation holds an approved lucid-lab grill brief for this analysis, copy it in:
   - Into `PLAN.md`: its Objective, Evidence, Inputs, Plan table, Assumptions and risk, Parked, and Decisions to record.
   - Into `TRACKER.md`: one row per plan row, using the same IDs.
 - If there is no approved brief, leave the headings for the user or for a later grill.
@@ -100,7 +100,7 @@ Read [../check-first/SKILL.md](../check-first/SKILL.md) (plot-first evidence) fo
 - **`<NAME>.md`** is Mycelium's entry point.
   - It holds the purpose, status, datasets, steps, open questions, and outputs.
   - **Key Findings** is where results go: each conclusion links its inspected plot and panel, gives its `.living/findings` ID once crystallized, and ends with ``[agent-derived: `outputs/<file>`]`` naming the file behind it; `verify` counts these tags. An interpretive table needs an explicit fallback reason.
-  - `/mycelium-extra:analyze` reads this file, and its post-action hook updates it.
+  - `/lucid-lab:analyze` reads this file, and its post-action hook updates it.
 - **`plans/PLAN.md`** is the one plan. Revise it in place and log each change in `TRACKER.md`. Never start a second plan file.
 - **`plans/TRACKER.md`** holds each item's status and a dated log. Project-wide todos stay in `todo/`.
 - **`code/theme.R` and `theme.py`** set the plot theme, hold `PALETTE` keyed by label and fail on a label it lacks, and `save_panel(p, dir, stem)` writes PDF (cairo) and PNG at 89 by 70 mm. Add every plotted label to `PALETTE`.
@@ -124,15 +124,15 @@ Read [../check-first/SKILL.md](../check-first/SKILL.md) (plot-first evidence) fo
 - **`config/` and `code/plot_<panel>`** (with `--panels`) tie each figure to its script and source data. Run a stub as `Rscript <dest>/code/plot_<panel>.R <dest>/outputs/panels` (the folder its figures go to; the stub makes it), fill each `figure_map.tsv` claim, and replace the stub's `donor`/`label`/`y` columns, and the `label` and `y` in `required_columns`, with your own. Check with `manuscript-audit` (its SKILL.md says how to run the checker without opening the post-action cycle). In an older analysis, `outputs/current` must stay inside the repository: a symlink to scratch storage makes every declared path a gap.
 - **Logs, benchmarks and executed notebooks** sit in the step folder: `outputs/NN_name/logs/`, and `outputs/NN_name/NN_name.ipynb`. The root `logs/` keeps `CHANGES.md` and SLURM output.
 - **qmd steps** (`--format=qmd`) are rendered by `quarto render` through `_quarto.yml` (project at the analysis folder, `execute-dir: project`, so paths match the script steps). An executing `quarto render` is a gated run like any other. Each stub follows the lucid-coder layout: Purpose/Run/Inputs/Outputs, a Parameters chunk, 80-column block dividers, session info last. Heavy fits write their table to `outputs/NN_name/` in one chunk and later chunks read it, so a figure edit does not refit.
-- **`reports/<name>.qmd`** is the Quarto report skeleton (script and notebook steps): Overview (with a mermaid chain of the steps), Methods and Results tabs per step, Reproducibility. `/mycelium-extra:analysis-report` fills it after a run. Mycelium's `report` skill writes its LaTeX PDF beside it as `<name>-report.tex`.
+- **`reports/<name>.qmd`** is the Quarto report skeleton (script and notebook steps): Overview (with a mermaid chain of the steps), Methods and Results tabs per step, Reproducibility. `/lucid-lab:analysis-report` fills it after a run. Mycelium's `report` skill writes its LaTeX PDF beside it as `<name>-report.tex`.
 
 ## 6. Report and hand off
 
 - List what was created, which template the doc came from, and any warnings.
 - Tell the user that each R step opens with a `scilintr stage` line: replacing it with `# STAGE: <stage>` (`blind_qc`, `selection`, `evaluation`, `library`) turns on scilintr's label and stage rules for that file. The scaffold sets no stage; that choice is the user's.
 - Next steps for the user:
-  1. Plan the work with `/mycelium-extra:grill`. It quotes the aim recorded in `<NAME>.md` instead of asking again. A plan whose table names this folder's scripts or its `run.sh` lets the approval gate pass them.
-  2. Run `/mycelium-extra:analyze <name>`. It continues the existing folder, adds the manifest entry (the script printed a suggested one), and records decisions.
+  1. Plan the work with `/lucid-lab:grill`. It quotes the aim recorded in `<NAME>.md` instead of asking again. A plan whose table names this folder's scripts or its `run.sh` lets the approval gate pass them.
+  2. Run `/lucid-lab:analyze <name>`. It continues the existing folder, adds the manifest entry (the script printed a suggested one), and records decisions.
   3. For a reportable run, once the code is written and linted, grill a run plan that freezes it (grill's `references/run-plans.md`): it revises this `plans/PLAN.md` in place and shows the job list from `bash run.sh -n`, run under the first plan's approval.
 - **Dry run.** `bash run.sh -n` passes the gate without a plan ([approval gate](../../docs/approval-gate.md)). A Snakefile is Python, so its top-level code still runs, and the receipt names no approved plan. `--dry-run` still needs one.
 - **Interpreters.** When `lucid-coder.yaml` at the repository root names `env.r` and `env.python` (written by `/lucid-coder:align`), the Snakefile's `RSCRIPT`, `PYTHON` and `JUPYTER` default to those paths, each only if the file exists; otherwise they stay the names on PATH and the script says so. A pixi repository set up by `/lucid-coder:align` has only `manager`, `name` and `prefix`: the interpreters are then `<prefix>/bin/Rscript` and `<prefix>/bin/python` (a pixi env with no prefix is looked up in `.pixi/envs/<name>`). If the env has no Rscript or python, the name on PATH stays, and the script tells you to run `pixi run -e <name> bash run.sh`. `--config rscript=...` still overrides per run.
@@ -146,7 +146,7 @@ Use this only when the user asks to move an older analysis (a `Snakefile` with a
 1. **Write the new files.** From the repository root, in `--flag=value` form, from stdin as in section 3:
 
    ```bash
-   <skill-dir>/../../hooks/mxpy - --dest=<existing analysis> --migrate [--dry-run] \
+   <skill-dir>/../../hooks/llpy - --dest=<existing analysis> --migrate [--dry-run] \
      --templates=<skill-dir>/templates < <skill-dir>/scripts/new_analysis.py
    ```
 

@@ -1,6 +1,6 @@
 <!-- diagram-design-profile
-name: Mycelium Extra
-slug: mycelium-extra
+name: Lucid Lab
+slug: lucid-lab
 source-url: none
 created: 2026-11-04
 updated: 2026-11-04
@@ -242,7 +242,7 @@ Four options:
 
 ---
 
-## Mycelium Extra conventions
+## Lucid Lab conventions
 
 Source of truth: `DESIGN.md` at the repo root. The tokens above are its light and dark values. The docs theme has no dark mode, so committed docs SVGs use the light values only.
 

@@ -1,6 +1,6 @@
 # Deep tripwires — behavioral follow-up to static review
 
-This file is consulted by the main `/mycelium-extra:review` skill at Step 5
+This file is consulted by the main `/lucid-lab:review` skill at Step 5
 ("Offer deep behavioral checks"), after the seven static sub-agents have
 returned findings and synthesis has rendered the report. Static review
 reads code; tripwires perturb inputs and observe pipeline behavior.

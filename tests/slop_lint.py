@@ -1,4 +1,4 @@
-"""Static slop-lint for the HTML pages Mycelium Extra generates.
+"""Static slop-lint for the HTML pages Lucid Lab generates.
 
 Run: python3 tests/slop_lint.py <file.html> [...]   (exit 1 when there are findings)
 Use: from slop_lint import lint; lint(html_text) -> [(rule_id, line, message), ...]

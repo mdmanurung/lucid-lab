@@ -103,7 +103,7 @@ with open(os.path.join(HERE, "figures", "source_data", "Fig1a.tsv")) as handle:
 '''
 
 CONTRACT_JSON = {
-    "schema": "mycelium-extra.manuscript_checks.v1",
+    "schema": "lucid-lab.manuscript_checks.v1",
     "data_manifest": "data/README.md",
     "figures": [{"id": "Fig1a", "script": "scripts/plot_fig1.py", "source_data": "figures/source_data/Fig1a.tsv",
                  "required_columns": ["sample_id", "condition", "fraction"], "outputs": []}],
@@ -247,7 +247,7 @@ def main(argv=None):
     if args.init:
         subprocess.check_call([sys.executable, INIT, "--root", dest])
         git(dest, "add", "-A")
-        git(dest, "commit", "-q", "-m", "mycelium-extra init")
+        git(dest, "commit", "-q", "-m", "lucid-lab init")
     print(dest)
     return 0
 

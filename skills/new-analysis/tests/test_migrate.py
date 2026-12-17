@@ -1,7 +1,7 @@
 """Run: python3 skills/new-analysis/tests/test_migrate.py
 
 Tests new_analysis.py --migrate on tests/fixtures/migrate/trim-hto, a trimmed copy of the structure of a real
-run-folder analysis. The snakemake test needs a real Snakemake: MX_SNAKEMAKE, the HPC path, or snakemake on PATH.
+run-folder analysis. The snakemake test needs a real Snakemake: LL_SNAKEMAKE, the HPC path, or snakemake on PATH.
 """
 
 import hashlib
@@ -20,12 +20,12 @@ FIXTURE = os.path.join(HERE, "..", "..", "..", "tests", "fixtures", "migrate", "
 sys.path.insert(0, os.path.join(SKILL, "..", "..", "hooks"))
 import analysis_paths as ap  # noqa: E402
 
-os.environ.setdefault("MX_LUCID_CODER_ROOT", "")  # no learned-rules lookup in these tests
+os.environ.setdefault("LL_LUCID_CODER_ROOT", "")  # no learned-rules lookup in these tests
 BASELINE, GATECHECK = "run_20261111_baseline", "run_20261112_gatecheck"
 
 
 def snakemake_path():
-    found = os.environ.get("MX_SNAKEMAKE") or shutil.which("snakemake")
+    found = os.environ.get("LL_SNAKEMAKE") or shutil.which("snakemake")
     return found
 
 
@@ -461,7 +461,7 @@ class MigrateTest(unittest.TestCase):
 
     # ---------------------------------------------------------------- real Snakemake
 
-    @unittest.skipUnless(snakemake_path(), "no snakemake (set MX_SNAKEMAKE)")
+    @unittest.skipUnless(snakemake_path(), "no snakemake (set LL_SNAKEMAKE)")
     def test_new_snakefile_parses_in_real_snakemake(self):
         self.migrate()
         os.makedirs(self.path("outputs", "notes"))  # the one path that has no producer: the user's to fix

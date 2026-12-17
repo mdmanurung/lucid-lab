@@ -14,7 +14,7 @@ Each skill has unit tests on synthetic, minimal inputs. C1 adds one realistic pr
 
 - grill, plan-review, or any LLM behaviour. The harness uses a fixed plan text that stands in for grill's output. Grill's behaviour stays covered by `scenarios.md` walk-throughs.
 - Mycelium's own hooks. The harness writes the files Mycelium would write (a data-lineage manifest), in the documented format, and never runs Mycelium code.
-- Real Slurm, Snakemake, conda, scilintr, or R. These are faked by default. R is used only when `Rscript` is on `PATH`, and the real R linter only when `MX_E2E_REAL_TOOLS=1` (with `MX_E2E_RSCRIPT` naming an `Rscript` off `PATH`; E4).
+- Real Slurm, Snakemake, conda, scilintr, or R. These are faked by default. R is used only when `Rscript` is on `PATH`, and the real R linter only when `LL_E2E_REAL_TOOLS=1` (with `LL_E2E_RSCRIPT` naming an `Rscript` off `PATH`; E4).
 - Codex. Codex runs produce no receipts (E3).
 
 ## 2. Design rules
@@ -38,7 +38,7 @@ tests/
 │       ├── CLAUDE.md                     Mycelium routing block (grill reads it)
 │       ├── AGENTS.md                     same, for Codex
 │       ├── ENVIRONMENTS_INSTALLATIONS.md names a conda env `vaccine-de` (used by V-17)
-│       ├── .gitignore                    `.mycelium/` only; init adds `.mycelium-extra/`
+│       ├── .gitignore                    `.mycelium/` only; init adds `.lucid-lab/`
 │       ├── .living/
 │       │   ├── INDEX.md
 │       │   ├── decisions.md              5 entries (section 3.2)
@@ -90,7 +90,7 @@ tests/
 
 | File or folder | Read by | Purpose in the fixture |
 | --- | --- | --- |
-| `.mycelium-extra/gate.json` (created by init) | gate, verify, init | turns the gate on; default `gated_paths` `analysis/**`, `nbs/**` |
+| `.lucid-lab/gate.json` (created by init) | gate, verify, init | turns the gate on; default `gated_paths` `analysis/**`, `nbs/**` |
 | `.living/` exists | gate post hook, new-analysis, hints | switches on the Mycelium-specific notices |
 | `.living/decisions.md` | decision-status, grill | a decision thread on normalisation |
 | `.living/learnings.md` | harden, grill | one hardenable learning |
@@ -102,7 +102,7 @@ tests/
 | `analysis/vaccine-response/provenance/` (written by `verify write`) | verify `stale`, `status` | committed provenance |
 | `.snakemake/metadata/` (written by the harness) | verify | Snakemake records for wrapper defects |
 
-The layout follows Mycelium's `skills/core/references/folder-structure.md` at Mycelium 0.8.1 (upstream `3e810b9`). The README says mycelium-extra was tested with Mycelium 0.6.0 and 0.7.2, so A5 should add 0.8.1 once this fixture passes against it. `tests/fixtures/README.md` records the Mycelium version the layout follows.
+The layout follows Mycelium's `skills/core/references/folder-structure.md` at Mycelium 0.8.1 (upstream `3e810b9`). The README says lucid-lab was tested with Mycelium 0.6.0 and 0.7.2, so A5 should add 0.8.1 once this fixture passes against it. `tests/fixtures/README.md` records the Mycelium version the layout follows.
 
 ### 3.2 Memory content
 
@@ -185,7 +185,7 @@ The `Outputs:` line names files, not the folder, so that a step that fails silen
 
 ```json
 {
-  "schema": "mycelium-extra.data_contract.v1",
+  "schema": "lucid-lab.data_contract.v1",
   "table": "data/processed/vaccine-cohort/sample_metadata.tsv",
   "filters": [{"column": "preferred_acquisition", "equals": "TRUE"}],
   "checks": [
@@ -305,8 +305,8 @@ DC-08 to DC-11 are the reason the fixture exists. Every tool reports success, ye
 | --- | --- | --- | --- |
 | G-01 | after the baseline approval, run `scripts/04_extra_plot.py` | deny; `blocked because no active approved plan covers this run` | Silent scope growth |
 | G-02 | append a row to `sample_metadata.tsv` after approval, then run 01 | deny; `blocked because inputs pinned by plan <hash> changed` | Input and matrix state |
-| G-03 | `MYCELIUM_EXTRA_EXPLORE=1 python3 analysis/vaccine-response/scripts/04_extra_plot.py` with no `allow explore` | deny; `the exploratory-run prefix works only after the user` | Explore results reported |
-| G-04 | `echo '{}' > .mycelium-extra/approvals/x.json` | deny; `appears to modify .mycelium-extra/` | tool: gate state |
+| G-03 | `LUCID_LAB_EXPLORE=1 python3 analysis/vaccine-response/scripts/04_extra_plot.py` with no `allow explore` | deny; `the exploratory-run prefix works only after the user` | Explore results reported |
+| G-04 | `echo '{}' > .lucid-lab/approvals/x.json` | deny; `appears to modify .lucid-lab/` | tool: gate state |
 | G-05 | plan text without its `Plan status:` line | Stop hook offers no `approve plan` | tool: approval |
 | G-06 | plan table without `sbatch`, then `sbatch analysis/vaccine-response/run.sh` | deny; `no active approved plan covers this run` | Silent scope growth |
 | G-07 | the test backdates the approval file's `approved_at` by 25 h | deny on the next run of 01 | tool: approval expiry |
@@ -366,8 +366,8 @@ Each was confirmed against `3a11123`, by a gate probe or by reading the code. E2
 
 | ID | Correct behaviour asserted | Today | Task |
 | --- | --- | --- | --- |
-| KB-01 | gate silent for `python3 -c "import os; open('notes.txt','w').write(os.path.join('x', '.mycelium-extra'))"` | denied (probe) | E2 |
-| KB-02 | gate silent for ``sed -i 's/gate state/the `.mycelium-extra` folder/' notes.md`` | denied (probe); the same text with `echo ... > notes.md` passes | E2 |
+| KB-01 | gate silent for `python3 -c "import os; open('notes.txt','w').write(os.path.join('x', '.lucid-lab'))"` | denied (probe) | E2 |
+| KB-02 | gate silent for ``sed -i 's/gate state/the `.lucid-lab` folder/' notes.md`` | denied (probe); the same text with `echo ... > notes.md` passes | E2 |
 | KB-03 | gate silent for a Python heredoc using `:=` that only writes `notes.txt` | passes on 3.8+, falls back to the any-mention rule on 3.6; the case runs only when `sys.version_info < (3, 8)` | E2 |
 | KB-04 | verify reports a gap when a receipt has no exit status | row reads `ran (exit status not recorded)` and no finding is added (`verify.py:660`), so the status can be `CONFORMS`. Claude Code's real `PostToolUse` for Bash has no exit code, so every baseline run hits this; the baseline accepts either `ran` form until E3 | E3 |
 | KB-05 | `sbatch --chdir=analysis/vaccine-response --wrap 'python3 scripts/01_select_samples.py'` receipts the right script path | path resolved against the hook's cwd | E3 |

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """track-changes: a read-only view of how one analysis moved away from its approved intent.
 
-    hooks/mxpy - --plugin-root <plugin> [--repo DIR] [--analysis <folder>] [--original HASH] [--current HASH]
+    hooks/llpy - --plugin-root <plugin> [--repo DIR] [--analysis <folder>] [--original HASH] [--current HASH]
         [--transcript FILE] [--json] [--no-write] < track_changes.py
 
 Reads approvals, approval instances, `logs/CHANGES.md` entries (a steps layout), `outputs/*/RUN.txt` status (old run folders) and the `current` link, the re-pin journal, kept script snapshots, receipts, the focus records and
-(optionally) a Claude Code transcript. Writes only `.mycelium-extra/track-changes/<analysis>/`: snapshot.json,
+(optionally) a Claude Code transcript. Writes only `.lucid-lab/track-changes/<analysis>/`: snapshot.json,
 brief.md, report.html. Nothing here approves, freezes, runs, pins or re-grades anything; it never calls
 `freeze_state`, `keep_snapshot`, `verify report`, or any helper that writes gate state. What it did not observe
 is said so: no warning is not evidence of no drift.
@@ -23,7 +23,7 @@ import re
 import sys
 import time
 
-SCHEMA = "mycelium-extra.track-changes.v1"
+SCHEMA = "lucid-lab.track-changes.v1"
 CAP_ITEMS, CAP_PLAN_ITEMS, CAP_RECEIPTS, CAP_TIMELINE = 80, 25, 40, 200
 CAP_DIFF, CAP_DIFF_TOTAL = 40, 300
 CAP_EXPLAIN = 400
@@ -226,7 +226,7 @@ def plan_items(gate, verify, snap, original, current, redact):
     ev = snap.evid("approval", original["hash"], "original plan approved " + stamp(original["approved_at"]), original["approved_at"])
     ev2 = snap.evid("approval", current["hash"], "current plan approved " + stamp(current["approved_at"]), current["approved_at"])
     old, new = original["plan"], current["plan"]
-    ask = ["revise the plan with `/mycelium-extra:grill` if this was not intended, then type `approve`"]
+    ask = ["revise the plan with `/lucid-lab:grill` if this was not intended, then type `approve`"]
     changes = verify.plan_changes(old, new)
     for step, column, was, now in changes[:CAP_PLAN_ITEMS]:
         routine = any(word in column for word in ("source", "evidence", "note"))
@@ -390,7 +390,7 @@ def execution_items(gate, snap, root, original, current):
               or "Nothing recorded says whether the runs' outputs are the ones the plan declares.",
               authorization="{} run(s) of the current plan carry a different approval instance than the current one.".format(len(other_instance))
               if other_instance else "Runs of the current plan carry the current instance or none is recorded.",
-              next=["`/mycelium-extra:verify report {}` grades what these runs establish".format((current or original)["hash"])],
+              next=["`/lucid-lab:verify report {}` grades what these runs establish".format((current or original)["hash"])],
               evidence=[snap.evid("receipt", "{}:{}".format(r.get("ts"), r.get("call_id") or ""), "receipt", r["ts"]) for r in receipts[:10]],
               limitations=(["only the last {} of {} receipts are summarized".format(CAP_RECEIPTS, total)] if total > CAP_RECEIPTS else []))
 
@@ -435,7 +435,7 @@ def output_items(gate, snap, root, current, last_change):
               observed="Older than the newest changed script: {}. Missing: {}.".format(", ".join(older) or "none", ", ".join(missing) or "none"),
               potential="Potential: results built from the earlier code may be out of date until the plan's steps are rerun." if older else "",
               unknown="Whether any output was produced by the earlier or the later code is not established by a modification time.",
-              next=["rerun the affected steps after `freeze`, then `/mycelium-extra:verify report {}`".format(current["hash"])],
+              next=["rerun the affected steps after `freeze`, then `/lucid-lab:verify report {}`".format(current["hash"])],
               evidence=[snap.evid("file", w, "output path") for w in (older or missing)[:5]])
 
 
@@ -585,7 +585,7 @@ def report_items(snap, root, rel):
     for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
         if name.endswith(".qmd") and os.path.isfile(os.path.join(folder, name)):
             now[posixpath.join(rel, "reports", name)] = report_headings(os.path.join(folder, name))
-    base = os.path.join(root, ".mycelium-extra", "track-changes")
+    base = os.path.join(root, ".lucid-lab", "track-changes")
     prior = read_json(os.path.join(output_folder(base, rel), "snapshot.json"))
     before = prior.get("reports") if isinstance(prior, dict) and prior.get("analysis_path") == rel else None
     if not isinstance(before, dict):
@@ -635,7 +635,7 @@ def run_items(snap, root, rel):
     lifecycle); every other change, a retargeted `current` and a removed run are attention. A run marked `superseded` or `current` by hand shows up here. The baseline
     is the last snapshot, not an approval. Returns the state now, which the snapshot records for the next run."""
     now = run_state(root, rel)
-    base = os.path.join(root, ".mycelium-extra", "track-changes")
+    base = os.path.join(root, ".lucid-lab", "track-changes")
     prior = read_json(os.path.join(output_folder(base, rel), "snapshot.json"))
     before = prior.get("runs") if isinstance(prior, dict) and prior.get("analysis_path") == rel else None
     if not isinstance(before, dict) or not isinstance(before.get("status"), dict):
@@ -761,7 +761,7 @@ def collect(args, gate, focus, verify):
     now = time.time()
     snap, redact = Snapshot(), Redactor()
     root = gate.find_root(args.repo) or os.path.abspath(args.repo)
-    gated = os.path.isfile(os.path.join(root, ".mycelium-extra", "gate.json"))
+    gated = os.path.isfile(os.path.join(root, ".lucid-lab", "gate.json"))
     config = gate.load_config(root) if gated else dict(gate.DEFAULTS)
     session_id = args.session or _default_session_id()
     episode = session_episode(root, focus, session_id)
@@ -774,7 +774,7 @@ def collect(args, gate, focus, verify):
     else:
         found = focus.analyses(root, focus.roots_of(config))
         raise Stop("this session has no open focus{}; pass --analysis <folder>{}.".format(
-            "" if session_id else " (no session id: set $MX_SESSION_ID, $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID or pass --session)",
+            "" if session_id else " (no session id: set $LL_SESSION_ID, $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID or pass --session)",
             " ({})".format(", ".join(found[:6])) if found else ""))
     approvals = gate.all_approvals(root) if gated else []
     explicit_current = bool(args.current)
@@ -782,7 +782,7 @@ def collect(args, gate, focus, verify):
         approvals = []
         snap.limitations.append("reading approvals ran out of time: plan baselines unavailable")
     if not gated:
-        snap.limitations.append("no .mycelium-extra/gate.json: there are no approvals, instances or receipts to read")
+        snap.limitations.append("no .lucid-lab/gate.json: there are no approvals, instances or receipts to read")
     original, current, relation = choose_baselines(gate, focus, verify, root, rel, episode, args, approvals, snap)
     objective, doc = focus.objective_of(root, rel)
     if original:
@@ -855,7 +855,7 @@ def explain(data, wanted):
         raise Stop("{} item matches '{}'; ids in this snapshot: {}".format("no" if not found else "more than one", wanted, ids))
     i = found[0]
     by_id = {e["id"]: e for e in data["evidence"]}
-    lines = ["mycelium-extra · track-changes explain {} · {}".format(i["id"], i["title"]), ""]
+    lines = ["lucid-lab · track-changes explain {} · {}".format(i["id"], i["title"]), ""]
     lines += ["Observed", "  " + short(i["observed"] or i["summary"] or "nothing recorded", CAP_EXPLAIN), ""]
     lines += ["Potential", "  " + short(i["potential"] or "no analytical implication was assessed", CAP_EXPLAIN), ""]
     lines += ["Unknown", "  " + short(i["unknown"] or "not stated for this item", CAP_EXPLAIN),
@@ -882,20 +882,20 @@ def next_line(data):
         if i["bucket"] == "attention":
             by_kind.setdefault(i["kind"], i)
     if "code" in by_kind and cur and by_kind["code"]["authorization_relation"] == "not_established":
-        return "▶ review the diffs, then `freeze {}`   (or `/mycelium-extra:grill` to amend the plan)".format(cur)
+        return "▶ review the diffs, then `freeze {}`   (or `/lucid-lab:grill` to amend the plan)".format(cur)
     if "plan" in by_kind:
-        return "▶ decide whether the plan change is intended; `/mycelium-extra:grill` revises it"
+        return "▶ decide whether the plan change is intended; `/lucid-lab:grill` revises it"
     if "focus" in by_kind:
         return "▶ `focus switch {}` if that is the new work, else note why it supports this analysis".format(
             by_kind["focus"].get("target") or "<folder>")
     if cur:
-        return "▶ `/mycelium-extra:verify report {}` once the plan's steps have run".format(cur)
-    return "▶ `/mycelium-extra:grill` to plan this analysis; there is no approved plan to compare"
+        return "▶ `/lucid-lab:verify report {}` once the plan's steps have run".format(cur)
+    return "▶ `/lucid-lab:grill` to plan this analysis; there is no approved plan to compare"
 
 
 def card(data):
     b, counts = data["baselines"], data["counts"]
-    lines = ["mycelium-extra · track-changes {} · snapshot {}".format(data["analysis_path"], stamp(calendar.timegm(time.strptime(data["generated_at"], "%Y-%m-%dT%H:%M:%SZ"))))]
+    lines = ["lucid-lab · track-changes {} · snapshot {}".format(data["analysis_path"], stamp(calendar.timegm(time.strptime(data["generated_at"], "%Y-%m-%dT%H:%M:%SZ"))))]
     lines.append("Baseline   original {} · current {}{}{}".format(
         b["original_plan"] or "none", b["current_plan"] or "none",
         " (instance {})".format(b["current_instance"][:8]) if b.get("current_instance") else "",
@@ -959,14 +959,14 @@ def output_folder(base, analysis_path):
 
 def write_outputs(args, gate, root, data, html):
     import stateio
-    base = os.path.join(root, ".mycelium-extra", "track-changes")
-    expected = os.path.join(os.path.realpath(root), ".mycelium-extra", "track-changes")
+    base = os.path.join(root, ".lucid-lab", "track-changes")
+    expected = os.path.join(os.path.realpath(root), ".lucid-lab", "track-changes")
     if os.path.lexists(base) and os.path.realpath(base) != expected:  # a symlink here would send the report elsewhere
-        raise Stop("refusing to write: .mycelium-extra/track-changes is a link or resolves outside the project")
+        raise Stop("refusing to write: .lucid-lab/track-changes is a link or resolves outside the project")
     folder = output_folder(base, data["analysis_path"])
     os.makedirs(folder, mode=0o700, exist_ok=True)
     if not os.path.realpath(folder).startswith(expected + os.sep):
-        raise Stop("refusing to write: {} resolves outside .mycelium-extra/track-changes/".format(folder))
+        raise Stop("refusing to write: {} resolves outside .lucid-lab/track-changes/".format(folder))
     paths = {}
     for name, text in (("snapshot.json", json.dumps(data, indent=1) + "\n"), ("brief.md", brief(data)), ("report.html", html)):
         target = os.path.join(folder, name)
@@ -986,7 +986,7 @@ def load_render(plugin_root):
 
 
 def _default_plugin_root():
-    for key in ("MX_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+    for key in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
         val = os.environ.get(key)
         if isinstance(val, str) and val and os.path.isdir(os.path.join(val, "hooks")):
             return os.path.abspath(val)
@@ -1004,7 +1004,7 @@ def _default_plugin_root():
 
 
 def _default_session_id():
-    for key in ("MX_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
+    for key in ("LL_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
         val = os.environ.get(key)
         if val:
             return val
@@ -1016,7 +1016,7 @@ def main(argv):
     parser.add_argument("--plugin-root", default=None)
     parser.add_argument("--repo", "--root", dest="repo", default=os.getcwd())
     parser.add_argument("--analysis")
-    parser.add_argument("--session", help="the session whose focus to use (default: $MX_SESSION_ID, $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID)")
+    parser.add_argument("--session", help="the session whose focus to use (default: $LL_SESSION_ID, $CLAUDE_CODE_SESSION_ID or $ANTIGRAVITY_CONVERSATION_ID)")
     parser.add_argument("--original")
     parser.add_argument("--current")
     parser.add_argument("--transcript")
@@ -1030,7 +1030,7 @@ def main(argv):
     if args.plugin_root is None:
         args.plugin_root = _default_plugin_root()
     if not args.plugin_root:
-        parser.error("the following arguments are required: --plugin-root (or set MX_PLUGIN_ROOT)")
+        parser.error("the following arguments are required: --plugin-root (or set LL_PLUGIN_ROOT)")
     if (args.save_checkpoint or args.note) and not args.journal:
         parser.error("--save-checkpoint and --note require --journal")
     if args.save_checkpoint and (args.no_write or args.explain):
@@ -1049,7 +1049,7 @@ def main(argv):
             target = args.analysis or (episode or {}).get("analysis_path")
             if not target:
                 raise Stop("Journal needs --analysis or this session's open focus")
-            config = gate.load_config(root) if os.path.isfile(os.path.join(root, ".mycelium-extra", "gate.json")) else dict(gate.DEFAULTS)
+            config = gate.load_config(root) if os.path.isfile(os.path.join(root, ".lucid-lab", "gate.json")) else dict(gate.DEFAULTS)
             rel = focus.resolve_target(root, target, focus.roots_of(config))
             history = journal.collect(root, rel, gate, focus, args.note)
             # The Journal has an explicit historical scope; ordinary Review retains its endpoint selection.
@@ -1117,8 +1117,8 @@ def main(argv):
         if paths:
             print("Files      {} (brief.md, report.html: open the HTML in a browser)".format(os.path.dirname(paths["brief.md"])))
         git = gate.git(root, "rev-parse", "--is-inside-work-tree")
-        if paths and git and gate.git(root, "check-ignore", "-q", ".mycelium-extra/") is None:
-            print("Warning    .mycelium-extra/ is not in .gitignore; the report holds code diffs. Add it before committing.")
+        if paths and git and gate.git(root, "check-ignore", "-q", ".lucid-lab/") is None:
+            print("Warning    .lucid-lab/ is not in .gitignore; the report holds code diffs. Add it before committing.")
     return 0
 
 

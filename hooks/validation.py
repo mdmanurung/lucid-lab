@@ -30,7 +30,7 @@ ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 DYNAMIC = re.compile(r"[$`]")
 OUT_REDIRECT = re.compile(r"^>{1,2}(&[\d-]*)?$")
 MAX_PIN_BYTES = 256 * 1024 * 1024
-STATE = ".mycelium-extra"
+STATE = ".lucid-lab"
 
 
 # ---------------------------------------------------------------- reading a block

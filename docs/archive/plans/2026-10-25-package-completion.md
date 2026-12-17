@@ -17,7 +17,7 @@ The active build tasks shipped in 0.16.0, which is cut, tagged and pushed. The c
 
 ## Verification
 
-Logs are local at `/tmp/mycelium-extra-finish-20261025/`; the temporary documentation environment is there too.
+Logs are local at `/tmp/lucid-lab-finish-20261025/`; the temporary documentation environment is there too.
 
 | Check | Result |
 |---|---|
@@ -42,7 +42,7 @@ Final reruns passed:
 
 The request to finish remaining work reopened F8/Q6. A short [single-cell routing pointer](../../../skills/grill/references/methods/single-cell.md) now defers to the existing pack activation and routing rules. It copies no method policy. The guide, its routing link and contract test are local and unreleased. The release and roadmap summaries were reconciled with the existing 0.16.0 release records.
 
-The guide checks pass: 5 method-guide tests and 15 grill-reference tests. These static checks establish the reference contract, not native routing or scientific validity. Fresh local sweep and build logs are in `/tmp/mycelium-extra-remaining-20261025/`; no hosted CI, push, tag or release was performed during this pass. The final Python 3.12 sweep covers 44 programs and 1442 tests, with 30 skips. Two initial harness timeouts were recovered by complete extended runs; `final-summary.json` records the reconciliation. The adapter, 17 ablations, 518 links and strict Sphinx build pass.
+The guide checks pass: 5 method-guide tests and 15 grill-reference tests. These static checks establish the reference contract, not native routing or scientific validity. Fresh local sweep and build logs are in `/tmp/lucid-lab-remaining-20261025/`; no hosted CI, push, tag or release was performed during this pass. The final Python 3.12 sweep covers 44 programs and 1442 tests, with 30 skips. Two initial harness timeouts were recovered by complete extended runs; `final-summary.json` records the reconciliation. The adapter, 17 ablations, 518 links and strict Sphinx build pass.
 
 ## Still open
 

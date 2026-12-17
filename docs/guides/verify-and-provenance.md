@@ -16,11 +16,11 @@ Verification reads records and never re-runs the analysis. The save confirmation
 
 ## Steps
 
-1. Don't have the hash? List approved plans: `/mycelium-extra:verify list`.
+1. Don't have the hash? List approved plans: `/lucid-lab:verify list`.
 2. Check one plan:
 
    ```text
-   /mycelium-extra:verify report 84bb5fce
+   /lucid-lab:verify report 84bb5fce
    ```
 
    Add `--resolve-citations` to resolve DOI, PMID and arXiv identifiers online; offline they stay a gap.
@@ -29,7 +29,7 @@ Verification reads records and never re-runs the analysis. The save confirmation
 5. Save the check:
 
    ```text
-   /mycelium-extra:verify write 84bb5fce
+   /lucid-lab:verify write 84bb5fce
    ```
 
    It writes `<analysis>/provenance/` (`plan-`, `receipts-`, `outputs-`, `verify-`, `lint-` files and `PROVENANCE.md`). Commit it with the analysis.

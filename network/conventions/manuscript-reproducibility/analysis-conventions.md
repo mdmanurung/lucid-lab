@@ -1,6 +1,6 @@
 # Manuscript reproducibility conventions — core routing
 
-**Authority:** Opt-in repository convention after installation in `.living/conventions/` and registration in `.living/conventions/ACTIVE_CONVENTIONS.yaml`. These guidelines are not evidence that any check ran. Repository-local `.living/conventions.md` overrides task-applicable domain packs, per Mycelium Extra's existing routing. The pack is **not** a method selector or security boundary. Scientific design remains the researcher's responsibility.
+**Authority:** Opt-in repository convention after installation in `.living/conventions/` and registration in `.living/conventions/ACTIVE_CONVENTIONS.yaml`. These guidelines are not evidence that any check ran. Repository-local `.living/conventions.md` overrides task-applicable domain packs, per Lucid Lab's existing routing. The pack is **not** a method selector or security boundary. Scientific design remains the researcher's responsibility.
 
 ## Minimum reader-facing requirements (all manuscript types)
 
@@ -17,7 +17,7 @@
 - **Multicohort R/Python paper:** stage-grouped analyses by scientific question/modality + small R/Python reusable functions + figure-specific scripts and source tables, indexed by README. Exemplars: dreamlet, ALTRA, AIFI multiple-myeloma, ImmGen-T, single_cell_aging.
 - **Large atlas:** numbered acquisition/QC/integration/annotation/reference-mapping stages, resource-aware CLI/HPC processing, measured batch integration quality, versioned expert labeling, and publication figure layer. Exemplars: Haniffa CNS, AIFI healthy PBMC and Sound Life.
 
-## How to adopt with Mycelium Extra
+## How to adopt with Lucid Lab
 
 During `grill`, retrieve only task-applicable parts of this pack and the active single-cell science pack. Identify design versus publication-code questions separately. In `new-analysis`, use existing steps and optional manuscript profile: do not force publication bookkeeping into early exploration. At publication freeze, let an approved check run and bind its observed output with existing `validation-bindings` before `verify`. For recurring mistakes, use `harden` to prove a regression test fails on the bad fixture and passes on the corrected case. Do not modify hook dispatch or create a second approval step.
 

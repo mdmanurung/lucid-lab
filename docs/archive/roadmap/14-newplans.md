@@ -3,7 +3,7 @@
 Objective: merge two outside plan bundles into one ordered build list that fits the guiding principles in the [roadmap README](README.md). Both bundles are local and gitignored (`plans/_DONE/newplans/`, archived 2026-10-26).
 
 - **Bundle A**, `mycelium_extra_workflow_integrated_bundle_v2_2026-10-23`: a spec of four PRs (A1 to A4) plus synthetic fixtures. Target `630fc30`.
-- **Bundle B**, `mycelium-extra-science-direct-v5`: an overlay that adds a `science` skill, 16 method guides, 13 convention packs and a 264-row source index. Target 0.15.0.
+- **Bundle B**, `lucid-lab-science-direct-v5`: an overlay that adds a `science` skill, 16 method guides, 13 convention packs and a 264-row source index. Target 0.15.0.
 
 Both were checked against `630fc30` (0.15.0) and [decisions](../../decisions.md) on 2026-10-24. Statuses: `todo`, `in progress`, `built`, `done`, `parked`, `dropped: <reason>`, `blocked: <question for the user>`.
 
@@ -61,7 +61,7 @@ M1 ships the two items that need no hook edit and change no default behavior. A 
 
 ### A2 · `--profile-only`
 
-- **Scope**: `--profile-only --profile-spec SPEC` on `data_contract_check.py`. `--contract` stays required unless `--profile-only` is given. The spec is `mycelium-extra.data-profile-request.v1`; unknown keys, negative, bool or oversized numbers are usage errors. Output is a short human block headed "descriptive, not a validation result", or JSON with `--json`, schema `mycelium-extra.data-profile.v1`. CSV and TSV are read by a streaming loop with the same strict settings as `read_table` (UTF-8, strict quoting, duplicate headers, extra fields). A `.h5ad` table gives `inspection: unavailable`, because `read_h5ad_obs` cannot read `obs` within a budget.
+- **Scope**: `--profile-only --profile-spec SPEC` on `data_contract_check.py`. `--contract` stays required unless `--profile-only` is given. The spec is `lucid-lab.data-profile-request.v1`; unknown keys, negative, bool or oversized numbers are usage errors. Output is a short human block headed "descriptive, not a validation result", or JSON with `--json`, schema `lucid-lab.data-profile.v1`. CSV and TSV are read by a streaming loop with the same strict settings as `read_table` (UTF-8, strict quoting, duplicate headers, extra fields). A `.h5ad` table gives `inspection: unavailable`, because `read_h5ad_obs` cannot read `obs` within a budget.
 - **Privacy**: aggregates only. Counts below `small_cell_suppression` are hidden, and a complementary cell is hidden too so subtraction cannot recover them. If that cannot be done for a table, drop the breakdown and say so. No row or participant ids in any output.
 - **Coverage**: `inspection` is `complete`, `partial` or `unavailable`. A partial scan sets `rows_total` to null and labels counts "inspected rows only".
 - **Out of scope**: profile saved to a file (add with a realpath collision guard when asked), plots, imputation, H5AD, any use by `verify`, any change to `contract_result.v1`.

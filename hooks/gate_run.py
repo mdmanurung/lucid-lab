@@ -2,7 +2,7 @@
 
 Most repositories never run init, yet every prompt, tool call, and turn end runs this hook,
 and loading gate.py is most of its cost. This reads the event, looks for
-.mycelium-extra/gate.json the way gate.find_root does, and imports the gate only when the
+.lucid-lab/gate.json the way gate.find_root does, and imports the gate only when the
 file is there, or when the event cannot be read, so gate.py reports it as it always has.
 """
 
@@ -22,7 +22,7 @@ def safe_cwd():
         return "/"
 
 sys.dont_write_bytecode = True  # leave no __pycache__ in the plugin folder
-STATE_DIR = ".mycelium-extra"
+STATE_DIR = ".lucid-lab"
 EVENT = {}
 HOOK_EVENT = {"prompt": "UserPromptSubmit", "tool": "PreToolUse", "post": "PostToolUse", "stop": "Stop"}
 
@@ -206,7 +206,7 @@ def error_output(name, error, cwd, event=None, host=None, root=None):
     except Exception:
         if root:
             note += " The error could not be recorded in gate-errors.jsonl."
-    message = "mycelium-extra gate error ({}): {}; the gate did not run.".format(name, error)
+    message = "lucid-lab gate error ({}): {}; the gate did not run.".format(name, error)
     if repeat and not (policy == "deny" and name == "tool"):
         return {}  # told once this session; a repeat is journaled but its message is not shown again
     if name == "post":  # the tool call already ran; only its receipt is missing
@@ -357,7 +357,7 @@ def antigravity_event(event, action):
 def run(argv):
     host = None
     original = list(argv)
-    all_hooks = os.environ.get("MX_ALL_HOOKS") == "1"
+    all_hooks = os.environ.get("LL_ALL_HOOKS") == "1"
     clean_argv = [argv[0]]
     i = 1
     while i < len(argv):
@@ -391,17 +391,17 @@ def run(argv):
             return 0
         # A hooks.json registered before 0.9.76 runs python3 directly, and a directory marketplace keeps that
         # registration until the plugin is updated: hand the event to py.sh once instead of failing open.
-        if not os.environ.get("MYCELIUM_EXTRA_REEXEC"):
+        if not os.environ.get("LUCID_LAB_REEXEC"):
             import subprocess
             here = os.path.dirname(os.path.abspath(__file__))
             child = subprocess.run(["/bin/sh", os.path.join(here, "py.sh"), "--hook", os.path.join(here, "gate_run.py")]
                                    + original[1:], input=EVENT["text"].encode("utf-8"), stdout=subprocess.PIPE,
-                                   env=dict(os.environ, MYCELIUM_EXTRA_REEXEC="1"))
+                                   env=dict(os.environ, LUCID_LAB_REEXEC="1"))
             if child.returncode == 0:  # its reply stands, including its own report if py.sh found nothing newer
                 sys.stdout.write(child.stdout.decode("utf-8", "replace"))
                 return 0
-        raise RuntimeError("mycelium-extra needs Python 3.12 or later, but the hook ran {} {}; install python3.12 "
-                           "or later, or set MYCELIUM_EXTRA_PYTHON".format(sys.executable, sys.version.split()[0]))
+        raise RuntimeError("lucid-lab needs Python 3.12 or later, but the hook ran {} {}; install python3.12 "
+                           "or later, or set LUCID_LAB_PYTHON".format(sys.executable, sys.version.split()[0]))
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import runtime
     # Host payload decoding belongs at the launcher boundary.
@@ -439,10 +439,10 @@ LIMITS = {"prompt": 8, "tool": 8, "post": 17, "stop": 27, "start": 8, "end": 8} 
 
 
 def limit(event_name):
-    """Watchdog seconds for this hook. The test runner sets MYCELIUM_EXTRA_TEST_HOOK_SCALE (a number of at
+    """Watchdog seconds for this hook. The test runner sets LUCID_LAB_TEST_HOOK_SCALE (a number of at
     least 1) so a loaded test machine does not trip the limit; a real host session never sets it."""
     try:
-        scale = max(1.0, float(os.environ.get("MYCELIUM_EXTRA_TEST_HOOK_SCALE", "1")))
+        scale = max(1.0, float(os.environ.get("LUCID_LAB_TEST_HOOK_SCALE", "1")))
     except ValueError:
         scale = 1.0
     return int(math.ceil(LIMITS[event_name] * scale))

@@ -7,10 +7,10 @@ Scaffolds a new, self-contained analysis folder that plugs into Mycelium. Guide:
 You type this skill; the agent does not start it on its own (`disable-model-invocation: true`, and Codex's `allow_implicit_invocation: false`).
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --dest=analysis/<name> [--steps=01_a.R,02_b.py,03_c.ipynb] [--data=PATH ...] [--code=PATH ...] [--doc-template=FILE] [--panels=Fig1a.R,...] [--wrapper=NN_name:skill-name ...] --templates=<skill-dir>/templates [--dry-run] < <skill-dir>/scripts/new_analysis.py
+<skill-dir>/../../hooks/llpy - --dest=analysis/<name> [--steps=01_a.R,02_b.py,03_c.ipynb] [--data=PATH ...] [--code=PATH ...] [--doc-template=FILE] [--panels=Fig1a.R,...] [--wrapper=NN_name:skill-name ...] --templates=<skill-dir>/templates [--dry-run] < <skill-dir>/scripts/new_analysis.py
 ```
 
-Invoke with `/mycelium-extra:new-analysis analysis/<name>: <question>`. Write every option as `--flag=value`: the gate reads a bare `analysis/...` argument as a script being run and blocks it. Never run the script by path.
+Invoke with `/lucid-lab:new-analysis analysis/<name>: <question>`. Write every option as `--flag=value`: the gate reads a bare `analysis/...` argument as a script being run and blocks it. Never run the script by path.
 
 ## Options
 
@@ -18,7 +18,7 @@ Invoke with `/mycelium-extra:new-analysis analysis/<name>: <question>`. Write ev
 |---|---|
 | `--dest` | Folder to create (required). In a Mycelium repository use `analysis/<name>/`, lowercase with hyphens. |
 | `--steps` | Comma-separated `NN_name.R`, `.py`, `.ipynb`, `.qmd` or `.marimo.py`, numbered in increasing order. A name with no extension takes `--format`. Default `01_prepare.R,02_fit.R,03_show.R`, or the same names with the `--format` extension. |
-| `--format` | `R`, `py`, `ipynb`, `qmd` or `marimo`: the extension of the default steps and of bare names. Default: `step_format` in `.mycelium-extra/gate.json`, else none (the mixed default above). |
+| `--format` | `R`, `py`, `ipynb`, `qmd` or `marimo`: the extension of the default steps and of bare names. Default: `step_format` in `.lucid-lab/gate.json`, else none (the mixed default above). |
 | `--lang` | `r` (default, knitr) or `python` (jupyter): the language of qmd steps. |
 | `--data` | File or folder to link into `data/` (repeatable). |
 | `--code` | File or folder to link into `code/` (repeatable). |

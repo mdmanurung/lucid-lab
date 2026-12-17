@@ -8,7 +8,7 @@ New to it? Start with [Tier 3](usage.md#tier-3-verify-reportable-work). **Full d
 
 These are the exact recorded vocabularies, not a combined health score. Read the qualification, the reasons and the missing evidence even when the legacy status line reads CONFORMS.
 
-For an optional practice exercise, use `/mycelium-extra:verify exercise`, then `exercise reveal` after your answer. These labelled synthetic records are printed only; nothing is saved. See [the exercise](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/exercise.md#quick-synthetic-review).
+For an optional practice exercise, use `/lucid-lab:verify exercise`, then `exercise reveal` after your answer. These labelled synthetic records are printed only; nothing is saved. See [the exercise](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/exercise.md#quick-synthetic-review).
 
 ## What the report shows
 

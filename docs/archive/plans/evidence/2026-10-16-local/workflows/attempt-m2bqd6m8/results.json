@@ -69,7 +69,7 @@
     "case": "scaffold-python",
     "command": [
       "/tmp/mx-remediation-tools/bin/python",
-      "<home>/mycelium-extra/skills/new-analysis/scripts/new_analysis.py",
+      "<home>/lucid-lab/skills/new-analysis/scripts/new_analysis.py",
       "--dest=/tmp/mx-real-workflows-625eh5qc/analysis/python",
       "--steps=01_count.py",
       "--data=/tmp/mx-real-workflows-625eh5qc/data/counts.tsv"
@@ -144,7 +144,7 @@
     "case": "scaffold-r",
     "command": [
       "/tmp/mx-remediation-tools/bin/python",
-      "<home>/mycelium-extra/skills/new-analysis/scripts/new_analysis.py",
+      "<home>/lucid-lab/skills/new-analysis/scripts/new_analysis.py",
       "--dest=/tmp/mx-real-workflows-625eh5qc/analysis/r",
       "--steps=01_count.R",
       "--data=/tmp/mx-real-workflows-625eh5qc/data/counts.tsv"
@@ -180,7 +180,7 @@
     "case": "scaffold-notebook",
     "command": [
       "/tmp/mx-remediation-tools/bin/python",
-      "<home>/mycelium-extra/skills/new-analysis/scripts/new_analysis.py",
+      "<home>/lucid-lab/skills/new-analysis/scripts/new_analysis.py",
       "--dest=/tmp/mx-real-workflows-625eh5qc/analysis/notebook",
       "--steps=01_inspect.ipynb",
       "--data=/tmp/mx-real-workflows-625eh5qc/data/counts.tsv"
@@ -256,7 +256,7 @@
     "case": "h5ad-contracts",
     "command": [
       "/tmp/mx-remediation-tools/bin/python",
-      "<home>/mycelium-extra/skills/data-contract-check/tests/test_data_contract_check.py"
+      "<home>/lucid-lab/skills/data-contract-check/tests/test_data_contract_check.py"
     ],
     "exit": 0,
     "expected_success": true,
@@ -266,7 +266,7 @@
     "case": "real-linters",
     "command": [
       "/tmp/mx-remediation-tools/bin/python",
-      "<home>/mycelium-extra/hooks/tests/test_gate.py",
+      "<home>/lucid-lab/hooks/tests/test_gate.py",
       "GateTest.test_write_lint_with_real_scilintr",
       "LauncherTest.test_write_lint_with_real_scilintr"
     ],

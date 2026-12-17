@@ -59,9 +59,9 @@ class MissingModuleTest(unittest.TestCase):
         shutil.copytree(HOOKS, self.hooks, ignore=shutil.ignore_patterns("__pycache__", "tests"))
         if os.path.exists(os.path.join(self.hooks, "exitrule.py")):
             os.remove(os.path.join(self.hooks, "exitrule.py"))
-        for folder in (".mycelium-extra", "analysis"):
+        for folder in (".lucid-lab", "analysis"):
             os.makedirs(os.path.join(self.root, folder))
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as handle:
             handle.write("{}")
         open(os.path.join(self.root, "analysis", "x.py"), "w").close()
 
@@ -79,7 +79,7 @@ class MissingModuleTest(unittest.TestCase):
         self.assertEqual(reply["hookSpecificOutput"]["permissionDecision"], "deny")
         reply = self.launch("post", hook_event_name="PostToolUse", tool_response={})
         self.assertIn("no receipt was recorded", reply["systemMessage"])
-        self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra", "receipts.jsonl")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".lucid-lab", "receipts.jsonl")))
 
 
 if __name__ == "__main__":

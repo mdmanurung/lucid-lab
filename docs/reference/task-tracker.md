@@ -1,6 +1,6 @@
 # Task tracker and lab notebook
 
-Mycelium Extra files each request that changes files, keeps its evidence, and writes a lab notebook. It is on in every project: a git repository or a folder with `.living/`. It never runs in your home folder. Claude Code and Antigravity only.
+Lucid Lab files each request that changes files, keeps its evidence, and writes a lab notebook. It is on in every project: a git repository or a folder with `.living/`. It never runs in your home folder. Claude Code and Antigravity only.
 
 ## What you type
 
@@ -20,7 +20,7 @@ Mycelium Extra files each request that changes files, keeps its evidence, and wr
 | `labbook/<date>.md` | An entry when a task closes, waits or is blocked, or the session ends; your notes. Appended only |
 | `labbook/README.md` | Open aims, dead ends, index by date |
 | `labbook/week-<year>-W<nn>.md` | A summary of last week, made at the first session of a week |
-| `.mycelium-extra/tasks/` | The command and edit log (`E1`, `E2`, ...) and the tracker's state |
+| `.lucid-lab/tasks/` | The command and edit log (`E1`, `E2`, ...) and the tracker's state |
 
 In a project without `.living/`, a `todo/` or `labbook/` folder the tracker creates is listed in `.git/info/exclude`. In an R package it is added to `.Rbuildignore`.
 
@@ -34,7 +34,7 @@ The agent is stopped once, then let go, when: the task has no checklist; a ticke
 
 - One project: type `tracker off`. `tracker on` resumes it.
 - Every project: uninstall the plugin. There is no global switch.
-- What stays behind: `todo/` task files, `labbook/`, `.mycelium-extra/`, and the lines it added to `.git/info/exclude` and `.Rbuildignore`. Delete them yourself.
+- What stays behind: `todo/` task files, `labbook/`, `.lucid-lab/`, and the lines it added to `.git/info/exclude` and `.Rbuildignore`. Delete them yourself.
 
 With Mycelium, each task also gets a row in `todo/TODO_REGISTRY.md`.
 

@@ -18,7 +18,7 @@ TREE = os.path.join(PLUGIN, "skills", "iterate", "scripts", "tree.py")
 FIXTURE = os.path.join(PLUGIN, "tests", "fixtures", "tusoskill")
 STUB = os.path.join(FIXTURE, "scripts", "biomni_method_state.py")
 ANALYSIS = "analysis/demo"
-STATE_DIR = ".mycelium-extra"
+STATE_DIR = ".lucid-lab"
 
 
 class Base(unittest.TestCase):

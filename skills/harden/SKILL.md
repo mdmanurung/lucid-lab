@@ -7,11 +7,11 @@ description: Ship one Mycelium learning's structural_mitigation_candidate as a r
 <!--
 Merges two skills, both MIT licensed: harden from Mycelium 0.11.0
 (https://github.com/arjunrajlaboratory/mycelium@53772de, Copyright (c) 2024
-Mycelium Contributors) and mycelium-extra's own harden, Copyright (c) 2026
+Mycelium Contributors) and lucid-lab's own harden, Copyright (c) 2026
 Mikhael Manurung, which Mycelium's version was adapted from.
 -->
 
-# Mycelium Extra: Harden
+# Lucid Lab: Harden
 
 Turn a learning the project keeps having to remember into a test that remembers it. Mycelium counts a learning as `structural` only once its check has shipped; until then it stays `ambient-awareness`, the weakest kind. This skill ships the check. One learning per run.
 
@@ -43,7 +43,7 @@ The learning becomes `structural` only for a level 1 to 4 fix that ships and is 
 
 - Follow the repository's test setup: `pytest.ini`, `[tool.pytest]` in `pyproject.toml`, `tests/testthat/`, or existing `test_*.py` files and how they are run (check `README`, `MYCELIUM.md`, `AGENTS.md`, `CLAUDE.md`).
 - With no setup, create `tests/test_<slug>.py` (stdlib `assert`, runnable with `python3`) or `tests/testthat/test-<slug>.R`.
-- Never place the test under the approval gate's gated paths (`gated_paths` in `.mycelium-extra/gate.json`; default `analysis/**`, `nbs/**`) or any path listed in `ANALYSIS_MANIFEST.md`. Never edit analysis code. A check inside analysis code changes what ran, so it belongs to a grill plan and a re-run, not to this skill. For a candidate placed in analysis code, write the same assertion in the test, reading the file the analysis reads or writes, and leave the script as it is.
+- Never place the test under the approval gate's gated paths (`gated_paths` in `.lucid-lab/gate.json`; default `analysis/**`, `nbs/**`) or any path listed in `ANALYSIS_MANIFEST.md`. Never edit analysis code. A check inside analysis code changes what ran, so it belongs to a grill plan and a re-run, not to this skill. For a candidate placed in analysis code, write the same assertion in the test, reading the file the analysis reads or writes, and leave the script as it is.
 - Name the test after the learning and cite it in a one-line comment: `# Guards learning "<title>" (.living/learnings.md, <date>).`
 
 ## 3. Prove it guards something
@@ -68,7 +68,7 @@ Show the test path (or the changed files), both runs, and the exact edit, then a
 - `**mitigation_type**: structural`
 - Append to the `**structural_mitigation_candidate**:` line: ` Shipped: \`<test path, or the changed file or lint rule for a level 1 to 3 fix>\` (YYYY-MM-DD).`
 
-Change no other field or entry. Do not commit. This confirmation is the agent's instruction, not a gate rule: nothing enforces it, unless `.mycelium-extra/gate.json` sets `confirm_writes` to true. Then, before writing the test file (section 3), run `<skill-dir>/../../hooks/mxpy <skill-dir>/../../hooks/confirm_write.py prepare --kind harden --target <test path or changed file> --target .living/learnings.md`, show the user the `confirm write <id>` line, and write either file only after they type it: the gate denies both before. If Mycelium's Stop hook asks for `.living/` updates afterwards, follow it. End with one line: the learning, the test path (or the changed file), and how to run it.
+Change no other field or entry. Do not commit. This confirmation is the agent's instruction, not a gate rule: nothing enforces it, unless `.lucid-lab/gate.json` sets `confirm_writes` to true. Then, before writing the test file (section 3), run `<skill-dir>/../../hooks/llpy <skill-dir>/../../hooks/confirm_write.py prepare --kind harden --target <test path or changed file> --target .living/learnings.md`, show the user the `confirm write <id>` line, and write either file only after they type it: the gate denies both before. If Mycelium's Stop hook asks for `.living/` updates afterwards, follow it. End with one line: the learning, the test path (or the changed file), and how to run it.
 
 ## Reflect mode (harvest learnings)
 

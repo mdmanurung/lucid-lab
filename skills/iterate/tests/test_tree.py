@@ -157,7 +157,7 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(self.call("stop-check")[0], 2)
 
     def test_run_cites_a_receipt_line(self):
-        state = os.path.join(self.tmp, ".mycelium-extra")
+        state = os.path.join(self.tmp, ".lucid-lab")
         os.makedirs(state)
         with open(os.path.join(state, "gate.json"), "w") as handle:
             handle.write("{}")
@@ -172,9 +172,9 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(tree.load(self.analysis)["nodes"]["a"]["state"], "ran")
 
     def test_runs_through_the_launcher_from_stdin(self):
-        mxpy = os.path.join(HERE, "..", "..", "..", "hooks", "mxpy")
+        llpy = os.path.join(HERE, "..", "..", "..", "hooks", "llpy")
         with open(SCRIPT, "rb") as source:
-            result = subprocess.run(["/bin/sh", mxpy, "-", "--analysis", self.analysis, "stop-check"], stdin=source,
+            result = subprocess.run(["/bin/sh", llpy, "-", "--analysis", self.analysis, "stop-check"], stdin=source,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertEqual(result.returncode, 2, result.stderr)
 
@@ -289,7 +289,7 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(codes, [0] + [3] * 5)
 
     def receipts(self, *statuses, gate=True, base=None):
-        state = os.path.join(base or self.tmp, ".mycelium-extra")
+        state = os.path.join(base or self.tmp, ".lucid-lab")
         os.makedirs(state, exist_ok=True)
         if gate:
             with open(os.path.join(state, "gate.json"), "w") as handle:
@@ -353,9 +353,9 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(tree.load(self.analysis)["nodes"]["c"]["state"], "failed")
 
     def test_a_stray_state_folder_without_gate_json_does_not_hide_the_gate_root(self):
-        self.receipts(0)  # I: an empty .mycelium-extra in the analysis folder, the real one at the root
+        self.receipts(0)  # I: an empty .lucid-lab in the analysis folder, the real one at the root
         self.nested_analysis("repo")
-        os.makedirs(os.path.join(self.analysis, ".mycelium-extra"))
+        os.makedirs(os.path.join(self.analysis, ".lucid-lab"))
         self.assertEqual(self.call("run", "c", "--receipt", "1")[0], 0)
 
     def test_receipts_with_no_gate_root_are_not_read_and_the_error_names_the_folder(self):

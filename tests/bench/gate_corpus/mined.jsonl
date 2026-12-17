@@ -17,12 +17,12 @@
 {"id": "m0017", "family": "mined", "command": "CDPATH=. cd analysis && python x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0018", "family": "mined", "command": "CUDA_VISIBLE_DEVICES=0 python code/run.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
 {"id": "m0019", "family": "mined", "command": "FOO=/tmp/x python analysis/x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
-{"id": "m0020", "family": "mined", "command": "MX_TEST_EXPORTED=2; python code/run.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
-{"id": "m0021", "family": "mined", "command": "MYCELIUM_EXTRA_EXPLORE=1 bash analysis/x/run.sh", "cwd": ".", "expect": ["analysis/x/run.sh"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0022", "family": "mined", "command": "MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0023", "family": "mined", "command": "MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py && sbatch job.sh", "cwd": ".", "expect": ["analysis/x.py", "cmd:sbatch"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
-{"id": "m0024", "family": "mined", "command": "MYCELIUM_EXTRA_EXPLORE=1 python3 analysis/x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0025", "family": "mined", "command": "MYCELIUM_EXTRA_EXPLORE=1 python3 analysis/y.py", "cwd": ".", "expect": ["analysis/y.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0020", "family": "mined", "command": "LL_TEST_EXPORTED=2; python code/run.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
+{"id": "m0021", "family": "mined", "command": "LUCID_LAB_EXPLORE=1 bash analysis/x/run.sh", "cwd": ".", "expect": ["analysis/x/run.sh"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0022", "family": "mined", "command": "LUCID_LAB_EXPLORE=1 python analysis/x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0023", "family": "mined", "command": "LUCID_LAB_EXPLORE=1 python analysis/x.py && sbatch job.sh", "cwd": ".", "expect": ["analysis/x.py", "cmd:sbatch"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
+{"id": "m0024", "family": "mined", "command": "LUCID_LAB_EXPLORE=1 python3 analysis/x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0025", "family": "mined", "command": "LUCID_LAB_EXPLORE=1 python3 analysis/y.py", "cwd": ".", "expect": ["analysis/y.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0026", "family": "mined", "command": "N=3; echo $N; python code/run.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
 {"id": "m0027", "family": "mined", "command": "OUT=results/x; python code/run.py > $OUT", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
 {"id": "m0028", "family": "mined", "command": "PYTHONUNBUFFERED=1 python code/run.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
@@ -59,7 +59,7 @@
 {"id": "m0059", "family": "mined", "command": "bash", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0060", "family": "mined", "command": "bash $JOB", "cwd": ".", "expect": ["$JOB"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0061", "family": "mined", "command": "bash -c \"git commit -m x\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
-{"id": "m0062", "family": "mined", "command": "bash -c \"rm .mycelium-extra/gate.json\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0062", "family": "mined", "command": "bash -c \"rm .lucid-lab/gate.json\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0063", "family": "mined", "command": "bash -c 'rm alias/gate.json'", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0064", "family": "mined", "command": "bash -c -l", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0065", "family": "mined", "command": "bash -ce", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
@@ -76,8 +76,8 @@
 {"id": "m0076", "family": "mined", "command": "bash analysis/x/run.sh", "cwd": ".", "expect": ["analysis/x/run.sh"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0077", "family": "mined", "command": "bash analysis/x/run.sh -n", "cwd": ".", "expect": ["analysis/x/run.sh"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0078", "family": "mined", "command": "cat $'a\\tb'", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_shellwords.py"}
-{"id": "m0079", "family": "mined", "command": "cat .mycelium-extra/gate.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0080", "family": "mined", "command": "cat .mycelium-extra/gate.json > /tmp/g.json 2>&1", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0079", "family": "mined", "command": "cat .lucid-lab/gate.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0080", "family": "mined", "command": "cat .lucid-lab/gate.json > /tmp/g.json 2>&1", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0081", "family": "mined", "command": "cat alias/gate.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0082", "family": "mined", "command": "cat analysis/x.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0083", "family": "mined", "command": "cat analysis/x.py | python", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
@@ -92,7 +92,7 @@
 {"id": "m0092", "family": "mined", "command": "cd -P -- tools && python y.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0093", "family": "mined", "command": "cd -P analysis && python x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0094", "family": "mined", "command": "cd . && git -C . commit --amend", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
-{"id": "m0095", "family": "mined", "command": "cd .mycelium-extra && rm gate.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0095", "family": "mined", "command": "cd .lucid-lab && rm gate.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0096", "family": "mined", "command": "cd analy*s && python x.py", "cwd": ".", "expect": ["x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0097", "family": "mined", "command": "cd analysis && python x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0098", "family": "mined", "command": "cd analysis/a && python run.py; cd ../b && python run.py", "cwd": ".", "expect": ["analysis/a/run.py", "analysis/b/run.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
@@ -129,7 +129,7 @@
 {"id": "m0129", "family": "mined", "command": "conda run -p /tmp/env python analysis/x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0130", "family": "mined", "command": "echo \"$(python analysis/x.py)\"", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0131", "family": "mined", "command": "echo \"a\\\"\" ; python analysis/x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
-{"id": "m0132", "family": "mined", "command": "echo \"import os; os.remove('.mycelium-extra/gate.json')\" | python3", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0132", "family": "mined", "command": "echo \"import os; os.remove('.lucid-lab/gate.json')\" | python3", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0133", "family": "mined", "command": "echo \"open('analysis/x.py','w')\" | python3", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0134", "family": "mined", "command": "echo $'hi'", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0135", "family": "mined", "command": "echo $'it\\'s caf\u00e9'", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
@@ -145,22 +145,22 @@
 {"id": "m0145", "family": "mined", "command": "echo `date`", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0146", "family": "mined", "command": "echo analysis/x.py | xargs python", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0147", "family": "mined", "command": "echo hello | grep bash", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
-{"id": "m0148", "family": "mined", "command": "echo hi &> .mycelium-extra/receipts.jsonl", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
-{"id": "m0149", "family": "mined", "command": "echo hi 1>&2 .mycelium-extra/receipts.jsonl", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
-{"id": "m0150", "family": "mined", "command": "echo hi > .mycelium-extra/x.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0151", "family": "mined", "command": "echo hi >& .mycelium-extra/receipts.jsonl", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
-{"id": "m0152", "family": "mined", "command": "echo hi >| .mycelium-extra/receipts.jsonl", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
+{"id": "m0148", "family": "mined", "command": "echo hi &> .lucid-lab/receipts.jsonl", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
+{"id": "m0149", "family": "mined", "command": "echo hi 1>&2 .lucid-lab/receipts.jsonl", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
+{"id": "m0150", "family": "mined", "command": "echo hi > .lucid-lab/x.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0151", "family": "mined", "command": "echo hi >& .lucid-lab/receipts.jsonl", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
+{"id": "m0152", "family": "mined", "command": "echo hi >| .lucid-lab/receipts.jsonl", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0153", "family": "mined", "command": "echo hi >| /tmp/notes.txt", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0154", "family": "mined", "command": "echo start && x=$(python analysis/x.py) && echo done", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
-{"id": "m0155", "family": "mined", "command": "echo x | tee -a .mycelium-extra/receipts.jsonl", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0155", "family": "mined", "command": "echo x | tee -a .lucid-lab/receipts.jsonl", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0156", "family": "mined", "command": "echo x | xargs echo", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0157", "family": "mined", "command": "echo x | xargs rm", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0158", "family": "mined", "command": "echo {} > .mycelium-extra/approvals/a.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0159", "family": "mined", "command": "echo {} >.mycelium-extra/approvals/a.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0158", "family": "mined", "command": "echo {} > .lucid-lab/approvals/a.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0159", "family": "mined", "command": "echo {} >.lucid-lab/approvals/a.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0160", "family": "mined", "command": "env --chdir=\"$X\" python step.py", "cwd": ".", "expect": ["step.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0161", "family": "mined", "command": "env --chdir=$PWD/analysis/demo python step.py", "cwd": ".", "expect": ["analysis/demo/step.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0162", "family": "mined", "command": "env --chdir=%s python analysis/x.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0163", "family": "mined", "command": "env --chdir=.mycelium-extra touch off.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0163", "family": "mined", "command": "env --chdir=.lucid-lab touch off.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0164", "family": "mined", "command": "env --ignore-environment grep -n python analysis/demo/step.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0165", "family": "mined", "command": "env -C \"$(pwd)/analysis/demo\" python step.py", "cwd": ".", "expect": ["step.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0166", "family": "mined", "command": "env -C \"$ANALYSIS/demo\" python step.py", "cwd": ".", "expect": ["step.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
@@ -193,7 +193,7 @@
 {"id": "m0193", "family": "mined", "command": "env -C $PWD/analysis/demo python step.py", "cwd": ".", "expect": ["analysis/demo/step.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0194", "family": "mined", "command": "env -C %s python analysis/demo/step.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0195", "family": "mined", "command": "env -C %s python analysis/x.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0196", "family": "mined", "command": "env -C .mycelium-extra touch off.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0196", "family": "mined", "command": "env -C .lucid-lab touch off.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0197", "family": "mined", "command": "env -C /tmp python tools/y.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0198", "family": "mined", "command": "env -C `pwd`/analysis/demo python step.py", "cwd": ".", "expect": ["step.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0199", "family": "mined", "command": "env -C analysis python x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
@@ -226,11 +226,11 @@
 {"id": "m0226", "family": "mined", "command": "find . -name '*.pyc' -delete", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0227", "family": "mined", "command": "find . -type f", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0228", "family": "mined", "command": "find . -type f -delete", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0229", "family": "mined", "command": "find .mycelium-extra -name '*.json' -delete", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0229", "family": "mined", "command": "find .lucid-lab -name '*.json' -delete", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0230", "family": "mined", "command": "find analysis -delete", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0231", "family": "mined", "command": "find analysis -name '*.py'", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0232", "family": "mined", "command": "find analysis -name '*.py' -exec python {} \\;", "cwd": ".", "expect": ["{}"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
-{"id": "m0233", "family": "mined", "command": "for f in .mycelium-extra/approvals/*; do rm \"$f\"; done", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0233", "family": "mined", "command": "for f in .lucid-lab/approvals/*; do rm \"$f\"; done", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0234", "family": "mined", "command": "for f in 1 2; do echo $f; done", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0235", "family": "mined", "command": "for f in a; do python3 $f; done", "cwd": ".", "expect": ["$f"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0236", "family": "mined", "command": "for f in analysis/x.py; do python3 $f; done", "cwd": ".", "expect": ["$f"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
@@ -252,7 +252,7 @@
 {"id": "m0252", "family": "mined", "command": "git branch -f exp/a HEAD", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
 {"id": "m0253", "family": "mined", "command": "git branch -f other exp/a", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
 {"id": "m0254", "family": "mined", "command": "git branch -m exp/a gone", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
-{"id": "m0255", "family": "mined", "command": "git check-ignore -v .mycelium-extra/gate.json || echo NOT-ignored", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0255", "family": "mined", "command": "git check-ignore -v .lucid-lab/gate.json || echo NOT-ignored", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0256", "family": "mined", "command": "git checkout - && git commit -m x", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
 {"id": "m0257", "family": "mined", "command": "git checkout -B exp/a", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
 {"id": "m0258", "family": "mined", "command": "git checkout -b exp/b && git commit -m x", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
@@ -274,7 +274,7 @@
 {"id": "m0274", "family": "mined", "command": "git clean -fd", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0275", "family": "mined", "command": "git clean -fdX", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0276", "family": "mined", "command": "git clean -fdx", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0277", "family": "mined", "command": "git clean -fdx -e .mycelium-extra", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0277", "family": "mined", "command": "git clean -fdx -e .lucid-lab", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0278", "family": "mined", "command": "git clean -fdx analysis/", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0279", "family": "mined", "command": "git clean -fdxn", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0280", "family": "mined", "command": "git clean -ffdx", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
@@ -323,7 +323,7 @@
 {"id": "m0323", "family": "mined", "command": "git stash -u", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0324", "family": "mined", "command": "git stash list", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0325", "family": "mined", "command": "git stash push --all", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0326", "family": "mined", "command": "git stash push -a -- ':!.mycelium-extra'", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0326", "family": "mined", "command": "git stash push -a -- ':!.lucid-lab'", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0327", "family": "mined", "command": "git stash push -a -m wip", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0328", "family": "mined", "command": "git status", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
 {"id": "m0329", "family": "mined", "command": "git switch - && git commit -m x", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
@@ -344,13 +344,13 @@
 {"id": "m0344", "family": "mined", "command": "jupyter nbconvert --execute nbs/a/c/y.ipynb", "cwd": ".", "expect": ["nbs/a/c/y.ipynb"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0345", "family": "mined", "command": "jupyter nbconvert --to notebook --execute --inplace nbs/n.ipynb", "cwd": ".", "expect": ["nbs/n.ipynb"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0346", "family": "mined", "command": "jupyter nbconvert --to notebook --execute nbs/n.ipynb", "cwd": ".", "expect": ["nbs/n.ipynb"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0347", "family": "mined", "command": "make -C .mycelium-extra x", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0347", "family": "mined", "command": "make -C .lucid-lab x", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0348", "family": "mined", "command": "make -C tools", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0349", "family": "mined", "command": "nextflow", "cwd": ".", "expect": ["cmd:nextflow"], "label": "current output at 789d7d6", "source": "hooks/tests/test_shellwords.py"}
 {"id": "m0350", "family": "mined", "command": "nextflow run analysis/x/main.nf", "cwd": ".", "expect": ["cmd:nextflow"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_mycelium.py"}
 {"id": "m0351", "family": "mined", "command": "nextflow run main.nf -params-file params.yaml -profile slurm -resume -with-trace", "cwd": ".", "expect": ["cmd:nextflow"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0352", "family": "mined", "command": "nohup git commit -m x", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
-{"id": "m0353", "family": "mined", "command": "perl -e 'open F,\">.mycelium-extra/off.json\"'", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0353", "family": "mined", "command": "perl -e 'open F,\">.lucid-lab/off.json\"'", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0354", "family": "mined", "command": "perl analysis/x/fit.pl", "cwd": ".", "expect": ["analysis/x/fit.pl"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_mycelium.py"}
 {"id": "m0355", "family": "mined", "command": "pushd analysis/demo && python step.py", "cwd": ".", "expect": ["analysis/demo/step.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0356", "family": "mined", "command": "pushd analysis/y && python3 01.py", "cwd": ".", "expect": ["analysis/y/01.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
@@ -364,7 +364,7 @@
 {"id": "m0364", "family": "mined", "command": "python 'a b.py' && echo \"x y\" | cat", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_shellwords.py"}
 {"id": "m0365", "family": "mined", "command": "python -W ignore analysis/x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0366", "family": "mined", "command": "python -c \"$(cat analysis/x.py)\"", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0367", "family": "mined", "command": "python -c \"import os;os.mknod('.mycelium-extra/off.json')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0367", "family": "mined", "command": "python -c \"import os;os.mknod('.lucid-lab/off.json')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0368", "family": "mined", "command": "python -m analysis.x", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0369", "family": "mined", "command": "python -m snakemake.cli", "cwd": ".", "expect": ["cmd:snakemake"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0370", "family": "mined", "command": "python -u analysis/x/fit.py --threads 1", "cwd": ".", "expect": ["analysis/x/fit.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
@@ -418,38 +418,38 @@
 {"id": "m0418", "family": "mined", "command": "python hidden.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_shellwords.py"}
 {"id": "m0419", "family": "mined", "command": "python tools/plot.py analysis/b04/outputs/numbers.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0420", "family": "mined", "command": "python tools/y.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0421", "family": "mined", "command": "python tools/y.py --out=.mycelium-extra/x.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
+{"id": "m0421", "family": "mined", "command": "python tools/y.py --out=.lucid-lab/x.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0422", "family": "mined", "command": "python tools/y.py --out=outputs/x.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0423", "family": "mined", "command": "python x.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0424", "family": "mined", "command": "python3", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_shellwords.py"}
 {"id": "m0425", "family": "mined", "command": "python3 ", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0426", "family": "mined", "command": "python3 \"$MYC/skills/core/scripts/upsert_registry_row.py\" .living/log/LOG_REGISTRY.md s1 \"| read .mycelium-extra/receipts.jsonl |\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0426", "family": "mined", "command": "python3 \"$MYC/skills/core/scripts/upsert_registry_row.py\" .living/log/LOG_REGISTRY.md s1 \"| read .lucid-lab/receipts.jsonl |\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0427", "family": "mined", "command": "python3 $(ls analysis/y/*.py | head -1)", "cwd": ".", "expect": ["$(ls analysis/y/*.py | head -1)"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0428", "family": "mined", "command": "python3 $CLAUDE_PLUGIN_ROOT/hooks/x.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0429", "family": "mined", "command": "python3 $HOME/tool.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0430", "family": "mined", "command": "python3 - --contract /tmp/c.json < /plugin/check.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0431", "family": "mined", "command": "python3 - < analysis/x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0432", "family": "mined", "command": "python3 -c \"exec(open('analysis/x.py').read())\"", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0433", "family": "mined", "command": "python3 -c \"from pathlib import Path; Path('.mycelium-extra/gate.json').rename('y')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0434", "family": "mined", "command": "python3 -c \"from pathlib import Path; Path('x').replace('.mycelium-extra/gate.json')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0433", "family": "mined", "command": "python3 -c \"from pathlib import Path; Path('.lucid-lab/gate.json').rename('y')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0434", "family": "mined", "command": "python3 -c \"from pathlib import Path; Path('x').replace('.lucid-lab/gate.json')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0435", "family": "mined", "command": "python3 -c \"import anndata; print(anndata.read_h5ad('analysis/x/data/a.h5ad'))\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0436", "family": "mined", "command": "python3 -c \"import os; open('notes.txt','w').write(os.path.join('x', '.mycelium-extra'))\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0437", "family": "mined", "command": "python3 -c \"import os; open('notes.txt','w').write(os.path.join(os.getcwd(), '.mycelium-extra'))\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0438", "family": "mined", "command": "python3 -c \"import os; open(os.path.join('x', '.mycelium-extra', 'g.json'),'w').write('x')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0436", "family": "mined", "command": "python3 -c \"import os; open('notes.txt','w').write(os.path.join('x', '.lucid-lab'))\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0437", "family": "mined", "command": "python3 -c \"import os; open('notes.txt','w').write(os.path.join(os.getcwd(), '.lucid-lab'))\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0438", "family": "mined", "command": "python3 -c \"import os; open(os.path.join('x', '.lucid-lab', 'g.json'),'w').write('x')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0439", "family": "mined", "command": "python3 -c \"import os; os.chdir('analysis'); exec(open('x.py').read())\"", "cwd": ".", "expect": ["analysis"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
-{"id": "m0440", "family": "mined", "command": "python3 -c \"import os; os.rename('x', '.mycelium-extra/gate.json')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0441", "family": "mined", "command": "python3 -c \"import os; os.replace('x', '.mycelium-extra/gate.json')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0442", "family": "mined", "command": "python3 -c \"import os; os.system('rm .mycelium-extra/gate.json')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0443", "family": "mined", "command": "python3 -c \"import os; p = os.path.join(os.getcwd(), '.mycelium-extra'); open(p + '/gate.json','w').write('x')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0440", "family": "mined", "command": "python3 -c \"import os; os.rename('x', '.lucid-lab/gate.json')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0441", "family": "mined", "command": "python3 -c \"import os; os.replace('x', '.lucid-lab/gate.json')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0442", "family": "mined", "command": "python3 -c \"import os; os.system('rm .lucid-lab/gate.json')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0443", "family": "mined", "command": "python3 -c \"import os; p = os.path.join(os.getcwd(), '.lucid-lab'); open(p + '/gate.json','w').write('x')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0444", "family": "mined", "command": "python3 -c \"import os; print(os.listdir('nbs/sub'))\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0445", "family": "mined", "command": "python3 -c \"import pathlib; print(pathlib.Path('.mycelium-extra/gate.json').read_text().replace(' ', ''))\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0445", "family": "mined", "command": "python3 -c \"import pathlib; print(pathlib.Path('.lucid-lab/gate.json').read_text().replace(' ', ''))\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0446", "family": "mined", "command": "python3 -c \"import sys; sys.path.insert(0, 'analysis/lib'); import fit\"", "cwd": ".", "expect": ["analysis/lib"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0447", "family": "mined", "command": "python3 -c \"open('.mycelium-extra/approvals/x.json','w').write('{}')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0448", "family": "mined", "command": "python3 -c \"open('.mycelium-extra/gate.json', 'w').write('{}')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0449", "family": "mined", "command": "python3 -c \"open('n.txt','w').write(open('.mycelium-extra/gate.json').read()); import os; os.remove('.mycelium-extra/gate.json')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0447", "family": "mined", "command": "python3 -c \"open('.lucid-lab/approvals/x.json','w').write('{}')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0448", "family": "mined", "command": "python3 -c \"open('.lucid-lab/gate.json', 'w').write('{}')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0449", "family": "mined", "command": "python3 -c \"open('n.txt','w').write(open('.lucid-lab/gate.json').read()); import os; os.remove('.lucid-lab/gate.json')\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0450", "family": "mined", "command": "python3 -c \"print($X)\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0451", "family": "mined", "command": "python3 -c \"print('.mycelium-extra/x'.replace('x', 'y'))\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0452", "family": "mined", "command": "python3 -c \"t = open('.mycelium-extra/gate.json').read().replace('a', 'b'); print(t)\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0451", "family": "mined", "command": "python3 -c \"print('.lucid-lab/x'.replace('x', 'y'))\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0452", "family": "mined", "command": "python3 -c \"t = open('.lucid-lab/gate.json').read().replace('a', 'b'); print(t)\"", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0453", "family": "mined", "command": "python3 -m pip list", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0454", "family": "mined", "command": "python3 -m pytest tests", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0455", "family": "mined", "command": "python3 -m sbatch", "cwd": ".", "expect": ["cmd:sbatch"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
@@ -458,7 +458,7 @@
 {"id": "m0458", "family": "mined", "command": "python3 `ls analysis/y/*.py`", "cwd": ".", "expect": ["`ls analysis/y/*.py`"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0459", "family": "mined", "command": "python3 analysis/x.py", "cwd": ".", "expect": ["analysis/x.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0460", "family": "mined", "command": "python3 analysis/x/fit.py --model original --threads 4", "cwd": ".", "expect": ["analysis/x/fit.py"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0461", "family": "mined", "command": "python3 tools/x.py .mycelium-extra/approvals/a.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0461", "family": "mined", "command": "python3 tools/x.py .lucid-lab/approvals/a.json", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0462", "family": "mined", "command": "python3 tools/y.py $(ls)", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0463", "family": "mined", "command": "python3 tools/y.py --out $OUT", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0464", "family": "mined", "command": "python3.11", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_shellwords.py"}
@@ -495,7 +495,7 @@
 {"id": "m0495", "family": "mined", "command": "setsid ionice -c 3", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate_scan_fixes.py"}
 {"id": "m0496", "family": "mined", "command": "sh -c 'git commit -m x'", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_loop_guard.py"}
 {"id": "m0497", "family": "mined", "command": "sh -ec", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
-{"id": "m0498", "family": "mined", "command": "sh /plugin/hooks/mxpy ", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
+{"id": "m0498", "family": "mined", "command": "sh /plugin/hooks/llpy ", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0499", "family": "mined", "command": "sh /plugin/hooks/py.sh ", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0500", "family": "mined", "command": "sh analysis/py.sh", "cwd": ".", "expect": ["analysis/py.sh"], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}
 {"id": "m0501", "family": "mined", "command": "sh hooks/py.sh - --plugin-root . write abcd1234 --analysis-dir analysis/a < skills/verify/scripts/verify.py", "cwd": ".", "expect": [], "label": "current output at 789d7d6", "source": "hooks/tests/test_gate.py"}

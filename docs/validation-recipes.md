@@ -15,7 +15,7 @@ Two things decide the outcome: the exit status the gate recorded for the check c
 1. **The exit status decides first.** A non-zero exit is `failed`. An exit status the gate did not record is `unsupported` — a gap, never a pass.
 2. **An attributable result file can say more, in one direction only.** If the file says `not run` or `changed`, that overrides the exit status (a `data-contract-check` that exits 3 for an unreadable table is `not run`, not `failed`); if it says `failed`, the outcome stays `failed` and its reason is appended. A file can never turn a non-zero exit into a pass.
 3. **At exit 0, the file decides.** A plain JSON object whose `status` is `passed` or `failed` gives that outcome, with its `message`. A file that is unreadable, is not an object, or has no `status` of `passed` or `failed`, is `unsupported`. A result file the matched attempt is recorded as having created but that is now missing, or one written by something other than that attempt, is `unattributable`.
-4. **A data-contract result (`mycelium-extra.contract_result.v1`) is judged on its own terms:** it passes only when `exit_code` is 0, `status` is `pass` or `warn`, and no check blocks; `status: block` or `exit_code: 2` is `failed`; `exit_code` 1 or 3, or `status` `gap`/`error`, is `not run`, because nothing was judged; an `exit_code` that is not an integer (`false` and `0.0` included), a missing `checks` list or `contract` object, or a `checks` entry that is not an object is `unsupported`; a contract whose `sha256` is not the pinned one is `changed`. A pass also needs at least one check, and, when the binding pins files, a `contract.sha256` to compare; without either it is `unsupported`. Its `warn` lines are kept.
+4. **A data-contract result (`lucid-lab.contract_result.v1`) is judged on its own terms:** it passes only when `exit_code` is 0, `status` is `pass` or `warn`, and no check blocks; `status: block` or `exit_code: 2` is `failed`; `exit_code` 1 or 3, or `status` `gap`/`error`, is `not run`, because nothing was judged; an `exit_code` that is not an integer (`false` and `0.0` included), a missing `checks` list or `contract` object, or a `checks` entry that is not an object is `unsupported`; a contract whose `sha256` is not the pinned one is `changed`. A pass also needs at least one check, and, when the binding pins files, a `contract.sha256` to compare; without either it is `unsupported`. Its `warn` lines are kept.
 
 So a check that needs a backend it cannot get should write `{"status": "unsupported", "message": "scilintr not available"}`, exit `0`, and be reported as a gap with that reason. Raising an exception, or exiting non-zero, would report `failed` instead — a claim that the check ran and the analysis was wrong.
 
@@ -150,7 +150,7 @@ The contract file is a [data-contract](skills.md) JSON; its `sample_alignment` c
 The contract is the same `sample_alignment` kind used in recipe 1, pointed at the result table instead of the metadata:
 
 ```json
-{"schema": "mycelium-extra.data_contract.v1", "table": "analysis/vaccine-response/outputs/de_results.tsv",
+{"schema": "lucid-lab.data_contract.v1", "table": "analysis/vaccine-response/outputs/de_results.tsv",
  "checks": [{"id": "complete-table", "kind": "sample_alignment", "key": "gene",
              "reference": {"path": "data/processed/vaccine-cohort/counts.tsv", "column": "gene"}}]}
 ```
@@ -294,21 +294,21 @@ R1, R2 and R4 compose the shipped `data-contract-check`; R3 adds recorded method
 | R3 recorded method | Exact approved formula, contrast numerator/denominator/sign, random effects, covariates, assay and exclusions | `r3_wrong_sign.json`; tests mutate every field | `r3_observed.json`; JSON key order and ordering within declared lists may vary | Agreement of the recorded model fields with approved expectations; no extraction or authentication of the actual fit |
 
 ```bash
-hooks/mxpy - --contract tests/fixtures/sc-conventions/r1_missing_pair.json --root . --result-json /tmp/sc-r1-red.json < skills/data-contract-check/scripts/data_contract_check.py
+hooks/llpy - --contract tests/fixtures/sc-conventions/r1_missing_pair.json --root . --result-json /tmp/sc-r1-red.json < skills/data-contract-check/scripts/data_contract_check.py
 # exit 2; missing donor pair blocks
-hooks/mxpy - --contract tests/fixtures/sc-conventions/r1_design.json --root . --result-json /tmp/sc-r1-green.json < skills/data-contract-check/scripts/data_contract_check.py
+hooks/llpy - --contract tests/fixtures/sc-conventions/r1_design.json --root . --result-json /tmp/sc-r1-green.json < skills/data-contract-check/scripts/data_contract_check.py
 # exit 0; these declared design checks pass
-hooks/mxpy - --contract tests/fixtures/sc-conventions/r2_wrong_keys.json --root . --result-json /tmp/sc-r2-red.json < skills/data-contract-check/scripts/data_contract_check.py
+hooks/llpy - --contract tests/fixtures/sc-conventions/r2_wrong_keys.json --root . --result-json /tmp/sc-r2-red.json < skills/data-contract-check/scripts/data_contract_check.py
 # exit 2; independently listed sample keys differ
-hooks/mxpy - --contract tests/fixtures/sc-conventions/r2_keys.json --root . --result-json /tmp/sc-r2-green.json < skills/data-contract-check/scripts/data_contract_check.py
+hooks/llpy - --contract tests/fixtures/sc-conventions/r2_keys.json --root . --result-json /tmp/sc-r2-green.json < skills/data-contract-check/scripts/data_contract_check.py
 # exit 0; key sets agree
-hooks/mxpy - --contract tests/fixtures/sc-conventions/r4_cell_level.json --root . --result-json /tmp/sc-r4-red.json < skills/data-contract-check/scripts/data_contract_check.py
+hooks/llpy - --contract tests/fixtures/sc-conventions/r4_cell_level.json --root . --result-json /tmp/sc-r4-red.json < skills/data-contract-check/scripts/data_contract_check.py
 # exit 2; donors repeat within a cell type x condition cell
-hooks/mxpy - --contract tests/fixtures/sc-conventions/r4_unit.json --root . --result-json /tmp/sc-r4-green.json < skills/data-contract-check/scripts/data_contract_check.py
+hooks/llpy - --contract tests/fixtures/sc-conventions/r4_unit.json --root . --result-json /tmp/sc-r4-green.json < skills/data-contract-check/scripts/data_contract_check.py
 # exit 0; one row per donor per cell
-hooks/mxpy - --expected tests/fixtures/sc-conventions/r3_expected.json --observed tests/fixtures/sc-conventions/r3_wrong_sign.json --result-json /tmp/sc-r3-red.json < skills/verify/scripts/method_fidelity.py
+hooks/llpy - --expected tests/fixtures/sc-conventions/r3_expected.json --observed tests/fixtures/sc-conventions/r3_wrong_sign.json --result-json /tmp/sc-r3-red.json < skills/verify/scripts/method_fidelity.py
 # exit 2; recorded contrast sign differs
-hooks/mxpy - --expected tests/fixtures/sc-conventions/r3_expected.json --observed tests/fixtures/sc-conventions/r3_observed.json --result-json /tmp/sc-r3-green.json < skills/verify/scripts/method_fidelity.py
+hooks/llpy - --expected tests/fixtures/sc-conventions/r3_expected.json --observed tests/fixtures/sc-conventions/r3_observed.json --result-json /tmp/sc-r3-green.json < skills/verify/scripts/method_fidelity.py
 # exit 0; recorded fields agree
 ```
 
@@ -332,9 +332,9 @@ The fixture plan below illustrates approval bindings for all three checks. It is
    "evidence_path": "analysis/sc/outputs/r3.json"}]} -->
 ```
 
-R3 consumes `mycelium-extra.method_expectations.v1` and `mycelium-extra.executed_model.v1` JSON records; the two fixture files show their complete schemas. All six fields are mandatory. `contrast.sign` is the recorded coefficient multiplier (`1` or `-1`), not the estimated effect sign or a claim of statistical significance. Formula and assay strings compare exactly. Random effects, covariates and exclusions are explicit unique string lists compared without order; an explicit empty list means none, while an absent or null field is a gap. Unknown schemas, extra fields, malformed values, unreadable inputs and unavailable records also produce a gap, never a pass. This deliberately narrow checker does not parse formula equivalence or infer a method from prose.
+R3 consumes `lucid-lab.method_expectations.v1` and `lucid-lab.executed_model.v1` JSON records; the two fixture files show their complete schemas. All six fields are mandatory. `contrast.sign` is the recorded coefficient multiplier (`1` or `-1`), not the estimated effect sign or a claim of statistical significance. Formula and assay strings compare exactly. Random effects, covariates and exclusions are explicit unique string lists compared without order; an explicit empty list means none, while an absent or null field is a gap. Unknown schemas, extra fields, malformed values, unreadable inputs and unavailable records also produce a gap, never a pass. This deliberately narrow checker does not parse formula equivalence or infer a method from prose.
 
-R3 emits the existing `mycelium-extra.contract_result.v1` envelope: exit `0` / `pass` for recorded agreement, `2` / `block` for field drift, and `3` / `gap` for unusable evidence. Its `contract.sha256` identifies the expected bytes; `inputs` identifies both files by path, byte size and SHA-256. Existing `verify` consumes the result without a new interface. `tests/test_recipes.py` executes R1/R2 and uses the real `verify.judge_check` to show that changing even whitespace in a pinned contract reports `changed`; `tests/test_method_fidelity.py` exercises the same result consumer for R3. These tests use fixture receipts and do not establish a native-host attributed run. A live run still needs a matched invocation under the actual approved plan and attributable evidence. Missing approval, invocation, output or exit evidence retains the existing gap/unattributable outcomes.
+R3 emits the existing `lucid-lab.contract_result.v1` envelope: exit `0` / `pass` for recorded agreement, `2` / `block` for field drift, and `3` / `gap` for unusable evidence. Its `contract.sha256` identifies the expected bytes; `inputs` identifies both files by path, byte size and SHA-256. Existing `verify` consumes the result without a new interface. `tests/test_recipes.py` executes R1/R2 and uses the real `verify.judge_check` to show that changing even whitespace in a pinned contract reports `changed`; `tests/test_method_fidelity.py` exercises the same result consumer for R3. These tests use fixture receipts and do not establish a native-host attributed run. A live run still needs a matched invocation under the actual approved plan and attributable evidence. Missing approval, invocation, output or exit evidence retains the existing gap/unattributable outcomes.
 
 ```bash
 python3.12 tests/test_recipes.py
@@ -347,7 +347,7 @@ Both checker and tests use Python 3.6-compatible syntax and standard-library int
 
 R5 reads the design matrix and contrast that the fitting code used, not a record someone typed. Use it when a plan approves a contrast such as stimulated minus control, with donors as replicates and a batch term.
 
-The fitting script calls one snippet after the fit. The R snippet is `tests/fixtures/sc-conventions/extract_design.R` (limma or edgeR style, `model.matrix` and `makeContrasts`). The Python snippet is `tests/fixtures/sc-conventions/extract_design.py` (patsy or a plain array). Both write `mycelium-extra.fit_design.v1`:
+The fitting script calls one snippet after the fit. The R snippet is `tests/fixtures/sc-conventions/extract_design.R` (limma or edgeR style, `model.matrix` and `makeContrasts`). The Python snippet is `tests/fixtures/sc-conventions/extract_design.py` (patsy or a plain array). Both write `lucid-lab.fit_design.v1`:
 
 - `formula`, `design_columns` and `design` (one row per sample)
 - `coefficient` and `contrast` (design column name to weight; zero weights are left out)
@@ -355,16 +355,16 @@ The fitting script calls one snippet after the fit. The R snippet is `tests/fixt
 
 Take the design and contrast from the fit objects (`fit$design`, `fit$contrasts`), not from variables the script set up on the side. `tests/fixtures/sc-conventions/r5_fit_demo.R` shows this on a small real limma fit.
 
-The approved side is `mycelium-extra.design_expectations.v1`. It holds `contrast` (design column to weight, sign included), `batch_columns` (an empty list means no batch term), and optionally `formula` and `sample_table_sha256`. The checker reads this schema when `--expected` names it. The R3 schemas work as before.
+The approved side is `lucid-lab.design_expectations.v1`. It holds `contrast` (design column to weight, sign included), `batch_columns` (an empty list means no batch term), and optionally `formula` and `sample_table_sha256`. The checker reads this schema when `--expected` names it. The R3 schemas work as before.
 
 ```bash
-hooks/mxpy - --expected tests/fixtures/sc-conventions/r5_expected.json --observed tests/fixtures/sc-conventions/r5_design_reversed.json --result-json /tmp/sc-r5-red.json < skills/verify/scripts/method_fidelity.py
+hooks/llpy - --expected tests/fixtures/sc-conventions/r5_expected.json --observed tests/fixtures/sc-conventions/r5_design_reversed.json --result-json /tmp/sc-r5-red.json < skills/verify/scripts/method_fidelity.py
 # exit 2; the fitted contrast has the opposite sign
-hooks/mxpy - --expected tests/fixtures/sc-conventions/r5_expected.json --observed tests/fixtures/sc-conventions/r5_design_pass.json --result-json /tmp/sc-r5-green.json < skills/verify/scripts/method_fidelity.py
+hooks/llpy - --expected tests/fixtures/sc-conventions/r5_expected.json --observed tests/fixtures/sc-conventions/r5_design_pass.json --result-json /tmp/sc-r5-green.json < skills/verify/scripts/method_fidelity.py
 # exit 0; contrast matches, is estimable, and is not aliased with batch
 ```
 
-The checks, in the existing `mycelium-extra.contract_result.v1` envelope:
+The checks, in the existing `lucid-lab.contract_result.v1` envelope:
 
 | Check id | Blocks when |
 |---|---|

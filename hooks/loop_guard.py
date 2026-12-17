@@ -1,6 +1,6 @@
 """Loop guard for the iterate skill: keep a research loop honest. Off unless gate.json says otherwise.
 
-Reads "loops" from .mycelium-extra/gate.json: "off" (default), "warn" or "block". It runs whether the
+Reads "loops" from .lucid-lab/gate.json: "off" (default), "warn" or "block". It runs whether the
 approval gate is on or off, and it is separate from hooks/gate.py. State is the experiment tree,
 <analysis>/plans/tree.jsonl, which skills/iterate/scripts/tree.py writes.
 
@@ -35,7 +35,7 @@ import time
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
-STATE_DIR = ".mycelium-extra"
+STATE_DIR = ".lucid-lab"
 BASH_TOOLS = ("Bash", "Monitor", "shell", "exec_command", "shell_command", "run_command")  # Monitor runs a shell command like Bash
 SEEN = "loop_guard_seen.json"
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit", "apply_patch", "write", "edit", "patch", "write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content")
@@ -48,7 +48,7 @@ TUSO_SCRIPT = os.path.join("~", ".claude", "skills", "tusoskill", "scripts", "bi
 SKIP_FOLDERS = {"data", "node_modules", "renv", "venv", "env"}
 ESCAPES = ("Only the user ends the loop. Ask the user whether to continue or stop, and record a stop (the "
            "iterate skill's `tree.py stop`) only when the user says so. The user can also set \"loops\" to "
-           "\"warn\" in .mycelium-extra/gate.json.")
+           "\"warn\" in .lucid-lab/gate.json.")
 
 
 def find_root(cwd):
@@ -537,7 +537,7 @@ def respond(problems, mode):
     if mode == "block":
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                        "permissionDecisionReason": text + " The user can set \"loops\" to "
-                                       "\"warn\" or \"off\" in .mycelium-extra/gate.json."}}
+                                       "\"warn\" or \"off\" in .lucid-lab/gate.json."}}
     return {"systemMessage": text, "hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}
 
 
@@ -692,7 +692,7 @@ def tusoskill_lines(root, deadline=None, tag=""):
         out.append("{}: the method run's own stop gate says keep iterating ({}). Start the next candidate. Only "
                    "the user ends it early: when the user says to stop, run `python {} record-blocker --root {} "
                    "--kind user --detail \"<the user's words>\"`. The user can also set \"loops\" to \"warn\" "
-                   "in .mycelium-extra/gate.json.".format(where, audit or (check.stdout.strip()[:120] or "exit 3"),
+                   "in .lucid-lab/gate.json.".format(where, audit or (check.stdout.strip()[:120] or "exit 3"),
                                                            script, run))
     return out, unchecked, slow
 
@@ -889,7 +889,7 @@ def handle_event(action, event, root=None):
         except Exception:
             reply = None
         if reply is None and mode in ("warn", "block"):
-            reply = {"systemMessage": "mycelium-extra loop guard failed ({}: {}); this {} was not checked by the loop "
+            reply = {"systemMessage": "lucid-lab loop guard failed ({}: {}); this {} was not checked by the loop "
                      "guard.".format(type(err).__name__, str(err)[:120], "call" if action == "tool" else "stop")}
         if reply is None:
             return {}

@@ -1,7 +1,7 @@
 """Unified Antigravity lifecycle hook adapter (CLI `agy`, App, and IDE).
 
 Translates Antigravity's protojson hook events (`SessionStart`, `PreInvocation`,
-`PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop`) into Mycelium Extra's
+`PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop`) into Lucid Lab's
 approval gate, loop guard, handoff-resume, and task tracker, and forwards
 `.living/` repositories to Mycelium's `antigravity_hooks.py`.
 
@@ -21,7 +21,7 @@ sys.dont_write_bytecode = True
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-STATE_DIR = ".mycelium-extra"
+STATE_DIR = ".lucid-lab"
 MAX_TRANSCRIPT_BYTES = 8 * 1024 * 1024
 LIMITS = {
     "SessionStart": 8,
@@ -60,7 +60,7 @@ class Overrun(BaseException):
 
 def limit_seconds(event_name):
     try:
-        scale = max(1.0, float(os.environ.get("MYCELIUM_EXTRA_TEST_HOOK_SCALE", "1")))
+        scale = max(1.0, float(os.environ.get("LUCID_LAB_TEST_HOOK_SCALE", "1")))
     except ValueError:
         scale = 1.0
     return int(math.ceil(LIMITS.get(event_name, 15) * scale))
@@ -89,7 +89,7 @@ def make_system_step(system_text="", user_md=None):
 def format_user_md(text):
     if not isinstance(text, str) or not text:
         return None
-    card_markers = ("mycelium-extra \u00b7", "\u25b6 approve", "where:", "freeze ", "---|---")
+    card_markers = ("lucid-lab \u00b7", "\u25b6 approve", "where:", "freeze ", "---|---")
     if any(marker in text for marker in card_markers):
         return "```text\n{}\n```".format(text.rstrip())
     return text
@@ -281,7 +281,7 @@ def safe_id(cid):
 def adapter_state_path(payload, gate_root, tracker_root, resume_root, cid):
     art_dir = payload.get("artifactDirectoryPath")
     if isinstance(art_dir, str) and art_dir:
-        return os.path.join(art_dir, "scratch", ".mx_antigravity.json")
+        return os.path.join(art_dir, "scratch", ".ll_antigravity.json")
     root = gate_root or resume_root
     if root or (tracker_root and os.path.isdir(os.path.join(tracker_root, STATE_DIR))):
         base = root or tracker_root
@@ -305,7 +305,7 @@ def save_state(path, state):
         return
     folder = os.path.dirname(path)
     os.makedirs(folder, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".mx_ag.", dir=folder)
+    fd, tmp = tempfile.mkstemp(prefix=".ll_ag.", dir=folder)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(state, handle)
@@ -720,19 +720,19 @@ def main(argv):
         if gate_root is None:
             print(json.dumps({"decision": "allow"} if event_name == "PreToolUse" else {}))
             return 0
-        if not os.environ.get("MYCELIUM_EXTRA_REEXEC"):
+        if not os.environ.get("LUCID_LAB_REEXEC"):
             child = subprocess.run(
                 ["/bin/sh", os.path.join(HERE, "py.sh"), "--hook", os.path.abspath(__file__)] + list(argv),
                 input=raw_text.encode("utf-8"),
                 stdout=subprocess.PIPE,
-                env=dict(os.environ, MYCELIUM_EXTRA_REEXEC="1"),
+                env=dict(os.environ, LUCID_LAB_REEXEC="1"),
             )
             if child.returncode == 0 and child.stdout.strip():
                 sys.stdout.write(child.stdout.decode("utf-8", "replace"))
                 return 0
         err = RuntimeError(
-            "mycelium-extra needs Python 3.12 or later, but the hook ran {} {}; install python3.12 "
-            "or later, or set MYCELIUM_EXTRA_PYTHON".format(sys.executable, sys.version.split()[0])
+            "lucid-lab needs Python 3.12 or later, but the hook ran {} {}; install python3.12 "
+            "or later, or set LUCID_LAB_PYTHON".format(sys.executable, sys.version.split()[0])
         )
         print(json.dumps(on_error_reply(event_name, err, payload, gate_root)))
         return 0

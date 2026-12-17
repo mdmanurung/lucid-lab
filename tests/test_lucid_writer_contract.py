@@ -1,4 +1,4 @@
-"""Pin what lucid-writer reads from mycelium-extra.
+"""Pin what lucid-writer reads from lucid-lab.
 
 lucid-writer reads Extra's files by name and by column. A rename here breaks
 it without a failing test on either side, so this test pins the names.

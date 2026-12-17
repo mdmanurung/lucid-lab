@@ -89,7 +89,7 @@ class AdversarialRegressionTest(unittest.TestCase):
         self.assertEqual(list(self.root.iterdir()), [])
 
     def test_refused_state_writes_and_locks_create_nothing_outside_state(self):
-        state = self.root / ".mycelium-extra"
+        state = self.root / ".lucid-lab"
         state.mkdir()
         outside = self.root / "outside"
         outside.mkdir()
@@ -103,7 +103,7 @@ class AdversarialRegressionTest(unittest.TestCase):
         self.assertEqual(list(outside.iterdir()), [])
 
     def test_pending_write_refuses_symlinks_and_cli_reports_the_refusal(self):
-        state = self.root / ".mycelium-extra"
+        state = self.root / ".lucid-lab"
         state.mkdir()
         outside = self.root / "outside"
         outside.mkdir()
@@ -164,20 +164,20 @@ class AdversarialRegressionTest(unittest.TestCase):
             value, errors = validation.read_bindings(plan, ["1"], str(self.root))
             self.assertIsNone(value)
             self.assertTrue(any("`id` must be" in error for error in errors))
-            state = self.root / ".mycelium-extra"
+            state = self.root / ".lucid-lab"
             state.mkdir(exist_ok=True)
             (state / "gate.json").write_text('{"on_error":"deny"}')
             proc = subprocess.run([sys.executable, str(ROOT / "hooks/gate_run.py"), "stop"],
                                   input=json.dumps({"cwd": str(self.root), "session_id": "regression",
                                                     "last_assistant_message": plan}), text=True, capture_output=True,
-                                  env=dict(os.environ, MYCELIUM_EXTRA_PYTHON=sys.executable))
+                                  env=dict(os.environ, LUCID_LAB_PYTHON=sys.executable))
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("id", proc.stdout)
             self.assertNotIn("TypeError", proc.stdout + proc.stderr)
 
     def test_nonfinite_consent_is_refused_but_finite_newer_consent_is_valid(self):
         digest = "a" * 64
-        folder = self.root / ".mycelium-extra/review-consent"
+        folder = self.root / ".lucid-lab/review-consent"
         folder.mkdir(parents=True)
         for ts in (float("nan"), float("inf"), -float("inf"), True, 0, 9, 11):
             record = {"schema": review_packet.CONSENT_SCHEMA, "digest": digest, "session_id": "s",

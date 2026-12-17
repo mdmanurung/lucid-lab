@@ -1,15 +1,15 @@
-"""Turn on the mycelium-extra approval gate in a repository.
+"""Turn on the lucid-lab approval gate in a repository.
 
 Run from stdin so Mycelium's hooks stay closed:
-    <plugin>/hooks/mxpy - [--root DIR] [--paths GLOB ...] [--commands CMD ...] [--hours N] [--dry-run]
+    <plugin>/hooks/llpy - [--root DIR] [--paths GLOB ...] [--commands CMD ...] [--hours N] [--dry-run]
         [--tools [--scilintr PATH] [--rscript PATH]] < gate_init.py
-    <plugin>/hooks/mxpy - --diagnose [--root DIR] [--plugin-root DIR] < gate_init.py
+    <plugin>/hooks/llpy - --diagnose [--root DIR] [--plugin-root DIR] < gate_init.py
 
 
-Creates .mycelium-extra/gate.json and ignores .mycelium-extra/ in .gitignore.
+Creates .lucid-lab/gate.json and ignores .lucid-lab/ in .gitignore.
 Never changes an existing gate.json: after init, the gate's settings are the
 user's to edit by hand. `--tools` also records where the scilintr linters are in
-.mycelium-extra/tools.json (separate from gate.json, so it works on a gate that is
+.lucid-lab/tools.json (separate from gate.json, so it works on a gate that is
 already on). `--diagnose` only reads and reports (effective config, hook registrations, Mycelium version,
 available tools, last observed receipt and gate error); it writes nothing. Stdlib-only; runs on Python 3.12+.
 """
@@ -25,10 +25,10 @@ import subprocess
 import sys
 import tempfile
 
-STATE_DIR = ".mycelium-extra"
+STATE_DIR = ".lucid-lab"
 TESTED_MYCELIUM = ("0.9.3", "0.11.0")  # the versions whose hooks and files the docs were checked against
 IGNORE_LINE = STATE_DIR + "/"
-ARTIFACT_DIR = ".mycelium-extra-artifacts"  # outside STATE_DIR: the gate denies agent writes there
+ARTIFACT_DIR = ".lucid-lab-artifacts"  # outside STATE_DIR: the gate denies agent writes there
 # Every key gate.json reads, with the default the gate uses. gate_init runs from stdin and cannot import
 # hooks/gate.py, so this mirrors it; skills/init/tests/test_gate_init.py fails if the two drift.
 # null: unset (no limit / off).
@@ -107,11 +107,11 @@ def add_ignore(root):
             text = handle.read()
     prefix = "\n" if text and not text.endswith(b"\n") else ""
     with open(path, "a", encoding="utf-8") as handle:
-        handle.write(prefix + "# mycelium-extra approval gate: short-lived execution state\n"
+        handle.write(prefix + "# lucid-lab approval gate: short-lived execution state\n"
                      + IGNORE_LINE + "\n"
-                     + "# mycelium-extra analysis-report artifact: the evaluation page, not a record\n"
+                     + "# lucid-lab analysis-report artifact: the evaluation page, not a record\n"
                      + ARTIFACT_DIR + "/\n"
-                     + "# mycelium-extra verify: write lock and in-flight transaction, never committed\n"
+                     + "# lucid-lab verify: write lock and in-flight transaction, never committed\n"
                      + "**/provenance/.publish.lock\n**/provenance/.transactions/\n")
 
 
@@ -212,7 +212,7 @@ def r_scilintr_version(path):
 
 
 def record_tools(root, flags, dry_run):
-    """Write the linters that work to .mycelium-extra/tools.json, keeping a path already recorded for
+    """Write the linters that work to .lucid-lab/tools.json, keeping a path already recorded for
     one that does not; say what is missing and how to give its path."""
     path = os.path.join(root, STATE_DIR, "tools.json")
     try:
@@ -225,20 +225,20 @@ def record_tools(root, flags, dry_run):
         tools = {}
     tools.pop("schema_version", None)  # the marker is not a tool; it is added again when the file is written
     # order: flag, environment variable, the env lucid-coder.yaml names, PATH
-    python = find_tool(flags[0] or os.environ.get("MX_SCILINTR") or env_tool(root, "python", program="scilintr"),
-                       "MX_SCILINTR", "scilintr")
-    rscript = find_tool(flags[1] or os.environ.get("MX_RSCRIPT") or env_tool(root, "r"), "MX_RSCRIPT", "Rscript")
+    python = find_tool(flags[0] or os.environ.get("LL_SCILINTR") or env_tool(root, "python", program="scilintr"),
+                       "LL_SCILINTR", "scilintr")
+    rscript = find_tool(flags[1] or os.environ.get("LL_RSCRIPT") or env_tool(root, "r"), "LL_RSCRIPT", "Rscript")
     version = r_scilintr_version(rscript) if rscript else None
     if python and check_scilintr(python):
         tools["scilintr"] = python
     else:
         print("scilintr (Python) not found or not working: {}. Pass --scilintr PATH (such as a venv's "
-              "bin/scilintr) or set MX_SCILINTR.".format(python or "no `scilintr` on PATH"))
+              "bin/scilintr) or set LL_SCILINTR.".format(python or "no `scilintr` on PATH"))
     if version:
         tools["rscript"], tools["scilintr_r"] = rscript, version
     else:
         print("scilintr (R) not found or not working: {}. Pass --rscript PATH of an Rscript whose R has "
-              "scilintr installed (after `module load`, `which Rscript`) or set MX_RSCRIPT.".format(
+              "scilintr installed (after `module load`, `which Rscript`) or set LL_RSCRIPT.".format(
                   rscript or "no `Rscript` on PATH"))
     if tools:
         tools["schema_version"] = 1  # UD-63; only a file that is written gets it, so no tool still means no file
@@ -275,7 +275,7 @@ def mycelium_version(root):
 
 def mycelium_notice(root):
     """One plain-text line when the Mycelium this repository points at (`.mycelium/plugin-root`, which Mycelium
-    writes) is not a version mycelium-extra was tested with; nothing when there is no Mycelium here. Reads
+    writes) is not a version lucid-lab was tested with; nothing when there is no Mycelium here. Reads
     only; never writes Mycelium's files. An unreadable version is said, not assumed fine."""
     plugin, version = mycelium_version(root)
     if plugin is None:
@@ -284,9 +284,9 @@ def mycelium_notice(root):
     if version in TESTED_MYCELIUM:
         return None
     if version:
-        return ("note: Mycelium {} is installed here; mycelium-extra was tested with {}. Its hook and file "
+        return ("note: Mycelium {} is installed here; lucid-lab was tested with {}. Its hook and file "
                 "behaviour is unchecked on this version.".format(version, tested))
-    return ("note: could not read Mycelium's version from {} (listed by {}); mycelium-extra was tested with {}."
+    return ("note: could not read Mycelium's version from {} (listed by {}); lucid-lab was tested with {}."
             .format(plugin or "an empty path", os.path.join(".mycelium", "plugin-root"), tested))
 
 
@@ -439,7 +439,7 @@ def diagnose_hooks(plugin, out):
 
 def diagnose(root, plugin_root):
     """The read-only report, as a list of lines. Nothing here writes a file or creates a folder."""
-    out = ["mycelium-extra diagnose (read-only; nothing was written)", "repository: " + root]
+    out = ["lucid-lab diagnose (read-only; nothing was written)", "repository: " + root]
     gated = gated_ancestor(root)
     state = os.path.join(gated or root, STATE_DIR)
     if gated is None:
@@ -476,7 +476,7 @@ def diagnose(root, plugin_root):
     diagnose_hooks(plugin_root, out)
     plugin, version = mycelium_version(gated or root)
     if plugin is None:
-        out.append("mycelium: none found here (no .mycelium/plugin-root); mycelium-extra works without it.")
+        out.append("mycelium: none found here (no .mycelium/plugin-root); lucid-lab works without it.")
     elif version:
         out.append("mycelium: {} at {} ({}).".format(
             version, plugin, "tested" if version in TESTED_MYCELIUM else
@@ -538,8 +538,8 @@ def main(argv):
                         help="config preset to write to gate.json (default: standard)")
     parser.add_argument("--tools", action="store_true",
                         help="also record where scilintr (Python) and Rscript with scilintr are, in tools.json")
-    parser.add_argument("--scilintr", help="--tools: path of the Python scilintr (default: $MX_SCILINTR, else PATH)")
-    parser.add_argument("--rscript", help="--tools: path of an Rscript whose R has scilintr (default: $MX_RSCRIPT, else PATH)")
+    parser.add_argument("--scilintr", help="--tools: path of the Python scilintr (default: $LL_SCILINTR, else PATH)")
+    parser.add_argument("--rscript", help="--tools: path of an Rscript whose R has scilintr (default: $LL_RSCRIPT, else PATH)")
     parser.add_argument("--dry-run", action="store_true", help="report what would change, write nothing")
     parser.add_argument("--diagnose", action="store_true",
                         help="read-only report: effective config, hooks, Mycelium, tools, last receipt and gate error")

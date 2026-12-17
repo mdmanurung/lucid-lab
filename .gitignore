@@ -1,5 +1,5 @@
 # mycelium-extra approval gate: ephemeral execution state
-.mycelium-extra/
+.lucid-lab/
 __pycache__/
 docs/_build/
 

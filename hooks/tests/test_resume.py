@@ -58,7 +58,7 @@ class Chain(unittest.TestCase):
 
     def test_stale_request_stops_holding(self):
         self.request()
-        p = os.path.join(self.d, ".mycelium-extra", "resume.json")
+        p = os.path.join(self.d, ".lucid-lab", "resume.json")
         d = json.load(open(p)); d["requested"] = 1; json.dump(d, open(p, "w"))
         self.assertEqual(hook(self.d, "stop", session_id="a"), {})
 

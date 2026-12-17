@@ -13,7 +13,7 @@ The page shows what the plugin shows the researcher at each step. Whether resear
 You give the question to `grill`. It reads the repository, asks only what you must decide, and ends with a plan table. It runs nothing.
 
 ```text
-/mycelium-extra:grill Test whether the day 28 minus day 0 change in gene expression differs between the vaccine and placebo arms of the vaccine cohort. Reference is placebo.
+/lucid-lab:grill Test whether the day 28 minus day 0 change in gene expression differs between the vaccine and placebo arms of the vaccine cohort. Reference is placebo.
 ```
 
 The brief is what the gate reads. Only the **Step** column grants a run. The `Inputs:` line is what approval pins.
@@ -42,7 +42,7 @@ Before you approve, the agent tries to start step 1. The gate denies it, because
 ```text
 $ python3 analysis/vaccine-response/scripts/01_select_samples.py
 
-mycelium-extra gate: blocked because no active approved plan covers this run.
+lucid-lab gate: blocked because no active approved plan covers this run.
 ```
 
 Nothing the plan covers runs until you decide. (The gate catches mistakes; it is not a security boundary.)
@@ -50,7 +50,7 @@ Nothing the plan covers runs until you decide. (The gate catches mistakes; it is
 The Stop hook shows a card. It lists the goal, each choice and who made it, the checks, and what the plan lets run. Check the science on it. Then type `approve`, which approves the card shown last.
 
 ```text
-mycelium-extra · plan 84bb5fce · 3 steps · ready for approval
+lucid-lab · plan 84bb5fce · 3 steps · ready for approval
 Goal      Test whether the day 28 minus day 0 change in gene expression differs
           between vaccine and placebo arms (reference: placebo; positive log2FC
           means higher in vaccine).
@@ -79,7 +79,7 @@ Approval pins the two input files and the three scripts by content hash. A chang
 
 ## 3. Run
 
-The three approved steps run. Each run leaves a receipt in `.mycelium-extra/receipts.jsonl`. Step 1 reports what it removed. Each script writes its own folder, `outputs/<script stem>/`, with `figures/`, `source_data/` and `tables/` inside; a rerun overwrites it, and `logs/CHANGES.md` records what changed. The [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md) names every place.
+The three approved steps run. Each run leaves a receipt in `.lucid-lab/receipts.jsonl`. Step 1 reports what it removed. Each script writes its own folder, `outputs/<script stem>/`, with `figures/`, `source_data/` and `tables/` inside; a rerun overwrites it, and `logs/CHANGES.md` records what changed. The [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md) names every place.
 
 Step 3 needs `Rscript` on your PATH (`module load R` on a cluster). Without it step 3 fails, and `verify` reports `DOES_NOT_CONFORM`.
 
@@ -142,7 +142,7 @@ The record agrees with the plan, but two points rest on nothing checked. The Val
 
 ## 6. Report and hand off
 
-After the check, two commands record the work. `/mycelium-extra:analysis-report` fills the Quarto report after a run. Its `artifact <folder>` form builds a checked, private evaluation page in `.mycelium-extra-artifacts/`, and publishing asks first. `/mycelium-extra:handoff` writes a short `HANDOFF.md` with suggested skills, so a fresh session can resume. Both are listed on the [commands page](commands.md).
+After the check, two commands record the work. `/lucid-lab:analysis-report` fills the Quarto report after a run. Its `artifact <folder>` form builds a checked, private evaluation page in `.lucid-lab-artifacts/`, and publishing asks first. `/lucid-lab:handoff` writes a short `HANDOFF.md` with suggested skills, so a fresh session can resume. Both are listed on the [commands page](commands.md).
 
 ## What you just saw
 
@@ -158,7 +158,7 @@ Redraw every figure and number on this site from the fixture. It needs any Pytho
 
 ```bash
 git clone https://github.com/mdmanurung/mycelium-extra
-cd mycelium-extra
+cd lucid-lab
 python3.12 docs/scenario/make_figures.py
 ```
 
@@ -167,17 +167,17 @@ In this replay R is hidden, so step 3 copies the expected summary instead of run
 Regenerate the full real session on the fixture. It needs any Python 3.12 or later, scilintr and Rscript (see the top of the file):
 
 ```bash
-MX_E2E_SCILINTR=/path/to/scilintr MX_E2E_RSCRIPT=/path/to/Rscript \
+LL_E2E_SCILINTR=/path/to/scilintr LL_E2E_RSCRIPT=/path/to/Rscript \
   python3.12 tests/e2e/make_example.py /tmp/example.md
 ```
 
 Or do it by hand in a copy of `tests/fixtures/mycelium-project/`, after you install the plugin and restart the host:
 
 ```text
-/mycelium-extra:init
-/mycelium-extra:grill Test whether the day 28 minus day 0 change in gene expression differs between the vaccine and placebo arms of the vaccine cohort. Reference is placebo.
+/lucid-lab:init
+/lucid-lab:grill Test whether the day 28 minus day 0 change in gene expression differs between the vaccine and placebo arms of the vaccine cohort. Reference is placebo.
 approve
-/mycelium-extra:verify
+/lucid-lab:verify
 ```
 
 All commands and options are on the [commands page](commands.md). The saved session is in [a worked example](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/example.md).

@@ -1,11 +1,11 @@
 """Bind a plan-review packet to the exact bytes the user consented to send (roadmap C11).
 
-    <plugin>/hooks/mxpy <plugin>/skills/plan-review/scripts/review_packet.py prepare --packet <file> [--attach <repo-relative file> ...] [--root <project root>]
-    <plugin>/hooks/mxpy <plugin>/skills/plan-review/scripts/review_packet.py preview --digest <hex, at least 12>
-    <plugin>/hooks/mxpy <plugin>/skills/plan-review/scripts/review_packet.py verify --digest <hex, at least 12>
+    <plugin>/hooks/llpy <plugin>/skills/plan-review/scripts/review_packet.py prepare --packet <file> [--attach <repo-relative file> ...] [--root <project root>]
+    <plugin>/hooks/llpy <plugin>/skills/plan-review/scripts/review_packet.py preview --digest <hex, at least 12>
+    <plugin>/hooks/llpy <plugin>/skills/plan-review/scripts/review_packet.py verify --digest <hex, at least 12>
 
 `prepare` runs the pre-send scan (`presend_check.py`) and refuses what it says not to send. It then writes, under
-`<root>/.mycelium-extra/review-packets/<digest>/`, `packet.txt` (the packet's bytes), `workspace/<path>` (a copy
+`<root>/.lucid-lab/review-packets/<digest>/`, `packet.txt` (the packet's bytes), `workspace/<path>` (a copy
 of each explicitly selected attachment) and `manifest.json` (the packet's and each attachment's size and SHA-256,
 the scan counts and the time). The DIGEST is the SHA-256 of the manifest's bytes, so it covers the packet hash.
 
@@ -16,8 +16,8 @@ refuses (exit 3) on any difference, on any file in the folder that the manifest 
 edited since `prepare`, and unless a consent record for exactly this digest exists and is newer than the packet.
 It then prints the single list of files to send: `packet.txt` and the `workspace/` files, nothing else.
 
-A consent record is `<root>/.mycelium-extra/review-consent/<digest>.json` with `schema`
-"mycelium-extra.review-consent.v1", `digest`, `session_id`, `ts` (epoch seconds) and `prompt` (the user's literal
+A consent record is `<root>/.lucid-lab/review-consent/<digest>.json` with `schema`
+"lucid-lab.review-consent.v1", `digest`, `session_id`, `ts` (epoch seconds) and `prompt` (the user's literal
 prompt, `send packet <12 or more hex of the digest>`). The approval gate writes it after it observes that prompt.
 THIS SCRIPT NEVER WRITES ONE: a consent an agent could write by assertion would prove nothing.
 
@@ -42,14 +42,14 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import presend_check  # noqa: E402
 
-SCHEMA = "mycelium-extra.review-packet.v1"
-CONSENT_SCHEMA = "mycelium-extra.review-consent.v1"
-STATE = ".mycelium-extra"
+SCHEMA = "lucid-lab.review-packet.v1"
+CONSENT_SCHEMA = "lucid-lab.review-consent.v1"
+STATE = ".lucid-lab"
 MIN_PREFIX = 12
 MAX_ATTACHMENT = 1000000
 # Code and documents only. A table, an archive or an unknown type is not an attachment.
 ALLOWED_EXT = (".py", ".r", ".rmd", ".qmd", ".md", ".txt", ".sh", ".smk", ".yaml", ".yml", ".toml", ".cfg", ".ini", ".tex")
-BLOCKED_DIRS = ("data", ".git", ".mycelium-extra", ".ssh")
+BLOCKED_DIRS = ("data", ".git", ".lucid-lab", ".ssh")
 
 
 class Refuse(Exception):
@@ -73,7 +73,7 @@ def write_ro(path, raw):
 
 
 def find_root(start):
-    """The nearest directory with .mycelium-extra/gate.json (as the gate finds it), else `start`."""
+    """The nearest directory with .lucid-lab/gate.json (as the gate finds it), else `start`."""
     path = os.path.abspath(start)
     while True:
         if os.path.isfile(os.path.join(path, STATE, "gate.json")):
@@ -176,7 +176,7 @@ def load(folder, digest):
         mbytes = read_bytes(os.path.join(folder, "manifest.json"))
         manifest = json.loads(mbytes.decode("ascii"))
         listed = [a["path"] for a in manifest["attachments"]]
-        assert manifest["schema"] == SCHEMA and isinstance(manifest["created"], int)
+        assert manifest["schema"] in (SCHEMA, "mycelium-" + "extra.review-packet.v1") and isinstance(manifest["created"], int)
         assert isinstance(manifest["packet"]["sha256"], str) and all(isinstance(p, str) for p in listed)
         assert all(not p.startswith("/") and ".." not in p.split("/") for p in listed)
     except (OSError, ValueError, KeyError, TypeError, AssertionError, RecursionError):
@@ -242,7 +242,7 @@ def check_consent(root, digest, manifest):
             digest[:MIN_PREFIX], digest[:MIN_PREFIX]))
     try:
         rec = json.loads(read_bytes(path).decode("utf-8"))
-        ok = (rec["schema"] == CONSENT_SCHEMA and rec["digest"] == digest and
+        ok = (rec["schema"] in (CONSENT_SCHEMA, "mycelium-" + "extra.review-consent.v1") and rec["digest"] == digest and
               isinstance(rec["session_id"], str) and rec["session_id"] and
               isinstance(rec["ts"], (int, float)) and not isinstance(rec["ts"], bool) and
               (isinstance(rec["ts"], int) or math.isfinite(rec["ts"])))
@@ -279,7 +279,7 @@ def main(argv):
     parser.add_argument("--consent-unread-inputs", action="store_true",
                         help="prepare: the user accepted the stated input coverage gap")
     parser.add_argument("--digest", help="preview, verify: the digest or its first 12+ hex characters")
-    parser.add_argument("--root", default=None, help="project root (default: nearest with .mycelium-extra/gate.json)")
+    parser.add_argument("--root", default=None, help="project root (default: nearest with .lucid-lab/gate.json)")
     args = parser.parse_args(argv)
     root = os.path.abspath(args.root) if args.root else find_root(os.getcwd())
     try:

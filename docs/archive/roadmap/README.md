@@ -1,6 +1,6 @@
 # Roadmap
 
-Where mycelium-extra goes next, as tasks small enough to grill, approve, build, and ship one at a time. Each task is written so that it can be pasted into `/mycelium-extra:grill` as is: the repository builds itself with its own workflow.
+Where lucid-lab goes next, as tasks small enough to grill, approve, build, and ship one at a time. Each task is written so that it can be pasted into `/lucid-lab:grill` as is: the repository builds itself with its own workflow.
 
 This is a plan, not a promise. Tasks are dropped or reshaped when grilling shows a better design; mark them `dropped` with a one-line reason rather than deleting them.
 
@@ -66,7 +66,7 @@ Every task uses these fields, under a `### <ID>: <title>` heading:
 - **Out of scope**: what does not, so grilling does not grow the task.
 - **Depends on**: task IDs, or none.
 - **Constraints**: the principles or locked decisions that bind it.
-- **Grill prompt**: paste into `/mycelium-extra:grill`.
+- **Grill prompt**: paste into `/lucid-lab:grill`.
 - **Acceptance**: what must be true to call it done.
 - **Tests**: what is added or run.
 - **Effort**: S (under 2 h), M (half a day to a day), L (several days).

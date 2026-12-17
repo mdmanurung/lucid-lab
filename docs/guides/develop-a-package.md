@@ -26,7 +26,7 @@ Mycelium's own hooks are not part of this. In a Mycelium repository its Stop che
 ## Plan a change test-first
 
 ```text
-/mycelium-extra:grill <the change you want>
+/lucid-lab:grill <the change you want>
 ```
 
 When the repository has a `DESCRIPTION` or a `pyproject.toml` with a package folder, grill follows [package plans](https://github.com/mdmanurung/mycelium-extra/blob/main/skills/grill/references/package-plans.md):
@@ -50,11 +50,11 @@ Each run receipt then records the package's commit and whether it had uncommitte
 
 ## Build the package in small units
 
-To grow a package over several steps, type `/mycelium-extra:package-loop`. It makes each unit a node of an `iterate` tree and ends the unit on a green check (R CMD check, pytest or ruff) before the next one starts. `/mycelium-extra:iterate` is the general form: one fixed command, one git branch per variant, and a stop rule you set. Set `"loops"` to `"warn"` or `"block"` in `gate.json` to have the loop guard enforce the frozen branches and the stop rule. See [package-loop](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/package-loop.md) and [iterate](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/iterate.md).
+To grow a package over several steps, type `/lucid-lab:package-loop`. It makes each unit a node of an `iterate` tree and ends the unit on a green check (R CMD check, pytest or ruff) before the next one starts. `/lucid-lab:iterate` is the general form: one fixed command, one git branch per variant, and a stop rule you set. Set `"loops"` to `"warn"` or `"block"` in `gate.json` to have the loop guard enforce the frozen branches and the stop rule. See [package-loop](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/package-loop.md) and [iterate](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/iterate.md).
 
 ## Run a long search on the package
 
-`/mycelium-extra:engine-loop` hands the search to an outside skill you installed: `tusoskill` for a better score against a benchmark card, or `auto-optimize-code` for faster or smaller code with outputs held fixed. You approve one plan, then type `/goal` so the search runs without approvals. Its numbers are exploratory until the winner re-runs under an approved plan. See [engine-loop](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/engine-loop.md).
+`/lucid-lab:engine-loop` hands the search to an outside skill you installed: `tusoskill` for a better score against a benchmark card, or `auto-optimize-code` for faster or smaller code with outputs held fixed. You approve one plan, then type `/goal` so the search runs without approvals. Its numbers are exploratory until the winner re-runs under an approved plan. See [engine-loop](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/engine-loop.md).
 
 ## Reference
 

@@ -4,7 +4,7 @@
 #        SNAKEMAKE="conda run -n snakemake snakemake" CORES=8 bash run.sh baseline
 # A run folder is never overwritten. The same slug on the same day resumes a run whose RUN.txt says
 # status: running or failed; any other status is refused with a _vNN slug to use instead.
-# Layout: docs/concepts/analysis-layout.md in the mycelium-extra plugin.
+# Layout: docs/concepts/analysis-layout.md in the lucid-lab plugin.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -39,7 +39,7 @@ else
   why=$(awk '/^## Objective/ { f = 1; next } f && /^#/ { exit } f && NF && !/^<!--/ { print; exit }' plans/PLAN.md 2>/dev/null || true)
   case "$why" in "" | "["*) why="[fill in]" ;; esac
   plan=""
-  approvals=$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.mycelium-extra/approvals
+  approvals=$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.lucid-lab/approvals
   newest=$(ls -t "$approvals"/*.json 2>/dev/null | head -n 1 || true)
   if [ -n "$newest" ]; then
     plan=$(grep -o '"hash": *"[^"]*"' "$newest" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/' || true)

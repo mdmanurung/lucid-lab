@@ -1,6 +1,6 @@
 """Run: python3 tests/test_schema_registry.py
 
-docs/reference/schemas.md lists every `mycelium-extra.<name>.v<N>` schema name the code uses. This
+docs/reference/schemas.md lists every `lucid-lab.<name>.v<N>` schema name the code uses. This
 test keeps the list and the code in step, in both directions.
 
 What counts as code: every file under hooks/, skills/ and opencode/, except any folder named
@@ -22,7 +22,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = os.path.join(REPO, "docs", "reference", "schemas.md")
 CODE_FOLDERS = ("hooks", "skills", "opencode")
 SKIP_FOLDERS = ("tests",)
-NAME = re.compile(r"mycelium-extra\.[a-z0-9_-]+\.v[0-9]+")
+NAME = re.compile(r"lucid-lab\.[a-z0-9_-]+\.v[0-9]+")
 ROW = re.compile(r"^\|\s*`(" + NAME.pattern + r")`\s*\|")
 FILE_IN_CELL = re.compile(r"`([A-Za-z0-9_./-]+\.(?:py|R|js|json|md|sh))`")
 
@@ -90,7 +90,7 @@ def page_section(page_text, heading):
 
 def missing_convention_items(page_text):
     """Parts of the two-convention record the page lacks: the field names and the eight records."""
-    missing = [word for word in ("mycelium-extra.<name>.v<N>", "schema_version") if word not in page_text]
+    missing = [word for word in ("lucid-lab.<name>.v<N>", "schema_version") if word not in page_text]
     block = page_section(page_text, "Convention 2")
     missing += [item for item in CONVENTION_RECORDS if item not in block]
     return missing
@@ -136,20 +136,20 @@ class RegistryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             os.makedirs(os.path.join(folder, "hooks"))
             with open(os.path.join(folder, "hooks", "a.py"), "w", encoding="utf-8") as handle:
-                handle.write('S = "mycelium-extra.planted-thing.v1"\nT = "mycelium-extra.receipt.v1"\n')
-            self.assertEqual(missing_from_table(folder, self.page), ["mycelium-extra.planted-thing.v1"])
+                handle.write('S = "lucid-lab.planted-thing.v1"\nT = "lucid-lab.receipt.v1"\n')
+            self.assertEqual(missing_from_table(folder, self.page), ["lucid-lab.planted-thing.v1"])
 
     def test_planted_name_in_a_tests_folder_is_ignored(self):
         with tempfile.TemporaryDirectory() as folder:
             os.makedirs(os.path.join(folder, "hooks", "tests"))
             with open(os.path.join(folder, "hooks", "tests", "a.py"), "w", encoding="utf-8") as handle:
-                handle.write('S = "mycelium-extra.planted-thing.v1"\n')
+                handle.write('S = "lucid-lab.planted-thing.v1"\n')
             self.assertEqual(missing_from_table(folder, self.page), [])
 
     def test_removed_row_fails_and_is_named(self):
-        kept = [line for line in self.page.splitlines() if not line.startswith("| `mycelium-extra.receipt.v1`")]
+        kept = [line for line in self.page.splitlines() if not line.startswith("| `lucid-lab.receipt.v1`")]
         self.assertEqual(len(kept), len(self.page.splitlines()) - 1)
-        self.assertEqual(missing_from_table(REPO, "\n".join(kept)), ["mycelium-extra.receipt.v1"])
+        self.assertEqual(missing_from_table(REPO, "\n".join(kept)), ["lucid-lab.receipt.v1"])
 
     def test_written_by_files_exist(self):
         for name, paths in sorted(written_by_files(self.page).items()):

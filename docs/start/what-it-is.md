@@ -1,6 +1,6 @@
-# What Mycelium Extra is
+# What Lucid Lab is
 
-**The intent.** An LLM agent can plan, write and run analysis code faster than you can read it. Mycelium Extra keeps the decisions with you and leaves a record you can check. It is a plugin for Claude Code, Codex, OpenCode and Antigravity, and the habits it teaches work with any tool: see [the method](method.md). Whether researchers decide better or faster with it was not tested. The five jobs it serves are on the [jobs page](../concepts/jobs.md).
+**The intent.** An LLM agent can plan, write and run analysis code faster than you can read it. Lucid Lab keeps the decisions with you and leaves a record you can check. It is a plugin for Claude Code, Codex, OpenCode and Antigravity, and the habits it teaches work with any tool: see [the method](method.md). Whether researchers decide better or faster with it was not tested. The five jobs it serves are on the [jobs page](../concepts/jobs.md).
 
 You stay in charge. Only you can approve a plan, a freeze or a review packet, by typing the approval yourself. The gate reads these only from your prompt, and it denies a Bash call that hands them to `claude`, `codex`, `opencode` or `agy`. A script that starts a host some other way is not read.
 
@@ -21,7 +21,7 @@ Planning alone needs no setup. The gate adds execution checks and receipts. [Usa
 
 ## Scope
 
-Mycelium Extra is **for** a researcher who lets an agent help with analysis and wants to know afterwards what was decided, by whom, and whether the run matched.
+Lucid Lab is **for** a researcher who lets an agent help with analysis and wants to know afterwards what was decided, by whom, and whether the run matched.
 
 It is **not**:
 
@@ -33,7 +33,7 @@ The full list is in [what it does not guarantee](../concepts/not-guaranteed.md).
 
 ## How it relates to Mycelium
 
-Mycelium Extra includes [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory). The Mycelium skills manage project memory, conventions, review and reports. The Extra skills plan, gate and verify runs. It reads Mycelium's `.living/` records when they exist and works in an ordinary repository without them.
+Lucid Lab includes [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory). The Mycelium skills manage project memory, conventions, review and reports. The Extra skills plan, gate and verify runs. It reads Mycelium's `.living/` records when they exist and works in an ordinary repository without them.
 
 ## Next
 

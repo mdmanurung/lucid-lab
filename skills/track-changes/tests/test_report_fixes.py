@@ -91,7 +91,7 @@ class ReportItemsTest(unittest.TestCase):
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root)
         os.makedirs(os.path.join(root, "a", "reports", "x.qmd"))
-        folder = tc.output_folder(os.path.join(root, ".mycelium-extra", "track-changes"), "a")
+        folder = tc.output_folder(os.path.join(root, ".lucid-lab", "track-changes"), "a")
         os.makedirs(folder)
         with open(os.path.join(folder, "snapshot.json"), "w") as handle:
             json.dump({"analysis_path": "a", "reports": {"a/reports/y.qmd": ["## Gone", 5, None]}}, handle)

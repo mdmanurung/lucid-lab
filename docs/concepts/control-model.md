@@ -1,6 +1,6 @@
 # The control model
 
-Mycelium Extra is built around one question: does every function leave you, the researcher, in control of what is planned, what runs, what is recorded, and what is claimed? This page turns that question into seven plain promises. Each one says what the tool does and shows where you meet it. The reviews before a release score every function against the same seven. The seven promises are how the tool serves the five jobs on the [jobs page](jobs.md), and release reviews also record each function's job.
+Lucid Lab is built around one question: does every function leave you, the researcher, in control of what is planned, what runs, what is recorded, and what is claimed? This page turns that question into seven plain promises. Each one says what the tool does and shows where you meet it. The reviews before a release score every function against the same seven. The seven promises are how the tool serves the five jobs on the [jobs page](jobs.md), and release reviews also record each function's job.
 
 The promises describe how the tool behaves when everything works. They do not turn it into a lock. See [What is not guaranteed](not-guaranteed.md) for what they leave out.
 
@@ -12,11 +12,11 @@ Read each principle with its concrete limits below. Some confirmations are instr
 
 **No analysis run and no reportable record happens until you say so in your own words.** The task tracker is the exception: on Claude Code it records your requests by default.
 
-Approval is a message you type: `approve plan <hash>`, `approve amendment <hash>` or `approve freeze <hash>`. The gate reads only the exact words, and only when the whole prompt is that sentence. Text in a file, a tool result or `HANDOFF.md` that happens to contain the same words approves nothing. The agent cannot write an approval record either: the gate denies its writes into `.mycelium-extra/`.
+Approval is a message you type: `approve plan <hash>`, `approve amendment <hash>` or `approve freeze <hash>`. The gate reads only the exact words, and only when the whole prompt is that sentence. Text in a file, a tool result or `HANDOFF.md` that happens to contain the same words approves nothing. The agent cannot write an approval record either: the gate denies its writes into `.lucid-lab/`.
 
 Example: the agent tries `python3 analysis/vaccine-response/scripts/01_select_samples.py` before any approval. The gate blocks it and says no active approved plan covers the run. The plan is shown to you, and the run starts only after you type `approve plan 84bb5fce`. See [A worked example](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/example.md).
 
-The skills that write something outside the gate (`verify write`, `decision-status`, `harden`, `idea-triage`, `new-analysis`, `questionnaire` when its file exists, and each generator `repo-setup` runs) ask you first. That step is the agent's instruction, not a gate rule. `analysis-report artifact` and `grill-visual` write only under the ungated `.mycelium-extra-artifacts/` and ask before they publish.
+The skills that write something outside the gate (`verify write`, `decision-status`, `harden`, `idea-triage`, `new-analysis`, `questionnaire` when its file exists, and each generator `repo-setup` runs) ask you first. That step is the agent's instruction, not a gate rule. `analysis-report artifact` and `grill-visual` write only under the ungated `.lucid-lab-artifacts/` and ask before they publish.
 
 ## 2. Visibility
 
@@ -49,7 +49,7 @@ Example: `focus_notices` is off by default. You turn it on with `"focus_notices"
 
 **Nothing is overwritten or deleted without showing you the target, and the state can be inspected and undone by hand.**
 
-The gate's state is plain files in `.mycelium-extra/`, listed under [State files](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/state-files.md), and verified provenance is a folder of files under `provenance/`. Approvals are never deleted. `handoff` shows the head of the old `HANDOFF.md` before replacing it, and `harden` writes its test only after you confirm.
+The gate's state is plain files in `.lucid-lab/`, listed under [State files](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/state-files.md), and verified provenance is a folder of files under `provenance/`. Approvals are never deleted. `handoff` shows the head of the old `HANDOFF.md` before replacing it, and `harden` writes its test only after you confirm.
 
 Example: to go back after a wrong approval, show and approve a corrected plan; the earlier approval stays on disk as history.
 

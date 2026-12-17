@@ -28,7 +28,7 @@ def read(path):
 class GateInitTest(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
-        self.gate_json = os.path.join(self.root, ".mycelium-extra", "gate.json")
+        self.gate_json = os.path.join(self.root, ".lucid-lab", "gate.json")
         self.ignore = os.path.join(self.root, ".gitignore")
 
     def tearDown(self):
@@ -55,7 +55,7 @@ class GateInitTest(unittest.TestCase):
     def test_untested_mycelium_version_is_named_once_with_the_tested_ones(self):
         self.mycelium("0.8.1")
         out = run(self.root)
-        self.assertEqual(out.count("note: Mycelium 0.8.1 is installed here; mycelium-extra was tested with "
+        self.assertEqual(out.count("note: Mycelium 0.8.1 is installed here; lucid-lab was tested with "
                                    "0.9.3, 0.11.0."), 1, out)
         self.assertIn("note: Mycelium 0.8.1", run(self.root), "also when the gate is already on")
 
@@ -71,7 +71,7 @@ class GateInitTest(unittest.TestCase):
         os.mkdir(os.path.join(self.root, "analysis"))
         out = run(self.root)
         self.assertEqual(json.loads(read(self.gate_json)), {})
-        self.assertIn(".mycelium-extra/\n", read(self.ignore))
+        self.assertIn(".lucid-lab/\n", read(self.ignore))
         self.assertNotIn("WARNING", out)
 
     def test_second_run_changes_nothing(self):
@@ -86,7 +86,7 @@ class GateInitTest(unittest.TestCase):
         child = os.path.join(self.root, "sub")
         os.mkdir(child)
         self.assertIn("already gated", run(child))
-        self.assertFalse(os.path.exists(os.path.join(child, ".mycelium-extra")))
+        self.assertFalse(os.path.exists(os.path.join(child, ".lucid-lab")))
 
     def test_gitignore_without_trailing_newline(self):
         with open(self.ignore, "w") as handle:
@@ -94,13 +94,13 @@ class GateInitTest(unittest.TestCase):
         run(self.root)
         lines = read(self.ignore).splitlines()
         self.assertEqual(lines[0], "*.pyc")
-        self.assertIn(".mycelium-extra/", lines)
+        self.assertIn(".lucid-lab/", lines)
 
     def test_existing_ignore_line_not_duplicated(self):
         with open(self.ignore, "w") as handle:
-            handle.write(".mycelium-extra\n")
+            handle.write(".lucid-lab\n")
         run(self.root)
-        self.assertEqual(read(self.ignore), ".mycelium-extra\n")
+        self.assertEqual(read(self.ignore), ".lucid-lab\n")
 
     def test_options_and_warning(self):
         out = run(self.root, "--paths", "scripts/**", "--commands", "sbatch", "--hours", "8")
@@ -119,9 +119,9 @@ class GateInitTest(unittest.TestCase):
             handle.write(b"# caf\xe9\n*.pyc")
         run(self.root)
         with open(self.ignore, "rb") as handle:
-            self.assertEqual(handle.read(), b"# caf\xe9\n*.pyc\n# mycelium-extra approval gate: "
-                             b"short-lived execution state\n.mycelium-extra/\n# mycelium-extra analysis-report artifact: "
-                             b"the evaluation page, not a record\n.mycelium-extra-artifacts/\n# mycelium-extra verify: write lock and "
+            self.assertEqual(handle.read(), b"# caf\xe9\n*.pyc\n# lucid-lab approval gate: "
+                             b"short-lived execution state\n.lucid-lab/\n# lucid-lab analysis-report artifact: "
+                             b"the evaluation page, not a record\n.lucid-lab-artifacts/\n# lucid-lab verify: write lock and "
                              b"in-flight transaction, never committed\n**/provenance/.publish.lock\n"
                              b"**/provenance/.transactions/\n")
 
@@ -131,7 +131,7 @@ class GateInitTest(unittest.TestCase):
 
     def test_zero_hours_is_accepted(self):
         run(self.root, "--hours", "0")
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json")) as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json")) as handle:
             self.assertEqual(json.load(handle)["approval_hours"], 0)
 
     def test_invalid_hours_are_usage_errors_without_writes(self):
@@ -172,7 +172,7 @@ class GateInitTest(unittest.TestCase):
         with open(os.path.join(self.root, "lucid-coder.yaml"), "w") as handle:
             handle.write("env:\n  manager: conda\n  prefix: env\n")
         out = run(self.root, "--tools", "--scilintr", self.fake("lint", ""))
-        self.assertEqual(json.loads(read(os.path.join(self.root, ".mycelium-extra", "tools.json")))["rscript"],
+        self.assertEqual(json.loads(read(os.path.join(self.root, ".lucid-lab", "tools.json")))["rscript"],
                          os.path.join(bindir, "Rscript"), out)
 
     def test_tools_are_recorded_beside_an_existing_gate(self):
@@ -181,7 +181,7 @@ class GateInitTest(unittest.TestCase):
         python, rscript = self.fake("lint", ""), self.fake("rs", "0.1.1")
         out = run(self.root, "--tools", "--scilintr", python, "--rscript", rscript)
         self.assertIn("already gated", out)
-        self.assertEqual(json.loads(read(os.path.join(self.root, ".mycelium-extra", "tools.json"))),
+        self.assertEqual(json.loads(read(os.path.join(self.root, ".lucid-lab", "tools.json"))),
                          {"scilintr": python, "rscript": rscript, "scilintr_r": "0.1.1", "schema_version": 1})
         self.assertEqual(read(self.gate_json), gate_before)
 
@@ -202,7 +202,7 @@ class GateInitTest(unittest.TestCase):
 
     def test_nonobject_tools_are_reported_and_replaced_with_checked_tools(self):
         run(self.root)
-        path = os.path.join(self.root, ".mycelium-extra", "tools.json")
+        path = os.path.join(self.root, ".lucid-lab", "tools.json")
         for value in (None, [], "tools"):
             with open(path, "w") as handle:
                 json.dump(value, handle)
@@ -218,11 +218,11 @@ class GateInitTest(unittest.TestCase):
         out = run(self.root, "--tools", "--scilintr", broken, "--rscript", no_package)
         self.assertIn("scilintr (Python) not found or not working", out)
         self.assertIn("scilintr (R) not found or not working", out)
-        self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra", "tools.json")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".lucid-lab", "tools.json")))
 
     def test_a_tools_file_without_the_marker_is_read_and_rewritten_with_it(self):  # UD-63; the 0.39.1 file has none
         run(self.root)
-        path = os.path.join(self.root, ".mycelium-extra", "tools.json")
+        path = os.path.join(self.root, ".lucid-lab", "tools.json")
         old = self.fake("old-rs", "0.1.1")
         with open(path, "w") as handle:
             json.dump({"rscript": old, "scilintr_r": "0.1.1"}, handle)
@@ -233,7 +233,7 @@ class GateInitTest(unittest.TestCase):
 
     def test_no_working_tool_writes_no_file_and_the_marker_alone_does_not_count(self):  # UD-63
         run(self.root)
-        path = os.path.join(self.root, ".mycelium-extra", "tools.json")
+        path = os.path.join(self.root, ".lucid-lab", "tools.json")
         broken = self.fake("lint", "boom", 1)
         run(self.root, "--tools", "--scilintr", broken, "--rscript", broken)
         self.assertFalse(os.path.exists(path))
@@ -248,21 +248,21 @@ class GateInitTest(unittest.TestCase):
         python, rscript = self.fake("lint", ""), self.fake("rs", "0.1.1")
         run(self.root, "--tools", "--scilintr", python, "--rscript", rscript)
         run(self.root, "--tools", "--scilintr", python, "--rscript", self.fake("bad", "", 1))
-        tools = json.loads(read(os.path.join(self.root, ".mycelium-extra", "tools.json")))
+        tools = json.loads(read(os.path.join(self.root, ".lucid-lab", "tools.json")))
         self.assertEqual(tools["rscript"], rscript)
 
     def test_fresh_init_with_tools_and_dry_run(self):
         python = self.fake("lint", "")
         out = run(self.root, "--tools", "--scilintr", python, "--rscript", self.fake("bad", "", 1), "--dry-run")
         self.assertIn("would write", out)
-        self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".lucid-lab")))
 
 
 class DiagnoseTest(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
-        self.state = os.path.join(self.root, ".mycelium-extra")
+        self.state = os.path.join(self.root, ".lucid-lab")
 
     def diagnose(self, *args, **env):
         with open(SCRIPT) as source:
@@ -504,7 +504,7 @@ class StateFileClashTest(unittest.TestCase):
     def test_regular_file_named_state_dir_is_a_one_line_error(self):
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root)
-        with open(os.path.join(root, ".mycelium-extra"), "w") as handle:
+        with open(os.path.join(root, ".lucid-lab"), "w") as handle:
             handle.write("x")
         with open(SCRIPT) as source:
             proc = subprocess.run([sys.executable, "-", "--root", root], stdin=source,

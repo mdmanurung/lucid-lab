@@ -4,24 +4,24 @@ One page per skill, then the pages about the gate, its settings and its files. E
 
 ## Skills
 
-Every skill is a slash command in Claude Code (`/mycelium-extra:<name>`), a `$` command in Codex (`$mycelium-extra:<name>`) and a `/` command in OpenCode. The scripts behind them run from stdin through `hooks/mxpy`, never by path, so Mycelium's own hooks stay closed; the one exception is `plan-review`'s `review_packet.py`, which loads a sibling module and runs by path.
+Every skill is a slash command in Claude Code (`/lucid-lab:<name>`), a `$` command in Codex (`$lucid-lab:<name>`) and a `/` command in OpenCode. The scripts behind them run from stdin through `hooks/llpy`, never by path, so Mycelium's own hooks stay closed; the one exception is `plan-review`'s `review_packet.py`, which loads a sibling module and runs by path.
 
 | Skill | One line | Writes |
 |---|---|---|
-| [init](skills/init.md) | Turn the approval gate on, set up a repo, or build a setup wizard | `.mycelium-extra/gate.json`, `.gitignore`, `setup/<topic>.sh` |
-| [grill](skills/grill.md) | Turn a task into a sourced plan, visual deck, map, or questionnaire and wait for approval | `.mycelium-extra-artifacts/`, `MAP.md` |
+| [init](skills/init.md) | Turn the approval gate on, set up a repo, or build a setup wizard | `.lucid-lab/gate.json`, `.gitignore`, `setup/<topic>.sh` |
+| [grill](skills/grill.md) | Turn a task into a sourced plan, visual deck, map, or questionnaire and wait for approval | `.lucid-lab-artifacts/`, `MAP.md` |
 | [data-contract-check](skills/data-contract-check.md) | Test a plan's data assumptions against the sample table | nothing by default |
 | [decision-status](skills/decision-status.md) | Work out which past decision binds, manage `GLOSSARY.md`, or write a cited note | `.living/decisions.md`, `GLOSSARY.md` |
 | [verify](skills/verify.md) | Check what ran against the approved plan, audit manuscripts, and record provenance | `provenance/` on `write` |
-| [track-changes](skills/track-changes.md) | Show what changed in one analysis since its approved plan | `.mycelium-extra/track-changes/`, `<analysis>/journal/checkpoints/` |
-| [plan-review](skills/plan-review.md) | Independent review of a plan before you approve it | `.mycelium-extra/review-packets/` |
+| [track-changes](skills/track-changes.md) | Show what changed in one analysis since its approved plan | `.lucid-lab/track-changes/`, `<analysis>/journal/checkpoints/` |
+| [plan-review](skills/plan-review.md) | Independent review of a plan before you approve it | `.lucid-lab/review-packets/` |
 | [new-analysis](skills/new-analysis.md) | Scaffold an analysis folder | the new folder |
 | [report](skills/report.md) | Fill the scaffolded Quarto report or build a Mycelium PDF/HTML report | `reports/<name>.qmd`, one `## Outputs` row |
 | [ideas](skills/ideas.md) | Park ideas in `todo/`, triage open ideas, or brainstorm directions | `todo/`, `analysis/ideas/` |
-| [handoff](skills/handoff.md) | Write `HANDOFF.md` and arm the next session to resume | `HANDOFF.md`, `.mycelium-extra/resume.json` |
+| [handoff](skills/handoff.md) | Write `HANDOFF.md` and arm the next session to resume | `HANDOFF.md`, `.lucid-lab/resume.json` |
 | [harden](skills/harden.md) | Reflect on a stretch and ship a learning's check as a test | a test file and `.living/learnings.md` |
 | [iterate](skills/iterate.md) | Run a tree of experiments, package check loop, or engine search | `plans/tree.jsonl`, `exp/<slug>` git branches |
-| [where](skills/where.md) | Show an analysis orientation card, focus folder, skills router, or re-pitch | `.mycelium-extra/now/`, `.mycelium-extra/focus/` |
+| [where](skills/where.md) | Show an analysis orientation card, focus folder, skills router, or re-pitch | `.lucid-lab/now/`, `.lucid-lab/focus/` |
 | [check-first](skills/check-first.md) | Write known-answer checks before code, prototype on toys, enforce plot-first evidence | a check file or prototype |
 | [diagnose-result](skills/diagnose-result.md) | Find why a result looks wrong, diff tables, or audit folder structure | tagged debug files in a scratch folder, removed after |
 
@@ -31,8 +31,8 @@ Every skill is a slash command in Claude Code (`/mycelium-extra:<name>`), a `$` 
 |---|---|
 | [Gate](gate.md) | hook events on each host, typed commands, every allow, deny and notice, what the gate does not trace |
 | [gate.json](gate-json.md) | all 24 settings with default, type and validation |
-| [State files](state-files.md) | every file under `.mycelium-extra/` and `provenance/`, who writes and reads it, and the 1.x compatibility surface |
-| [Schema registry](schemas.md) | every `mycelium-extra.<name>.v<N>` schema name, who writes and reads it, and the two marker conventions |
+| [State files](state-files.md) | every file under `.lucid-lab/` and `provenance/`, who writes and reads it, and the 1.x compatibility surface |
+| [Schema registry](schemas.md) | every `lucid-lab.<name>.v<N>` schema name, who writes and reads it, and the two marker conventions |
 | [Platform](platform.md) | the Python floor, CI images, Node version and tested Mycelium versions, each quoted from its file |
 | [Compatibility](compatibility.md) | the policy for 1.x and a declared table per surface, each pinned to its code |
 

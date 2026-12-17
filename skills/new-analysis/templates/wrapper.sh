@@ -4,7 +4,7 @@
 # Run:     bash @@PATH@@   (from the analysis folder; add a Snakefile rule that calls it to run it with the steps)
 # Inputs:  [each file the skill script reads, with the script that produced it, or [gap]]
 # Outputs: @@DIR@@/ [each file the skill script writes; nothing outside this folder]
-# Why:     the approval gate ignores a script that lives outside the repository (mycelium-extra#5),
+# Why:     the approval gate ignores a script that lives outside the repository (lucid-lab#5),
 #          so the plan's Step column names this file and the skill script runs from inside it.
 set -euo pipefail
 cd "$(dirname "$0")/.."

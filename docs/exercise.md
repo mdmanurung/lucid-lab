@@ -14,7 +14,7 @@ cp -r tests/fixtures/mycelium-project /tmp/mx-exercise && cd /tmp/mx-exercise
 
 ## Quick synthetic review
 
-For a text-only exercise, ask `/mycelium-extra:verify exercise`. It shows an invented plan, receipt, output cell and report excerpt based on C1's V-23 claim-mismatch case. Find the discrepancy, then ask `/mycelium-extra:verify exercise reveal` in the same session. No analysis runs, project reads, files or personal scores are saved. The exercise needs no gate. The longer scratch-project rehearsal below is separate.
+For a text-only exercise, ask `/lucid-lab:verify exercise`. It shows an invented plan, receipt, output cell and report excerpt based on C1's V-23 claim-mismatch case. Find the discrepancy, then ask `/lucid-lab:verify exercise reveal` in the same session. No analysis runs, project reads, files or personal scores are saved. The exercise needs no gate. The longer scratch-project rehearsal below is separate.
 
 ## 1. Read the plan before you approve it
 
@@ -22,7 +22,7 @@ Open the worked example's [plan and card](example.md#2-the-brief). Find, on the 
 
 - what question is asked, and the reference level (placebo);
 - which steps can run, and that a path in the Step column grants *any arguments*;
-- which Validation cells are prose and which are bound to a check. Unless your `.mycelium-extra/gate.json` sets `"card_coverage": false`, the `Coverage` row counts them for you; otherwise `card <hash> full` lists the bindings.
+- which Validation cells are prose and which are bound to a check. Unless your `.lucid-lab/gate.json` sets `"card_coverage": false`, the `Coverage` row counts them for you; otherwise `card <hash> full` lists the bindings.
 
 A prose Validation cell is a promise nothing runs. Write down which of the three steps have one.
 
@@ -45,7 +45,7 @@ If the plan binds no check to that step, the report says so under `Not checked`.
 Your approved plan should declare the alignment check from [recipe 1](validation-recipes.md#1-sample-and-key-join). Run it on the intact data, then blank one sample label and run it again:
 
 ```bash
-hooks/mxpy - --contract checks/sample_alignment_contract.json --root . --result-json out.json \
+hooks/llpy - --contract checks/sample_alignment_contract.json --root . --result-json out.json \
   < skills/data-contract-check/scripts/data_contract_check.py
 ```
 

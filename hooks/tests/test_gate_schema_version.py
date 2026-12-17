@@ -32,8 +32,8 @@ class SchemaVersionTest(unittest.TestCase):
         os.environ["HOME"] = home
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as handle:
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as handle:
             json.dump({}, handle)
         os.makedirs(os.path.join(self.root, "analysis"))
         self.script = os.path.join(self.root, "analysis", "x.py")
@@ -43,7 +43,7 @@ class SchemaVersionTest(unittest.TestCase):
         gate.clear_scan_memo()
 
     def path(self, *parts):
-        return os.path.join(self.root, ".mycelium-extra", *parts)
+        return os.path.join(self.root, ".lucid-lab", *parts)
 
     def event(self, **extra):
         return dict({"session_id": "s1", "cwd": self.root}, **extra)

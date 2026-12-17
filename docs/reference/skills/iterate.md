@@ -9,7 +9,7 @@ You type this skill; the agent does not start it on its own (`disable-model-invo
 The tree is kept by a stdlib script, run from stdin:
 
 ```bash
-<skill-dir>/../../hooks/mxpy - [--analysis DIR] <command> [options] < <skill-dir>/scripts/tree.py
+<skill-dir>/../../hooks/llpy - [--analysis DIR] <command> [options] < <skill-dir>/scripts/tree.py
 ```
 
 ## Plan rows are yours
@@ -22,7 +22,7 @@ The run command, the readout, the repair cap and the stop rule are impactful cho
 |---|---|
 | `plan` | Sets or changes plan rows on the root (`--run-cmd`, `--readout`, `--repair-cap`, `--stop-after`, `--stop-rule`) after you confirm them. A root added with rows missing gets them here. Each change is an event in the log. |
 | `add SLUG` | Records a node for branch `exp/SLUG` (the agent creates the git branch). A slug must make a valid branch name. The root, with no `--parent`, takes `--run-cmd`, `--readout`, `--repair-cap`, `--stop-after`, `--stop-rule`. A child takes none of them. |
-| `run SLUG` | Records a run: `--receipt N` (a line of `.mycelium-extra/receipts.jsonl`, whose exit status is used) or `--exit CODE`; also `--commit`, `--run-id`, `--readout-value`, `--log`. Refuses a frozen node. |
+| `run SLUG` | Records a run: `--receipt N` (a line of `.lucid-lab/receipts.jsonl`, whose exit status is used) or `--exit CODE`; also `--commit`, `--run-id`, `--readout-value`, `--log`. Refuses a frozen node. |
 | `answer SLUG` | `--outcome better\|same\|worse`, `--summary`, `--figure PATH`. Freezes the node. Refuses a node with no successful run. A node with no `--figure` shows `unsupported: no inspected figure`. |
 | `repair SLUG` | Counts one in-place repair of a failed node. Refuses at the cap (0 means no repairs), when no cap is recorded, and while the node has not run since its last repair. |
 | `stop --reason user\|blocker\|rule` | Records that the loop ended. |
@@ -53,7 +53,7 @@ Enforced by `tree.py`: no run before the evaluator is frozen; a run or an answer
 
 ## Loop guard (opt-in)
 
-`"loops"` in `.mycelium-extra/gate.json` is `"off"` (default), `"warn"` or `"block"`. It works with the gate on or off. See [gate.json](../gate-json.md).
+`"loops"` in `.lucid-lab/gate.json` is `"off"` (default), `"warn"` or `"block"`. It works with the gate on or off. See [gate.json](../gate-json.md).
 
 | Where | What it checks | `block` | `warn` |
 |---|---|---|---|

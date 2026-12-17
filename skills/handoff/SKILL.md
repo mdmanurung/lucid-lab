@@ -4,7 +4,7 @@ disable-model-invocation: true
 description: Write a short HANDOFF.md so a fresh session can resume from one small file.
 ---
 
-# Mycelium Extra: Handoff
+# Lucid Lab: Handoff
 
 Write `HANDOFF.md` at the project root: the least a fresh session needs to keep working. The next session reads this file plus the pointers it names, and nothing else. Every line costs tokens on every resume, so cut anything git, the code, or Mycelium's memory already holds.
 
@@ -20,7 +20,7 @@ If the same person continues soon, `where` shows the live state for free; write 
   python3 - '<distinctive line>' <<'EOF'
   import glob, json, os, sys
   hits = []
-  for path in glob.glob(".mycelium-extra/pending/*.json"):
+  for path in glob.glob(".lucid-lab/pending/*.json"):
       try:
           entries = json.load(open(path, encoding="utf-8"))
       except (OSError, ValueError):
@@ -32,13 +32,13 @@ If the same person continues soon, `where` shows the live state for free; write 
       print("none")
   else:
       ts, path, digest = max(hits)
-      done = os.path.isfile(os.path.join(".mycelium-extra", "approvals", digest + ".json"))
+      done = os.path.isfile(os.path.join(".lucid-lab", "approvals", digest + ".json"))
       print(path, digest, "approved" if done else "pending")
   EOF
   ```
 
   `approved` means nothing to carry. `pending` gives the file and hash for the Pending plan section. `none` (no gate, or no match): copy the brief into `HANDOFF.md` word for word instead.
-- If `.mycelium-extra/track-changes/<analysis path with `/` written as `__`>/brief.md` exists for the work in hand (a folder name two analyses share gets a `-<hash>` suffix, and `track-changes` prints the folder it wrote), list it under Read first as a pointer; do not summarise it.
+- If `.lucid-lab/track-changes/<analysis path with `/` written as `__`>/brief.md` exists for the work in hand (a folder name two analyses share gets a `-<hash>` suffix, and `track-changes` prints the folder it wrote), list it under Read first as a pointer; do not summarise it.
 - If `HANDOFF.md` exists, read it before overwriting. If the hash it records is not an ancestor of HEAD (`git merge-base --is-ancestor <hash> HEAD` fails), tell the user it was written on another branch or history before carrying anything forward. Carry forward locked decisions, dead ends, and open items that still hold. Drop finished work, or keep it as one line with its commit hash. Before overwriting, print the first ten lines of the old file to the user and say it is replaced (the file is usually untracked, so the old copy is not kept anywhere; if the user wants it, copy it aside first).
 
 ## 2. Write
@@ -80,7 +80,7 @@ Run `git log --oneline <hash>..HEAD` and `git status --short`, with `<hash>` fro
 - <approach> — <evidence that killed it>
 
 ## Suggested skills
-- `<skill>` — <why the next session calls it> (mycelium-extra or lucid-coder skills, for example `focus`, `plot-first`, `verify`, `lucid-coder:sc-de`)
+- `<skill>` — <why the next session calls it> (lucid-lab or lucid-coder skills, for example `focus`, `plot-first`, `verify`, `lucid-coder:sc-de`)
 
 ## Read first
 - `path:line` — <why it matters>
@@ -115,6 +115,6 @@ Rules:
 
 ## Resume mode (`handoff resume`)
 
-To hand off, restart, and have the next session read `HANDOFF.md` automatically: run `hooks/mx handoff request`, write `HANDOFF.md` (with `## Next action`), run `hooks/mx handoff arm` (also supports `status` and `cancel`), and tell the user to run `/clear` and send any message. The Stop hook holds until armed; `UserPromptSubmit` delivers the resume prompt once in another session within 48 hours.
+To hand off, restart, and have the next session read `HANDOFF.md` automatically: run `hooks/ll handoff request`, write `HANDOFF.md` (with `## Next action`), run `hooks/ll handoff arm` (also supports `status` and `cancel`), and tell the user to run `/clear` and send any message. The Stop hook holds until armed; `UserPromptSubmit` delivers the resume prompt once in another session within 48 hours.
 
 End with one line: `Run "handoff test" to check that a fresh reader can follow this file.`

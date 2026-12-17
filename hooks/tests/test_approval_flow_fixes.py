@@ -25,7 +25,7 @@ PLAN_WITH_INPUT = "Inputs: data/in.tsv\n\n" + test_gate.PLAN
 
 class ApprovalFlowFixTest(test_gate.GateTest):
     def path(self, *parts):
-        return os.path.join(self.root, ".mycelium-extra", *parts)
+        return os.path.join(self.root, ".lucid-lab", *parts)
 
     def gate(self):
         sys.dont_write_bytecode = True
@@ -124,7 +124,7 @@ class ApprovalFlowFixTest(test_gate.GateTest):
         self.assertEqual(gate.safe_session(None), "unknown")
 
     def test_an_explore_grant_is_not_shared_with_an_id_that_sanitises_alike(self):
-        command = "MYCELIUM_EXTRA_EXPLORE=1 python analysis/x.py"
+        command = "LUCID_LAB_EXPLORE=1 python analysis/x.py"
         self.assertIn("allowed", self.prompt("allow explore", session="a.b"))
         self.assertIsNone(self.run_gated(command, session="a.b"))
         self.assertTrue(self.denied(self.run_gated(command, session="a/b")))

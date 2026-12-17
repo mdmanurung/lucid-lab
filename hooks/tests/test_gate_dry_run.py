@@ -43,7 +43,7 @@ DENIED = [
     "nextflow run main.nf -n",
     "snakemake -n; python analysis/x.py",
     "snakemake -n && bash analysis/x/run.sh",
-    "MYCELIUM_EXTRA_EXPLORE=1 snakemake -n",  # no `allow explore` in this session
+    "LUCID_LAB_EXPLORE=1 snakemake -n",  # no `allow explore` in this session
     "source analysis/x/run.sh -n",
     ". analysis/x/run.sh -n",
     "nohup bash analysis/x/run.sh -n",
@@ -90,8 +90,8 @@ class DryRunTest(unittest.TestCase):
         os.environ["HOME"] = home
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as handle:
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as handle:
             json.dump({}, handle)
         os.makedirs(os.path.join(self.root, "analysis", "x"))
         script = os.path.join(self.root, "analysis", "x", "run.sh")
@@ -114,7 +114,7 @@ class DryRunTest(unittest.TestCase):
         return bool(result) and result.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
 
     def path(self, *parts):
-        return os.path.join(self.root, ".mycelium-extra", *parts)
+        return os.path.join(self.root, ".lucid-lab", *parts)
 
     def approve(self, text):
         notice = self.hook("stop", {"last_assistant_message": text})

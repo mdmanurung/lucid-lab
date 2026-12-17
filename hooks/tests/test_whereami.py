@@ -37,7 +37,7 @@ class WhereTest(unittest.TestCase):
         self.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
         self.root = os.path.realpath(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
         self.rel = "analysis/demo"
         self.folder = os.path.join(self.root, self.rel)
         self.t0 = time.time() - 7200
@@ -98,9 +98,9 @@ class WhereTest(unittest.TestCase):
         self.assertIn("LATER\n  - T2: fill claim", card)
         self.assertNotIn("T3", card)
         os.remove(self.p("plans", "TRACKER.md"))
-        self.assertIn("1. Run /mycelium-extra:verify", self.card())
+        self.assertIn("1. Run /lucid-lab:verify", self.card())
         os.makedirs(self.p("provenance"))
-        self.assertIn("1. Run /mycelium-extra:verify", self.card())  # a folder alone is no record
+        self.assertIn("1. Run /lucid-lab:verify", self.card())  # a folder alone is no record
         self.verified(time.time() - 60)
         self.assertIn("Nothing pending.", self.card())
 
@@ -145,7 +145,7 @@ class WhereTest(unittest.TestCase):
         self.assertEqual(wh.verify_state(self.folder, now)["line"], "Never verified.")
         card = self.card()
         self.assertIn("3 of 3 steps current.\n  No run log (logs/CHANGES.md).\n  Never verified.\n", card)
-        self.assertIn("DO NEXT\n  1. Run /mycelium-extra:verify", card)
+        self.assertIn("DO NEXT\n  1. Run /lucid-lab:verify", card)
         self.assertNotIn("WATCH OUT", card)
         self.verified(now - 7200)
         for name in ("01_prep.R", "02_fit.py", "03_show.R"):
@@ -162,7 +162,7 @@ class WhereTest(unittest.TestCase):
         self.assertEqual((state["state"], state["changed"]), ("changed", "code"))
         card = self.card()
         self.assertIn("  Changed since verify: code, 5 min ago.\n", card)
-        self.assertIn("1. Run /mycelium-extra:verify", card)
+        self.assertIn("1. Run /lucid-lab:verify", card)
         self.assertIn("WATCH OUT\n  - Changed since verify: code, 5 min ago.", card)
         touch(self.p("outputs", "panels", "p.png"), mtime=now - 120)
         self.assertEqual(wh.verify_state(self.folder, now)["changed"], "outputs")
@@ -174,7 +174,7 @@ class WhereTest(unittest.TestCase):
         card = self.card()
         self.assertIn("  Verify was interrupted.\n", card)
         self.assertIn("WATCH OUT\n  - Verify was interrupted.", card)
-        self.assertIn("1. Run /mycelium-extra:verify", card)
+        self.assertIn("1. Run /lucid-lab:verify", card)
 
     def test_verify_line_shows_failed_status_and_cut_walks(self):
         self.run_all()
@@ -191,7 +191,7 @@ class WhereTest(unittest.TestCase):
         touch(path, text)
         state = wh.verify_state(self.folder, now)
         self.assertEqual((state["state"], state["line"]), ("nonconforming", "Verified 2 h ago: DOES_NOT_CONFORM."))
-        self.assertIn("Run /mycelium-extra:verify", self.card())  # no saved report to read the blocker from
+        self.assertIn("Run /lucid-lab:verify", self.card())  # no saved report to read the blocker from
         # RS-09 (R4-09): verify's own Next row names the blocker, so `where` carries it into DO NEXT
         touch(self.p("provenance", "verify-bbbb.md"), "# Verify plan bbbb: DOES_NOT_CONFORM\n\n"
               "Ran as planned  no: 2 of 3 steps ran  \nNext            fix the first blocker: 03_summary.R failed (exit 127).  \n")
@@ -241,7 +241,7 @@ class WhereTest(unittest.TestCase):
         card = self.card()
         self.assertIn("Old run-folder layout", card)
         self.assertIn("  Never verified.", card)
-        self.assertNotIn("Run /mycelium-extra:verify", card)
+        self.assertNotIn("Run /lucid-lab:verify", card)
 
     def test_where_all_skips_the_verify_walk(self):
         self.run_all()
@@ -286,10 +286,10 @@ class WhereTest(unittest.TestCase):
 
     def test_now_file_is_written_once_atomically_and_no_write_skips_it(self):
         wh.answer(self.root, self.folder, None, write=False)
-        self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra", "now")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".lucid-lab", "now")))
         out = wh.answer(self.root, self.folder, "short")
-        path = os.path.join(self.root, ".mycelium-extra", "now", "analysis__demo.md")
-        self.assertIn("Saved: .mycelium-extra/now/analysis__demo.md", out)
+        path = os.path.join(self.root, ".lucid-lab", "now", "analysis__demo.md")
+        self.assertIn("Saved: .lucid-lab/now/analysis__demo.md", out)
         with open(path) as handle:
             body = handle.read()
         self.assertIn("WHERE YOU ARE: demo", body)  # NOW.md always holds the full card
@@ -414,9 +414,9 @@ class WhereTest(unittest.TestCase):
 
     def test_pending_plan_matches_the_path_not_a_prefix(self):
         self.run_all()
-        os.makedirs(os.path.join(self.root, ".mycelium-extra", "pending"))
+        os.makedirs(os.path.join(self.root, ".lucid-lab", "pending"))
         text = "Plan status: pending\nfolder analysis/demo-extra and analysis/demo2/code"
-        with open(os.path.join(self.root, ".mycelium-extra", "pending", "s.json"), "w") as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "pending", "s.json"), "w") as handle:
             json.dump([{"hash": "ab12", "text": text}], handle)
         self.assertNotIn("approve", self.card())
         self.assertEqual(wh.pending_plan(self.rel, [text + " and analysis/demo."]), True)
@@ -501,10 +501,10 @@ class WhereTest(unittest.TestCase):
         shutil.move(self.folder, os.path.join(self.root, "demo_tmp"))
         os.makedirs(os.path.join(self.root, "nbs_integrated"))
         shutil.move(os.path.join(self.root, "demo_tmp"), os.path.join(self.root, "nbs_integrated", "demo"))
-        touch(self.p("..", "..", ".mycelium-extra", "gate.json"), json.dumps({"gated_paths": ["nbs_integrated/**"]}))
+        touch(self.p("..", "..", ".lucid-lab", "gate.json"), json.dumps({"gated_paths": ["nbs_integrated/**"]}))
         out = wh.answer(self.root, self.root, "all", write=False)  # no config handed in: read from gate.json
         self.assertIn("demo", out)
-        os.remove(os.path.join(self.root, ".mycelium-extra", "gate.json"))
+        os.remove(os.path.join(self.root, ".lucid-lab", "gate.json"))
         touch(os.path.join(self.root, "nbs_integrated", "ANALYSIS_MANIFEST.md"), "# m\n")
         self.assertIn("demo", wh.answer(self.root, self.root, "all", write=False))  # found by its manifest
 
@@ -564,7 +564,7 @@ class WhereTest(unittest.TestCase):
         self.assertIn("01_prep", self.card())  # code/ still gives the steps
 
     def gate_json(self, **keys):
-        touch(os.path.join(self.root, ".mycelium-extra", "gate.json"), json.dumps(keys))
+        touch(os.path.join(self.root, ".lucid-lab", "gate.json"), json.dumps(keys))
 
     def registries(self):
         touch(os.path.join(self.root, "todo", "TODO_REGISTRY.md"),
@@ -623,7 +623,7 @@ class WhereTest(unittest.TestCase):
     def test_mycelium_registries_missing_is_fine_and_gate_json_garbage_is_off(self):
         self.gate_json(where_mycelium=True)
         self.assertIn("WHERE YOU ARE", self.card())
-        touch(os.path.join(self.root, ".mycelium-extra", "gate.json"), "[1,")
+        touch(os.path.join(self.root, ".lucid-lab", "gate.json"), "[1,")
         self.registries()
         self.assertNotIn("T-001", self.card())
         self.gate_json(where_mycelium="yes")
@@ -678,7 +678,7 @@ class WhereTest(unittest.TestCase):
             self.assertIn("focus end", reply)
             self.assertIn("focus switch <folder>", reply, "with a focus open, a plain `focus <folder>` is refused")
             self.assertNotIn("Saved:", reply)
-        self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra", "now")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".lucid-lab", "now")))
         import gate
         status = focus.status(gate, self.root, {"approval_hours": 24}, {"session_id": "s1"})
         self.assertIn("analysis/gone no longer exists", status)
@@ -704,8 +704,8 @@ class WhereGateTest(unittest.TestCase):
         os.environ["HOME"] = home
         self.root = os.path.realpath(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
-        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w") as handle:
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w") as handle:
             json.dump({}, handle)
         self.folder = os.path.join(self.root, "analysis", "demo")
         touch(os.path.join(self.folder, "code", "01_prep.R"))
@@ -732,9 +732,9 @@ class WhereGateTest(unittest.TestCase):
         self.assertIsNone(self.say("where do the outputs go"))
 
     def test_typed_where_changes_no_gate_state(self):
-        before = sorted(os.listdir(os.path.join(self.root, ".mycelium-extra")))
+        before = sorted(os.listdir(os.path.join(self.root, ".lucid-lab")))
         self.say("where")
-        after = sorted(os.listdir(os.path.join(self.root, ".mycelium-extra")))
+        after = sorted(os.listdir(os.path.join(self.root, ".lucid-lab")))
         self.assertEqual(sorted(set(after) - set(before)), ["now"])
 
 

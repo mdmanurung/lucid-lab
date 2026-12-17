@@ -3,7 +3,7 @@ name: check-first
 description: "Write invariants/known-answer checks before analysis code, prototype on a synthetic toy dataset, and enforce plot-first evidence for conclusions. Agent guidance only; never adds an approval step."
 ---
 
-# Mycelium Extra: Check first
+# Lucid Lab: Check first
 
 Write the check that would catch a wrong result, watch it fail, then write the step — or prototype a risky branch on synthetic data (`examples/prototype_paired_toy.py`, `references/data-branch.md`, `references/figure-branch.md`), and cite saved, inspected figures for every conclusion. Adapted from Matt Pocock's tdd skill (MIT).
 

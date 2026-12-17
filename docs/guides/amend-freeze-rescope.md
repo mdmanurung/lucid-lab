@@ -56,7 +56,7 @@ Run the plan's steps again and `verify`. The rerun belongs to the new approval i
 Ask `grill` for the revised plan (it restates your question and asks only what is still open). Before you approve, compare it with the old one:
 
 ```text
-/mycelium-extra:verify diff 84bb5fce <new-hash>
+/lucid-lab:verify diff 84bb5fce <new-hash>
 ```
 
 A changed objective or Choice cell is flagged as a possible scientific change; whether it is one is your call. To see how far the work has already moved, run [track-changes](stay-oriented.md); `grill` reads its brief when it revises a plan.
@@ -66,7 +66,7 @@ A changed objective or Choice cell is flagged as a possible scientific change; w
 Real harness output, fixture project (synthetic names). After approval, step 1's script was edited and the plan run again. Then the user typed `freeze 84bb5fce`:
 
 ```text
-mycelium-extra · freeze 84bb5fce · 1 script changed, 0 new since approval 10-19 19:59
+lucid-lab · freeze 84bb5fce · 1 script changed, 0 new since approval 10-19 19:59
   analysis/vaccine-response/scripts/01_select_samples.py +2 -0   (re-pinned 1x, last 10-19 19:59)
       @@ -30,0 +31,2 @@
       +
@@ -83,7 +83,7 @@ Gaps now   1 gap and 0 blocks besides unfrozen code (before any rerun; `verify r
 After `approve freeze 84bb5fce`:
 
 ```text
-mycelium-extra: plan 84bb5fce frozen: the scripts as reviewed are pinned (analysis/vaccine-response/scripts/01_select_samples.py, analysis/vaccine-response/scripts/02_paired_test.py, analysis/vaccine-response/scripts/03_summary.R). Run the plan's steps again under this approval, then verify. Edits after this re-pin with a notice, as before.
+lucid-lab: plan 84bb5fce frozen: the scripts as reviewed are pinned (analysis/vaccine-response/scripts/01_select_samples.py, analysis/vaccine-response/scripts/02_paired_test.py, analysis/vaccine-response/scripts/03_summary.R). Run the plan's steps again under this approval, then verify. Edits after this re-pin with a notice, as before.
 ```
 
 ## What this does not guarantee

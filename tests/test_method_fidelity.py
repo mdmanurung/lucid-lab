@@ -163,7 +163,7 @@ class DesignFidelity(unittest.TestCase):
         result = self.check(r5('pass'))
         self.assertEqual((result['status'], result['exit_code']), ('pass', 0))
         self.assertEqual(set(self.statuses(result).values()), {'pass'})
-        self.assertEqual(result['schema'], 'mycelium-extra.contract_result.v1')
+        self.assertEqual(result['schema'], 'lucid-lab.contract_result.v1')
 
     def test_reversed_contrast_blocks_on_sign_only(self):
         result = self.check(r5('reversed'))

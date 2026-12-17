@@ -31,7 +31,7 @@ def grill_visual_paths():
     """The questions file and the page that grill-visual's steps tell the agent to write."""
     with open(GRILL_VISUAL, encoding="utf-8") as handle:
         text = handle.read()
-    found = re.findall(r"`(\.mycelium-extra-artifacts/grill-<slug>\.(?:json|html))`", text)
+    found = re.findall(r"`(\.lucid-lab-artifacts/grill-<slug>\.(?:json|html))`", text)
     return sorted({path.replace("<slug>", "demo") for path in found})
 
 
@@ -48,7 +48,7 @@ class ArtifactWriteTest(unittest.TestCase):
 
     def test_the_documented_page_path_is_not_gate_state(self):
         page = skill_page_path()
-        self.assertFalse(page.startswith(".mycelium-extra/"), page)
+        self.assertFalse(page.startswith(".lucid-lab/"), page)
         for tool in ("Write", "Edit", "MultiEdit"):
             self.assertFalse(self.denied(self.write(page, tool)), (tool, page))
         for command in ["cat > {0} <<'EOF'\n<main></main>\nEOF".format(page), "echo '<main></main>' > " + page,
@@ -65,29 +65,29 @@ class ArtifactWriteTest(unittest.TestCase):
                 self.assertFalse(self.denied(self.bash(command)), command)
 
     def test_state_folder_writes_stay_denied(self):
-        for rel in (".mycelium-extra/artifacts/demo.html", ".mycelium-extra/approvals/x.json"):
+        for rel in (".lucid-lab/artifacts/demo.html", ".lucid-lab/approvals/x.json"):
             self.assertTrue(self.denied(self.write(rel)), rel)
             self.assertTrue(self.denied(self.bash("cat > {} <<'EOF'\nx\nEOF".format(rel))), rel)
 
     def test_inline_code_writing_the_page_folder_is_not_gate_state(self):
-        # the state folder name counts only as a whole word: `.mycelium-extra-artifacts/` is another folder
+        # the state folder name counts only as a whole word: `.lucid-lab-artifacts/` is another folder
         for page in grill_visual_paths() + [skill_page_path()]:
             for command in ["python3 -c \"open('{0}', 'w').write('{{}}')\"".format(page),
                             "Rscript -e \"writeLines('x', '{0}')\"".format(page),
                             "perl -e 'open(F, \">{0}\")'".format(page)]:
                 self.assertFalse(self.denied(self.bash(command)), command)
-        for command in ["python3 -c \"open('.mycelium-extra/x.json', 'w')\"",
-                        "python3 -c \"open('.mycelium-extra', 'w')\"",
-                        "python3 -c \"open('.mycelium-extra-artifacts/../.mycelium-extra/x.json', 'w')\"",
-                        "Rscript -e \"writeLines('x', '.mycelium-extra/x')\"",
-                        "perl -e 'unlink \".mycelium-extra/gate.json\"'"]:
+        for command in ["python3 -c \"open('.lucid-lab/x.json', 'w')\"",
+                        "python3 -c \"open('.lucid-lab', 'w')\"",
+                        "python3 -c \"open('.lucid-lab-artifacts/../.lucid-lab/x.json', 'w')\"",
+                        "Rscript -e \"writeLines('x', '.lucid-lab/x')\"",
+                        "perl -e 'unlink \".lucid-lab/gate.json\"'"]:
             self.assertTrue(self.denied(self.bash(command)), command)
 
     def test_init_ignores_the_page_folder(self):
         repo = self.root
         subprocess.run(["git", "init", "-q", repo], check=True)
         init = os.path.join(REPO, "skills", "init", "scripts", "gate_init.py")
-        os.remove(os.path.join(repo, ".mycelium-extra", "gate.json"))
+        os.remove(os.path.join(repo, ".lucid-lab", "gate.json"))
         subprocess.run([sys.executable, init, "--root=" + repo], check=True, capture_output=True)
         for page in [skill_page_path(), *grill_visual_paths()]:
             result = subprocess.run(["git", "-C", repo, "check-ignore", "-q", page])

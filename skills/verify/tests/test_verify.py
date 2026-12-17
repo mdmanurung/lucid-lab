@@ -79,8 +79,8 @@ class VerifyTest(unittest.TestCase):
     def setUp(self):
         hermetic(self)
         self.root = tempfile.mkdtemp()
-        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
-        self.write(".mycelium-extra/gate.json", "{}")
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
+        self.write(".lucid-lab/gate.json", "{}")
         self.write(FIT, "print(1)\n", mtime=time.time() - 3600)  # scripts predate their plan
         self.write("analysis/a/logs/decisions.tsv", DECISION_HEADER)  # a run's log exists; a missing one is a gap (0.31)
         self.sacct = self.fake_sacct("")
@@ -176,7 +176,7 @@ class VerifyTest(unittest.TestCase):
         self.assertIn(digest, self.verify("status"))
 
     def test_report_lists_dev_package_commits(self):
-        self.write(".mycelium-extra/gate.json", json.dumps({"dev_packages": ["pkg"]}))  # not a git repo
+        self.write(".lucid-lab/gate.json", json.dumps({"dev_packages": ["pkg"]}))  # not a git repo
         digest = self.approve(plan("run `{}`".format(FIT)))
         self.run_cmd("python " + FIT)
         self.assertIn("| `pkg` | ? | unknown |", self.verify("report", digest))
@@ -184,14 +184,14 @@ class VerifyTest(unittest.TestCase):
     def edited_after_run(self, pins=True):
         """Plan 1 runs FIT; the script is then edited. Returns plan 1's hash."""
         if not pins:
-            self.write(".mycelium-extra/gate.json", json.dumps({"pin_scripts": False}))
+            self.write(".lucid-lab/gate.json", json.dumps({"pin_scripts": False}))
         digest = self.approve(plan("run `{}`".format(FIT)))
         self.run_cmd("python " + FIT)
         return digest
 
     def age(self, digest):
         """Plan `digest` falls out of the gate's 24 h window, so a later run is not credited to it."""
-        path = os.path.join(self.root, ".mycelium-extra", "approvals", digest + ".json")
+        path = os.path.join(self.root, ".lucid-lab", "approvals", digest + ".json")
         with open(path) as handle:
             record = json.load(handle)
         record["approved_at"] -= 3 * 86400
@@ -325,7 +325,7 @@ class VerifyTest(unittest.TestCase):
         return digest, gate.read_json(gate.state_path(self.root, "approvals", digest + ".json"), {})["approved_at"]
 
     def gate_errors(self, *errors, raw=None):
-        self.write(".mycelium-extra/gate-errors.jsonl",
+        self.write(".lucid-lab/gate-errors.jsonl",
                    raw if raw is not None else "".join(json.dumps(e) + "\n" for e in errors))
 
     def test_gate_error_in_window_prevents_clean_observation(self):
@@ -590,7 +590,7 @@ class VerifyTest(unittest.TestCase):
     def test_explore_run_of_a_planned_script_does_not_count(self):
         digest = self.approve(plan("run `{}`".format(FIT)))
         self.hook("prompt", {"prompt": "allow explore"})
-        receipt = self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python " + FIT)
+        receipt = self.run_cmd("LUCID_LAB_EXPLORE=1 python " + FIT)
         self.assertEqual(receipt["plans"], [digest])  # the gate still names the covering plan
         out = self.verify("report", digest)
         self.assertIn("| `{}` | no receipt |".format(FIT), out)
@@ -1103,7 +1103,7 @@ class VerifyTest(unittest.TestCase):
         self.approve(choice("BH 0.1"))
         self.hook("prompt", {"prompt": "allow explore"})
         for extra in ("", " --fdr 0.1", " --fdr 0.2"):
-            self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python " + FIT + extra)
+            self.run_cmd("LUCID_LAB_EXPLORE=1 python " + FIT + extra)
         digest = self.approve(choice("BH 0.2"))
         self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
         self.rewrite_receipts(lambda r: r.update(ts=r["ts"] - 3600) if r.get("explore") else None)
@@ -1128,7 +1128,7 @@ class VerifyTest(unittest.TestCase):
     def test_an_explain_figure_an_explore_run_drew_blocks(self):  # RS-04, R1 probe 8
         digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
         self.hook("prompt", {"prompt": "allow explore"})
-        self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python " + FIT, writes={"scratch/try.png": "png\n"})
+        self.run_cmd("LUCID_LAB_EXPLORE=1 python " + FIT, writes={"scratch/try.png": "png\n"})
         self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
         self.write("analysis/a/A.md", "# a\n<!-- explain\nlog2FC 1.8 | one donor | scratch/try.png\n-->\n")
         out = self.verify("report", digest)
@@ -1164,10 +1164,10 @@ class VerifyTest(unittest.TestCase):
         os.remove(gate.state_path(self.root, "approvals", gone + ".json"))
         first = self.approve(choice("", "BH 0.1"))
         self.hook("prompt", {"prompt": "allow explore"})
-        self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python " + FIT)
-        self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python {} --fdr 0.2".format(FIT))
+        self.run_cmd("LUCID_LAB_EXPLORE=1 python " + FIT)
+        self.run_cmd("LUCID_LAB_EXPLORE=1 python {} --fdr 0.2".format(FIT))
         self.write(FIT, "print(2)\n")
-        self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python " + FIT, exit_code=1)
+        self.run_cmd("LUCID_LAB_EXPLORE=1 python " + FIT, exit_code=1)
         second = self.approve(choice("Second try.", "BH 0.05"))
         self.run_cmd("python " + FIT)
         self.write(FIT, "print(3)\n")
@@ -1182,7 +1182,7 @@ class VerifyTest(unittest.TestCase):
         self.assertIn("| plan {} | step 1 choice: `BH 0.1` -> `BH 0.05` |".format(second), out)
         self.assertIn("| plan {} | approved (selected); step 1 choice: `BH 0.05` -> `paired t; BH 0.05` |"
                       .format(digest), out)
-        self.assertIn("| explore run | `MYCELIUM_EXTRA_EXPLORE=1 python {} --fdr 0.2` (other code version) | 0 |"
+        self.assertIn("| explore run | `LUCID_LAB_EXPLORE=1 python {} --fdr 0.2` (other code version) | 0 |"
                       .format(FIT), out)
         self.assertIn("| run (plan {}) | `python {}` (other code version) | 0 |".format(second, FIT), out)
         self.assertIn("| run | `python {}` | not recorded |".format(FIT), out)
@@ -1196,7 +1196,7 @@ class VerifyTest(unittest.TestCase):
 
     def test_multiplicity_reports_a_damaged_approval_record(self):
         digest = self.approve(plan("run `{}`".format(FIT)))
-        self.write(".mycelium-extra/approval-instances/{}/zzz.json".format(digest), "{not json")
+        self.write(".lucid-lab/approval-instances/{}/zzz.json".format(digest), "{not json")
         out = self.verify("multiplicity", digest)
         self.assertIn("1 damaged approval record(s) not read: `{}/zzz.json`".format(digest), out)
         data = json.loads(self.verify("multiplicity", digest, "--json"))
@@ -1236,7 +1236,7 @@ class VerifyTest(unittest.TestCase):
         self.write("data/samples.tsv", "a\nb\n")
         self.write("analysis/a/outputs/fit.tsv", "x2\n")
         os.remove(os.path.join(self.root, "analysis/a/outputs/keep.tsv"))
-        os.remove(os.path.join(self.root, ".mycelium-extra", "gate.json"))  # provenance alone suffices
+        os.remove(os.path.join(self.root, ".lucid-lab", "gate.json"))  # provenance alone suffices
         out = self.verify("stale")
         self.assertIn("## Plan {} - `analysis/a`".format(digest), out)
         self.assertIn("script `{}` edited since it ran".format(FIT), out)
@@ -1367,7 +1367,7 @@ class VerifyTest(unittest.TestCase):
         self.assertIn("`analysis/a/06_mixed.qmd:{}` [magic-threshold]".format(qmd.index("v <- FLAG") + 1), out)
         self.assertIn("3 scilintr finding(s) remain in R code", out)
         self.assertIn("1 notebook(s) not linted: analysis/a/07_prose.qmd", out)
-        self.assertNotIn("mycelium-extra-lint-", out)
+        self.assertNotIn("lucid-lab-lint-", out)
         self.notebook("analysis/a/08_broken.ipynb", [("code", "def f(:\n    pass")])
         self.write("analysis/a/09_broken.qmd", "Text\n```{python}\ndef f(:\n```\n")
         out = self.verify("report", digest)
@@ -1510,7 +1510,7 @@ sys.exit(1 if hits else 0)
         out = self.verify("report", digest, rscript=rscript)
         self.assertIn("1 scilintr finding(s) remain in R code (1 R030)", out)
         self.assertIn("`analysis/a/scripts/02_plot.r:2` [R030]", out)
-        self.assertNotIn("mycelium-extra-lint-", out)
+        self.assertNotIn("lucid-lab-lint-", out)
         self.write("analysis/a/scripts/02_plot.r", "x <- 1\n", mtime=time.time() - 3600)
         self.assertIn("scilintr: 1 R file(s) clean", self.verify("report", digest, rscript=rscript))
         self.write("analysis/a/scripts/03_broken.R", "# ANALYSIS_OK[x]: y\nBROKEN <- function(\n",
@@ -1519,7 +1519,7 @@ sys.exit(1 if hits else 0)
         self.assertIn("scilintr (R) not checked: `analysis/a/scripts/03_broken.R` does not parse "
                       "(unexpected end of input)", out)
         self.assertIn("scilintr: 1 R file(s) clean", out)
-        self.assertNotIn("mycelium-extra-lint-", out)
+        self.assertNotIn("lucid-lab-lint-", out)
 
     def conda_env(self):
         """A fake conda env named fakeenv, listed in a fake ~/.conda/environments.txt."""
@@ -1849,10 +1849,10 @@ sys.exit(1 if hits else 0)
 
     def test_explore_lists_this_sessions_runs_for_a_plan(self):
         self.hook("prompt", {"prompt": "allow explore"})
-        first = self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python " + FIT)
-        self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python " + FIT)
-        self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python -c 'import x' " + FIT)  # path handed to code: no run
-        other = dict(first, session_id="s2", command="MYCELIUM_EXTRA_EXPLORE=1 python analysis/a/other.py")
+        first = self.run_cmd("LUCID_LAB_EXPLORE=1 python " + FIT)
+        self.run_cmd("LUCID_LAB_EXPLORE=1 python " + FIT)
+        self.run_cmd("LUCID_LAB_EXPLORE=1 python -c 'import x' " + FIT)  # path handed to code: no run
+        other = dict(first, session_id="s2", command="LUCID_LAB_EXPLORE=1 python analysis/a/other.py")
         with open(gate.state_path(self.root, "receipts.jsonl"), "a") as handle:
             handle.write(json.dumps(other) + "\n")
         self.write(FIT, "print(2)\n")
@@ -1879,16 +1879,16 @@ sys.exit(1 if hits else 0)
         self.run_cmd("python " + FIT)
         self.run_cmd("python " + FIT)
         self.assertNotIn("limit", self.verify("status"))
-        self.write(".mycelium-extra/gate.json", json.dumps({"max_runs_per_approval": 2}))
+        self.write(".lucid-lab/gate.json", json.dumps({"max_runs_per_approval": 2}))
         row = {r["hash"]: r for r in json.loads(self.verify("status", "--json"))}[digest]
         self.assertEqual(row["runs"], 2)
         self.assertEqual(row["expired"], "limit 2 reached (2 since approval)")
         self.assertIn("| 2 (limit 2 reached (2 since approval)) |", self.verify("status"))
         self.assertIn("| 2 (limit 2 reached (2 since approval)) |", self.verify("list"))
         for ignored in ("2", 0, True):  # the gate ignores these too
-            self.write(".mycelium-extra/gate.json", json.dumps({"max_runs_per_approval": ignored}))
+            self.write(".lucid-lab/gate.json", json.dumps({"max_runs_per_approval": ignored}))
             self.assertNotIn("limit", self.verify("status"))
-        self.write(".mycelium-extra/gate.json", json.dumps({"max_runs_per_approval": 3}))
+        self.write(".lucid-lab/gate.json", json.dumps({"max_runs_per_approval": 3}))
         self.assertNotIn("expired", json.loads(self.verify("status", "--json"))[0])
 
     def test_status_lists_plans_with_verify_lint_stale_and_manifest(self):
@@ -1926,7 +1926,7 @@ sys.exit(1 if hits else 0)
         rows = {r["hash"]: r for r in json.loads(self.verify("status", "--json"))}
         self.assertEqual(rows[verified]["lint"], "gap: Python not checked")
         self.write(FIT, "print(2)\n")
-        os.remove(os.path.join(self.root, ".mycelium-extra", "gate.json"))  # provenance alone suffices
+        os.remove(os.path.join(self.root, ".lucid-lab", "gate.json"))  # provenance alone suffices
         out = self.verify("status")
         self.assertIn("| 1 change(s) |", out)
         self.assertNotIn(pending, out)
@@ -2115,7 +2115,7 @@ sys.exit(1 if hits else 0)
     def test_claim_from_an_explore_output_blocks(self):
         digest, receipt = self.claims_run("- 1.235 | outputs/de.tsv log2fc IL7R")
         self.hook("prompt", {"prompt": "allow explore"})
-        explore = self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python " + FIT)
+        explore = self.run_cmd("LUCID_LAB_EXPLORE=1 python " + FIT)
         mtime = explore["ts"] + 4.99  # past the planned run's 5 s tolerance, within the explore run's
         self.assertGreater(mtime, receipt["ts"] + 5)
         os.utime(os.path.join(self.root, "analysis/a/outputs/de.tsv"), (mtime, mtime))
@@ -2257,7 +2257,7 @@ sys.exit(1 if hits else 0)
         self.assertTrue(out.rstrip().endswith("Verify status: CONFORMS"), out)
 
     def test_gate_must_be_on(self):
-        os.remove(os.path.join(self.root, ".mycelium-extra", "gate.json"))
+        os.remove(os.path.join(self.root, ".lucid-lab", "gate.json"))
         self.assertIn("not on", self.verify("list", fails=True))
 
     def test_malformed_approval_records_fail_cleanly_across_actions(self):
@@ -2535,7 +2535,7 @@ sys.exit(1 if hits else 0)
         self.write("scratch/tweak.py", "print(3)\n", mtime=time.time() - 3600)
         digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
         self.run_cmd("python " + FIT, writes={self.OUT: "approved\n"})
-        self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python scratch/tweak.py", writes={self.OUT: "explore\n"})
+        self.run_cmd("LUCID_LAB_EXPLORE=1 python scratch/tweak.py", writes={self.OUT: "explore\n"})
         out = json.loads(self.verify("report", digest, "--json"))
         entry, = self.outputs_of(digest)
         self.assertNotEqual(entry["strength"], "supported")
@@ -2923,7 +2923,7 @@ sys.exit(1 if hits else 0)
     CHECK = "analysis/a/scripts/02_check.py"
     EXPECT = "analysis/a/tests/expect.json"
     EVID = "analysis/a/outputs/check.json"
-    CONTRACT_SCHEMA = "mycelium-extra.contract_result.v1"
+    CONTRACT_SCHEMA = "lucid-lab.contract_result.v1"
 
     def binding(self, **changes):
         base = {"id": "V1", "plan_row": "2", "required": True, "defined_by": "researcher-approved",
@@ -3399,7 +3399,7 @@ class LineageAndExploreHistoryTest(unittest.TestCase):
         VerifyTest.CHECK, VerifyTest.EXPECT, VerifyTest.EVID, VerifyTest.binding, VerifyTest.bound_plan,
         VerifyTest.run_check, VerifyTest.validation_of)
     OUT = "analysis/a/outputs/fit.tsv"
-    EXPLORE = "MYCELIUM_EXTRA_EXPLORE=1 "
+    EXPLORE = "LUCID_LAB_EXPLORE=1 "
 
     # ---- lineage as candidate producer evidence
 
@@ -4608,22 +4608,22 @@ class CitationsAndDisclosureTest(unittest.TestCase):
             if line.strip() and not line.startswith("#"):
                 self.assertTrue(line.rstrip().endswith("]"), line)
         self.assertIn("[source: .claude-plugin/plugin.json]", out)
-        self.assertIn("[source: .mycelium-extra/approvals/{}.json]".format(digest), out)
-        self.assertIn("[source: .mycelium-extra/receipts.jsonl]", out)
+        self.assertIn("[source: .lucid-lab/approvals/{}.json]".format(digest), out)
+        self.assertIn("[source: .lucid-lab/receipts.jsonl]", out)
         self.assertIn("[source: analysis/a/A.md claims block]", out)
         self.assertIn("The gate recorded 1 run(s)", out)
         self.assertIn("1 claimed value(s)", out)
         self.assertIn("The checking stage reports", out)
         # What the records cannot show is marked, not guessed.
         self.assertIn("[BLANK: no DOI, PMID or arXiv ID was found in the checked documents", out)
-        self.assertIn("[BLANK: no re-pin record at .mycelium-extra/repins/{}.jsonl".format(digest), out)
+        self.assertIn("[BLANK: no re-pin record at .lucid-lab/repins/{}.jsonl".format(digest), out)
 
     def test_disclose_cites_the_committed_bundle_so_a_clone_can_check_it(self):  # RC-10, R3b-10
         digest, _ = self.claims_run("- 48 | outputs/numbers.json qc.n | donors")
         self.verify("write", digest, "--analysis-dir", "analysis/a")
         out = self.verify("disclose", digest, "--analysis-dir", "analysis/a")
         clone = self.root + "-clone"
-        shutil.copytree(self.root, clone, ignore=shutil.ignore_patterns(".mycelium-extra"))
+        shutil.copytree(self.root, clone, ignore=shutil.ignore_patterns(".lucid-lab"))
         self.addCleanup(shutil.rmtree, clone, True)
         bundle = [c for c in re.findall(r"\[source: ([^\]\s]+)", out) if "/provenance/" in c]
         self.assertIn("analysis/a/provenance/plan-{}.md".format(digest), bundle)
@@ -4631,18 +4631,18 @@ class CitationsAndDisclosureTest(unittest.TestCase):
         for path in bundle:
             self.assertTrue(os.path.isfile(os.path.join(clone, path)), path)
         # The approval record still backs the script pins, which the bundle does not hold.
-        self.assertIn("[source: .mycelium-extra/approvals/{}.json]".format(digest), out)
+        self.assertIn("[source: .lucid-lab/approvals/{}.json]".format(digest), out)
 
     def test_disclose_with_no_bundle_keeps_every_local_citation(self):  # control for the test above
         digest, _ = self.claims_run("- 48 | outputs/numbers.json qc.n | donors")
         out = self.verify("disclose", digest, "--analysis-dir", "analysis/a")
         self.assertNotIn("/provenance/", out)
-        # The exact lines main prints for this fixture: every citation is a `.mycelium-extra/` record.
-        self.assertIn("The approved plan set out 1 step(s): run `{}`. [source: .mycelium-extra/approvals/{}.json "
+        # The exact lines main prints for this fixture: every citation is a `.lucid-lab/` record.
+        self.assertIn("The approved plan set out 1 step(s): run `{}`. [source: .lucid-lab/approvals/{}.json "
                       "frozen plan text]".format(FIT, digest), out)
         self.assertIn("The gate recorded 1 run(s) of the plan's steps under this approval: 1 with a matched "
                       "launch, 0 unmatched, 0 ambiguous, 0 from before launch matching was recorded. "
-                      "[source: .mycelium-extra/receipts.jsonl]", out)
+                      "[source: .lucid-lab/receipts.jsonl]", out)
         self.assertIn("[BLANK: no conda environment was recorded for these runs", out)
 
     def test_disclose_falls_back_to_receipts_when_a_run_came_after_write(self):  # review finding 1
@@ -4652,7 +4652,7 @@ class CitationsAndDisclosureTest(unittest.TestCase):
         out = self.verify("disclose", digest, "--analysis-dir", "analysis/a")
         self.assertIn("The gate recorded 2 run(s) of the plan's steps under this approval: 2 with a matched "
                       "launch, 0 unmatched, 0 ambiguous, 0 from before launch matching was recorded. "
-                      "[source: .mycelium-extra/receipts.jsonl]", out)
+                      "[source: .lucid-lab/receipts.jsonl]", out)
         self.assertNotIn("evidence-{}.json".format(digest), out)
         # The frozen plan text does not change with a rerun, so its bundle copy is still cited.
         self.assertIn("analysis/a/provenance/plan-{}.md".format(digest), out)
@@ -4685,7 +4685,7 @@ class CitationsAndDisclosureTest(unittest.TestCase):
         self.verify("write", digest, "--analysis-dir", "analysis/a")
         self.env_run("second")
         self.assertEqual(["2 conda environment(s) used by these runs were recorded with their package versions. "
-                          "[source: .mycelium-extra/receipts.jsonl]"], self.env_disclosure(digest))
+                          "[source: .lucid-lab/receipts.jsonl]"], self.env_disclosure(digest))
 
     def test_disclose_states_the_earlier_tries_in_one_sentence(self):  # RS-04, R1 probe 6
         def choice(value):
@@ -4693,7 +4693,7 @@ class CitationsAndDisclosureTest(unittest.TestCase):
         self.approve(choice("BH 0.1"))
         self.hook("prompt", {"prompt": "allow explore"})
         for extra in ("", " --fdr 0.1", " --fdr 0.2"):
-            self.run_cmd("MYCELIUM_EXTRA_EXPLORE=1 python " + FIT + extra)
+            self.run_cmd("LUCID_LAB_EXPLORE=1 python " + FIT + extra)
         digest = self.approve(choice("BH 0.2"))
         self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
         self.rewrite_receipts(lambda r: r.update(ts=r["ts"] - 3600) if r.get("explore") else None)
@@ -4701,12 +4701,12 @@ class CitationsAndDisclosureTest(unittest.TestCase):
         named = [x for x in out.splitlines() if "explore run(s)" in x]
         self.assertEqual(len(named), 1, out)
         self.assertIn("1 earlier plan revision(s) and 3 explore run(s)", named[0])
-        self.assertTrue(named[0].rstrip().endswith("[source: .mycelium-extra/receipts.jsonl]"), named[0])
+        self.assertTrue(named[0].rstrip().endswith("[source: .lucid-lab/receipts.jsonl]"), named[0])
 
     def test_disclose_blanks_the_execution_sentence_when_nothing_ran(self):
         digest = self.approve(plan("run `{}`".format(FIT)))
         out = self.verify("disclose", digest)
-        self.assertIn("[BLANK: no run receipt in .mycelium-extra/receipts.jsonl names this plan, so the "
+        self.assertIn("[BLANK: no run receipt in .lucid-lab/receipts.jsonl names this plan, so the "
                       "records do not establish what ran]", out)
         self.assertNotIn("The gate recorded 0 run(s)", out)
         self.assertIn("plain-text draft", self.verify("disclose", digest, "--json", fails=True))

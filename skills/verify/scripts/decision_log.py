@@ -1,6 +1,6 @@
 """Append one row to a run's decision log. Stdlib-only; run it from stdin, like the other verify scripts:
 
-    <root>/hooks/mxpy - LOG PHASE DECISION WHY EVIDENCE RESULT PLAN_ROW SOURCE < decision_log.py
+    <root>/hooks/llpy - LOG PHASE DECISION WHY EVIDENCE RESULT PLAN_ROW SOURCE < decision_log.py
 
 LOG is `<analysis>/logs/decisions.tsv`. The file starts with the header ts, phase, decision, why, evidence, result,
 plan_row, source, and rows are only ever appended: a wrong row gets a later row that supersedes it. PLAN_ROW is the

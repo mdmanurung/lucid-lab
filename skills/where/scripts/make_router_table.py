@@ -2,8 +2,8 @@
 
 Read-only. Run from stdin so Mycelium's hooks stay closed:
 
-    <skill-dir>/../../hooks/mxpy - --repo . < <skill-dir>/scripts/make_router_table.py
-    <skill-dir>/../../hooks/mxpy - --repo . --check <skill-dir>/references/router-table.md < <skill-dir>/scripts/make_router_table.py
+    <skill-dir>/../../hooks/llpy - --repo . < <skill-dir>/scripts/make_router_table.py
+    <skill-dir>/../../hooks/llpy - --repo . --check <skill-dir>/references/router-table.md < <skill-dir>/scripts/make_router_table.py
 
 Reads skills/*/SKILL.md frontmatter. Every user-invoked skill (disable-model-invocation: true)
 is listed. A user-invoked skill the group map does not know goes under "Other" and is
@@ -31,7 +31,7 @@ GROUPS = [
 
 # Typed words the gate answers, shown instead of the slash form.
 TYPED = {
-    "where": "`where` or `/mycelium-extra:where`",
+    "where": "`where` or `/lucid-lab:where`",
 }
 
 OTHER = "Other"
@@ -66,7 +66,7 @@ def first_sentence(desc):
 
 
 def typed_form(name):
-    return TYPED.get(name, f"`/mycelium-extra:{name}`")
+    return TYPED.get(name, f"`/lucid-lab:{name}`")
 
 
 def build(skills):

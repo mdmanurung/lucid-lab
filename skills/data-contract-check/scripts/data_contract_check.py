@@ -3,7 +3,7 @@
 Stdlib-only; runs on Python 3.12+. Run it from stdin so Mycelium's hooks do
 not open the post-action cycle:
 
-    <plugin>/hooks/mxpy - --contract /tmp/contract.json < data_contract_check.py
+    <plugin>/hooks/llpy - --contract /tmp/contract.json < data_contract_check.py
 
 The contract states what the plan assumes; this script decides what blocks.
 Every failed check of a coverage-list kind blocks, and the contract cannot
@@ -31,9 +31,9 @@ import sys
 import tempfile
 from collections import Counter, defaultdict
 
-SCHEMA = "mycelium-extra.data_contract.v1"
-ALERT_SCHEMA = "mycelium-extra.contract_alert.v1"
-RESULT_SCHEMA = "mycelium-extra.contract_result.v1"
+SCHEMA = "lucid-lab.data_contract.v1"
+ALERT_SCHEMA = "lucid-lab.contract_alert.v1"
+RESULT_SCHEMA = "lucid-lab.contract_result.v1"
 MISSING = {"", "na", "nan", "null", "none", "<na>"}
 MAX_EVIDENCE = 5
 
@@ -1209,8 +1209,8 @@ def write_result(path, result):
 
 # ---------------------------------------------------------------- descriptive profile
 
-PROFILE_REQUEST = "mycelium-extra.data-profile-request.v1"
-PROFILE_RESULT = "mycelium-extra.data-profile.v1"
+PROFILE_REQUEST = "lucid-lab.data-profile-request.v1"
+PROFILE_RESULT = "lucid-lab.data-profile.v1"
 PROFILE_KEYS = {"schema", "table", "unit_key", "row_key", "group_by", "missingness_columns",
                 "max_rows_inspected", "max_groups", "small_cell_suppression"}
 # name: (smallest, largest, default). Resource and privacy limits, not scientific thresholds.
@@ -1324,7 +1324,7 @@ def profile_table(path, spec):
 
 
 def profile_result(spec, stats, error=None):
-    """The mycelium-extra.data-profile.v1 record. Counts below the suppression limit are never named."""
+    """The lucid-lab.data-profile.v1 record. Counts below the suppression limit are never named."""
     limit = spec["small_cell_suppression"]
     result = {"schema": PROFILE_RESULT, "table": spec["table"], "not_established": PROFILE_NOT_ESTABLISHED}
     if error:
@@ -1469,8 +1469,8 @@ def dispatch(args, extra):
     Returns (exit code, None) when Mycelium ran, or (None, note) to run the bundled one; the note says why, and
     main prints it after the run as one stderr line (so a bad contract's message stays first). Options and kinds only the bundled checker has
     (--result-json, check kinds in EXTRA_ONLY_KINDS) keep it, so existing callers work as before."""
-    if os.environ.get("MYCELIUM_EXTRA_CHECKER") == "bundled":
-        return None, "bundled checker (MYCELIUM_EXTRA_CHECKER=bundled)"
+    if os.environ.get("LUCID_LAB_CHECKER") == "bundled":
+        return None, "bundled checker (LUCID_LAB_CHECKER=bundled)"
     script, version, why = mycelium_checker(os.getcwd())
     mycelium_only = bool(extra.ledger or extra.emit_contract or extra.overwrite)
     if script is None:

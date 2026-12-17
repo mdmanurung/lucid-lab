@@ -64,13 +64,13 @@ specify, ask once which scope they want.
 
 | Scope | How to obtain the diff |
 |-------|------------------------|
-| **PR** (`/mycelium-extra:review <PR#>` or PR URL) | Resolve `baseRefOid` and `headRefOid` via `gh pr view <num> --json baseRefOid,headRefOid,files,body,title`, then derive both the diff (`git diff <base>..<head>` or commit-pinned PR diff) and tracked evidence from that exact `<head>` SHA |
-| **Commit / commit range** (`/mycelium-extra:review <sha>` or `<sha1>..<sha2>`) | `git show <sha>` or `git diff <sha1>..<sha2>` |
+| **PR** (`/lucid-lab:review <PR#>` or PR URL) | Resolve `baseRefOid` and `headRefOid` via `gh pr view <num> --json baseRefOid,headRefOid,files,body,title`, then derive both the diff (`git diff <base>..<head>` or commit-pinned PR diff) and tracked evidence from that exact `<head>` SHA |
+| **Commit / commit range** (`/lucid-lab:review <sha>` or `<sha1>..<sha2>`) | `git show <sha>` or `git diff <sha1>..<sha2>` |
 | **Working tree** (default if no scope given on a dirty repo) | `git diff HEAD` plus `git status` |
 | **Branch vs main** | `git diff main...HEAD` |
 | **Pasted diff** (user dumped a diff into chat) | Use the diff verbatim |
-| **Whole analysis directory** (`/mycelium-extra:review analysis/<name>`) | Read the directory; treat all files as "added" |
-| **Scoped re-review** (`/mycelium-extra:review analysis/<name> --focus C7,C8 [--cleared C1,C2]`) | Any scope above, narrowed to the focused conclusions or files; see "Scoped review" |
+| **Whole analysis directory** (`/lucid-lab:review analysis/<name>`) | Read the directory; treat all files as "added" |
+| **Scoped re-review** (`/lucid-lab:review analysis/<name> --focus C7,C8 [--cleared C1,C2]`) | Any scope above, narrowed to the focused conclusions or files; see "Scoped review" |
 
 For all scopes: also collect the relevant context — the analysis's
 `UPPER_SNAKE_CASE.md` documentation file, `specification.md` if present,
@@ -607,7 +607,7 @@ need the test IDs.
 
 Skip Step 5 entirely if the diff is a pure refactor with no data-flow
 change AND no documentation change, or if the user invoked the skill
-with a flag asking to suppress tripwires (e.g., `/mycelium-extra:review
+with a flag asking to suppress tripwires (e.g., `/lucid-lab:review
 --no-tripwires`).
 
 **Documentation-only diffs are NOT a skip case.** When report text or
@@ -629,7 +629,7 @@ pattern has come up, consider a convention"). Derive `mitigation_type` by the ru
 ## Grill mode protocol
 
 Triggered by the user invoking with `grill` in their request, e.g.,
-`/mycelium-extra:review grill` or "grill me on this analysis".
+`/lucid-lab:review grill` or "grill me on this analysis".
 
 Read `skills/core/references/review/grill-mode.md` and follow it. The short
 form:
@@ -660,12 +660,12 @@ believe about each choice without exhausting them. If at any point they say
 
 ## What this skill is NOT for
 
-- Running the analysis (`/mycelium-extra:analyze`)
-- Generating a report or paper section (`/mycelium-extra:report`)
+- Running the analysis (`/lucid-lab:analyze`)
+- Generating a report or paper section (`/lucid-lab:report`)
 - Repo-wide refactoring without an analysis context — use a generic code
   reviewer for that
 - Stylistic / linting work — let the linter handle it
-- Validating raw data ingestion — `/mycelium-extra:ingest` covers that with its
+- Validating raw data ingestion — `/lucid-lab:ingest` covers that with its
   own checks
 
 ## Cross-references inside this skill

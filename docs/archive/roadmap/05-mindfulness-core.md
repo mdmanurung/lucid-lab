@@ -9,11 +9,11 @@ Two documents from the planning session feed D1: `claim_artifact_checker_design.
 ## D1: Claim-versus-artifact checker
 
 - **Why:** an agent can write "312 genes were differentially expressed (FDR < 0.05)" when the results table has 287 rows passing that threshold, or cite a figure that a later run overwrote. Verify checks that the planned code ran; nothing checks that the numbers in the prose match the outputs. This is the most common way LLM-written analysis text goes wrong without anyone noticing.
-- **Scope:** as in the design document: EXTRACT numeric claims from a findings file or report (from an authored claims block where present, else conservative patterns), LOCATE the artifact each claim cites, MATCH the value with a stated tolerance and transform (count, proportion, rounding). Verdicts `VERIFIED`, `verified-transform`, `MISMATCH`, `UNVERIFIED`, `EXCLUDED`, `verified-explore-only`, under schema `mycelium-extra.claims.v1`. A common-value guard so that a claim of "3" is not matched to any 3 in a large table. The report ends with `Claims: PASS`, `Claims: PASS_WITH_GAPS (N)`, or `Claims: FAIL (...)`.
+- **Scope:** as in the design document: EXTRACT numeric claims from a findings file or report (from an authored claims block where present, else conservative patterns), LOCATE the artifact each claim cites, MATCH the value with a stated tolerance and transform (count, proportion, rounding). Verdicts `VERIFIED`, `verified-transform`, `MISMATCH`, `UNVERIFIED`, `EXCLUDED`, `verified-explore-only`, under schema `lucid-lab.claims.v1`. A common-value guard so that a claim of "3" is not matched to any 3 in a large table. The report ends with `Claims: PASS`, `Claims: PASS_WITH_GAPS (N)`, or `Claims: FAIL (...)`.
 - **Out of scope:** checking qualitative claims ("strongly enriched"); any LLM call in extraction or matching; editing the prose.
 - **Depends on:** C1 (fixture findings with planted mismatches).
 - **Constraints:** stdlib only, Python 3.6. An unlocated artifact is `UNVERIFIED` (a gap), never `VERIFIED`. A claim matched only to an explore output is `verified-explore-only` and cannot make the status PASS, since explore outputs are never promoted to results. Decide in grill whether this is a standalone `verify-claims` skill or a `claims` mode of verify; the draft leaves it open.
-- **Grill prompt:** `/mycelium-extra:grill Build the claim-versus-artifact checker described in docs/archive/design/claim_artifact_checker_design.md, using docs/archive/design/SKILL_verify_claims.md as the draft skill. First decide whether it is a standalone skill or a verify mode, citing how verify already reports gaps. Then plan extraction, location, and matching with the common-value guard, using the fixture project's planted mismatches as the acceptance set.`
+- **Grill prompt:** `/lucid-lab:grill Build the claim-versus-artifact checker described in docs/archive/design/claim_artifact_checker_design.md, using docs/archive/design/SKILL_verify_claims.md as the draft skill. First decide whether it is a standalone skill or a verify mode, citing how verify already reports gaps. Then plan extraction, location, and matching with the common-value guard, using the fixture project's planted mismatches as the acceptance set.`
 - **Acceptance:** on the fixture, every planted mismatch is `MISMATCH`, every correct claim is `VERIFIED` or `verified-transform`, a claim citing a missing file is `UNVERIFIED`, and the status line matches.
 - **Tests:** unit tests per verdict; a false-match test for the common-value guard; an end-to-end case in `tests/test_end_to_end.py`.
 - **Effort:** L.
@@ -26,7 +26,7 @@ Two documents from the planning session feed D1: `claim_artifact_checker_design.
 - **Out of scope:** judging whether a paper supports the claim (the user does that); full-text retrieval; references without an identifier, which are listed as `no identifier`.
 - **Depends on:** D1 (shares the extraction step and report format).
 - **Constraints:** network access is opt-in per run and stated before any request; offline is a gap, not a pass. stdlib `urllib` only. Rate-limit requests and send a contact address only if the user configures one.
-- **Grill prompt:** `/mycelium-extra:grill Add citation resolution to the claims checker: resolve each DOI, PMID, or arXiv ID and compare title and first author with the citation text. Plan the opt-in network step, the offline gap, and how results join the claims report.`
+- **Grill prompt:** `/lucid-lab:grill Add citation resolution to the claims checker: resolve each DOI, PMID, or arXiv ID and compare title and first author with the citation text. Plan the opt-in network step, the offline gap, and how results join the claims report.`
 - **Acceptance:** a fixture report with one real, one fabricated, and one mismatched citation gives `resolved`, `unresolved`, and `mismatch`; with network disabled all three are `not checked (offline)` and the status is not PASS.
 - **Tests:** unit tests with recorded API responses (no live network in tests).
 - **Effort:** M.
@@ -39,7 +39,7 @@ Two documents from the planning session feed D1: `claim_artifact_checker_design.
 - **Out of scope:** journal-specific templates; judging whether the use was appropriate.
 - **Depends on:** D1 (claims status); A3 (version numbers the paragraph can cite).
 - **Constraints:** every sentence in the draft must trace to a record; anything the records cannot show is left as a marked blank for the user, not filled in. Plain text output.
-- **Grill prompt:** `/mycelium-extra:grill Plan a disclose skill that drafts an AI-use methods paragraph for one analysis folder from its receipts, approvals, verify status, and claims status. Each sentence must cite the record it comes from; gaps stay as marked blanks.`
+- **Grill prompt:** `/lucid-lab:grill Plan a disclose skill that drafts an AI-use methods paragraph for one analysis folder from its receipts, approvals, verify status, and claims status. Each sentence must cite the record it comes from; gaps stay as marked blanks.`
 - **Acceptance:** on the fixture, every sentence in the draft maps to a record; removing the receipts turns the matching sentences into blanks.
 - **Tests:** contract test that each sentence carries a source tag; unit test for the blank-on-missing rule.
 - **Effort:** M.
@@ -52,7 +52,7 @@ Two documents from the planning session feed D1: `claim_artifact_checker_design.
 - **Out of scope:** correcting p-values; deciding which run is the "real" one.
 - **Depends on:** C1.
 - **Constraints:** explore runs are counted but never promoted; counts come only from receipts and approvals, and a missing record is a gap.
-- **Grill prompt:** `/mycelium-extra:grill Add a read-only multiplicity view to verify: per plan, count runs on the same outputs, plan revisions that changed thresholds or models, and explore runs before the approved run. Read how receipts and approvals link runs to plans, and plan the output table.`
+- **Grill prompt:** `/lucid-lab:grill Add a read-only multiplicity view to verify: per plan, count runs on the same outputs, plan revisions that changed thresholds or models, and explore runs before the approved run. Read how receipts and approvals link runs to plans, and plan the output table.`
 - **Acceptance:** on a fixture with three explore runs and two plan revisions before the approved run, the view shows those counts and lists the runs.
 - **Tests:** unit tests on synthetic receipts; an end-to-end case.
 - **Effort:** M.
@@ -78,7 +78,7 @@ Two documents from the planning session feed D1: `claim_artifact_checker_design.
 - **Out of scope:** reading `X` or layers; `.rds`/Seurat objects (a later task if wanted); changing what the check already blocks.
 - **Depends on:** none.
 - **Constraints:** `h5py` is optional, never required; without it the check is a gap. `max_share` is a contract field the plan sets, with its reason, so the plan owns the number; without it the check behaves as today.
-- **Grill prompt:** `/mycelium-extra:grill Extend data-contract-check to read obs from h5ad files when h5py is available, and add an optional max_share imbalance warning to the existing batch_confounding check. Read check_batch first and keep everything it blocks and warns on today unchanged.`
+- **Grill prompt:** `/lucid-lab:grill Extend data-contract-check to read obs from h5ad files when h5py is available, and add an optional max_share imbalance warning to the existing batch_confounding check. Read check_batch first and keep everything it blocks and warns on today unchanged.`
 - **Acceptance:** on a fixture `.h5ad` the existing checks run unchanged; with `max_share: 0.7` and one batch holding 80% of one level, the check warns and shows the table; without `h5py` the check reports a gap (status `GAP`, exit 3; a gap never passes). An unreadable column or unrecognised `obs` encoding is also a gap, for the checks that name it.
 - **Tests:** unit tests with a tiny generated `.h5ad` (skipped when `h5py` is missing) and CSV equivalents for the imbalance logic; the existing tests pass unchanged.
 - **Effort:** M.
@@ -91,7 +91,7 @@ Two documents from the planning session feed D1: `claim_artifact_checker_design.
 - **Out of scope:** writing `.living/`; Mycelium's ledger format stays as is (the tag goes in text it already accepts).
 - **Depends on:** none.
 - **Constraints:** complement Mycelium, never override its formats. Tags must be cheap to read: one word, not a paragraph.
-- **Grill prompt:** `/mycelium-extra:grill Add a provenance tag (human-stated, agent-derived, agent-asserted) to each fact in grill's brief and to finding drafts, and make verify count them. Check what Mycelium's findings format allows without changing it.`
+- **Grill prompt:** `/lucid-lab:grill Add a provenance tag (human-stated, agent-derived, agent-asserted) to each fact in grill's brief and to finding drafts, and make verify count them. Check what Mycelium's findings format allows without changing it.`
 - **Acceptance:** a grill brief on the fixture tags every fact; an untagged or unsourced `agent-asserted` fact is flagged.
 - **Tests:** contract test in `skills/grill/tests/` that the brief template carries the tag.
 - **Effort:** S.
@@ -104,7 +104,7 @@ Two documents from the planning session feed D1: `claim_artifact_checker_design.
 - **Out of scope:** judging the question's quality.
 - **Depends on:** none.
 - **Constraints:** one question, not a questionnaire; the user may answer in a sentence.
-- **Grill prompt:** `/mycelium-extra:grill Change grill so it asks for the research question and the hoped-for claim in the user's words before reading data or proposing anything, and quotes the answer at the top of the brief.`
+- **Grill prompt:** `/lucid-lab:grill Change grill so it asks for the research question and the hoped-for claim in the user's words before reading data or proposing anything, and quotes the answer at the top of the brief.`
 - **Acceptance:** a grill session on the fixture opens with the question; the brief quotes it verbatim.
 - **Tests:** contract test on SKILL.md section order.
 - **Effort:** S.
@@ -117,7 +117,7 @@ Two documents from the planning session feed D1: `claim_artifact_checker_design.
 - **Out of scope:** changing which choices may default; judging whether a reason is correct.
 - **Depends on:** none.
 - **Constraints:** the empty-phrase list lives in one file a user can read and extend. `source:` rules in analysis-decisions.md stay as they are.
-- **Grill prompt:** `/mycelium-extra:grill Grill already requires default: <reason>, but nothing checks it. Add an advisory check, run by plan-review and by verify, that flags a default with no reason or an empty reason such as "standard", naming the plan row. Read SKILL.md's Plan and Assumptions sections first.`
+- **Grill prompt:** `/lucid-lab:grill Grill already requires default: <reason>, but nothing checks it. Add an advisory check, run by plan-review and by verify, that flags a default with no reason or an empty reason such as "standard", naming the plan row. Read SKILL.md's Plan and Assumptions sections first.`
 - **Acceptance:** a plan row with `default:` alone or `default: standard` is flagged by row; `default: BH, since the tests are not strongly dependent and no weighting is planned` is not.
 - **Tests:** unit tests for the check; one case in `skills/plan-review/tests/test_plan_review.py`.
 - **Effort:** S.

@@ -11,7 +11,7 @@ Statuses: **done**, **blocked**, **parked**.
 | 3 | `card_coverage` Coverage row, layout A, default off | done (`dbc486d`) | gate 444 tests OK; `gate_diff` 173/173 identical; 7 of 7 ablations bite |
 | 4 | "When something fails" in `docs/verification.md` | done (`591745d`) | links OK |
 | 5 | `docs/exercise.md` with a recorded rehearsal of the missing-label stop | done (`591745d`) | step 4 run once at 0.11.0 on the fixture; steps 1 to 3 not rehearsed live |
-| 5b | Regenerate `docs/example.md` at 0.12.0 | done (`316b7af`) | regenerated 2026-10-19 with `MX_E2E_SCILINTR=/exports/archive/hg-funcgenom-research/mdmanurung/conda/envs/codex/bin/scilintr` and `MX_E2E_RSCRIPT=/exports/para-lipg-hpc/mdmanurung/conda/envs/cellbouncer/bin/Rscript`; the only change is the date and version, 0.10.2 to 0.12.0; `tests/test_example.py` 4 tests OK |
+| 5b | Regenerate `docs/example.md` at 0.12.0 | done (`316b7af`) | regenerated 2026-10-19 with `LL_E2E_SCILINTR=/exports/archive/hg-funcgenom-research/mdmanurung/conda/envs/codex/bin/scilintr` and `LL_E2E_RSCRIPT=/exports/para-lipg-hpc/mdmanurung/conda/envs/cellbouncer/bin/Rscript`; the only change is the date and version, 0.10.2 to 0.12.0; `tests/test_example.py` 4 tests OK |
 
 Baseline before the work (0.11.0 at `50b9ca0`, python3.12): gate 441, verify 218, validation 27, end-to-end 103, links 208 checked, 0 broken.
 

@@ -8,7 +8,7 @@ Every oversight step can turn into a reflex: approve without reading, answer the
 
 - C1 (fixture project) and D1 (claims checker) have shipped, so there is something real to audit.
 - Review exercises (D12, reshaped) are synthetic, labelled as exercises, off by default, and never placed in a real report. No covert testing, and no falsified genuine record.
-- All metrics stay local, in `.mycelium-extra/`, which git ignores. Nothing is sent anywhere, and nothing is shown to anyone but the user.
+- All metrics stay local, in `.lucid-lab/`, which git ignores. Nothing is sent anywhere, and nothing is shown to anyone but the user.
 - No SessionStart surface (it competes with Mycelium's SESSION RESUME). A habits summary, if one is ever built, lives in `verify status`; none exists today.
 - Metrics describe a person's own habits over time. They are not a score, and they never block work.
 
@@ -19,7 +19,7 @@ Every oversight step can turn into a reflex: approve without reading, answer the
 - **Out of scope:** blocking approval on speed; any remote reporting; questions about anything not in the plan.
 - **Depends on:** C1, D1. (The user approved D10 on 2026-10-16 as the log and the opt-in checkpoint only; D12's dashboard was not built first.)
 - **Constraints:** `gate_diff.py` before and after; approval decisions must not change except for the added checkpoint prompt. The checkpoint is off unless `checkpoint_steps` is set. Approvals are not pruned.
-- **Grill prompt:** `/mycelium-extra:grill Add approval-latency logging and an optional one-question comprehension checkpoint for long plans to the approval gate. The question comes from the plan table, never from an LLM, and a wrong answer re-shows the row instead of denying. Read how gate.py detects and records approvals, and run gate_diff.py before and after.`
+- **Grill prompt:** `/lucid-lab:grill Add approval-latency logging and an optional one-question comprehension checkpoint for long plans to the approval gate. The question comes from the plan table, never from an LLM, and a wrong answer re-shows the row instead of denying. Read how gate.py detects and records approvals, and run gate_diff.py before and after.`
 - **Acceptance:** latency is recorded for every approval in the fixture; with `checkpoint_steps` set, a long plan triggers one question; a wrong answer re-shows the row; with the checkpoint off, `gate_diff.py` shows no change.
 - **Tests:** gate tests for latency recording, question generation from a fixture plan table, and the off switch.
 - **Effort:** M.
@@ -32,7 +32,7 @@ Every oversight step can turn into a reflex: approve without reading, answer the
 - **Out of scope:** time-based expiry; deleting or pruning approvals.
 - **Depends on:** C1, D1.
 - **Constraints:** approvals are not pruned: an expired approval stays in the record, marked expired. `gate_diff.py` shows no change with the setting unset. Explore runs do not count toward the limit.
-- **Grill prompt:** `/mycelium-extra:grill Add an optional per-approval run limit to gate.json: after N runs under one approval, the next run asks for re-approval and shows what changed since the first run. Approvals are never pruned, only marked expired. Read how receipts link runs to approvals, and run gate_diff.py before and after.`
+- **Grill prompt:** `/lucid-lab:grill Add an optional per-approval run limit to gate.json: after N runs under one approval, the next run asks for re-approval and shows what changed since the first run. Approvals are never pruned, only marked expired. Read how receipts link runs to approvals, and run gate_diff.py before and after.`
 - **Acceptance:** with the limit at 3, the fourth run on the fixture asks for re-approval and lists the changes; with the limit unset, behaviour is unchanged per `gate_diff.py`.
 - **Tests:** gate tests for the limit, explore runs not counting, and the expired-but-kept record.
 - **Effort:** S.
@@ -47,7 +47,7 @@ The earlier proposal planted a known false claim in the researcher's genuine ver
 - **Out of scope:** any change to a genuine plan, receipt, report, provenance file, `.living/` entry, or claims check; seeding errors in the user's data or code; comparing users; exporting metrics; scheduled or covert exercises.
 - **Depends on:** C1, D1.
 - **Constraints:** every exercise carries an unmistakable label. The exercise reads no project state and writes nothing, so `verify`, `status` and `stale` cannot collect it as a real run. No score, metrics, scheduled exercise or model call.
-- **Grill prompt:** `/mycelium-extra:grill Plan opt-in synthetic review exercises built from the fixture project's defect cases. They must be labelled as exercises, kept out of real reports and provenance, and revealed in the same session. Show where an exercise lives so that verify cannot mistake it for a real run.`
+- **Grill prompt:** `/lucid-lab:grill Plan opt-in synthetic review exercises built from the fixture project's defect cases. They must be labelled as exercises, kept out of real reports and provenance, and revealed in the same session. Show where an exercise lives so that verify cannot mistake it for a real run.`
 - **Acceptance:** an exercise is created only on request; its files are labelled and never appear in `verify list`, `status`, or `stale`; the real result of any genuine verify run is unchanged by it; with the feature off, nothing changes.
 - **Tests:** `skills/verify/tests/test_exercise.py` checks the numerical mismatch, answer reveal, CLI validation, no gate loading, and unchanged project bytes, mtimes and file inventory.
 - **Effort:** M.

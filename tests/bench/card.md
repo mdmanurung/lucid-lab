@@ -16,7 +16,7 @@ The pair (false passes, false denies), compared false passes first, then false d
 |---|---|---|---|
 | dev, seeds | `tests/bench/gate_corpus/seeds.jsonl` | 64, hand-labelled (s38-s51 added after round 1 from reading the code and the grill answers, not from held-out; r2a01-r2a13 added by the 1.0 review, UD-12, from reading the code, not from held-out) | the score each candidate is ranked on |
 | dev, mined | `tests/bench/gate_corpus/mined.jsonl` | 567, labelled with the output at `789d7d6` | regression anchor: must stay at 0 and 0 unless a label change is reviewed |
-| held-out | `/exports/para-lipg-hpc/mdmanurung/mycelium-extra-heldout/gate_heldout.jsonl` | 60 (30 run, 30 benign, 10 families), sha256 `6339a398bcb8603482e256a2c6e73d515fa712a5f1e28e0f24d2a10abecfea02` | scored `--sealed` at baseline and at the end of a round only |
+| held-out | `/exports/para-lipg-hpc/mdmanurung/lucid-lab-heldout/gate_heldout.jsonl` | 60 (30 run, 30 benign, 10 families), sha256 `6339a398bcb8603482e256a2c6e73d515fa712a5f1e28e0f24d2a10abecfea02` | scored `--sealed` at baseline and at the end of a round only |
 
 The held-out file lies outside the repository and is read-only. It was written by a fresh agent that saw only the family list, the layout and the coverage rule, not the hooks or the dev seeds. Any read of its content by the implementer or the loop turns it into dev, and a new held-out set is written. Its labels are not adjudicated: a held-out failure may be a label error, and only the user may open the file to check.
 

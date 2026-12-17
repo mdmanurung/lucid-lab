@@ -2,7 +2,7 @@
 # Run:     source("extract_design.R"), then call extract_design() once after the fit.
 # Inputs:  the design matrix from model.matrix(), the contrast vector or one-column
 #          matrix from makeContrasts(), the formula, the sample table file the fit read.
-# Outputs: one JSON file, mycelium-extra.fit_design.v1 (read by method_fidelity.py).
+# Outputs: one JSON file, lucid-lab.fit_design.v1 (read by method_fidelity.py).
 
 extract_design <- function(design, contrast, formula, sample_table_path, out_path, coefficient = NULL) {
   # A makeContrasts() matrix has one column per contrast; take that column by name.
@@ -16,7 +16,7 @@ extract_design <- function(design, contrast, formula, sample_table_path, out_pat
   design_rows <- lapply(seq_len(nrow(design)), \(i) unname(design[i, ]))
 
   record <- list(
-    schema = "mycelium-extra.fit_design.v1",
+    schema = "lucid-lab.fit_design.v1",
     formula = paste(deparse(formula), collapse = " "),
     design_columns = colnames(design),
     design = design_rows,

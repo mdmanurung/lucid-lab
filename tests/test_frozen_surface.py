@@ -18,7 +18,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = os.path.join(REPO, "docs", "reference", "compatibility.md")
 STATE_PAGE = os.path.join(REPO, "docs", "reference", "state-files.md")
 QUESTIONS_PAGE = os.path.join(REPO, "skills", "grill", "references", "questions-schema.md")
-ENV_VARS = ("MYCELIUM_EXTRA_PYTHON", "MYCELIUM_EXTRA_EXPLORE", "MYCELIUM_EXTRA_REEXEC")
+ENV_VARS = ("LUCID_LAB_PYTHON", "LUCID_LAB_EXPLORE", "LUCID_LAB_REEXEC")
 PROMPT_FILES = ("hooks/gate.py", "hooks/focus.py", "hooks/whereami.py")
 
 
@@ -316,7 +316,7 @@ class FrozenSurfaceTest(unittest.TestCase):
         self.assertEqual(check_env_vars(self.page, code_text("hooks")), [])
 
     def test_env_vars_red(self):
-        self.assertTrue(check_env_vars(planted(self.page, "| `MYCELIUM_EXTRA_REEXEC` |", "| `MYCELIUM_EXTRA_RE_EXEC` |"), code_text("hooks")))
+        self.assertTrue(check_env_vars(planted(self.page, "| `LUCID_LAB_REEXEC` |", "| `MYCELIUM_EXTRA_RE_EXEC` |"), code_text("hooks")))
 
     # typed commands
     def test_typed_commands_control(self):

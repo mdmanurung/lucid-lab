@@ -1,0 +1,5 @@
+#!/bin/sh
+# Unified CLI entrypoint (`hooks/ll <subcommand> [args...]`) for Lucid Lab.
+# Extensionless so Mycelium's post-action detector ignores it.
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec "$HERE/llpy" "$HERE/cli.py" "$@"

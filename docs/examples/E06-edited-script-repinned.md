@@ -19,7 +19,7 @@ The left panel is historical; the right describes ordinary approved-script re-pi
 On the first run after the edit (current release):
 
 ```text
-mycelium-extra: analysis/example/scripts/02_paired_test.py re-pinned under plan <hash> (+3 -0 lines). Runs now use the new version; `freeze <hash>` shows the diff.
+lucid-lab: analysis/example/scripts/02_paired_test.py re-pinned under plan <hash> (+3 -0 lines). Runs now use the new version; `freeze <hash>` shows the diff.
   numbers changed: new 2000 (not in the plan)
   If this is another choice than step 2 states, say so; the plan is not edited for you.
   Other changed lines: 1
@@ -39,7 +39,7 @@ Since <hash> (approved <date>)
 ## 3. Track-changes card (regenerated)
 
 ```text
-mycelium-extra · track-changes analysis/example · snapshot <time>
+lucid-lab · track-changes analysis/example · snapshot <time>
 Baseline   original <hash> · current <hash> (instance <id>)
 Attention  3
   ⚠ Plan step 2 choice: median-of-ratios; exact permutation; BH… → median-of-ratios; exact permutation; BH…

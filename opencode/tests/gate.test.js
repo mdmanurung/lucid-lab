@@ -21,7 +21,7 @@ const ROOT = dirname(dirname(HERE))
 const PATHS = { py: join(ROOT, "hooks", "py.sh"), gate: join(ROOT, "hooks", "gate_run.py") }
 
 function pythonAtLeast39() {
-  const names = [process.env.MYCELIUM_EXTRA_PYTHON, "python3", "python3.14", "python3.13",
+  const names = [process.env.LUCID_LAB_PYTHON, "python3", "python3.14", "python3.13",
     "python3.12"].filter(Boolean)
   for (const name of names) {
     const probe = spawnSync(name, ["-c", "import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)"])
@@ -31,19 +31,19 @@ function pythonAtLeast39() {
 }
 
 const PYTHON = pythonAtLeast39()
-if (PYTHON) process.env.MYCELIUM_EXTRA_PYTHON = PYTHON // py.sh reads it; 3.6-only nodes then still run the tests
+if (PYTHON) process.env.LUCID_LAB_PYTHON = PYTHON // py.sh reads it; 3.6-only nodes then still run the tests
 
 function gatedRepo() {
   const dir = mkdtempSync(join(tmpdir(), "mx-opencode-"))
-  mkdirSync(join(dir, ".mycelium-extra"), { recursive: true })
-  writeFileSync(join(dir, ".mycelium-extra", "gate.json"), "{}")
+  mkdirSync(join(dir, ".lucid-lab"), { recursive: true })
+  writeFileSync(join(dir, ".lucid-lab", "gate.json"), "{}")
   return dir
 }
 
 /** A gated repo with one exploratory run recorded for session "mine". */
 function noticeRepo() {
   const repo = gatedRepo()
-  writeFileSync(join(repo, ".mycelium-extra", "explore.log"),
+  writeFileSync(join(repo, ".lucid-lab", "explore.log"),
     JSON.stringify({ session_id: "mine", command: "python analysis/explore.py" }) + "\n")
   return repo
 }
@@ -51,14 +51,14 @@ function noticeRepo() {
 /** A gated repo where the gate's own state says a script that session wrote still has open findings. */
 function openLintRepo() {
   const repo = gatedRepo()
-  writeFileSync(join(repo, ".mycelium-extra", "gate.json"), JSON.stringify({ lint_before_stop: true }))
+  writeFileSync(join(repo, ".lucid-lab", "gate.json"), JSON.stringify({ lint_before_stop: true }))
   const rel = "analysis/check.R"
   const file = join(repo, rel)
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, "x <- 1\n")
   const when = 1700000000 // an exact mtime: the gate compares the recorded mtime literally
   utimesSync(file, when, when)
-  const dir = join(repo, ".mycelium-extra", "pending", "mine.lint")
+  const dir = join(repo, ".lucid-lab", "pending", "mine.lint")
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, createHash("sha256").update(rel).digest("hex").slice(0, 16) + ".json"),
     JSON.stringify({ file: rel, rows: ["R001 magic number"], mtime: when }))
@@ -129,8 +129,8 @@ test("findRoot walks up to the gate directory", () => {
 })
 
 test("helpers turn gate replies into host behavior", () => {
-  const deny = { hookSpecificOutput: { permissionDecision: "deny", permissionDecisionReason: "mycelium-extra: no plan" } }
-  assert.equal(__test__.denyReason(deny), "mycelium-extra: no plan")
+  const deny = { hookSpecificOutput: { permissionDecision: "deny", permissionDecisionReason: "lucid-lab: no plan" } }
+  assert.equal(__test__.denyReason(deny), "lucid-lab: no plan")
   assert.equal(__test__.denyReason(null), null)
   assert.equal(__test__.contentText([{ type: "text", text: "a" }, { type: "file", uri: "x" }]), "a")
   assert.deepEqual(__test__.appendContent({ content: "a" }, "b"), { content: "a\n\nb" })
@@ -253,13 +253,13 @@ test("a session outside the gated repo still reaches the gate (RB-05)", async (t
   const before = handlers.before[0]
   // A: a write into the repo's approval folder from outside is gate state
   await assert.rejects(before({ tool: "write", sessionID: "s", id: "a",
-    input: { filePath: join(repo, ".mycelium-extra", "approvals", "fake.json"), content: "{}" } }), /mycelium-extra/)
+    input: { filePath: join(repo, ".lucid-lab", "approvals", "fake.json"), content: "{}" } }), /lucid-lab/)
   // B: a covered script run by absolute path, no workdir
   await assert.rejects(before({ tool: "shell", sessionID: "s", id: "b",
-    input: { command: "python3 " + join(repo, "analysis", "evil.py") } }), /mycelium-extra/)
+    input: { command: "python3 " + join(repo, "analysis", "evil.py") } }), /lucid-lab/)
   // C1: the same run with workdir set to the repo
   await assert.rejects(before({ tool: "shell", sessionID: "s", id: "c",
-    input: { command: "python3 analysis/evil.py", workdir: repo } }), /mycelium-extra/)
+    input: { command: "python3 analysis/evil.py", workdir: repo } }), /lucid-lab/)
   // a call that names no gated path stays allowed
   await before({ tool: "shell", sessionID: "s", id: "d", input: { command: "ls" } })
 })
@@ -276,14 +276,14 @@ test("a relative shell workdir is read against the session folder (RS-02)", asyn
   await plugin.setup(ctx)
   // `python3 x.py` in `analysis` is the gated analysis/x.py; read from the repo root it named nothing and passed
   await assert.rejects(handlers.before[0]({ tool: "shell", sessionID: "s", id: "w1",
-    input: { command: "python3 x.py", workdir: "analysis" } }), /mycelium-extra/)
+    input: { command: "python3 x.py", workdir: "analysis" } }), /lucid-lab/)
   await handlers.before[0]({ tool: "shell", sessionID: "s", id: "w2", input: { command: "ls", workdir: "analysis" } })
 })
 
 test("an open focus line reaches the prompt even beside a hint", () => {
-  const focus = "mycelium-extra focus: analysis/a. Stay on this analysis."
-  const hint = { systemMessage: "mycelium-extra hint: this fits /mycelium-extra:handoff",
-                 hookSpecificOutput: { additionalContext: "mycelium-extra hint: long text\n" + focus } }
+  const focus = "lucid-lab focus: analysis/a. Stay on this analysis."
+  const hint = { systemMessage: "lucid-lab hint: this fits /lucid-lab:handoff",
+                 hookSpecificOutput: { additionalContext: "lucid-lab hint: long text\n" + focus } }
   assert.equal(__test__.promptMessage(hint), hint.systemMessage + "\n" + focus)
   assert.equal(__test__.promptMessage({ hookSpecificOutput: { additionalContext: focus } }), focus)  // no hint: the context itself
   assert.equal(__test__.promptMessage({ systemMessage: "plain" }), "plain")
@@ -296,7 +296,7 @@ test("skill commands come from both skills folders", () => {
     readdirSync(join(ROOT, ...parts)).filter((name) => existsSync(join(ROOT, ...parts, name, "SKILL.md"))))
   assert.equal(skills.length, onDisk.length)
   const ids = skills.map((skill) => skill.id)
-  for (const id of ["grill", "init", "verify", "handoff", "plan-review", "focus", "track-changes", "plot-first"]) assert.ok(ids.includes(id), id)
+  for (const id of ["grill", "init", "verify", "handoff", "plan-review", "where", "track-changes", "check-first"]) assert.ok(ids.includes(id), id)
   assert.match(skills.find((skill) => skill.id === "grill").description, /planning/i)
   assert.equal(__test__.skillCommands("/nonexistent").length, 0)
   assert.match(__test__.commandText(ROOT, "verify", "status"), /skills\/verify/)
@@ -307,9 +307,9 @@ test("command entry points submit the skill with the user's request", async () =
   const { ctx, handlers, calls } = fakeCtx(mkdtempSync(join(tmpdir(), "mx-plain-")))
   await plugin.setup(ctx)
   const names = handlers.commands.map((command) => command.name)
-  assert.ok(names.includes("mycelium-extra:grill"), "names: " + names.slice(0, 3).join(", "))
-  assert.ok(names.includes("mycelium-extra:verify"))
-  const grill = handlers.commands.find((command) => command.name === "mycelium-extra:grill")
+  assert.ok(names.includes("lucid-lab:grill"), "names: " + names.slice(0, 3).join(", "))
+  assert.ok(names.includes("lucid-lab:verify"))
+  const grill = handlers.commands.find((command) => command.name === "lucid-lab:grill")
   assert.match(grill.description, /planning/i)
   await grill.execute({ sessionID: "s1", prompt: { text: "plan a QC redo" }, delivery: "steer" })
   assert.equal(calls.prompt.length, 1)
@@ -328,7 +328,7 @@ test("handlers block covered runs and leave other tools alone", async (t) => {
   assert.equal(handlers.prompt.length, 1)
   await assert.rejects(
     handlers.before[0]({ tool: "shell", input: { command: "python analysis/x.py" }, sessionID: "s", id: "c1" }),
-    /mycelium-extra/)
+    /lucid-lab/)
   await handlers.before[0]({ tool: "read", input: { path: "README.md" }, sessionID: "s", id: "c2" })
 })
 
@@ -371,7 +371,7 @@ test("the spawn contract drives deny, approve, receipts, and inertness", async (
   await __test__.runGate(PATHS, "post", { ...bash, status: "completed", tool_response: { content: "ok" } }, 20000)
   await __test__.runGate(PATHS, "post", { ...bash, status: "completed",
     tool_response: { metadata: { status: "completed", exit: 5 }, output: { exit: 5 }, content: [] } }, 20000)
-  const receipts = readFileSync(join(repo, ".mycelium-extra", "receipts.jsonl"), "utf8")
+  const receipts = readFileSync(join(repo, ".lucid-lab", "receipts.jsonl"), "utf8")
     .trim().split("\n").map((line) => JSON.parse(line))
   assert.equal(receipts.length, 2)
   assert.equal(receipts[0].host, "opencode")
@@ -449,7 +449,7 @@ test("a tool reply's systemMessage reaches the tool result", async () => {
 
 test("on_error deny blocks a call the gate could not check", async () => {
   const repo = gatedRepo()
-  writeFileSync(join(repo, ".mycelium-extra", "gate.json"), JSON.stringify({ on_error: "deny" }))
+  writeFileSync(join(repo, ".lucid-lab", "gate.json"), JSON.stringify({ on_error: "deny" }))
   const { handlers } = await setupWith(fakeRoot("exit 1"), repo)
   await assert.rejects(handlers.before[0](SHELL("c1")), /on_error to deny/)
   const other = await setupWith(fakeRoot("exit 1"), gatedRepo())
@@ -457,12 +457,12 @@ test("on_error deny blocks a call the gate could not check", async () => {
 })
 
 test("on_error deny blocks a call when the launcher reports no Python (RB-06)", async () => {
-  // hooks/mxpy answers a no-interpreter case with valid JSON and no decision under on_error allow;
+  // hooks/llpy answers a no-interpreter case with valid JSON and no decision under on_error allow;
   // the adapter must treat that reply as a failure and apply on_error: deny itself.
-  const note = "mycelium-extra: no Python interpreter was found (set MYCELIUM_EXTRA_PYTHON), so this call was not checked by the gate."
+  const note = "lucid-lab: no Python interpreter was found (set LUCID_LAB_PYTHON), so this call was not checked by the gate."
   const reply = `echo '{"systemMessage":"${note}"}'`
   const repo = gatedRepo()
-  writeFileSync(join(repo, ".mycelium-extra", "gate.json"), JSON.stringify({ on_error: "deny" }))
+  writeFileSync(join(repo, ".lucid-lab", "gate.json"), JSON.stringify({ on_error: "deny" }))
   const { handlers } = await setupWith(fakeRoot(reply), repo)
   await assert.rejects(handlers.before[0](SHELL("c1")), /on_error to deny/)
   const other = await setupWith(fakeRoot(reply), gatedRepo())
@@ -506,8 +506,8 @@ test("a blocked prompt reaches the human through a synthetic message", async () 
 function loopRepo(mode) {
   const repo = mkdtempSync(join(tmpdir(), "mx-loop-"))
   spawnSync("git", ["-C", repo, "init", "-q", "-b", "exp/a"])
-  mkdirSync(join(repo, ".mycelium-extra"), { recursive: true })
-  writeFileSync(join(repo, ".mycelium-extra", "gate.json"), JSON.stringify({ loops: mode }))
+  mkdirSync(join(repo, ".lucid-lab"), { recursive: true })
+  writeFileSync(join(repo, ".lucid-lab", "gate.json"), JSON.stringify({ loops: mode }))
   mkdirSync(join(repo, "analysis", "demo", "plans"), { recursive: true })
   const events = [
     { ev: "add", node: "a", branch: "exp/a", parent: null, run_cmd: "python code/run.py", repair_cap: 2, stop_after: 3 },
@@ -585,7 +585,7 @@ test("two turns that end with the same text each run the stop gate", async (t) =
   turn()
   assert.equal(await waitFor(() => calls.synthetic.length > 0, 30000), true, "turn 1 never reached the stop gate")
   // a second exploratory run in turn 2
-  writeFileSync(join(repo, ".mycelium-extra", "explore.log"),
+  writeFileSync(join(repo, ".lucid-lab", "explore.log"),
     JSON.stringify({ session_id: "mine", command: "python analysis/explore.py" }) + "\n" +
     JSON.stringify({ session_id: "mine", command: "python analysis/explore2.py" }) + "\n")
   turn()

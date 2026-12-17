@@ -3,21 +3,21 @@ name: track-changes
 description: "Show what changed in one analysis against its approved plan: plan, scripts, recorded runs, and off-focus edits. Use for \"what changed since approval\" or a briefing before freeze or review; it writes only its own report folder (plus `--save-checkpoint` to `<analysis>/journal/checkpoints/`) and approves and runs nothing."
 ---
 
-# Mycelium Extra: Track changes
+# Lucid Lab: Track changes
 
-A read-only account of how one analysis moved from what the researcher approved. It reuses the gate's and `verify`'s records; it does not grade them again. `track-changes` shows what changed since approval; for whether what ran matches the plan, use `/mycelium-extra:verify`. Silence is not assurance: what it could not observe is listed in every report.
+A read-only account of how one analysis moved from what the researcher approved. It reuses the gate's and `verify`'s records; it does not grade them again. `track-changes` shows what changed since approval; for whether what ran matches the plan, use `/lucid-lab:verify`. Silence is not assurance: what it could not observe is listed in every report.
 
 ## 1. Run it
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --plugin-root <skill-dir>/../.. [--analysis <folder>] [--original <hash>] [--current <hash>] [--transcript <file>] [--json] [--no-write] [--explain <item_id>] < <skill-dir>/scripts/track_changes.py
+<skill-dir>/../../hooks/llpy - --plugin-root <skill-dir>/../.. [--analysis <folder>] [--original <hash>] [--current <hash>] [--transcript <file>] [--json] [--no-write] [--explain <item_id>] < <skill-dir>/scripts/track_changes.py
 ```
 
 - The analysis is this session's open `focus` (the session comes from `$CLAUDE_CODE_SESSION_ID` or `$ANTIGRAVITY_CONVERSATION_ID`, or `--session`). A focus left open by another session is never used. Codex and OpenCode do not set those variables: pass `--session` or `--analysis` there. With no focus for this session, pass `--analysis`. Never guess one.
 - If several approved plans name paths inside the folder, it stops and lists them. Ask the user which plan states the original intent, then pass `--original`. Do not pick by date.
 - The transcript is the one recorded when the focus started; `--transcript` names another. Without one, edits to other analyses are not observed, and the report says so.
 - Pipe the script from stdin as shown. Running it by path opens Mycelium's post-action cycle.
-- It writes only `.mycelium-extra/track-changes/<analysis>/` (`snapshot.json`, `brief.md`, `report.html`). Tell the user the report is local, holds code diffs, and that `.mycelium-extra/` should be git-ignored.
+- It writes only `.lucid-lab/track-changes/<analysis>/` (`snapshot.json`, `brief.md`, `report.html`). Tell the user the report is local, holds code diffs, and that `.lucid-lab/` should be git-ignored.
 
 ## 2. Show the card
 

@@ -114,7 +114,7 @@ class ConsentTest(unittest.TestCase):
 
     def manifest(self, out):
         digest = re.search(r"^digest: ([0-9a-f]{64})$", out, re.MULTILINE).group(1)
-        with open(os.path.join(self.root, ".mycelium-extra", "review-packets", digest, "manifest.json")) as handle:
+        with open(os.path.join(self.root, ".lucid-lab", "review-packets", digest, "manifest.json")) as handle:
             return json.load(handle)
 
     def test_a_missing_input_refuses_then_prepares_with_consent(self):

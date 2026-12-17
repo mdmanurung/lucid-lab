@@ -17,7 +17,7 @@ This reference holds the full specification for `verify.py` checks, report secti
 
 ## Lint (`scilintr`), claims, citations, decisions, knobs, and explain
 
-- **scilintr**: runs `scilintr` on Python and `Rscript -e 'scilintr::lint_project(...)'` on R across the analysis folder (skipping outputs, logs, provenance). Extracts code cells from `.ipynb` (`<notebook>.ipynb[code cell N]:<line>`) and `{r}`/`{python}` chunks from `.qmd`/`.Rmd` (`<doc>.qmd:<line>`), plus `child=` / `knitr::read_chunk()` files. A threshold finding is `info` when every number on its line matches a Choice cell for that script; remaining findings or unreasoned R `ANALYSIS_OK` waivers block. Paths come from `.mycelium-extra/tools.json`, else `PATH`.
+- **scilintr**: runs `scilintr` on Python and `Rscript -e 'scilintr::lint_project(...)'` on R across the analysis folder (skipping outputs, logs, provenance). Extracts code cells from `.ipynb` (`<notebook>.ipynb[code cell N]:<line>`) and `{r}`/`{python}` chunks from `.qmd`/`.Rmd` (`<doc>.qmd:<line>`), plus `child=` / `knitr::read_chunk()` files. A threshold finding is `info` when every number on its line matches a Choice cell for that script; remaining findings or unreasoned R `ANALYSIS_OK` waivers block. Paths come from `.lucid-lab/tools.json`, else `PATH`.
 - **Default reasons**: checks `default:` rows in the frozen plan's Source column via `plan-review/scripts/default_reasons.py`; missing or <3-word reasons are `info`.
 - **Claims (`<!-- claims`)**: checks each `value | file column [row]` line in `<NAME>.md`, `Outputs:` Markdown files, or `--claims <path>` docs (`rows` gives data-row count; JSON takes dotted paths; `<`, `>`, `<=`, `>=`, and `%` supported). Rounded half-up/half-even match passes; truncated matches are `verified-truncated` (`info`); contradictions or explore-written outputs block; missing targets or unparsed lines are gaps.
 - **Citations**: checks DOIs, `PMID: <n>`, `arXiv: <id>` in checked docs. Offline is `not checked (offline)` (gap). `--resolve-citations [--contact <email>]` queries Crossref, NCBI E-utilities, and arXiv and compares returned title + first author (`resolved`, `mismatch` [block], `unresolved` [block], `not checked (request failed)` [gap]).
@@ -36,7 +36,7 @@ This reference holds the full specification for `verify.py` checks, report secti
 ## Stale sweep
 
 ```bash
-hooks/mx verify stale [--content] [--json]
+hooks/ll verify stale [--content] [--json]
 ```
 
 Sweeps committed `provenance/receipts-<hash>.jsonl` and `outputs-<hash>.tsv` via git (no gate needed) and lists edited/deleted scripts, changed inputs, and rewritten/deleted outputs. By default uses size+mtime (`Not content-checked`); `--content` hashes against saved SHA256. In Mycelium projects, run printed `findings:` queries to spot at-risk findings in `.living/findings/`.

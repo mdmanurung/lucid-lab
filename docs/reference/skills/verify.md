@@ -5,14 +5,14 @@ Checks one approved plan against the gate's record of what ran, and records the 
 ## Synopsis
 
 ```bash
-<skill-dir>/../../hooks/mxpy - --plugin-root <skill-dir>/../.. <action> [args] [options] < <skill-dir>/scripts/verify.py
+<skill-dir>/../../hooks/llpy - --plugin-root <skill-dir>/../.. <action> [args] [options] < <skill-dir>/scripts/verify.py
 ```
 
-Run from inside the repository, from stdin. Invoke with `/mycelium-extra:verify`. Never put the state folder's name on the command line; the script finds it.
+Run from inside the repository, from stdin. Invoke with `/lucid-lab:verify`. Never put the state folder's name on the command line; the script finds it.
 
 ## Subcommands
 
-`<action>` is one of fifteen values. "Gate" says whether it needs `.mycelium-extra/gate.json`.
+`<action>` is one of fifteen values. "Gate" says whether it needs `.lucid-lab/gate.json`.
 
 | Action | Arguments | Meaning | Writes | Gate |
 |---|---|---|---|---|
@@ -71,11 +71,11 @@ It opens with `# Verify plan <hash>: <status>` and five rows: `Ran as planned`, 
 
 A planned script's `UPPER_SNAKE` knob that no plan Choice names, by whole-word name or by a number in a row naming that script, is an info line (not enforced). Repeated gate errors of one kind and session are one gap with a count. The decision log judges only rows written since the approval and adds a block when such a run decision has no plan row (plan rows are matched by ID, or by position in the step table when it has no ID column); one info line lists `user`/`inherited:` rows with no decision row; a missing `explain` figure is a gap, a missing log is a gap when the plan has a `user` or `inherited:` row, and a non-reproducing finding is dropped, never passed. A gap is not a failure and a pass is not a scientific judgement. Qualification is separate from status and is not a score. See [Gaps and passes](../../concepts/gaps-and-passes.md).
 
-Exit codes: `report` and `write` exit 0 whatever the status. `--require-reportable` exits 3 when not qualified. A `verify:` error, or `mxpy` finding no Python 3.12 or later, exits 1.
+Exit codes: `report` and `write` exit 0 whatever the status. `--require-reportable` exits 3 when not qualified. A `verify:` error, or `llpy` finding no Python 3.12 or later, exits 1.
 
 ## Reads
 
-`.mycelium-extra/` approvals, approval instances, `pending/`, `receipts.jsonl`, `launches/`, `script-pins/`, `repins/`, `scripts/`, `gate-errors.jsonl`, `tools.json`; the analysis folder's code, outputs and docs; the claims blocks and citations in the analysis doc and any `--claims` document; committed `provenance/` for `stale`, `status`, `runs`, `refs`; `sacct` for Slurm jobs; the network only with `--resolve-citations`; conda `conda-meta` folders for environments. It runs scilintr on the analysis code.
+`.lucid-lab/` approvals, approval instances, `pending/`, `receipts.jsonl`, `launches/`, `script-pins/`, `repins/`, `scripts/`, `gate-errors.jsonl`, `tools.json`; the analysis folder's code, outputs and docs; the claims blocks and citations in the analysis doc and any `--claims` document; committed `provenance/` for `stale`, `status`, `runs`, `refs`; `sacct` for Slurm jobs; the network only with `--resolve-citations`; conda `conda-meta` folders for environments. It runs scilintr on the analysis code.
 
 ## Writes
 

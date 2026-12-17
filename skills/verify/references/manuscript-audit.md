@@ -5,7 +5,7 @@ Check a manuscript's numbers, provenance links, and citations before release, re
 ## Run
 
 ```bash
-hooks/mx verify manuscript --manuscript <path> [--repo DIR] [--json]
+hooks/ll verify manuscript --manuscript <path> [--repo DIR] [--json]
 ```
 
 (Or `<skill-dir>/scripts/manuscript_audit.py`.)

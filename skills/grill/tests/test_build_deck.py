@@ -119,9 +119,9 @@ class BuildTest(unittest.TestCase):
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     dest.write_bytes((REPO / f["path"]).read_bytes())
             target = build_deck.build(deck, root)
-            self.assertEqual(target, Path(root).resolve() / ".mycelium-extra-artifacts" / "grill-example.html")
+            self.assertEqual(target, Path(root).resolve() / ".lucid-lab-artifacts" / "grill-example.html")
             self.assertTrue(target.is_file())
-            self.assertNotIn(".mycelium-extra/", target.relative_to(Path(root).resolve()).as_posix() + "/")
+            self.assertNotIn(".lucid-lab/", target.relative_to(Path(root).resolve()).as_posix() + "/")
 
     def test_text_is_escaped(self):
         deck = load()
@@ -235,7 +235,7 @@ class ValidationTest(unittest.TestCase):
         self.fail(mutate, "package_default: needs package, version, value and src")
 
     def test_package_default_rejects_a_vague_version_and_this_repo(self):
-        for field, value, message in (("version", "latest", "a real version"), ("package", "mycelium-extra", "own behaviour")):
+        for field, value, message in (("version", "latest", "a real version"), ("package", "lucid-lab", "own behaviour")):
             def mutate(d):
                 self.with_default(d)["options"][0]["package_default"][field] = value
             self.fail(mutate, message)
@@ -470,7 +470,7 @@ class FigureFileTest(unittest.TestCase):
                 self.assertTrue(any("under the repository root" in e for e in self.check({}, path)), path)
 
     def test_a_page_in_the_artifact_folder_is_not_a_saved_figure(self):
-        errors = self.check({".mycelium-extra-artifacts/plot.png": png(60, 60)}, ".mycelium-extra-artifacts/plot.png")
+        errors = self.check({".lucid-lab-artifacts/plot.png": png(60, 60)}, ".lucid-lab-artifacts/plot.png")
         self.assertTrue(any("not a saved analysis figure" in e for e in errors), errors)
 
     def test_total_size_is_capped_and_names_the_largest_figure(self):
@@ -611,7 +611,7 @@ class CommandLineTest(unittest.TestCase):
 class SkillTextTest(unittest.TestCase):
     def test_skill_names_the_page_folder_the_builder_writes(self):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn(".mycelium-extra-artifacts/grill-<slug>.html", text)
+        self.assertIn(".lucid-lab-artifacts/grill-<slug>.html", text)
         self.assertIn("grants and approves nothing", text)
 
 

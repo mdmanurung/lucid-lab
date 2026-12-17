@@ -93,7 +93,7 @@ Each `default` row in one line, then the key failure mode and how the plan detec
 
 ## Parked
 
-Deferred items, each with a return condition. A question only someone else can answer reads `answer from <role>`, and the brief names `/mycelium-extra:questionnaire` once as the way to collect the answers.
+Deferred items, each with a return condition. A question only someone else can answer reads `answer from <role>`, and the brief names `/lucid-lab:questionnaire` once as the way to collect the answers.
 
 ## Frontier
 
@@ -115,7 +115,7 @@ Terms the plan settled, one bullet each, in the glossary's format: `**Donor**: t
 
 ## Next action
 
-Approve or edit the plan, then the execution route: in a Mycelium repository, Mycelium's analyze skill (`/mycelium-extra:analyze` in Claude Code, `$mycelium-extra:analyze` in Codex); otherwise the repository's normal workflow.
+Approve or edit the plan, then the execution route: in a Mycelium repository, Mycelium's analyze skill (`/lucid-lab:analyze` in Claude Code, `$lucid-lab:analyze` in Codex); otherwise the repository's normal workflow.
 
 ## Status line
 

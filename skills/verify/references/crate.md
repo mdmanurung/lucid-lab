@@ -31,7 +31,7 @@ The crate declares Process Run Crate 0.6 only. A plan's scripts are tools that r
 
 - File ids are paths from the crate folder (for example `../../outputs/fit.tsv`). The crate describes files beside it and copies none. Moving the folder breaks the links, not the hashes.
 - Hashes are the recorded ones, not re-read. A file edited after `verify write` still shows its recorded hash.
-- `mx:` terms are local (`urn:mycelium-extra:terms:`). A validator treats them as extra properties.
+- `mx:` terms are local (`urn:lucid-lab:terms:`). A validator treats them as extra properties.
 - No `license` is set. Add one before you publish the crate; the licence is yours to choose.
 - `object` lists every pinned input for every action, because the bundle does not record which script read which input.
 - Output is sorted and has stable ids, so the same bundle gives the same bytes.

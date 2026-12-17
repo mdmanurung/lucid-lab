@@ -4,11 +4,11 @@
 
 Since 2.0.0, [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory) ships in `mycelium/`, with its history and its
 [MIT notice](https://github.com/mdmanurung/mycelium-extra/blob/main/mycelium/LICENSE).
-You can still use Extra in an ordinary repository: run `/mycelium-extra:core init` only when you want
+You can still use Extra in an ordinary repository: run `/lucid-lab:core init` only when you want
 project memory, analysis conventions, code review and reports.
 
-`/mycelium-extra:init` reads the version that `.mycelium/plugin-root` points at. It prints one line when a
-project still points at another, untested Mycelium; run `/mycelium-extra:core migrate` there to move it.
+`/lucid-lab:init` reads the version that `.mycelium/plugin-root` points at. It prints one line when a
+project still points at another, untested Mycelium; run `hooks/ll migrate` (or `/lucid-lab:core migrate` for `.living/` alone) there to move it.
 
 **File interfaces checked against Mycelium 0.9.2 (`2c9d7a4`) on 2026-10-21.**
 The data-contract corpus passes, and disposable projects exercise the real upstream
@@ -67,7 +67,7 @@ shapes; native host trust and dispatch still require a fresh live session.
 
 Follow [Usage tiers](usage.md); Extra reads the project's `.living/` records,
 analysis docs, and conventions before planning. Use `new-analysis` only when
-you need a new folder. After approval, `mycelium-extra:analyze` continues that folder.
+you need a new folder. After approval, `lucid-lab:analyze` continues that folder.
 For reportable work, freeze the finished code in a run plan, run it, and verify.
 
 Ask `review` to check the methods and code against the approved plan
@@ -142,7 +142,7 @@ contribution; it is future collaboration, not a current integration.
 
 ## Review brief for Mycelium's review
 
-`track-changes` writes `.mycelium-extra/track-changes/<analysis>/brief.md`: what changed against the approved plan, what is only potential, and what was not observed. Hand that one file to Mycelium's `review` before a freeze instead of re-deriving the changes. `grill` and `handoff` point to it when it exists. For the evidence behind one item, run `track-changes` with `--explain <item_id>`.
+`track-changes` writes `.lucid-lab/track-changes/<analysis>/brief.md`: what changed against the approved plan, what is only potential, and what was not observed. Hand that one file to Mycelium's `review` before a freeze instead of re-deriving the changes. `grill` and `handoff` point to it when it exists. For the evidence behind one item, run `track-changes` with `--explain <item_id>`.
 
 A brief item about a check or output that one approved plan had and the next one dropped describes a change in approved scope, not a run nobody approved. Whether the narrower scope is still adequate is a question for that review; `track-changes` does not judge it.
 
@@ -156,10 +156,10 @@ file and one registry row, with no questions asked), and `idea-triage` annotates
 those items and sets a picked item's Status. Extra does not replace Mycelium's memory
 or code review. Independent plan review advises; only your approval authorizes runs.
 
-The gate keeps its state in `.mycelium-extra/`, apart from Mycelium's `.mycelium/`
+The gate keeps its state in `.lucid-lab/`, apart from Mycelium's `.mycelium/`
 and `.living/`, and `init` ignores it in `.gitignore`. Mycelium's stop check counts
 `git status`, so if that folder is not ignored in a repository with `.living/`, the
-approval card opens with a warning: add `.mycelium-extra/` to `.gitignore`.
+approval card opens with a warning: add `.lucid-lab/` to `.gitignore`.
 
 ## Credits
 

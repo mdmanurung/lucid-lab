@@ -19,7 +19,7 @@ A handoff carries a continuation plan, not an authorization. The next session ch
 1. Invoke it at any pause, or when the context grows large:
 
    ```text
-   /mycelium-extra:handoff
+   /lucid-lab:handoff
    ```
 
    With `hints on`, the Stop hook also suggests it once per session when the context passes 120k tokens.

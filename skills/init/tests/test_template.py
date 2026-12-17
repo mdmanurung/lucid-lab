@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for templates/template.sh. Run: python3.12 skills/init/tests/test_template.py
 
-Runs bash only. Slurm commands are stubs on PATH. MX_WIZARD_YES=1 is test-only.
+Runs bash only. Slurm commands are stubs on PATH. LL_WIZARD_YES=1 is test-only.
 """
 import os
 import shutil
@@ -45,8 +45,8 @@ class Case(unittest.TestCase):
         e = dict(os.environ)
         e.update(
             {
-                "MX_WIZARD_YES": "1",
-                "MX_POLL_SECS": "1",
+                "LL_WIZARD_YES": "1",
+                "LL_POLL_SECS": "1",
                 "HOME": str(self.dir / "home"),
                 "PATH": f"{self.bin}:{os.environ['PATH']}",
                 "SETUP_LOG": str(self.work / "logs" / "SETUP.md"),
@@ -90,7 +90,7 @@ class Syntax(Case):
             cwd=self.work,
             env={
                 **os.environ,
-                "MX_WIZARD_YES": "1",
+                "LL_WIZARD_YES": "1",
                 "SETUP_LOG": str(self.work / "logs" / "SETUP.md"),
             },
             timeout=60,

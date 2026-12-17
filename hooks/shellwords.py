@@ -14,7 +14,7 @@ import re
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish", "csh", "tcsh", "ash", "mksh", "rbash", "posh", "yash"}
 RUNNERS = re.compile(  # every shell runs a script, so the shells come from SHELLS; `python3.12t` is free-threaded
     r"^(python[\d.]*t?|pypy[\d.]*|ipython[\d.]*|Rscript|R|" + "|".join(sorted(SHELLS)) + r"|jupyter|papermill|quarto|julia|perl|node|torchrun|deepspeed|accelerate|source|\.)$")
-LAUNCHERS = ("py.sh", "mxpy")  # the plugin's Python launcher, as hooks/py.sh and as hooks/mxpy
+LAUNCHERS = ("py.sh", "llpy")  # the plugin's Python launcher, as hooks/py.sh and as hooks/llpy
 CONTAINERS = {"apptainer", "singularity", "docker", "podman"}  # `exec IMAGE CMD`: CMD is read as if run directly
 # ponytail: a plugin or tool root (`$MYC/skills/..`, `$CLAUDE_PLUGIN_ROOT/..`) is never a planned analysis script;
 # any other variable is unresolved. A name that points at the project (`$CLAUDE_PROJECT_DIR`) is not a tool root.

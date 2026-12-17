@@ -12,7 +12,7 @@ The reader gets one folder and nothing else.
 2. Copy the document into it.
 3. Copy each file the document points to, at the same relative path. For `HANDOFF.md`, those are the `path:line` pointers under Read first, the Next action and the Pending plan file, and the figure path in each `Results:` line. For a `.qmd`, they are the PNGs and other files it cites.
 4. A pointer to a file that does not exist is not copied. Write its name to `MISSING.txt` in the folder, one per line. The reader reports each as a missing file.
-5. Do not copy anything the document does not point to. Do not copy the `.git` folder, `.mycelium-extra/` or `.living/`, unless the document names a file inside them.
+5. Do not copy anything the document does not point to. Do not copy the `.git` folder, `.lucid-lab/` or `.living/`, unless the document names a file inside them.
 
 Give the reader the staged path only, never the project path.
 

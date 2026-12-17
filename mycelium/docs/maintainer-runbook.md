@@ -41,7 +41,7 @@ another review round. Natural, unscripted prompts find more than scripted
 probes.
 
 These recipes are for development checks. The release lifecycle audit
-(`$mycelium-extra:lifecycle-audit`) is separate and runs against the installed artifact.
+(`$lucid-lab:lifecycle-audit`) is separate and runs against the installed artifact.
 
 ### Claude Code
 
@@ -251,8 +251,8 @@ These recipes are for development checks. The release lifecycle audit
   heuristic: an exact-grammar reader that refuses everything else, an allowlist
   instead of a blocklist, positive proof instead of gap-by-default, warn-only
   instead of blocking.
-- **Live-testing changes to `/mycelium-extra:review` itself.** Run
-  `claude -p "/mycelium-extra:review <scope> --no-tripwires" --plugin-dir <frozen
+- **Live-testing changes to `/lucid-lab:review` itself.** Run
+  `claude -p "/lucid-lab:review <scope> --no-tripwires" --plugin-dir <frozen
   candidate> --settings '{"enabledPlugins":{"mycelium-extra@mycelium-extra":false}}'
   --output-format stream-json --verbose` in a disposable repository whose
   `.mycelium/plugin-root` points at the same frozen candidate, so every

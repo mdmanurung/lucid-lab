@@ -43,7 +43,7 @@ def _write_bundle(root, result, folder):
     if result.get("validation_binding"):  # the frozen binding, each check's outcome and the raw evidence's identity
         paths["validation"] = "validation-{}.json".format(digest)
         with open(os.path.join(folder, paths["validation"]), "w", encoding="utf-8") as handle:
-            json.dump({"schema": "mycelium-extra.validation-record.v1", "hash": digest,
+            json.dump({"schema": "lucid-lab.validation-record.v1", "hash": digest,
                        "instance": (result.get("instance") or {}).get("selected"),
                        "binding": result["validation_binding"], "results": result["validation"]},
                       handle, indent=1, sort_keys=True)
@@ -74,14 +74,14 @@ def _write_bundle(root, result, folder):
     if result.get("rule_envs"):
         paths["rule_envs"] = "rule-envs-{}.json".format(digest)
         with open(os.path.join(folder, paths["rule_envs"]), "w", encoding="utf-8") as handle:
-            json.dump({"schema": "mycelium-extra.rule-envs.v1", "hash": digest,
+            json.dump({"schema": "lucid-lab.rule-envs.v1", "hash": digest,
                        "note": "Read from `.snakemake/conda/`; the layout was checked against one real run (Snakemake 9.27.0 with conda 24.9.2 (one real run, 2026-10-20)), "
                                "other versions are not validated.", "envs": result["rule_envs"]},
                       handle, indent=1, sort_keys=True)
             handle.write("\n")
     with open(os.path.join(folder, paths["plan"]), "w", encoding="utf-8", errors="surrogateescape") as handle:
         handle.write("# Approved plan {}\n\nApproved {} in session {}. Frozen copy of the plan "
-                     "the mycelium-extra gate approved; do not edit it. Revise the analysis's own plan "
+                     "the lucid-lab gate approved; do not edit it. Revise the analysis's own plan "
                      "instead.\n\n---\n\n{}\n".format(digest, when(result["approved_at"]),
                                                       result["session_id"], result["plan"].rstrip()))
     with open(os.path.join(folder, paths["receipts"]), "w", encoding="utf-8", errors="surrogateescape") as handle:
@@ -111,7 +111,7 @@ def _write_bundle(root, result, folder):
         handle.write("\n# Approved thresholds ({})\n".format(len(lint.get("approved", []))))
         handle.writelines("{}:{} [{}]\n".format(f[0], f[1], f[3]) for f in lint.get("approved", []))
     with open(os.path.join(folder, paths["report"]), "w", encoding="utf-8", errors="surrogateescape") as handle:
-        handle.write("Written {} by mycelium-extra verify.\n\n".format(stamp))
+        handle.write("Written {} by lucid-lab verify.\n\n".format(stamp))
         handle.write(render(result, all_outputs=True, saved=True))
     import evidence
     try:
@@ -137,7 +137,7 @@ def _write_bundle(root, result, folder):
             lines = [line.rstrip("\n") for line in handle if not line.startswith("| {} |".format(digest))]
     else:
         lines = ["# Provenance", "",
-                 "One row per approved plan checked for this analysis by mycelium-extra verify. Each plan's "
+                 "One row per approved plan checked for this analysis by lucid-lab verify. Each plan's "
                  "frozen text, its run receipts, and the check sit beside this file.", "",
                  "| Plan | Approved | Verified | Status | Files |", "|---|---|---|---|---|"]
     lines.append(row)

@@ -15,7 +15,7 @@ GATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gate.py")
 PLAN = "## Plan\n| 1 | run `analysis/x/fit.py` | repo | check |\n\nPlan status: READY"
 DOC = "analysis/x/X.md"
 PENDING = "# X\n\n**Planning**: pending\n\nbody\n"
-STATE = ".mycelium-extra"
+STATE = ".lucid-lab"
 
 
 class Base(unittest.TestCase):

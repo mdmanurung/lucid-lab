@@ -2,14 +2,14 @@
 
 When grill finishes, a card appears: a one-screen summary of the plan. You read it and type `approve`. Until you do, the gate denies the runs the plan covers.
 
-The gate is a hook that checks each command the agent tries to run. Turn it on once per repository with `/mycelium-extra:init`.
+The gate is a hook that checks each command the agent tries to run. Turn it on once per repository with `/lucid-lab:init`.
 
 ## The card
 
 This is the card from the [walkthrough](walkthrough.md), trimmed:
 
 ```text
-mycelium-extra · plan 84bb5fce · 3 steps · ready for approval
+lucid-lab · plan 84bb5fce · 3 steps · ready for approval
 Choices   1 keep preferred_acquisition == TRUE  [repo: .living/decisions.md]
           2 median-of-ratios; exact permutation; BH, α = 0.05  [repo: .living/decisions.md]
           3 hits at padj < 0.05  [default: matches step 2]*
@@ -30,11 +30,11 @@ Only the exact words count. "approve it" or "sounds good" approves nothing. To d
 - **Lets the listed steps run**, in this session, for 24 hours by default. Before approval, the agent's attempt is denied:
 
   ```text
-  mycelium-extra gate: blocked because no active approved plan covers this run.
+  lucid-lab gate: blocked because no active approved plan covers this run.
   ```
 
 - **Pins the inputs and scripts** by content. If a pinned input changes, the gate blocks the run and names the file; you re-check and approve again. If the agent edits a script, the gate pins the new version and says so; it does not block the edit.
-- **Starts the record.** Each covered run now leaves a receipt in `.mycelium-extra/receipts.jsonl`: the command, the script's fingerprint, git state, environment, exit status and the outputs that changed. (Codex does not report exit status, so verify shows it as a gap.)
+- **Starts the record.** Each covered run now leaves a receipt in `.lucid-lab/receipts.jsonl`: the command, the script's fingerprint, git state, environment, exit status and the outputs that changed. (Codex does not report exit status, so verify shows it as a gap.)
 
 ## Three other things you can type
 

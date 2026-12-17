@@ -81,8 +81,8 @@ def main():
     try:
         os.environ["HOME"] = root
         session = Session(root)
-        os.makedirs(os.path.join(root, ".mycelium-extra"))
-        session.write(".mycelium-extra/gate.json", "{}")
+        os.makedirs(os.path.join(root, ".lucid-lab"))
+        session.write(".lucid-lab/gate.json", "{}")
         session.write(FIT, "min_cells = 500\n", age=7200)
         session.write(PLOT, "print('volcano')\n", age=7200)
         session.write("analysis/pbmc-ifn/PBMC_IFN.md", "Objective: Characterize the interferon response.\n")
@@ -99,7 +99,7 @@ def main():
                                   env=dict(os.environ, CLAUDE_CODE_SESSION_ID="s1"))
         if proc.returncode:
             sys.exit(proc.stderr)
-        report = os.path.join(root, ".mycelium-extra", "track-changes", "analysis__pbmc-ifn", "report.html")
+        report = os.path.join(root, ".lucid-lab", "track-changes", "analysis__pbmc-ifn", "report.html")
         with open(report, encoding="utf-8") as handle:
             html = handle.read()
         if "http://" in html or "https://" in html:

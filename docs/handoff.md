@@ -3,7 +3,7 @@
 A new session knows only what is written down. `handoff` writes it down, in one short file, so the next session can continue without you explaining it again.
 
 ```text
-/mycelium-extra:handoff
+/lucid-lab:handoff
 ```
 
 ## What you get
@@ -25,8 +25,8 @@ To resume, start a fresh session and say: `Read HANDOFF.md, run its Check first,
 | You type | What you get |
 |---|---|
 | `focus <folder>` | Tells the agent which analysis this session works on. `track-changes` can then show edits made elsewhere. |
-| `where` | A short card for the focused analysis: aim, where it stands, what to do next. Typed as a message it needs the gate on; otherwise use `/mycelium-extra:where`. |
-| `/mycelium-extra:track-changes` | What changed against the approved plan, read-only. |
+| `where` | A short card for the focused analysis: aim, where it stands, what to do next. Typed as a message it needs the gate on; otherwise use `/lucid-lab:where`. |
+| `/lucid-lab:track-changes` | What changed against the approved plan, read-only. |
 
 ## Check that the handoff works
 

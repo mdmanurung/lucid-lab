@@ -19,13 +19,13 @@ This schematic distinguishes sessions, not elapsed time or productivity. An expl
 Without the grant:
 
 ```text
-mycelium-extra gate: the exploratory-run prefix works only after the user types `allow explore` in this session, and they have not. Do not work around this block; ask the user.
+lucid-lab gate: the exploratory-run prefix works only after the user types `allow explore` in this session, and they have not. Do not work around this block; ask the user.
 ```
 
 After the researcher types `allow explore`:
 
 ```text
-mycelium-extra: exploratory runs allowed for this session. Prefix a gated run with MYCELIUM_EXTRA_EXPLORE=1; each one is logged and listed as not reportable. ... `stop explore` ends this.
+lucid-lab: exploratory runs allowed for this session. Prefix a gated run with LUCID_LAB_EXPLORE=1; each one is logged and listed as not reportable. ... `stop explore` ends this.
 ```
 
 After each try, the agent is told: "that was an exploratory run, not reportable ... label it `Exploratory run (not reportable)`". `verify explore` lists it with the code's hash and "session-wide grant (not tied to a plan)", and says an explore run never validates a check or owns an output.

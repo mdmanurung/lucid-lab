@@ -1,18 +1,18 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "mycelium-extra",
+  "name": "lucid-lab",
   "owner": {
     "name": "mdmanurung",
     "url": "https://github.com/mdmanurung"
   },
   "metadata": {
-    "description": "Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap.",
+    "description": "Lucid Lab keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap.",
     "version": "2.0.0"
   },
   "plugins": [
     {
-      "name": "mycelium-extra",
-      "description": "Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap.",
+      "name": "lucid-lab",
+      "description": "Lucid Lab keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap.",
       "license": "MIT",
       "source": "./"
     }

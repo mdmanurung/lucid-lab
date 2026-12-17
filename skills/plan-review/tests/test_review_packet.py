@@ -56,7 +56,7 @@ class PacketTest(unittest.TestCase):
         return code, out, (found.group(1) if found else None)
 
     def folder(self, digest):
-        return os.path.join(self.root, ".mycelium-extra", "review-packets", digest)
+        return os.path.join(self.root, ".lucid-lab", "review-packets", digest)
 
     def manifest(self, digest):
         with open(os.path.join(self.folder(digest), "manifest.json")) as handle:
@@ -65,8 +65,8 @@ class PacketTest(unittest.TestCase):
     def consent(self, digest, ts=None, prompt=None, name=None, record_digest=None):
         """What the gate will write after the user types the prompt."""
         ts = self.manifest(digest)["created"] + 5 if ts is None else ts
-        write(os.path.join(self.root, ".mycelium-extra", "review-consent", (name or digest) + ".json"),
-              json.dumps({"schema": "mycelium-extra.review-consent.v1", "digest": record_digest or digest,
+        write(os.path.join(self.root, ".lucid-lab", "review-consent", (name or digest) + ".json"),
+              json.dumps({"schema": "lucid-lab.review-consent.v1", "digest": record_digest or digest,
                           "session_id": "s1", "ts": ts,
                           "prompt": prompt or "send packet " + digest[:12]}))
 
@@ -114,7 +114,7 @@ class PacketTest(unittest.TestCase):
         code, out = self.run_cli("verify", "--digest", digest)
         self.assertEqual(code, 3, out)
         self.assertIn("no consent", out)
-        self.assertFalse(os.path.exists(os.path.join(self.root, ".mycelium-extra", "review-consent")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".lucid-lab", "review-consent")))
 
     def test_edited_packet_after_consent_refuses(self):
         digest = self.ready()
@@ -150,9 +150,9 @@ class PacketTest(unittest.TestCase):
         self.consent(digest, record_digest=other)            # right file name, other digest inside
         code, out = self.run_cli("verify", "--digest", digest)
         self.assertEqual(code, 3, out)
-        os.remove(os.path.join(self.root, ".mycelium-extra", "review-consent", digest + ".json"))
-        write(os.path.join(self.root, ".mycelium-extra", "review-consent", other + ".json"),
-              json.dumps({"schema": "mycelium-extra.review-consent.v1", "digest": other, "session_id": "s",
+        os.remove(os.path.join(self.root, ".lucid-lab", "review-consent", digest + ".json"))
+        write(os.path.join(self.root, ".lucid-lab", "review-consent", other + ".json"),
+              json.dumps({"schema": "lucid-lab.review-consent.v1", "digest": other, "session_id": "s",
                           "ts": 9999999999, "prompt": "send packet " + other[:12]}))
         code, out = self.run_cli("verify", "--digest", digest)
         self.assertEqual(code, 3, out)

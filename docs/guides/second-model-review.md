@@ -18,7 +18,7 @@ This is a conceptual sequence, not a captured review. No packet leaves the machi
 2. Invoke the review in Claude Code or OpenCode (Codex can give only the engineering critique):
 
    ```text
-   /mycelium-extra:plan-review
+   /lucid-lab:plan-review
    ```
 
 3. The agent checks the reason on every `default:` row (`default_reasons.py`), builds one packet, and scans it for secrets, contact details, home paths and participant identifiers from the tables under `Inputs:`. The scan is pattern-based; exit 0 is not a clearance.

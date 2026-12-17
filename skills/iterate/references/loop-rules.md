@@ -16,7 +16,7 @@ State the counting rule when you show the stop row, so the user knows `same` cou
 
 ## What the tree keeps
 
-`plans/tree.jsonl` holds eight event kinds, appended and never edited: `add`, `plan`, `run`, `answer`, `repair`, `stop`, and, in method mode, `evaluator` and `arena`. A run cites a line of `.mycelium-extra/receipts.jsonl`, so the exit status comes from the gate's receipt and not from a second store. The run event also records the status `tree.py` saw when it ran (`ok`, `failed` or `unknown`), so a clone without the receipts file replays the same states. A receipt with no integer exit status (a background or compound command) gives `unknown`: the run counts as neither ok nor failed, `repair` is refused, and you ask the user how it ended. A node is `frozen` once an `answer` event exists. Replaying the file gives every view.
+`plans/tree.jsonl` holds eight event kinds, appended and never edited: `add`, `plan`, `run`, `answer`, `repair`, `stop`, and, in method mode, `evaluator` and `arena`. A run cites a line of `.lucid-lab/receipts.jsonl`, so the exit status comes from the gate's receipt and not from a second store. The run event also records the status `tree.py` saw when it ran (`ok`, `failed` or `unknown`), so a clone without the receipts file replays the same states. A receipt with no integer exit status (a background or compound command) gives `unknown`: the run counts as neither ok nor failed, `repair` is refused, and you ask the user how it ended. A node is `frozen` once an `answer` event exists. Replaying the file gives every view.
 
 ## Reading results
 

@@ -411,7 +411,7 @@ Dispatch a sub-agent that reads the draft `.tex` files, the Phase-1 manifest, th
 
 It extracts every numeric token in the prose plus its surrounding label, and cross-checks the manifest.
 
-Output is structured as **provenance** vs **style** (mirroring the synthesis split of `mycelium-extra:review`):
+Output is structured as **provenance** vs **style** (mirroring the synthesis split of `lucid-lab:review`):
 
 **Provenance findings** (factual problems):
 

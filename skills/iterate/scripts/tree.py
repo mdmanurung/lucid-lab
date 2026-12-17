@@ -1,6 +1,6 @@
 """Experiment tree for the iterate skill: an append-only event log and the questions it answers.
 
-Run: <skill-dir>/../../hooks/mxpy - [--analysis DIR] <command> [options] < <skill-dir>/scripts/tree.py
+Run: <skill-dir>/../../hooks/llpy - [--analysis DIR] <command> [options] < <skill-dir>/scripts/tree.py
 The log is <analysis>/plans/tree.jsonl, one JSON event per line: add, plan, run, answer, repair, stop,
 evaluator, arena.
 Nothing edits or deletes a line; every view is a replay. A node added after a stop ends the stop. Stdlib only, Python 3.12+.
@@ -44,7 +44,7 @@ import time
 
 sys.dont_write_bytecode = True
 TREE = os.path.join("plans", "tree.jsonl")
-RECEIPTS = os.path.join(".mycelium-extra", "receipts.jsonl")
+RECEIPTS = os.path.join(".lucid-lab", "receipts.jsonl")
 SLUG = re.compile(r"^[a-z0-9]([a-z0-9._-]*[a-z0-9_-])?$")
 EVENTS = ("add", "run", "answer", "repair", "stop", "plan", "evaluator", "arena")
 PLAN_KEYS = ("run_cmd", "readout", "repair_cap", "stop_after", "stop_rule", "mode", "floor", "card", "rubric",
@@ -118,11 +118,11 @@ def read_events(path):
 
 
 def gate_root(start):
-    """The nearest folder at or above `start` that holds `.mycelium-extra/gate.json`: the gate's own root rule
+    """The nearest folder at or above `start` that holds `.lucid-lab/gate.json`: the gate's own root rule
     (`find_root` in hooks/gate.py), so the receipts read here are the ones the gate wrote. None when there is none."""
     path = os.path.abspath(start)
     while True:
-        if os.path.isfile(os.path.join(path, ".mycelium-extra", "gate.json")):
+        if os.path.isfile(os.path.join(path, ".lucid-lab", "gate.json")):
             return path
         parent = os.path.dirname(path)
         if parent == path:
@@ -567,7 +567,7 @@ def cmd_run(args):
     if node["state"] == "frozen":
         return fail("node {} is frozen: a run answered it. Add a child node instead.".format(args.slug), 3)
     if args.receipt is None and args.exit is None:
-        return fail("give --receipt N (a line of .mycelium-extra/receipts.jsonl) or --exit CODE")
+        return fail("give --receipt N (a line of .lucid-lab/receipts.jsonl) or --exit CODE")
     blocked = method_refusal(args, tree)
     if blocked:
         return fail(blocked, 3)
@@ -576,7 +576,7 @@ def cmd_run(args):
              "readout_value": args.readout_value, "log": args.log}
     if args.receipt is not None and receipt_line(args.analysis, args.receipt) is None:
         root = gate_root(args.analysis)
-        where = os.path.join(root, RECEIPTS) if root else "no .mycelium-extra/gate.json in {} or any folder above it".format(
+        where = os.path.join(root, RECEIPTS) if root else "no .lucid-lab/gate.json in {} or any folder above it".format(
             os.path.abspath(args.analysis))
         return fail("receipt line {} not found: {}".format(args.receipt, where))
     status = run_status(args.analysis, event)

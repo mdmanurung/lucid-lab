@@ -1,8 +1,8 @@
-# Mycelium Extra
+# Lucid Lab
 
 **Use an LLM for analysis without handing it your judgement.** The agent proposes and runs. You decide what the analysis is. The record shows whether it ran that way.
 
-Mycelium Extra keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested.
+Lucid Lab keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested.
 
 It is a plugin for Claude Code, Codex, OpenCode and Antigravity. It includes [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory): project memory, analysis, review and reports. It also works in an ordinary repository.
 
@@ -28,10 +28,10 @@ Each step has one page. Read them in order the first time.
 
 | Step | You type | What you get |
 |---|---|---|
-| [Plan](docs/plan.md) | `/mycelium-extra:grill <question>` | A numbered plan. Every choice names who made it. Nothing runs. |
+| [Plan](docs/plan.md) | `/lucid-lab:grill <question>` | A numbered plan. Every choice names who made it. Nothing runs. |
 | [Approve](docs/approve.md) | `approve` | One card to read. Until you approve, the gate denies covered runs. |
-| [Verify](docs/verify.md) | `/mycelium-extra:verify <hash>` | The run record set against the plan. Anything unchecked is a gap. |
-| [Hand off](docs/handoff.md) | `/mycelium-extra:handoff` | A short file the next session starts from. |
+| [Verify](docs/verify.md) | `/lucid-lab:verify <hash>` | The run record set against the plan. Anything unchecked is a gap. |
+| [Hand off](docs/handoff.md) | `/lucid-lab:handoff` | A short file the next session starts from. |
 
 Between Approve and Verify, you ask the agent to run the approved steps, as you would without the plugin. [Why it works this way](docs/why.md) gives the reasoning; the [walkthrough](docs/walkthrough.md) runs the whole loop on one simulated study.
 
@@ -40,15 +40,15 @@ Between Approve and Verify, you ask the agent to run the approved steps, as you 
 Claude Code:
 
 ```bash
-claude plugin marketplace add mdmanurung/mycelium-extra
-claude plugin install mycelium-extra@mycelium-extra
+claude plugin marketplace add mdmanurung/lucid-lab
+claude plugin install lucid-lab@lucid-lab
 ```
 
-Codex (CLI 0.160.0 or later). Then open `/hooks`, trust every Mycelium Extra hook and start a new task:
+Codex (CLI 0.160.0 or later). Then open `/hooks`, trust every Lucid Lab hook and start a new task:
 
 ```bash
-codex plugin marketplace add mdmanurung/mycelium-extra
-codex plugin add mycelium-extra@mycelium-extra
+codex plugin marketplace add mdmanurung/lucid-lab
+codex plugin add lucid-lab@lucid-lab
 ```
 
 OpenCode: point both settings at a checkout, in `~/.config/opencode/opencode.json(c)`:
@@ -56,30 +56,30 @@ OpenCode: point both settings at a checkout, in `~/.config/opencode/opencode.jso
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["/absolute/path/to/mycelium-extra/opencode"],
-  "skills": ["/absolute/path/to/mycelium-extra/skills"]
+  "plugins": ["/absolute/path/to/lucid-lab/opencode"],
+  "skills": ["/absolute/path/to/lucid-lab/skills"]
 }
 ```
 
-Every host needs Python 3.12 or later. If your system `python3` is older (on RHEL 8 it is 3.6), set `MYCELIUM_EXTRA_PYTHON=python3.12` in your shell profile before you start the host. Restart the host after installing.
+Every host needs Python 3.12 or later. If your system `python3` is older (on RHEL 8 it is 3.6), set `LUCID_LAB_PYTHON=python3.12` in your shell profile before you start the host. Restart the host after installing.
 
 Antigravity (`agy` 1.6.0 or later):
 
 ```bash
-agy plugin install /absolute/path/to/mycelium-extra
+agy plugin install /absolute/path/to/lucid-lab
 ```
 
 On Claude Code and Antigravity, a task tracker is on from the start. In any git or Mycelium project it files requests that change files into `todo/` and keeps a lab notebook in `labbook/`. Type `tracker off` to stop it in a project.
 
 ## Your first ten minutes
 
-Claude Code and OpenCode use `/mycelium-extra:<skill>`. Codex uses `$mycelium-extra:<skill>`.
+Claude Code and OpenCode use `/lucid-lab:<skill>`. Codex uses `$lucid-lab:<skill>`.
 
-1. Run `/mycelium-extra:init` once in your repository. It turns on the gate by writing one file, `.mycelium-extra/gate.json`, and changes nothing else.
-2. Run `/mycelium-extra:grill <your question>`. Answer its questions; it ends with a plan and a card.
+1. Run `/lucid-lab:init` once in your repository. It turns on the gate by writing one file, `.lucid-lab/gate.json`, and changes nothing else.
+2. Run `/lucid-lab:grill <your question>`. Answer its questions; it ends with a plan and a card.
 3. Type `approve` as your whole message.
 4. Ask the agent to run the plan, for example `Run steps 1 to 3 of the approved plan.` If a run is denied, the message says why; ask grill for a changed plan rather than working around it.
-5. Run `/mycelium-extra:verify <hash>`, with the hash from the card.
+5. Run `/lucid-lab:verify <hash>`, with the hash from the card.
 
 ```{toctree}
 :hidden:

@@ -1,6 +1,6 @@
 """Regenerate docs/example.md: one real session on the fixture project (docs/archive/design/c1-fixture-project.md).
 
-    MX_E2E_SCILINTR=/path/to/scilintr MX_E2E_RSCRIPT=/path/to/Rscript python3 tests/e2e/make_example.py [OUT]
+    LL_E2E_SCILINTR=/path/to/scilintr LL_E2E_RSCRIPT=/path/to/Rscript python3 tests/e2e/make_example.py [OUT]
 
 Every output block is what the hooks and verify printed in this run. The plan is hand-written
 (tests/e2e/plans/baseline_plan.md): the model writes the brief in a real session, which no script can
@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness
 
 OUT = os.path.join(harness.REPO, "docs", "example.md")
-PROMPT = ("/mycelium-extra:grill Test whether the day 28 minus day 0 change in gene expression differs between "
+PROMPT = ("/lucid-lab:grill Test whether the day 28 minus day 0 change in gene expression differs between "
           "the vaccine and placebo arms of the vaccine cohort. Reference is placebo.")
 HEAD = """# A worked example
 
@@ -37,9 +37,9 @@ def block(text, language="text"):
 
 
 def real_tools():
-    scilintr, rscript = os.environ.get("MX_E2E_SCILINTR"), os.environ.get("MX_E2E_RSCRIPT")
+    scilintr, rscript = os.environ.get("LL_E2E_SCILINTR"), os.environ.get("LL_E2E_RSCRIPT")
     if not (scilintr and os.path.isfile(scilintr) and rscript and os.path.isfile(rscript)):
-        sys.exit("set MX_E2E_SCILINTR and MX_E2E_RSCRIPT to a working scilintr and Rscript")
+        sys.exit("set LL_E2E_SCILINTR and LL_E2E_RSCRIPT to a working scilintr and Rscript")
     return scilintr, rscript
 
 
@@ -52,7 +52,7 @@ def main(out_path):
         with open(os.path.join(p.bin, "scilintr"), "w") as handle:
             handle.write('#!/bin/sh\nexec {} "$@"\n'.format(harness.sh_quote(scilintr)))
         os.chmod(os.path.join(p.bin, "scilintr"), 0o755)
-        with open(p.path(".mycelium-extra", "tools.json"), "w") as handle:  # what `init --tools` records
+        with open(p.path(".lucid-lab", "tools.json"), "w") as handle:  # what `init --tools` records
             json.dump({"scilintr": os.path.join(p.bin, "scilintr"), "rscript": os.path.join(p.bin, "Rscript-lint")}, handle)
         first = harness.SCRIPTS[0]
         text = harness.plan_text()

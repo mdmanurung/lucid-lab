@@ -3,7 +3,7 @@
 You give `grill` your question. It reads your repository, asks only what you must decide, and ends with a numbered plan. It runs nothing and writes no analysis files.
 
 ```text
-/mycelium-extra:grill Test whether the day 28 minus day 0 change in gene expression differs between the vaccine and placebo arms. Reference is placebo.
+/lucid-lab:grill Test whether the day 28 minus day 0 change in gene expression differs between the vaccine and placebo arms. Reference is placebo.
 ```
 
 ## What it asks you

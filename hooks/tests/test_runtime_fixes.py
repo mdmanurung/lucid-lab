@@ -29,11 +29,11 @@ class SymlinkRootTest(unittest.TestCase):
         os.makedirs(real)
         link = os.path.join(self.base, "link")
         os.symlink(real, link)
-        path = os.path.join(link, ".mycelium-extra", "focus", "s.json")
+        path = os.path.join(link, ".lucid-lab", "focus", "s.json")
         stateio.atomic(path, "{}")
-        with open(os.path.join(real, ".mycelium-extra", "focus", "s.json")) as handle:
+        with open(os.path.join(real, ".lucid-lab", "focus", "s.json")) as handle:
             self.assertEqual(handle.read(), "{}")
-        with stateio.locked(os.path.join(link, ".mycelium-extra", "focus.lock")):
+        with stateio.locked(os.path.join(link, ".lucid-lab", "focus.lock")):
             pass
 
     # the guard still refuses a state folder that is itself a link
@@ -42,14 +42,14 @@ class SymlinkRootTest(unittest.TestCase):
         root = os.path.join(self.base, "root")
         os.makedirs(outside)
         os.makedirs(root)
-        os.symlink(outside, os.path.join(root, ".mycelium-extra"))
+        os.symlink(outside, os.path.join(root, ".lucid-lab"))
         with self.assertRaises(ValueError):
-            stateio.atomic(os.path.join(root, ".mycelium-extra", "x.json"), "{}")
+            stateio.atomic(os.path.join(root, ".lucid-lab", "x.json"), "{}")
         with self.assertRaises(ValueError):
-            with stateio.locked(os.path.join(root, ".mycelium-extra", "x.lock")):
+            with stateio.locked(os.path.join(root, ".lucid-lab", "x.lock")):
                 pass
         with self.assertRaises(ValueError):  # deeper inside the linked state folder too
-            stateio.atomic(os.path.join(root, ".mycelium-extra", "approvals", "x.json"), "{}")
+            stateio.atomic(os.path.join(root, ".lucid-lab", "approvals", "x.json"), "{}")
 
 
 class FocusTargetTest(unittest.TestCase):
@@ -58,7 +58,7 @@ class FocusTargetTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root)
         os.makedirs(os.path.join(self.root, "analysis", "one"))
         os.makedirs(os.path.join(self.root, "tools", "x"))
-        os.makedirs(os.path.join(self.root, ".mycelium-extra", "pending"))
+        os.makedirs(os.path.join(self.root, ".lucid-lab", "pending"))
 
     def resolve(self, name):
         return focus.resolve_target(self.root, name, ["analysis"])
@@ -75,7 +75,7 @@ class FocusTargetTest(unittest.TestCase):
             self.resolve("analysis/toolslink")
 
     def test_a_symlink_into_the_state_folder_is_refused(self):
-        os.symlink(os.path.join(self.root, ".mycelium-extra", "pending"),
+        os.symlink(os.path.join(self.root, ".lucid-lab", "pending"),
                    os.path.join(self.root, "analysis", "statelink"))
         with self.assertRaises(focus.FocusError):
             self.resolve("analysis/statelink")

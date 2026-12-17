@@ -3,7 +3,7 @@
 Run: from extract_design import extract_design; call it once after the fit.
 Inputs: the design matrix (a patsy DesignMatrix, or an array with `columns`), the contrast
 as a dict of design column name to weight, the formula, the sample table file the fit read.
-Outputs: one JSON file, mycelium-extra.fit_design.v1 (read by method_fidelity.py).
+Outputs: one JSON file, lucid-lab.fit_design.v1 (read by method_fidelity.py).
 """
 import hashlib
 import json
@@ -16,7 +16,7 @@ def extract_design(design, contrast, formula, sample_table_path, out_path, colum
     # Rows as plain lists so the JSON is a matrix, not a named object.
     rows = [[float(v) for v in row] for row in design]
     record = {
-        "schema": "mycelium-extra.fit_design.v1",
+        "schema": "lucid-lab.fit_design.v1",
         "formula": str(formula),
         "design_columns": list(names),
         "design": rows,

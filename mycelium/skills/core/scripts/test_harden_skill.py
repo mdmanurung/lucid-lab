@@ -92,14 +92,14 @@ def test_harden_red_run_matches_the_kind_of_check() -> None:
 def test_harden_keeps_tests_out_of_analysis_code() -> None:
     harden = _flat(HARDEN)
     assert "Never edit analysis code" in harden
-    assert ".mycelium-extra/gate.json" in harden  # the gate ships in the merged plugin
+    assert ".lucid-lab/gate.json" in harden  # the gate ships in the merged plugin
     assert "Mikhael Manurung" in harden
 
 
 def test_core_never_marks_an_unshipped_candidate_structural() -> None:
     core = _flat(CORE)
     assert "if you can name a concrete test or invariant, upgrade the entry" not in core
-    assert "$mycelium-extra:harden" in core
+    assert "$lucid-lab:harden" in core
     # Only an unshipped test candidate waits at ambient-awareness; a learning
     # already enforced by a conventions.md entry keeps `convention`.
     assert "otherwise `convention` if a `.living/conventions.md` entry covers it" in core

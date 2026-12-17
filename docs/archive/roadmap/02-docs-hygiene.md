@@ -33,7 +33,7 @@ Small corrections found while restructuring the README.
 ## B3: Fix the HANDOFF pointer after the README split
 
 - **Why:** HANDOFF.md's "Read first" points to `README.md:236` for the development, test, and version-bump rules. After T0 those rules live in `docs/development.md`.
-- **Scope:** update the pointer, or let the next `/mycelium-extra:handoff` regenerate it.
+- **Scope:** update the pointer, or let the next `/lucid-lab:handoff` regenerate it.
 - **Out of scope:** the rest of HANDOFF.md.
 - **Depends on:** T0.
 - **Constraints:** the maintainer has decided HANDOFF.md stays as is for now (see B5); this changes only the stale line.
@@ -63,7 +63,7 @@ Small corrections found while restructuring the README.
 - **Out of scope:** changing how `handoff` writes the file, unless option (c) is chosen.
 - **Depends on:** none.
 - **Constraints:** the locked decision that handoffs go to root `HANDOFF.md` (not `.mycelium/last-session.md`) holds under every option.
-- **Grill prompt:** if (b) or (c) is chosen: `/mycelium-extra:grill Move the lasting parts of HANDOFF.md (locked decisions, dead ends) into docs/decisions.md and gitignore HANDOFF.md; make sure the handoff skill's behaviour and docs still match.`
+- **Grill prompt:** if (b) or (c) is chosen: `/lucid-lab:grill Move the lasting parts of HANDOFF.md (locked decisions, dead ends) into docs/decisions.md and gitignore HANDOFF.md; make sure the handoff skill's behaviour and docs still match.`
 - **Acceptance:** the chosen option is recorded here with its date.
 - **Tests:** none.
 - **Effort:** S.
