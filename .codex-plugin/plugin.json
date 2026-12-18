@@ -1,6 +1,6 @@
 {
   "name": "lucid-lab",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Lucid Lab keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap.",
   "author": {
     "name": "Mikhael Manurung"
@@ -12,7 +12,7 @@
   "interface": {
     "displayName": "Lucid Lab",
     "shortDescription": "Keeps analysis decisions with the researcher",
-    "longDescription": "Lucid Lab keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested. Search project memory and code before asking, challenge consequential assumptions, and return a sourced plan. Challenge a draft before approval with independent Codex engineering and Biomni biomedical reviews in Claude Code or OpenCode; Codex-host invocation provides engineering critique only. Settle past Mycelium decisions, check sample-table assumptions, and create a new analysis folder. Approval hooks and execution verification work in Claude Code, Codex, and OpenCode; missing exit status remains a verification gap.",
+    "longDescription": "Lucid Lab keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap. Whether researchers decide better or faster with it was not tested. Search project memory and code before asking, challenge consequential assumptions, and return a sourced plan. Challenge a draft before approval with independent Codex engineering and Biomni biomedical reviews in Claude Code, OpenCode, or Antigravity; Codex-host invocation provides engineering critique only. Settle past Mycelium decisions, check sample-table assumptions, and create a new analysis folder. Approval hooks and execution verification work in Claude Code, Codex, OpenCode, and Antigravity; missing exit status remains a verification gap.",
     "developerName": "Mikhael Manurung",
     "category": "Productivity",
     "capabilities": ["Interactive", "Read", "Write"],

@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
 title: "Lucid Lab"
-version: 2.0.0
+version: 2.1.0
 abstract: >-
   Lucid Lab keeps analysis decisions with the researcher. Before a run it
   shows each consequential choice with its source. After a run it shows where
