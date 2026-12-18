@@ -28,7 +28,7 @@ The reply is one line, `Parked: <title> → todo/<slug>.md`, with ` (plan <hash>
 
 ## Reads
 
-The Mycelium helper (found through `.mycelium/plugin-root`, else the copy bundled under `mycelium/`), git branch and user name.
+The `upsert_table_row.py` helper (found through `.mycelium/plugin-root`, else `skills/core/scripts/upsert_table_row.py`), git branch and user name.
 
 ## Default on or off
 

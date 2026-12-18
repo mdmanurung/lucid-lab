@@ -63,7 +63,7 @@ Claude Code, OpenCode, and Antigravity: `/lucid-lab:<skill>`. Codex: `$lucid-lab
 
 ## Mycelium skills
 
-These eight come from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors and ship in [`mycelium/`](https://github.com/mdmanurung/mycelium-extra/tree/main/mycelium). They use the same `/lucid-lab:<skill>` form. Mycelium's `harden`, `report`, and `ideas` are merged into `harden`, `report`, and `ideas` above.
+These six skills are absorbed from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors and live directly under `skills/`. They use the same `/lucid-lab:<skill>` form. Mycelium's `harden`, `report`, and `ideas` are merged into `harden`, `report`, and `ideas` above, and upstream maintainer meta-skills (`develop`, `lifecycle-audit`) are retired.
 
 | Skill | What it does |
 |---|---|

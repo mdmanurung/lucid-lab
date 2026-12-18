@@ -83,7 +83,7 @@ class MigrateTests(unittest.TestCase):
             res = migrate.migrate_repo(root, plugin_root=REPO)
             self.assertEqual(res["steps"]["mycelium"]["status"], "applied")
             self.assertTrue((root / ".lucid-lab" / "gate.json").is_file())
-            self.assertEqual((root / ".mycelium" / "plugin-root").read_text(encoding="utf-8").strip(), str(REPO / "mycelium"))
+            self.assertEqual((root / ".mycelium" / "plugin-root").read_text(encoding="utf-8").strip(), str(REPO))
             claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
             self.assertIn("/lucid-lab:analyze", claude)
             self.assertIn("/lucid-lab:report", claude)

@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
-UPSTREAM = Path(os.environ.get('MYCELIUM_UPSTREAM') or ROOT / 'mycelium')
+UPSTREAM = Path(os.environ.get('MYCELIUM_UPSTREAM') or ROOT)
 PACK = ROOT / 'plans/sc-conventions-revised/network/conventions/single-cell-analysis'
 
 

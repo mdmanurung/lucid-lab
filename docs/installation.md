@@ -44,7 +44,7 @@ OpenCode V2 loads skills and plugins from configured folders, so point both at a
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": ["/absolute/path/to/lucid-lab/opencode"],
-  "skills": ["/absolute/path/to/lucid-lab/skills", "/absolute/path/to/lucid-lab/mycelium/skills"]
+  "skills": ["/absolute/path/to/lucid-lab/skills"]
 }
 ```
 
@@ -130,7 +130,7 @@ Keep the Extra marker in the record. Use the lucid-writer marker only in the del
 
 Extra is tested against Mycelium 0.9.3 and 0.11.0; 0.11.0 is the copy it ships.
 
-Since 2.0.0 this one plugin ships [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 in `mycelium/`. Its skills are `/lucid-lab:core`, `analyze`, `review`, `report`, `ideas`, `ingest`, `transfer`, `develop`, `codex-review` and `lifecycle-audit`.
+Lucid Lab integrates [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 directly under `skills/` and `network/conventions/`. Its `.living/` skills are `/lucid-lab:core`, `analyze`, `review`, `ingest`, `transfer`, and `codex-review` (with `harden`, `report`, and `ideas` merged into Lucid Lab's skills).
 
 If you installed the separate Mycelium plugin before, move each project across, then remove it:
 

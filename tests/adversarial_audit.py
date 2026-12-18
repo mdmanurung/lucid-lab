@@ -309,8 +309,13 @@ def run():
         # Exercise every shipped Python CLI parser. No user project is the cwd.
         entrypoints = sorted(ROOT.glob('skills/*/scripts/*.py')) + [ROOT/'hooks/confirm_write.py']
         for entry in entrypoints:
-            if entry.name in ('journal.py', 'render.py', 'records.py', 'crate.py'):
-                continue  # Libraries, not commands.
+            if entry.name.startswith('test_') or entry.name in (
+                'conftest.py', 'journal.py', 'render.py', 'records.py', 'crate.py',
+                'access_note.py', 'antigravity_app_store.py', 'antigravity_hooks.py',
+                'lineage_redact.py', 'markdown_fences.py', 'mycelium_locks.py',
+                'upsert_registry_row.py',
+            ):
+                continue  # Tests, libraries, and internal hook/stdin modules.
             def cli_help(p=entry):
                 r = subprocess.run([sys.executable, str(p), '--help'], cwd=tmp, capture_output=True, text=True, timeout=15)
                 return {'exit': r.returncode, 'usage': 'usage:' in r.stdout.lower(), 'traceback': 'Traceback' in r.stderr}

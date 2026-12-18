@@ -52,6 +52,17 @@ class GateInitTest(unittest.TestCase):
             self.mycelium(version)
             self.assertNotIn("Mycelium", run(self.root, "--dry-run"), version)
 
+    def test_integrated_lucid_lab_pointer_adds_no_notice(self):
+        plugin = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, plugin)
+        os.mkdir(os.path.join(plugin, ".claude-plugin"))
+        with open(os.path.join(plugin, ".claude-plugin", "plugin.json"), "w") as handle:
+            json.dump({"name": "lucid-lab", "version": "1.0.0-rc.1"}, handle)
+        os.mkdir(os.path.join(self.root, ".mycelium"))
+        with open(os.path.join(self.root, ".mycelium", "plugin-root"), "w") as handle:
+            handle.write(plugin + "\n")
+        self.assertNotIn("note: Mycelium", run(self.root, "--dry-run"))
+
     def test_untested_mycelium_version_is_named_once_with_the_tested_ones(self):
         self.mycelium("0.8.1")
         out = run(self.root)

@@ -13,6 +13,8 @@
 |---|---|
 | `/lucid-lab:new-analysis` | Scaffold a new analysis folder for Mycelium (code stubs, plot theme, plan, Snakefile, run.sh; one overwritten output folder per script). |
 | `/lucid-lab:grill` | Planning: turn a research, analysis, or software task into a sourced step-by-step plan and wait for approval (unless the gate is off). |
+| `/lucid-lab:core` | Initialize and maintain the .living project memory layer for decisions, learnings, findings, conventions, and data lineage. |
+| `/lucid-lab:ingest` | Import raw files and datasets into a project with provenance, schema validation, and DATA_MANIFEST.md updates. |
 | `/lucid-lab:decision-status` | Resolve contested .living/decisions.md threads, maintain GLOSSARY.md/ITERATIONS.md, or write a sourced pre-plan research note. |
 | `/lucid-lab:init` | Turn on the plan-approval gate, set up a new analysis or Python repo, or generate an interactive cluster setup wizard. |
 | `/lucid-lab:ideas` | Park a passing idea into todo/, triage open ideas in todo/TODO_REGISTRY.md, or brainstorm research directions using Mycelium persona conventions. |
@@ -23,6 +25,7 @@
 |---|---|
 | `/lucid-lab:iterate` | Run a tree of experiments on one fixed command, one git branch per node, until a stop rule you chose is met. |
 | `/lucid-lab:check-first` | Write invariants/known-answer checks before analysis code, prototype on a synthetic toy dataset, and enforce plot-first evidence for conclusions. |
+| `/lucid-lab:analyze` | Run computational analysis using registered datasets, project conventions, and validation checks. |
 
 ## Something looks wrong
 
@@ -33,6 +36,8 @@
 | `/lucid-lab:track-changes` | Show what changed in one analysis against its approved plan: plan, scripts, recorded runs, and off-focus edits. |
 | `/lucid-lab:data-contract-check` | Check a plan's data assumptions (columns, cohort counts, replication unit, pairing, batch nesting) against the sample table or h5ad obs, read-only. |
 | `/lucid-lab:decision-status` | Resolve contested .living/decisions.md threads, maintain GLOSSARY.md/ITERATIONS.md, or write a sourced pre-plan research note. |
+| `/lucid-lab:review` | Audit analytical code, statistical methods, bioinformatics pipelines, and stated results against output tables and domain checklists. |
+| `/lucid-lab:codex-review` | Address Codex review comments on a pull request with a branch-wide error-pattern sweep, tests, and a confirmed reply. |
 
 ## I want to report
 
@@ -48,3 +53,4 @@
 | `/lucid-lab:diagnose-result` | Find why an analysis result looks wrong, unstable, or slow, diff two tables, or audit directory structure with scan_structure.py. |
 | `/lucid-lab:harden` | Ship one Mycelium learning's structural_mitigation_candidate as a real test, then mark the learning structural. |
 | `/lucid-lab:plan-review` | Read-only, pre-approval challenge of a grill plan by independent Codex and Biomni reviewers. |
+| `/lucid-lab:transfer` | Cross-pollinate learnings across related projects by scanning .living/learnings.md entries and proposing actionable transfers. |

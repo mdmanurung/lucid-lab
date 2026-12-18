@@ -22,7 +22,7 @@ RELATIVE = "skills/core/scripts/extract_data_lineage_event.py"
 
 
 def find_detector():
-    root = os.environ.get("MYCELIUM_UPSTREAM") or Path(__file__).resolve().parents[1] / "mycelium"
+    root = os.environ.get("MYCELIUM_UPSTREAM") or Path(__file__).resolve().parents[1]
     return Path(root) / RELATIVE
 
 
@@ -52,10 +52,12 @@ class PostActionDetector(unittest.TestCase):
         # VERDICT 2026-11-13, Mycelium 0.9.3: the detector reads `sh <file>.sh` as a shell runner, so the old
         # helper form `sh .../hooks/py.sh` opens the cycle. Extra's skills now call the extensionless
         # `hooks/llpy`, which the detector ignores. py.sh stays for hooks, which are not agent Bash calls.
+        py_sh = self.project / "py.sh"
+        py_sh.write_text("#!/bin/sh\nexec python \"$@\"\n")
         skill = ROOT / "skills/verify"
         for command in (
-            "sh {}/../../hooks/py.sh - --plugin-root {}/../.. status < {}/scripts/verify.py".format(skill, skill, skill),
-            "sh {}/hooks/py.sh script.py status".format(ROOT),
+            "sh {} - --plugin-root {} status < {}/scripts/verify.py".format(py_sh, ROOT, skill),
+            "sh {} script.py status".format(py_sh),
         ):
             with self.subTest(command=command):
                 self.assertTrue(self.opens_cycle(command))

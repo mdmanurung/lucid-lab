@@ -49,7 +49,7 @@ On Claude Code and Antigravity, a [task tracker](docs/reference/task-tracker.md)
 
 - [Documentation site](https://mdmanurung.github.io/mycelium-extra/): the loop, one page per step.
 - [Walkthrough](docs/walkthrough.md): one simulated study from question to checked result. [A worked example](docs/example.md) keeps the full real session.
-- [Commands](docs/commands.md): every typed command and skill. The [jobs page](docs/concepts/jobs.md) maps the 16 Extra skills to what they are for; the eight Mycelium skills are on the commands page.
+- [Commands](docs/commands.md): every typed command and skill. The [jobs page](docs/concepts/jobs.md) maps all 22 skills to what they are for.
 - [Development](docs/development.md) and [Decisions](docs/decisions.md): tests, releases, and choices that still bind.
 
 ## Citation
@@ -58,4 +58,4 @@ Citation metadata is in `CITATION.cff`. DOI: `TODO-DOI`.
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). MIT, see [LICENSE](LICENSE). The `mycelium/` folder is [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory), MIT, with its history; its notice is in [mycelium/LICENSE](mycelium/LICENSE). The bundled analysis template keeps Mycelium's MIT notice in [MYCELIUM_LICENSE](skills/new-analysis/templates/MYCELIUM_LICENSE). Skills adapted from Matt Pocock's MIT-licensed skills carry his notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). MIT, see [LICENSE](LICENSE). The `.living/` knowledge layer, conventions, and absorbed living-repository skills incorporate [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory), MIT; its notice is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The bundled analysis template keeps Mycelium's MIT notice in [MYCELIUM_LICENSE](skills/new-analysis/templates/MYCELIUM_LICENSE). Skills adapted from Matt Pocock's MIT-licensed skills carry his notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

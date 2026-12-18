@@ -24,7 +24,7 @@ Release reviews record each function's job beside its score on the seven promise
 
 ## Skills
 
-All 16 Extra skills, one row each. The 8 bundled Mycelium skills are on the [commands page](../commands.md#mycelium-skills) and are not mapped to jobs. "control-only" means the skill is part of the mechanism and serves no job by itself.
+All 22 skills, one row each. "control-only" means the skill is part of the mechanism and serves no job by itself.
 
 | Skill | Job | What it shows or does |
 |---|---|---|
@@ -44,6 +44,12 @@ All 16 Extra skills, one row each. The 8 bundled Mycelium skills are on the [com
 | `new-analysis` | Leave a record | Scaffolds one analysis layout that every skill reads. |
 | `harden` | Learn | Reflects on a work stretch to propose `.living/learnings.md` entries and ships structural mitigations as tests. |
 | `init` | control-only | Turns the approval gate on (`--preset standard|strict|minimal`), lays out new repos, or builds cluster setup wizards. |
+| `core` | Stay oriented, Leave a record | Initializes and maintains `.living/` decisions, learnings, findings, conventions, and data lineage. |
+| `analyze` | Decide, Check | Runs computational analyses using registered datasets, installed convention packs, and validation checks. |
+| `review` | Check | Audits analytical code, statistical methods, bioinformatics pipelines, and stated results against output tables. |
+| `ingest` | Leave a record | Imports raw datasets with metadata, provenance, schema validation, and `DATA_MANIFEST.md` updates. |
+| `transfer` | Learn | Cross-pollinates `.living/learnings.md` entries across related subprojects. |
+| `codex-review` | Check | Fixes Codex PR review comments with a branch-wide error-pattern sweep and verified reply. |
 
 ## Typed commands
 

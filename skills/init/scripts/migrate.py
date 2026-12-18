@@ -38,6 +38,7 @@ SKILL_REMAP = {
     "idea-triage": "ideas",
     "improve-structure": "diagnose-result",
     "manuscript-audit": "verify",
+    "lifecycle-audit": "verify",
     "package-loop": "iterate",
     "plot-first": "check-first",
     "prototype-analysis": "check-first",
@@ -47,7 +48,8 @@ SKILL_REMAP = {
     "repo-setup": "init",
     "research-note": "decision-status",
     "setup-wizard": "init",
-    "skill-style": "develop",
+    "skill-style": "harden",
+    "develop": "harden",
 }
 
 
@@ -179,8 +181,7 @@ def _migrate_mycelium(repo: Path, plugin_root: Path, dry_run: bool) -> dict:
     if not has_mycelium:
         return {"status": "skipped (no mycelium repo markers)"}
 
-    mycelium_root = plugin_root / "mycelium"
-    scripts_dir = mycelium_root / "skills" / "core" / "scripts"
+    scripts_dir = plugin_root / "skills" / "core" / "scripts"
     actions = {}
     if scripts_dir.is_dir():
         if str(scripts_dir) not in sys.path:
@@ -194,7 +195,7 @@ def _migrate_mycelium(repo: Path, plugin_root: Path, dry_run: bool) -> dict:
             actions["regen_index"] = mer.regen_index(repo, dry_run=dry_run)
 
     pointer = repo / ".mycelium" / "plugin-root"
-    desired = str(mycelium_root)
+    desired = str(plugin_root)
     current = pointer.read_text(encoding="utf-8").strip() if pointer.is_file() else ""
     if current != desired:
         if not dry_run:
@@ -203,6 +204,21 @@ def _migrate_mycelium(repo: Path, plugin_root: Path, dry_run: bool) -> dict:
         actions["plugin_root_pointer"] = True
     else:
         actions["plugin_root_pointer"] = False
+
+    settings_local = repo / ".claude" / "settings.local.json"
+    hook_rewrote = False
+    if settings_local.is_file():
+        raw_settings = settings_local.read_text(encoding="utf-8")
+        updated_settings = re.sub(
+            r'[^"\s]*/mycelium/skills/core/hooks/(mycelium-[a-z-]+\.sh)',
+            lambda m: str(plugin_root / "skills" / "core" / "hooks" / m.group(1)),
+            raw_settings,
+        )
+        if updated_settings != raw_settings:
+            hook_rewrote = True
+            if not dry_run:
+                settings_local.write_text(updated_settings, encoding="utf-8")
+    actions["claude_local_hooks"] = hook_rewrote
 
     docs_changed = _rewrite_guidance_docs(repo, dry_run=dry_run)
     actions["guidance_docs"] = docs_changed

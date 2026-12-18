@@ -1431,6 +1431,22 @@ MYCELIUM_MIN = (0, 11, 0)
 EXTRA_ONLY_KINDS = ("unique_key", "sample_alignment", "identifiers", "h5ad_layer")
 
 
+def _integrated_checker():
+    """Locate Lucid Lab's integrated core data_contract_check.py when running from disk or plugin env."""
+    candidates = []
+    if "__file__" in globals() and os.path.isfile(__file__):
+        candidates.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+    for env_key in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+        val = os.environ.get(env_key)
+        if isinstance(val, str) and val:
+            candidates.append(os.path.abspath(val))
+    for root in candidates:
+        script = os.path.join(root, "skills", "core", "scripts", "data_contract_check.py")
+        if os.path.isfile(script):
+            return script, root
+    return None, None
+
+
 def mycelium_checker(project):
     """(path of Mycelium's checker, version, None), or (None, None, why not). Reads only.
 
@@ -1443,11 +1459,13 @@ def mycelium_checker(project):
         return None, None, "no Mycelium here (no .mycelium/plugin-root)"
     if not plugin or not os.path.isdir(plugin):
         return None, None, "plugin-root names a folder that no longer exists"
-    version = None
+    version, pkg_name = None, None
     for manifest in (".claude-plugin", ".codex-plugin"):
         try:
             with open(os.path.join(plugin, manifest, "plugin.json"), encoding="utf-8") as handle:
-                version = json.load(handle).get("version")
+                data = json.load(handle)
+                version = data.get("version")
+                pkg_name = data.get("name")
         except (OSError, ValueError, AttributeError):
             continue
         if isinstance(version, str) and version:
@@ -1455,7 +1473,7 @@ def mycelium_checker(project):
     found = re.match(r"(\d+)\.(\d+)\.(\d+)", version) if isinstance(version, str) else None
     if not found:
         return None, None, "the Mycelium version cannot be read"
-    if tuple(int(part) for part in found.groups()) < MYCELIUM_MIN:
+    if pkg_name != "lucid-lab" and tuple(int(part) for part in found.groups()) < MYCELIUM_MIN:
         return None, None, "Mycelium {} is older than 0.11.0".format(version)
     script = os.path.join(plugin, "skills", "core", "scripts", "data_contract_check.py")
     if not os.path.isfile(script):
@@ -1473,6 +1491,10 @@ def dispatch(args, extra):
         return None, "bundled checker (LUCID_LAB_CHECKER=bundled)"
     script, version, why = mycelium_checker(os.getcwd())
     mycelium_only = bool(extra.ledger or extra.emit_contract or extra.overwrite)
+    if script is None and mycelium_only:
+        int_script, _ = _integrated_checker()
+        if int_script:
+            script, version = int_script, "lucid-lab"
     if script is None:
         if mycelium_only:
             print("usage error: --ledger, --emit-contract and --overwrite need Mycelium 0.11 or later ({})".format(why),

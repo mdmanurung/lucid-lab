@@ -1,13 +1,13 @@
 {
   "name": "lucid-lab",
-  "version": "2.1.0",
+  "version": "1.0.0-rc.1",
   "description": "Lucid Lab keeps analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it shows where the record departs from the approved plan, and it shows an unchecked item as a gap.",
   "author": {
     "name": "Mikhael Manurung"
   },
   "license": "MIT",
   "keywords": ["research", "analysis", "planning", "scoping"],
-  "skills": ["./skills/", "./mycelium/skills/"],
+  "skills": ["./skills/"],
   "hooks": "./hooks/codex.json",
   "interface": {
     "displayName": "Lucid Lab",

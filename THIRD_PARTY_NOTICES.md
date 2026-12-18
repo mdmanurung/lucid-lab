@@ -52,11 +52,11 @@ SOFTWARE.
 
 ## Mycelium
 
-The `mycelium/` folder is [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 by the Mycelium Contributors (Arjun Raj Laboratory), at commit `53772de118c8df9c79dd6bc282efd7eb9fec13b4`, with its git history. It has been changed here: the skill namespace is `mycelium-extra:`, `harden` is merged into `skills/harden`, init replaces hooks left by the standalone plugin, and the logo, two figures and the root agent files are removed. `git log -- mycelium` lists every change.
+The `.living/` memory layer, convention packs (`network/conventions/`), Codex hook dispatcher (`hooks/mycelium-codex-dispatch.sh`), and skills `core`, `analyze`, `review`, `ingest`, `transfer`, and `codex-review` absorb and adapt [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 by the Mycelium Contributors (Arjun Raj Laboratory), from commit `53772de118c8df9c79dd6bc282efd7eb9fec13b4` (harden is merged into `skills/harden`, `develop` and `lifecycle-audit` were retired, and `init`/`migrate` update legacy hooks).
 
 The analysis template that `new-analysis` copies in a repository without a Mycelium setup comes from Mycelium 0.7.2. Its notice is in [skills/new-analysis/templates/MYCELIUM_LICENSE](skills/new-analysis/templates/MYCELIUM_LICENSE).
 
-The notice that comes with `mycelium/`, also kept in [mycelium/LICENSE](mycelium/LICENSE):
+The notice that comes with Mycelium:
 
 ```
 MIT License

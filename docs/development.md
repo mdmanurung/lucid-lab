@@ -425,26 +425,12 @@ and the portable `journal-demo/` fixture with
 separate from DOM-only smoke tests; record viewport, zoom, keyboard, navigation,
 search, coverage and presentation/export invariance checks honestly.
 
-## Working on the Mycelium subtree
+## Living layer (`skills/core/` and `network/conventions/`)
 
-`mycelium/` holds [Mycelium](https://github.com/arjunrajlaboratory/mycelium) with its history. Edit it like any other folder.
+The absorbed Mycelium living layer lives directly under `skills/core/`, `skills/{analyze,review,ingest,transfer,codex-review}/`, `network/conventions/`, and `hooks/mycelium-codex-dispatch.sh`. Keep personal paths, names, and machine details out of committed files.
 
-- Use the `develop` skill (`mycelium/skills/develop/SKILL.md`) for its shared skills, hooks, installers, lineage and cross-host behaviour.
-- Before live-testing on a host, debugging its hooks or releasing, read `mycelium/docs/maintainer-runbook.md`.
-- Its release gate is in `mycelium/docs/release-process.md`; its review checklist is in `mycelium/docs/cross-host-review-checklist.md`.
-- This repository is public: keep personal paths, names and machine details out of committed files.
-
-The `mycelium` job in CI runs its tests. To run the Python ones by hand, use an environment with `pytest pytest-xdist pyyaml pandas jsonschema h5py`:
+The `Living layer tests` job in CI runs its tests. To run the Python ones by hand, use an environment with `pytest pytest-xdist pyyaml pandas jsonschema h5py`:
 
 ```bash
-cd mycelium && python3 -m pytest skills/core/scripts tools -q -n 8
-```
-
-Compare failing test names with the same run on upstream at the base commit: some fail on a cluster file system before any change.
-
-Take later upstream changes with:
-
-```bash
-git fetch mycelium
-git merge -X subtree=mycelium mycelium/main
+python3 -m pytest skills/core/scripts --ignore=skills/core/scripts/knowledge_map -q -n 8
 ```

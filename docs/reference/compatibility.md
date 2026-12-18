@@ -122,11 +122,14 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 ### (g) Skill names
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 16.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 22.
 
 | Skill |
 |---|
+| `analyze` |
 | `check-first` |
+| `codex-review` |
+| `core` |
 | `data-contract-check` |
 | `decision-status` |
 | `diagnose-result` |
@@ -134,12 +137,15 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `handoff` |
 | `harden` |
 | `ideas` |
+| `ingest` |
 | `init` |
 | `iterate` |
 | `new-analysis` |
 | `plan-review` |
 | `report` |
+| `review` |
 | `track-changes` |
+| `transfer` |
 | `verify` |
 | `where` |
 

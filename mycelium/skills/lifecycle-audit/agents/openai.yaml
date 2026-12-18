@@ -1,4 +1,0 @@
-interface:
-  display_name: "Mycelium Lifecycle Audit"
-  short_description: "Black-box audit Mycelium lifecycle hooks"
-  default_prompt: "Use $lucid-lab:lifecycle-audit to run a real-host lifecycle smoke test and classify any failures."

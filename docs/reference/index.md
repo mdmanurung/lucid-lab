@@ -24,6 +24,12 @@ Every skill is a slash command in Claude Code (`/lucid-lab:<name>`), a `$` comma
 | [where](skills/where.md) | Show an analysis orientation card, focus folder, skills router, or re-pitch | `.lucid-lab/now/`, `.lucid-lab/focus/` |
 | [check-first](skills/check-first.md) | Write known-answer checks before code, prototype on toys, enforce plot-first evidence | a check file or prototype |
 | [diagnose-result](skills/diagnose-result.md) | Find why a result looks wrong, diff tables, or audit folder structure | tagged debug files in a scratch folder, removed after |
+| [core](../../skills/core/SKILL.md) | Initialize and maintain `.living/` decisions, learnings, findings, and conventions | `.living/`, `MYCELIUM.md`, manifests |
+| [analyze](../../skills/analyze/SKILL.md) | Run analyses using registered datasets, conventions, and validation checks | analysis outputs, `.living/` logs |
+| [review](../../skills/review/SKILL.md) | Audit analytical code, statistics, bioinformatics, and stated results | `.living/outputs/reviews/` |
+| [ingest](../../skills/ingest/SKILL.md) | Import raw datasets with provenance, validation, and manifest updates | `data/raw/`, `data/metadata/`, `DATA_MANIFEST.md` |
+| [transfer](../../skills/transfer/SKILL.md) | Cross-pollinate `.living/learnings.md` across related projects | target `.living/learnings.md`, transfer report |
+| [codex-review](../../skills/codex-review/SKILL.md) | Fix Codex PR review findings with a branch-wide error-pattern sweep | code fixes, branch tests, PR reply |
 
 ## Gate and files
 

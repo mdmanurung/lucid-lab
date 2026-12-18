@@ -2,8 +2,7 @@
 
 **One plugin. The Mycelium skills manage the project; the Extra skills plan and verify its runs.**
 
-Since 2.0.0, [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (Arjun Raj Laboratory) ships in `mycelium/`, with its history and its
-[MIT notice](https://github.com/mdmanurung/mycelium-extra/blob/main/mycelium/LICENSE).
+Since 1.0.0-rc.1, Lucid Lab integrates [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 by the Mycelium Contributors (Arjun Raj Laboratory) directly into `skills/`, `network/conventions/`, and `hooks/` under its [MIT notice](https://github.com/mdmanurung/mycelium-extra/blob/main/THIRD_PARTY_NOTICES.md).
 You can still use Extra in an ordinary repository: run `/lucid-lab:core init` only when you want
 project memory, analysis conventions, code review and reports.
 
@@ -18,7 +17,7 @@ parity and update the registry and project guidance. These checks do not extend
 the native-host hook qualification above. See the
 [compatibility and simulation report](archive/plans/2026-10-21-mycelium-compatibility.md).
 
-These tests use the bundled `mycelium/` and fail if it is missing. To run them against another checkout you have inspected:
+These tests use the integrated `skills/core/` and `network/conventions/` copy and fail if it is missing. To run them against another checkout you have inspected:
 
 ```bash
 MYCELIUM_UPSTREAM=/path/to/mycelium python3.12 tests/test_contract_compatibility.py
@@ -34,7 +33,7 @@ Extra ships one convention pack, `manuscript-reproducibility`, at
 installs it with the bundled Mycelium installer:
 
 ```bash
-python3 mycelium/skills/core/scripts/install_convention.py \
+python3 skills/core/scripts/install_convention.py \
   --name manuscript-reproducibility \
   --network-dir /path/to/mycelium-extra/network/conventions \
   --target-dir /path/to/project
@@ -79,18 +78,17 @@ status through Mycelium's normal memory updates.
 
 ## What Extra reads from Mycelium
 
-The table was written when Mycelium was a separate plugin. The bundled copy under `mycelium/` is 0.11.0.
+The table was written when Mycelium was a separate plugin. Lucid Lab integrates Mycelium 0.11.0 directly under `skills/core/` and `network/conventions/`.
 
 This is everything the shipped code reads, plus what its skills tell the agent to
-read. Paths such as `skills/core/...` are now under `mycelium/`. They were checked in upstream [Mycelium](https://github.com/arjunrajlaboratory/mycelium)
+read. Paths such as `skills/core/...` live directly under the Lucid Lab root. They were checked in upstream [Mycelium](https://github.com/arjunrajlaboratory/mycelium)
 (checked at commit `8f8b167`, plugin version 0.9.1; the versions in this guide are
 two different checks: 0.9.3 and 0.11.0 are the versions Extra's hooks are tested against
 (`tests/test_mycelium_integration.py` with `MYCELIUM_UPSTREAM`), and 0.9.1 is the upstream the lineage format and this
 table were read from; the fixture project follows 0.8.1). Extra never imports Mycelium's code, and the one
-place it runs any is `idea`, which calls Mycelium's `upsert_table_row.py` as a
-subprocess; the one test that imports it,
-`tests/test_contract_compatibility.py`, loads upstream's `data_contract_check.py`
-read-only from the bundled `mycelium/`, or from the checkout named by `MYCELIUM_UPSTREAM`.
+place it runs any is `idea`, which calls `skills/core/scripts/upsert_table_row.py` as a
+subprocess; `tests/test_contract_compatibility.py` loads `skills/core/scripts/data_contract_check.py`
+read-only from the integrated copy, or from the checkout named by `MYCELIUM_UPSTREAM`.
 
 | Record | Upstream path | Read by | Used for | When absent |
 |---|---|---|---|---|
@@ -99,7 +97,7 @@ read-only from the bundled `mycelium/`, or from the checkout named by `MYCELIUM_
 | Registered values | `analysis/<name>/outputs/numbers.json`, written by `skills/core/scripts/register_value.py` | `verify`, only when a `<!-- claims -->` line names the file | The claimed number is compared with that cell, read as ordinary JSON: dotted keys, and list entries by position (the fragment's `values` list is not looked up by `key`) | The claim is a gap ("unverified"), not a pass |
 | Pointer to the Mycelium install | `.mycelium/plugin-root` | `init` (version notice, `--diagnose`), `new-analysis`, `idea` (to find the helper) | A one-line note when the version is outside the tested range; Mycelium's `skills/core/templates/analysis-readme.md` for the analysis doc | No note; `new-analysis` uses its bundled copy of the 0.7.2 template |
 | `.living/` folder | `.living/` | `gate`, `new-analysis` | Whether the repository is a Mycelium project: the unignored-state warning, post-run reminders to follow Mycelium's post-action protocol, the `UPPER_SNAKE_CASE.md` analysis-doc name | Treated as an ordinary repository |
-| Todo registry | `todo/TODO_REGISTRY.md` and `todo/<slug>.md`, rows written with Mycelium's `skills/core/scripts/upsert_table_row.py` (found through `.mycelium/plugin-root`, else the copy bundled under `mycelium/`) | `idea` (writes), `idea-triage` (reads, annotates, sets a picked item's Status) | A parked idea in Mycelium's own todo format; the next idea to work on | `idea` creates `todo/` and the registry; `idea-triage` says there is nothing to triage |
+| Todo registry | `todo/TODO_REGISTRY.md` and `todo/<slug>.md`, rows written with `skills/core/scripts/upsert_table_row.py` (found through `.mycelium/plugin-root`, else the integrated copy under `skills/core/scripts/`) | `idea` (writes), `idea-triage` (reads, annotates, sets a picked item's Status) | A parked idea in Mycelium's own todo format; the next idea to work on | `idea` creates `todo/` and the registry; `idea-triage` says there is nothing to triage |
 | Decisions and learnings | `.living/decisions.md`, `.living/learnings.md` | `decision-status` script (`learnings.md` only with `--include-learnings`); `harden` (instructions) | Which decision still binds; the learning to harden | The skill says so and stops |
 | Project memory for planning | `MYCELIUM.md` or the Mycelium block in `CLAUDE.md`/`AGENTS.md`, `.living/INDEX.md`, the manifests, `.living/findings/`, conventions, `.living/outputs/reviews/`, `.living/log/LOG_REGISTRY.md`, `~/.mycelium/knowledge/` | `grill` and `plan-review` (instructions in [`references/mycelium.md`](https://github.com/mdmanurung/mycelium-extra/blob/main/skills/grill/references/mycelium.md)); no code parses these | The plan's sources | Missing manifests, index or findings are treated as normal partial states |
 

@@ -292,7 +292,7 @@ test("an open focus line reaches the prompt even beside a hint", () => {
 
 test("skill commands come from both skills folders", () => {
   const skills = __test__.skillCommands(ROOT)
-  const onDisk = [["skills"], ["mycelium", "skills"]].flatMap((parts) =>
+  const onDisk = [["skills"]].flatMap((parts) =>
     readdirSync(join(ROOT, ...parts)).filter((name) => existsSync(join(ROOT, ...parts, name, "SKILL.md"))))
   assert.equal(skills.length, onDisk.length)
   const ids = skills.map((skill) => skill.id)

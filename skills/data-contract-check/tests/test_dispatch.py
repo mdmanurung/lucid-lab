@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "..", "scripts", "data_contract_check.py")
 FIXTURES = os.path.join(HERE, "fixtures")
 # the bundled copy; MYCELIUM_UPSTREAM names another one
-MYCELIUM = os.environ.get("MYCELIUM_UPSTREAM") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "mycelium"))
+MYCELIUM = os.environ.get("MYCELIUM_UPSTREAM") or os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 with open(os.path.join(MYCELIUM, ".claude-plugin", "plugin.json"), encoding="utf-8") as _manifest:
     MYCELIUM_VERSION = json.load(_manifest)["version"]
 UNIQUE = {"schema": "lucid-lab.data_contract.v1", "table": "samples.tsv",

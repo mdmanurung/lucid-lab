@@ -15,7 +15,7 @@ HOOK = os.path.join(REPO, "hooks", "antigravity.py")
 PY_SH = os.path.join(REPO, "hooks", "py.sh")
 RESUME = os.path.join(REPO, "hooks", "resume_run.py")
 TREE = os.path.join(REPO, "skills", "iterate", "scripts", "tree.py")
-SCRIPTS_DIR = os.path.join(REPO, "mycelium", "skills", "core", "scripts")
+SCRIPTS_DIR = os.path.join(REPO, "skills", "core", "scripts")
 if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
@@ -165,7 +165,7 @@ class AntigravityPluginTest(unittest.TestCase):
         with open(os.path.join(REPO, "plugin.json"), encoding="utf-8") as handle:
             manifest = json.load(handle)
         self.assertEqual(manifest["name"], "lucid-lab")
-        self.assertEqual(manifest["skills"], ["./skills", "./mycelium/skills"])
+        self.assertEqual(manifest["skills"], ["./skills"])
         with open(os.path.join(REPO, "hooks.json"), encoding="utf-8") as handle:
             hooks = json.load(handle)
         spec = hooks["lucid-lab"]
@@ -186,7 +186,7 @@ class AntigravityPluginTest(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
             report = json.loads(proc.stdout)
-            self.assertEqual(report["components"]["skills"], 24)
+            self.assertEqual(report["components"]["skills"], 22)
             self.assertGreaterEqual(report["components"]["hooks"], 1)
             errors = [f for f in report.get("findings", []) if f.get("severity") == "error"]
             self.assertEqual(errors, [])

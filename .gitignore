@@ -1,5 +1,6 @@
 # lucid-lab approval gate: ephemeral execution state
 .lucid-lab/
+.lucid-lab-artifacts/
 __pycache__/
 docs/_build/
 

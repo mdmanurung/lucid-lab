@@ -1,6 +1,6 @@
 # Contributing
 
-The `mycelium/` folder is [Mycelium](https://github.com/arjunrajlaboratory/mycelium) under its own MIT notice. Keep that notice, and see [development](docs/development.md#working-on-the-mycelium-subtree) before changing it.
+The `.living/` knowledge layer, conventions, and absorbed living-repository skills incorporate [Mycelium](https://github.com/arjunrajlaboratory/mycelium) under its MIT notice (kept in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 
 Read [docs/development.md](docs/development.md) before you change anything. It has the test commands and the release steps.
 

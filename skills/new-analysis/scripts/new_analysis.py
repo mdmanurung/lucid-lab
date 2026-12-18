@@ -785,6 +785,11 @@ def find_doc_template(option, root, templates):
         candidate = os.path.join(plugin, MYCELIUM_TEMPLATE) if plugin else ""
         if candidate and os.path.isfile(candidate):
             return candidate, "Mycelium's template at " + candidate
+        if os.path.isdir(os.path.join(root, ".living")):
+            integrated = os.path.join(os.path.dirname(templates), "..", "..", MYCELIUM_TEMPLATE)
+            integrated = os.path.abspath(integrated)
+            if os.path.isfile(integrated):
+                return integrated, "the bundled copy at " + integrated
     return (os.path.join(templates, "analysis-readme.md"),
             "the bundled copy of Mycelium 0.7.2's template")
 

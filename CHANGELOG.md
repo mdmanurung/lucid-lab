@@ -2,7 +2,14 @@
 
 All notable changes to Lucid Lab (formerly mycelium-extra) are listed here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are the `version` in the five plugin manifests. Entries from 0.9.16 to 0.9.29 were rebuilt from `git log`.
 
-## [2.1.0] - 2026-12-18
+## [1.0.0-rc.1] - 2026-12-18
+
+### Changed
+- Fully absorbed [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 into Lucid Lab and removed the nested `mycelium/` subtree, nested manifests, and upstream maintainer meta-skills (`develop`, `lifecycle-audit`).
+- Moved the 6 `.living/` scientific skills (`analyze`, `codex-review`, `core`, `ingest`, `review`, `transfer`) into a single `skills/` tree (22 unified skills total), trimmed `core/SKILL.md` and `review/SKILL.md` under 24 KB, and normalized single-line frontmatter across all 22 skills.
+- Merged the 6 convention packs into root `network/conventions/`, moved `mycelium-codex-dispatch.sh` into `hooks/`, relocated `TODO_ITEM_TEMPLATE.md` to `skills/core/templates/`, and integrated `init`, `migrate`, `data-contract-check`, and `antigravity.py` directly onto `<plugin-root>/skills/core/...`.
+
+## [mycelium-extra 2.1.0] - 2026-12-18
 
 ### Added
 - Native Antigravity compatibility across Antigravity CLI (`agy` 1.6.0+), App, and IDE: root `plugin.json` and `hooks.json` manifests, unified lifecycle adapter (`hooks/antigravity.py`), `--host antigravity` normalization in `hooks/gate_run.py` and `hooks/loop_guard.py`, `agy` consent-forwarding guard in `hooks/gate.py`, Antigravity `on_error` fallback in `hooks/mxpy`, and `$ANTIGRAVITY_CONVERSATION_ID` session resolution in `verify` and `track-changes`.
@@ -10,7 +17,7 @@ All notable changes to Lucid Lab (formerly mycelium-extra) are listed here, newe
 - Harmonized multi-host hook runtime (`hooks/runtime.py` + `LL_ALL_HOOKS=1`), unified `hooks/ll` CLI (`hooks/cli.py`), `gate.json` `"preset"` (`"standard"`, `"strict"`, `"minimal"`), `explore on|off`, and consolidated 46 skills (36 Extra + 10 Mycelium) into 24 skills (16 Extra + 8 Mycelium).
 - Renamed package to `lucid-lab` (`Lucid Lab`) across manifests, commands (`/lucid-lab:<skill>`), `.lucid-lab/` state, `LUCID_LAB_*` / `LL_*` env vars, `lucid-lab.*.vN` schemas, and added combined `hooks/ll migrate` (`skills/init/scripts/migrate.py`) to upgrade legacy `mycelium` and `mycelium-extra` repositories.
 
-## [2.0.0] - 2026-12-14
+## [mycelium-extra 2.0.0] - 2026-12-14
 
 The 1.0.0 release is still tagged from `release/1.0`. This version is one plugin that includes [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors (MIT).
 
@@ -48,7 +55,7 @@ The 1.0.0 release is still tagged from `release/1.0`. This version is one plugin
 - Tests: the test runner triples the hooks' watchdog limits through `MYCELIUM_EXTRA_TEST_HOOK_SCALE`, so `LauncherTest` and ablation A-10 no longer fail on a loaded machine. Real hook limits are unchanged.
 - Verify: receipts join to Mycelium 0.11 lineage by `observation_id` (its tool_use_id against the receipt's `call_id`), and a redacted `<v>` in `bash_cmd` matches one word, so the allowlist no longer drops the `lineage-record` join.
 
-## [1.0.0-rc.1] - 2026-12-01
+## [mycelium-extra 1.0.0-rc.1] - 2026-12-01
 
 First release candidate for 1.0.0. The human benefit of Extra is untested; the human study (claim C) comes before 1.0.0.
 

@@ -22,11 +22,11 @@ import sys
 # because the human still types them; their rows come from their own descriptions too.
 GROUPS = [
     ("I lost track", ["where", "handoff"]),
-    ("I am starting something", ["new-analysis", "grill", "decision-status", "init", "ideas"]),
-    ("I am exploring", ["iterate", "check-first"]),
-    ("Something looks wrong", ["diagnose-result", "verify", "track-changes", "data-contract-check", "decision-status"]),
+    ("I am starting something", ["new-analysis", "grill", "core", "ingest", "decision-status", "init", "ideas"]),
+    ("I am exploring", ["iterate", "check-first", "analyze"]),
+    ("Something looks wrong", ["diagnose-result", "verify", "track-changes", "data-contract-check", "decision-status", "review", "codex-review"]),
     ("I want to report", ["report", "verify"]),
-    ("I want the structure cleaner", ["diagnose-result", "harden", "plan-review"]),
+    ("I want the structure cleaner", ["diagnose-result", "harden", "plan-review", "transfer"]),
 ]
 
 # Typed words the gate answers, shown instead of the slash form.

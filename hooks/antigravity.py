@@ -402,7 +402,7 @@ def resolve_post_command_evidence(payload, records, native_profile, store_parts)
         db_path = os.path.join(os.path.expanduser("~"), *(store_parts + (cid + ".db",)))
         if not os.path.isfile(db_path):
             return
-        scripts_dir = os.path.join(REPO, "mycelium", "skills", "core", "scripts")
+        scripts_dir = os.path.join(REPO, "skills", "core", "scripts")
         if scripts_dir not in sys.path:
             sys.path.insert(0, scripts_dir)
         try:
@@ -420,7 +420,7 @@ def resolve_post_command_evidence(payload, records, native_profile, store_parts)
 
 
 def forward_mycelium_hook(event_name, payload, native_profile, state_path):
-    script = os.path.join(REPO, "mycelium", "skills", "core", "scripts", "antigravity_hooks.py")
+    script = os.path.join(REPO, "skills", "core", "scripts", "antigravity_hooks.py")
     if not os.path.isfile(script):
         return {}
     env = dict(os.environ)

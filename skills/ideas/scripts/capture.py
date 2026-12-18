@@ -87,7 +87,7 @@ def main(argv):
         else:
             args.plugin_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     if not args.helper:
-        args.helper = os.path.join(args.plugin_root, "mycelium", "skills", "core", "scripts", "upsert_table_row.py")
+        args.helper = os.path.join(args.plugin_root, "skills", "core", "scripts", "upsert_table_row.py")
     sys.path.insert(0, os.path.join(args.plugin_root, "hooks"))
     from stateio import atomic, locked, write, command
     todo = os.path.join(os.path.realpath(args.root), "todo")

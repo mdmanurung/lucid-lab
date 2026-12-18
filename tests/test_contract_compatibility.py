@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL = os.path.join(HERE, "..", "skills", "data-contract-check", "scripts", "data_contract_check.py")
 # the bundled copy; MYCELIUM_UPSTREAM names another one. A missing checker fails, it does not skip.
 UPSTREAM = os.path.join(
-    os.environ.get("MYCELIUM_UPSTREAM") or os.path.join(HERE, "..", "mycelium"),
+    os.environ.get("MYCELIUM_UPSTREAM") or os.path.join(HERE, ".."),
     "skills", "core", "scripts", "data_contract_check.py")
 
 

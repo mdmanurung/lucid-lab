@@ -57,7 +57,7 @@ OpenCode: point both settings at a checkout, in `~/.config/opencode/opencode.jso
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": ["/absolute/path/to/lucid-lab/opencode"],
-  "skills": ["/absolute/path/to/lucid-lab/skills", "/absolute/path/to/lucid-lab/mycelium/skills"]
+  "skills": ["/absolute/path/to/lucid-lab/skills"]
 }
 ```
 

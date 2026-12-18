@@ -188,7 +188,7 @@ function requestedDir(event, input, place) {
 /** One command per skill folder, mirroring `/lucid-lab:<skill>` in Claude Code. The
  *  description is the skill's own first sentence, so the command list reads like the skills. */
 // Extra's skills and the Mycelium skills it ships, mirroring the two folders in plugin.json.
-const SKILL_DIRS = [["skills"], ["mycelium", "skills"]]
+const SKILL_DIRS = [["skills"]]
 
 function skillDir(root, id) {
   const found = SKILL_DIRS.map((parts) => join(root, ...parts, id))

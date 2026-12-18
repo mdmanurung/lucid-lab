@@ -254,31 +254,33 @@ def record_tools(root, flags, dry_run):
 
 
 def mycelium_version(root):
-    """(plugin root, version) of the Mycelium `.mycelium/plugin-root` names: (None, None) when there is no
-    pointer; (path, None) when the version cannot be read. Reads only."""
+    """(plugin root, version, name) of the plugin `.mycelium/plugin-root` names:
+    (None, None, None) when there is no pointer; (path, None, None) when unreadable. Reads only."""
     pointer = os.path.join(root, ".mycelium", "plugin-root")
     try:
         with open(pointer, encoding="utf-8") as handle:
             plugin = handle.read().strip()
     except OSError:
-        return None, None
+        return None, None, None
     for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "plugin.json"):
         try:
             with open(os.path.join(plugin, manifest), encoding="utf-8") as handle:
-                version = json.load(handle).get("version")
+                data = json.load(handle)
+                version = data.get("version")
+                name = data.get("name")
         except (OSError, ValueError, AttributeError):
             continue
         if isinstance(version, str) and version:
-            return plugin, version
-    return plugin, None
+            return plugin, version, name
+    return plugin, None, None
 
 
 def mycelium_notice(root):
     """One plain-text line when the Mycelium this repository points at (`.mycelium/plugin-root`, which Mycelium
-    writes) is not a version lucid-lab was tested with; nothing when there is no Mycelium here. Reads
-    only; never writes Mycelium's files. An unreadable version is said, not assumed fine."""
-    plugin, version = mycelium_version(root)
-    if plugin is None:
+    writes) is not a version lucid-lab was tested with; nothing when there is no Mycelium here or when integrated
+    in lucid-lab. Reads only; never writes Mycelium's files. An unreadable version is said, not assumed fine."""
+    plugin, version, name = mycelium_version(root)
+    if plugin is None or name == "lucid-lab":
         return None
     tested = ", ".join(TESTED_MYCELIUM)
     if version in TESTED_MYCELIUM:
@@ -474,9 +476,11 @@ def diagnose(root, plugin_root):
             out.append("  PROBLEM {}: {} is invalid; the gate wants {}, and uses {}.".format(
                 key, json.dumps(saved[key]), rule[0], effect))
     diagnose_hooks(plugin_root, out)
-    plugin, version = mycelium_version(gated or root)
+    plugin, version, pkg_name = mycelium_version(gated or root)
     if plugin is None:
         out.append("mycelium: none found here (no .mycelium/plugin-root); lucid-lab works without it.")
+    elif pkg_name == "lucid-lab" and version:
+        out.append("mycelium: integrated in lucid-lab {} ({}).".format(version, plugin))
     elif version:
         out.append("mycelium: {} at {} ({}).".format(
             version, plugin, "tested" if version in TESTED_MYCELIUM else
