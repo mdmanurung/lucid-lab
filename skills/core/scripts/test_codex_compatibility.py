@@ -2249,9 +2249,9 @@ def test_documented_planning_probes_never_make_stop_block(tmp_path):
     neither open post-action nor make Stop demand bookkeeping. The lineage
     tracker may record the reads; that is provenance, not enforcement."""
     guide = (
-        PLUGIN_ROOT / "skills" / "analyze" / "references" / "planning.md"
+        PLUGIN_ROOT / "skills" / "grill" / "references" / "mycelium.md"
     ).read_text()
-    probes = guide.split("## 4. Retrieve before asking", 1)[1].split("\n## ", 1)[0]
+    probes = guide.split("## Stay hook-safe", 1)[1].split("\n## ", 1)[0]
     commands = re.findall(r"```bash\n(.*?)\n```", probes, re.S)
     assert any(c.startswith("python3 -c") for c in commands), commands
     assert any(c.startswith("Rscript -e") for c in commands), commands

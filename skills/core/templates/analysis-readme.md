@@ -15,9 +15,9 @@
 
 ## Plan
 
-<!-- Written by the analyze planning discussion (skills/analyze/references/planning.md).
-     One of: pending, discussed YYYY-MM-DD, skipped YYYY-MM-DD.
-     Paste the confirmed (or skipped-path) plan below the line. -->
+<!-- Written by analyze (step 3): the grill plan in a gated repository, or a short
+     labelled-default plan where there is no gate. Set Planning to
+     `discussed YYYY-MM-DD` or `skipped YYYY-MM-DD`; a gate approval marks it too. -->
 **Planning**: pending
 
 ## Datasets

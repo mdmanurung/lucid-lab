@@ -3467,7 +3467,7 @@ def plan_analysis_docs(root, text):
 
 def set_planning_line(root, text, digest, approved_at, config):
     """At approval, mark Mycelium's analysis doc `**Planning**: discussed <date> (approved plan <hash>)`, so
-    Mycelium's `analyze` does not offer a second planning discussion. Only in a repository with `.living/`, only
+    `analyze` does not send the same work back to planning. Only in a repository with `.living/`, only
     in a doc inside the repository that is not a link, only when it holds exactly one `**Planning**: pending`
     line. Atomic write; silent on any failure (a line goes to gate-errors.jsonl when that file exists)."""
     if config.get("planning_line") is not True or not os.path.isdir(os.path.join(root, ".living")):

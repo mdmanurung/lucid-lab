@@ -92,7 +92,7 @@ Two keys concern Mycelium repositories:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `planning_line` | `true` | In a repository with `.living/`, approving a plan changes the analysis doc's single `**Planning**: pending` line to `**Planning**: discussed <date> (approved plan <hash>)`, so Mycelium's `analyze` does not offer a second planning discussion. It edits only a doc inside the repository that is not a link and holds exactly one such line. `false` turns it off. |
+| `planning_line` | `true` | In a repository with `.living/`, approving a plan changes the analysis doc's single `**Planning**: pending` line to `**Planning**: discussed <date> (approved plan <hash>)`, so `analyze` does not send the same work back to planning. It edits only a doc inside the repository that is not a link and holds exactly one such line. `false` turns it off. |
 | `where_mycelium` | `false` | When `true`, `where` also reads open items and findings from Mycelium's registries. |
 
 Other optional keys, the `.lucid-lab/` file layout, lint-on-write, command hints and Mycelium's post-action reminder are in the [complete reference](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/approval-gate-full.md#settings).

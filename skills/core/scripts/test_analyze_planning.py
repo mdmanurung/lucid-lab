@@ -1,10 +1,9 @@
-"""Contract tests for the planning discussion in the analyze skill.
+"""Contract tests for who plans an analysis.
 
-analyze offers an opt-in planning discussion before the first run. Its guide
-and coverage lists live under skills/analyze/references/. The analysis
-documentation template records whether the discussion happened, so the offer
-is made once per analysis. These tests pin the decisions recorded for
-recommendation 3 of the mycelium-extra review (issue #91).
+grill owns planning and analyze owns execution (H4 of the 2026-12-19 review).
+analyze hands new work to grill when the repository has a gate. With no gate it
+shows a short labelled-default plan and runs. The coverage lists analyze walks
+there, and grill's own lists, hold the same corrected scientific rules.
 """
 
 from __future__ import annotations
@@ -12,14 +11,18 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 import data_contract_check
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 ANALYZE = PLUGIN_ROOT / "skills" / "analyze" / "SKILL.md"
 REFERENCES = PLUGIN_ROOT / "skills" / "analyze" / "references"
-PLANNING = REFERENCES / "planning.md"
+GRILL = PLUGIN_ROOT / "skills" / "grill"
 DECISIONS = REFERENCES / "analysis-decisions.md"
 FAILURE_MODES = REFERENCES / "planning-failure-modes.md"
+GRILL_DECISIONS = GRILL / "references" / "analysis-decisions.md"
+GRILL_MODES = GRILL / "references" / "llm-failure-modes.md"
 TEMPLATE = PLUGIN_ROOT / "skills" / "core" / "templates" / "analysis-readme.md"
 SCILINTR_GUIDE = PLUGIN_ROOT / "skills" / "core" / "references" / "scilintr-guide.md"
 REVIEW_DIR = PLUGIN_ROOT / "skills" / "core" / "references" / "review"
@@ -40,165 +43,93 @@ def _section(path: Path, heading: str) -> str:
     return re.split(r"^## ", body, maxsplit=1, flags=re.M)[0]
 
 
-def test_analyze_offers_planning_before_creating_or_running_anything() -> None:
+def _planning_step() -> str:
+    return next(s for s in _steps_full(ANALYZE) if "Get the plan" in s)
+
+
+def _steps_full(path: Path) -> list[str]:
+    """Top-level numbered steps with their indented lines."""
+    text = path.read_text(encoding="utf-8").split("## Steps", 1)[1]
+    return re.split(r"^(?=\d+\. )", text, flags=re.M)
+
+
+def _branch(marker: str) -> str:
+    return next(l for l in _planning_step().splitlines() if l.strip().startswith(marker))
+
+
+def test_analyze_plans_before_creating_or_running_anything() -> None:
     steps = _steps(ANALYZE)
-    planning = next(i for i, s in enumerate(steps) if "planning discussion" in s)
+    planning = next(i for i, s in enumerate(steps) if "Get the plan" in s)
     create = next(i for i, s in enumerate(steps) if s.startswith("**New analysis**"))
     contract = next(i for i, s in enumerate(steps) if "data assumptions" in s)
     assert planning < create < contract
-    assert "skills/analyze/references/planning.md" in _flat(ANALYZE)
-    for reference in (PLANNING, DECISIONS, FAILURE_MODES):
+    assert f"(step {planning + 1})" in _flat(ANALYZE)
+    for reference in (DECISIONS, FAILURE_MODES):
         assert reference.is_file()
+        cited = re.findall(r"step (\d+) of analyze|analyze step (\d+)", _flat(reference))
+        assert {int(a or b) for a, b in cited} <= {contract + 1}
 
 
-def test_step_numbers_cited_by_the_guides_match_analyze() -> None:
-    steps = _steps(ANALYZE)
-    planning_step = 1 + next(i for i, s in enumerate(steps) if "planning discussion" in s)
-    contract_step = 1 + next(i for i, s in enumerate(steps) if "data assumptions" in s)
-    assert f"step {planning_step} of `$lucid-lab:analyze`" in _flat(PLANNING)
-    # Every other analyze step a guide cites is the data contract step.
-    for path in (PLANNING, DECISIONS):
-        cited = re.findall(r"step (\d+) of analyze|analyze step (\d+)", _flat(path))
-        numbers = {int(a or b) for a, b in cited}
-        assert numbers == {contract_step}, (path.name, numbers)
+def test_gated_repository_hands_new_work_to_grill() -> None:
+    step = _planning_step()
+    assert "`.lucid-lab/gate.json`" in step
+    assert "`.mycelium-extra/gate.json`" in step
+    gated = _branch("- **Gate on")
+    assert "/lucid-lab:grill" in gated and "../grill/SKILL.md" in gated
+    assert "Write no plan of your own" in gated
 
 
-def test_opt_in_question_defaults_to_yes_and_skip_asks_nothing_more() -> None:
-    planning = _flat(PLANNING)
-    offer = " ".join(_section(PLANNING, "## 1. Offer the discussion").split())
-    # The offer says what the discussion involves before the user chooses.
-    assert "5 questions" in offer
-    assert "one at a time" in offer
-    assert "confirm before anything runs" in offer
-    # Yes is the recommended default, so a bare reply starts it.
-    assert "(recommended)" in offer
-    for reply in ("yes", "ok", "go ahead"):
-        assert f'"{reply}"' in offer
-    # A skip goes straight to the analysis with no planning questions.
-    assert "ask no planning questions" in planning
-    # Plain text so Claude Code and Codex behave the same.
-    assert "plain text" in offer
-    assert "host-specific question tool" in offer
-
-
-def test_offer_is_made_once_per_analysis_from_a_recorded_field() -> None:
-    template = TEMPLATE.read_text(encoding="utf-8")
-    planning = PLANNING.read_text(encoding="utf-8")
-    field = "**Planning**:"
-    assert field in template
-    # The record step writes exactly the values the offer step reads back.
-    for value in ("discussed YYYY-MM-DD", "skipped YYYY-MM-DD"):
-        assert f"`{field} {value}`" in planning
-    offer = " ".join(_section(PLANNING, "## 1. Offer the discussion").split())
-    assert f"`{field}`" in offer
-    assert "reruns" in offer.lower() and "debugging" in offer
-    # SKILL.md and the guide agree on what new work earns an offer on an
-    # existing analysis: a new question or a new method, never a rerun.
-    for text in (offer, _flat(ANALYZE)):
-        assert "a new method for its question" in text
-    assert "`pending`" in offer
-
-
-def test_skip_still_yields_a_sourced_plan_and_the_contract_check_runs() -> None:
-    skip = " ".join(_section(PLANNING, "## 2. If the user skips").split())
-    assert "repository evidence and labelled defaults" in skip
-    assert "do not wait" in skip.lower()
-    # Choices the request already states stay user-sourced; the rest become
-    # defaults the user can find and correct.
-    assert "keeps its `user` source" in skip
-    assert "`default: planning skipped; <reason>`" in skip
-    assert "Main risk" in skip
-    # Live test: a skip-path agent wrote the plan into the doc after the run,
-    # so the user never saw the defaults first. The plan is the first message.
-    assert "Your first message after the skip is the plan" in skip
-    assert "before you create a file or run anything" in skip
-    # The data contract check runs whichever way the user chose.
-    assert "runs either way" in _flat(ANALYZE)
-
-
-def test_every_decision_is_sourced_and_every_fact_tagged() -> None:
-    planning = _flat(PLANNING)
+def test_ungated_plan_is_shown_first_and_never_waits() -> None:
+    ungated = _branch("- **No gate")
+    assert "ask no planning questions and do not wait" in ungated
+    # Live test: a plan written after the run hid the defaults from the user.
+    assert "Your first message is a short plan" in ungated
+    assert "before you create a file or run anything" in ungated
     for source in ("`repo: <path>`", "`default: <reason>`", "`user`"):
-        assert source in planning
-    assert "drop it" in planning
-    for tag in (
-        "`[human-stated]`",
-        "`[agent-derived: <path>]`",
-        "`[agent-asserted: <source>]`",
-    ):
-        assert tag in planning
-    assert "Fact count:" in planning
+        assert source in ungated
+    assert "Main risk" in ungated
+    assert "did not state" in ungated
 
 
-def test_questions_are_capped_and_asked_one_per_message() -> None:
-    planning = _flat(PLANNING)
-    assert "At most 5 questions" in planning
-    # Deciding whether to continue is the agent's job; asking would spend the
-    # user's question budget on process.
-    assert "decide for yourself (do not ask the user)" in planning
-    # Bailing out partway still ends in a shown, recorded plan.
-    assert '"just run it" partway through' in planning
-    assert "one per message" in planning
-    assert "Recommended:" in planning
-    # The opening question is asked without drafted options, to avoid anchoring.
-    opening = " ".join(_section(PLANNING, "## 3. Ask for the question").split())
-    assert "own words" in opening
-    assert "no drafted options" in opening
-    # Live test: the agent added a sub-question with drafted example answers.
-    assert "Ask only for these two things" in opening
+def test_analyze_has_no_chat_confirmed_planning_flow() -> None:
+    assert not (REFERENCES / "planning.md").exists()
+    text = _flat(ANALYZE)
+    for gone in ("planning discussion", "confirm before anything runs", "planning.md"):
+        assert gone not in text
 
 
-def test_plan_check_column_cites_tools_only_for_what_they_inspect() -> None:
-    # Live test: a plan named "scilintr" as the check for its choice of test,
-    # which scilintr does not inspect.
-    plan = " ".join(_section(PLANNING, "## 7. Present the plan and wait").split())
-    assert "Never cite a tool for something it does not inspect" in plan
-    assert "planning-failure-modes.md" in plan
+def test_planning_record_values_match_template_and_gate() -> None:
+    field = "**Planning**:"
+    assert f"{field} pending" in TEMPLATE.read_text(encoding="utf-8")
+    step = _planning_step()
+    assert "`discussed` or `skipped`" in step
+    for value in ("discussed YYYY-MM-DD", "skipped YYYY-MM-DD"):
+        assert f"`{field} {value}`" in _flat(ANALYZE)
+
+
+def test_analyze_cites_figures_under_plot_first() -> None:
+    text = _flat(ANALYZE)
+    assert "../check-first/SKILL.md" in text
+    assert "`unsupported: no inspected figure`" in text
 
 
 def test_probe_results_never_become_contract_expectations() -> None:
     # Codex P1 on #114: a value read from the table and copied into the
     # contract checks the data against itself and always passes.
-    planning = _flat(PLANNING)
-    assert "A probe's output is an observation, not a source" in planning
-    record = " ".join(_section(PLANNING, "## 8. Record").split())
-    assert "never from a probe of the table the contract checks" in record
+    assert "A probe's output is an observation" in _flat(GRILL / "SKILL.md")
+    assert "never from a probe of the table the contract checks" in _flat(GRILL_DECISIONS)
     assert "never from a first look at the data" in _flat(ANALYZE)
 
 
-def test_each_fact_carries_its_own_tag() -> None:
-    # Live Codex run: the plan summarised provenance in one sentence, so no
-    # single agent-asserted fact could be found and checked.
-    plan = " ".join(_section(PLANNING, "## 7. Present the plan and wait").split())
-    assert "one fact per line, each with its own tag" in plan
+both_decisions = pytest.mark.parametrize("path", [DECISIONS, GRILL_DECISIONS], ids=["analyze", "grill"])
 
 
-def test_plan_never_puts_words_in_the_users_mouth() -> None:
-    # Codex P2 on #114: on a skip the user may never have stated a claim.
-    plan = " ".join(_section(PLANNING, "## 7. Present the plan and wait").split())
-    assert "`not stated`" in plan
-    assert "never write words for the user" in plan
-
-
-def test_planning_is_read_only_until_the_user_confirms() -> None:
-    planning = _flat(PLANNING)
-    # Live Codex run: the agent wrote the session handoff SessionStart asked
-    # for. That is lifecycle bookkeeping, which the read-only rule allows.
-    assert "session handoff" in planning
-    assert "Never run a repository script by path" in planning
-    # Probe forms are limited to those the hooks treat as reads. Since #117
-    # every inline one-liner, `R -e` included, is a read for post-action.
-    assert "`R -e '...'`" in planning
-    assert "never blocks Stop" in planning
-    assert "post-action" in planning
-    assert "wait for the user to confirm" in planning
-
-
-def test_unit_of_replication_follows_the_assigned_unit() -> None:
+@both_decisions
+def test_unit_of_replication_follows_the_assigned_unit(path: Path) -> None:
     # Codex P1 on #114: a cell-versus-donor rule pseudoreplicates pooled
     # perturbation screens and has no answer for designs without donors.
     row = next(
-        line for line in DECISIONS.read_text(encoding="utf-8").splitlines()
+        line for line in path.read_text(encoding="utf-8").splitlines()
         if line.startswith("| Unit of replication |")
     )
     assert "otherwise the donor is" not in row
@@ -223,17 +154,19 @@ def test_unit_of_replication_follows_the_assigned_unit() -> None:
     assert "in place of the assigned-unit effect" in row
 
 
-def test_inherited_scientific_rows_hold_for_their_edge_cases() -> None:
+@pytest.mark.parametrize("path, modes_path", [(DECISIONS, FAILURE_MODES), (GRILL_DECISIONS, GRILL_MODES)],
+                         ids=["analyze", "grill"])
+def test_inherited_scientific_rows_hold_for_their_edge_cases(path: Path, modes_path: Path) -> None:
     # Codex CLI round 6 found four rows (most inherited from upstream) whose
     # blanket rules are wrong for a common design.
-    decisions = DECISIONS.read_text(encoding="utf-8")
+    decisions = path.read_text(encoding="utf-8")
     model = next(l for l in decisions.splitlines() if l.startswith("| Model or test |"))
     assert "no colliders or mediators" not in model
     assert "direct effect" in model
     # Codex P2: collider and mediator rules are for causal estimands; a
     # predictive model picks features by availability and leakage.
     assert "causal estimand" in model and "prediction time" in model
-    modes = FAILURE_MODES.read_text(encoding="utf-8")
+    modes = modes_path.read_text(encoding="utf-8")
     seeds = next(l for l in modes.splitlines() if l.startswith("| Non-determinism |"))
     assert "inside each worker" not in seeds
     assert "`future.seed = TRUE`" in seeds and "L'Ecuyer-CMRG" in seeds
@@ -247,7 +180,7 @@ def test_inherited_scientific_rows_hold_for_their_edge_cases() -> None:
     assert "unpenalized" in formula
     # Round 7: unit_of_replication blocks repeated rows per unit, so it runs
     # on the per-unit table, not on observations a mixed model keeps.
-    declaring = " ".join(_section(DECISIONS, "## Declaring a data check").split())
+    declaring = " ".join(_section(path, "## Declaring a data check").split())
     assert "per-unit table" in declaring
     # Codex P2: `within` covers repeated measures such as visits, so a
     # longitudinal table keeps the check instead of dropping it.
@@ -255,18 +188,20 @@ def test_inherited_scientific_rows_hold_for_their_edge_cases() -> None:
     assert "the model's grouping term is the check" not in declaring
 
 
-def test_contract_rows_follow_the_contract_guides_applicability() -> None:
+@both_decisions
+def test_contract_rows_follow_the_contract_guides_applicability(path: Path) -> None:
     # The contract guide skips exploratory plots; the plan must not promise a
     # check that step 6 will never run.
-    declaring = " ".join(_section(DECISIONS, "## Declaring a data check").split())
+    declaring = " ".join(_section(path, "## Declaring a data check").split())
     assert "statistical test or model" in declaring
     assert "Exploratory plots" in declaring
     guide = _flat(PLUGIN_ROOT / "skills" / "core" / "references" / "data-contract-check.md")
     assert "Skip it for exploratory plots" in guide
 
 
-def test_coverage_list_names_every_pre_run_decision_point() -> None:
-    decisions = DECISIONS.read_text(encoding="utf-8")
+@both_decisions
+def test_coverage_list_names_every_pre_run_decision_point(path: Path) -> None:
+    decisions = path.read_text(encoding="utf-8")
     rows = re.findall(r"^\| ([^|]+?) \|", decisions, re.M)
     points = {row for row in rows if row not in {"Decision point", "---"}}
     assert {
@@ -330,7 +265,7 @@ def test_failure_modes_cite_only_checks_that_ship() -> None:
 
 
 def test_port_drops_mycelium_extra_only_machinery_and_credits_the_author() -> None:
-    for path in (PLANNING, DECISIONS, FAILURE_MODES):
+    for path in (DECISIONS, FAILURE_MODES):
         text = _flat(path)
         for absent in (
             ".lucid-lab",

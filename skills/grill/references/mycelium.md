@@ -42,6 +42,22 @@ Checked against the 0.9.x hook detector (runner detection since 0.8.2):
 | `python path/script.py`, `Rscript path/script.R`, `jupyter nbconvert`/`execute`, with or without an environment wrapper | Opens the post-action cycle; Stop blocks until `.living/` is updated |
 | `bash run.sh`, `./run.sh`, `snakemake`, `sbatch`, `nextflow run` (dry runs, syntax checks and help excepted) | Opens the post-action cycle; for `sbatch` the job has not finished yet, so record results only after it has |
 
+Use only these probe forms, which the lifecycle hooks treat as reads: `head`, `wc` or `rg` on a file; `python3 -c '...'`; `Rscript -e '...'` or `R -e '...'`; or a heredoc piped to `python3 -` or `Rscript -`. Prefix the repository's environment runner when it documents one (`conda run -n <env> python3 -c '...'`). For example:
+
+```bash
+head -1 data/raw/samples.csv
+```
+
+```bash
+python3 -c 'import csv; r = list(csv.DictReader(open("data/raw/samples.csv"))); print(len(r), sorted({x["cohort"] for x in r}))'
+```
+
+```bash
+Rscript -e 'd <- read.csv("data/raw/samples.csv"); print(nrow(d)); print(table(d$cohort))'
+```
+
+A session handoff that a lifecycle hook asks for is bookkeeping, not analysis; write it as usual.
+
 Run probes with the interpreter or environment named in `AGENTS.md`, `CLAUDE.md`, or `ENVIRONMENTS_INSTALLATIONS.md`; the system `python3` often lacks the project's packages. Calling the documented interpreter by absolute path (for example `<env>/bin/Rscript -e ...`) is equally hook-safe and works when `conda` is not on `PATH`. For large objects, read headers or use backed/lazy reads; never load a multi-GB object fully.
 
 Inline probes can still leave hook-side lineage or log-registry records. So the read-only promise means the agent makes no edits, not that the session leaves no trace. Probes must never write files.
