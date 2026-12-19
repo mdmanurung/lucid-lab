@@ -38,6 +38,32 @@ class DocsTest(unittest.TestCase):
         self.assertNotIn("Writes one test file in the test folder (after your yes)", page)
         self.assertIn("levels 1 to 3", page)
 
+    def test_package_lifecycle_wired_across_package_skills(self):
+        lifecycle = read("skills", "iterate", "references", "package-lifecycle.md")
+        for n in range(1, 11):
+            self.assertIn(f"Tip {n}", lifecycle)
+        for marker in (
+            "10.1371/journal.pcbi.1015015",
+            "no code change necessary",
+            "repeat the gap search before release",
+            "Simulated data",
+            "experimental",
+            "maintained",
+            "deprecated",
+        ):
+            self.assertIn(marker, lifecycle, marker)
+        for skill in (
+            "init",
+            "decision-status",
+            "grill",
+            "check-first",
+            "iterate",
+            "review",
+            "harden",
+            "verify",
+        ):
+            self.assertIn("package-lifecycle.md", read("skills", skill, "SKILL.md"), skill)
+
 
 if __name__ == "__main__":
     unittest.main()

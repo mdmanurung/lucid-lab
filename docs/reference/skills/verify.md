@@ -106,4 +106,5 @@ On when invoked. The gate keeps the records `verify` reads whether or not you ev
 - A script the gate re-pinned after an edit and then ran is a gap; `freeze <hash>` is the way out ([Gate](../gate.md#typed-commands)).
 - On Codex every receipt has exit status `unknown`, so the best status is `CONFORMS_WITH_GAPS`.
 - The report lists what it cannot see: background runs, runs through MCP notebook tools, gate errors in the plan's window, and whether a script implements the plan's choices.
+- For package or tool releases, see [Develop a package](../../guides/develop-a-package.md) (`knobs`, `--resolve-citations`, `disclose`, `crate`, and `reproduce`).
 - Settings that affect it: [gate.json](../gate-json.md).

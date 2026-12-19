@@ -56,6 +56,10 @@ Use invariants and sanity checks, not performance targets:
 
 Before investing in a risky branch (`references/data-branch.md`, `references/figure-branch.md`), run an explicit synthetic toy prototype (`examples/prototype_paired_toy.py`). Adapted from Matt Pocock's prototype skill (MIT). Print state after each action, flag impactful choices as `[human-stated]`/`user`, and never reuse prototype code/outputs as real results without a grill plan.
 
+## Package verification vs. biological validation
+
+During package iteration ([../iterate/references/package-lifecycle.md](../iterate/references/package-lifecycle.md), Tip 6), seam checks and synthetic toy prototypes establish **Levels 1–3 verification and functional behavior**, never **Level 4 biological validity** (simulated data cannot substitute for real biological complexity). Always inspect AI-written tests so they assert independent expectations and failure modes rather than crash-free execution.
+
 ## Plot-first evidence
 
 Every analysis conclusion cites the saved, inspected figure that supports it (`outputs/` or `outputs/NN_name/`), or an explicit `table fallback: <reason>` when no plot fits (identifiers, counts). Inspect rendered images before interpreting, keep `<!-- explain -->` blocks (`number | factor | figure path`), and where neither figure nor table fallback exists write `unsupported: no inspected figure` at the end of the conclusion, before its fact tag so the tag still ends the line, in the same document.

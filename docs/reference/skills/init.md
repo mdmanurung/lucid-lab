@@ -64,3 +64,4 @@ Effective config (defaults merged with `gate.json`, invalid values flagged, unkn
 - A gate found in a parent folder applies to a nested repository too.
 - After `init`, the gate is live on the next tool call in any session that loaded and enabled the plugin's hooks at start. A session started before installation needs a restart. OpenCode needs the `opencode/` plugin directory in `plugins` ([Installation](../../installation.md)).
 - Every key is explained in [gate.json](../gate-json.md).
+- For R or Python package scaffolding (`init repo`), follow [Develop a package](../../guides/develop-a-package.md) first to prove the gap and rule out upstream contribution.

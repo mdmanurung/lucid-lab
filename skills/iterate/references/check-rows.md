@@ -25,3 +25,7 @@ Run the check once on the starting commit and list its NOTE headings (`check_sum
 | `ruff: N errors` | the `ruff check` summary |
 
 An `R CMD check` log with no `Status:` line was cut short, so the line says so and `--exit-code` exits 1. `check_summary.py` prints counts only. The row says which count, or which combination, makes a node `better`, `same` or `worse`.
+
+## Clean environment and AI-generated test audit
+
+Per [package-lifecycle.md](package-lifecycle.md) (Tips 6, 8, and 10), passing checks on a developer machine does not prove correctness or reproducibility: inspect AI-generated tests to verify they test claimed behavior and failure modes rather than crash-free execution, and run installation, tests, and example/vignette execution in a clean CI environment before promotion.

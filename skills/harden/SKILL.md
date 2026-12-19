@@ -61,6 +61,8 @@ If it cannot be made to fail in its red run, it guards nothing: delete the test 
 
 For a data learning (a column, a sample count, a file format), the test may read the repository's data file. If that file is large or git-ignored, say the test only runs where the data exists.
 
+In package maintenance ([../iterate/references/package-lifecycle.md](../iterate/references/package-lifecycle.md), Tips 4 and 6), audit AI-proposed fixes and regression tests to confirm they test actual failure modes and introduce no regressions; if reproduction shows current behavior is already valid within documented scope, stop and report that **no code change is necessary** (changing nothing).
+
 ## 4. Record, after the user confirms
 
 Show the test path (or the changed files), both runs, and the exact edit, then ask. After the user confirms, edit only that entry:

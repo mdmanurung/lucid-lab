@@ -1,25 +1,32 @@
 # Develop a package
 
-Use Lucid Lab to build and iterate on R (`DESCRIPTION`) or Python (`pyproject.toml`) bioinformatics packages without losing validation rigor. When iterating on a package with Lucid Lab skills, follow the five lifecycle stages and ten tips from Avila et al. (*PLOS Comput Biol* 2026, [doi:10.1371/journal.pcbi.1015015](https://doi.org/10.1371/journal.pcbi.1015015)).
+Use Lucid Lab to build and iterate on R (`DESCRIPTION`) or Python (`pyproject.toml`) bioinformatics packages without losing validation rigor. When iterating on a package with Lucid Lab skills, follow all five stages, ten tips, four verification & validation levels, three oversight levels, and three release maturity levels from Avila et al. (*PLOS Comput Biol* 2026, [doi:10.1371/journal.pcbi.1015015](https://doi.org/10.1371/journal.pcbi.1015015)).
 
 ## Five lifecycle stages (Tips 1–10)
 
 | Stage | Tips | What you do in Lucid Lab |
 |---|---|---|
-| **1. Foundation** | **1** Prove the gap; **2** Contribute before you create | Search literature, CRAN, Bioconductor, PyPI, Bioconda, and nf-core first (`decision-status research-note`). Make *contribute upstream vs. new package* a `user` row in `grill`. |
-| **2. Scope** | **3** Pipeline vs. tool; **4** Match validation & maintenance capacity | Decide in `grill` whether the work is a study pipeline (`new-analysis`) or a reusable package with public seams. Park extras under `## Parked`; log API/container lock-ins in `.living/decisions.md` or `docs/adr/`. |
-| **3. Evidence** | **5** Pre-register criteria; **6** Verify & validate (4 levels); **7** Test across intended use | Before `iterate` tunes anything, approve the 5+ `user` rows, freeze the evaluator (`freeze-evaluator`), and seal a held-out split by donor/batch/study (`"loops": "block"`). Walk all 4 levels below and test operating-condition variation. |
-| **4. Rigor** | **8** Verify statistical foundations & dependencies; **9** Human oversight | Audit models, assumptions, dependencies, licenses, and citations with `/lucid-lab:review` and `verify --resolve-citations`. Keep design choices, `approve`, and `freeze` with human experts. |
-| **5. Delivery** | **10** Release evidence, limitations & life-cycle plan | Promote the winner through `grill`, `review`, `freeze`, and `verify`. Publish CI/environment locks, benchmarks, documented limitations, maintenance governance, and deprecation/experimental criteria. |
+| **1. Foundation** | **1** Prove the gap; **2** Contribute before you create | Search literature, CRAN, Bioconductor, PyPI, Bioconda, nf-core, release histories, and benchmarks (`decision-status research-note`); verify AI package suggestions against primary sources, and repeat the gap search before release. Make *contribute upstream vs. new package* a `user` row in `grill` before `init repo`, contact overlapping maintainers, and declare AI involvement (`verify disclose`). |
+| **2. Scope** | **3** Pipeline vs. tool; **4** Match validation & maintenance capacity | Distinguish a one-study pipeline (`new-analysis`) from a reusable package with public seams, strip buried cohort hard-coding (`verify knobs`), and state a **minimum testable scientific claim** (no unmeasured adjectives). Park extras under `## Parked`, assign named maintenance owners, log lock-ins in `.living/decisions.md` or `docs/adr/`, and allow `"no code change necessary"` outcomes (`harden`, `ITERATIONS.md`). |
+| **3. Evidence** | **5** Pre-register criteria; **6** Verify & validate (4 levels); **7** Test across intended use | Before `iterate` tunes anything, pre-register all 7 evaluation criteria in `grill`, freeze the evaluator (`freeze-evaluator`), and seal a held-out split by donor/batch/site/study (`"loops": "block"`). Separately report Verification vs. Validation across Levels 1–4 and report **condition-specific performance** rather than averages alone. |
+| **4. Rigor** | **8** Verify statistical foundations & dependencies; **9** Human oversight | Match models to the data-generating process, verify official-registry dependencies and install scripts in a clean environment, check citations (`verify report --resolve-citations`), and run sensitivity checks on AI defaults. Treat multi-agent findings (`review`, `plan-review`, `iterate --ultracode`) as investigative leads for human verification (Oversight Levels A–C). |
+| **5. Delivery** | **10** Release evidence, limitations & life-cycle plan | Promote the winner through `grill`, `review`, `freeze`, and `verify`. Require clean-environment CI (install, tests, examples/vignettes), independent third-party reproduction from public docs (`verify crate`, `verify reproduce`), user-doc operational boundaries, named governance leads, and explicit release status (`experimental`, `maintained`, or `deprecated`). |
 
-## Four verification and validation levels (Tip 6 & Tip 7)
+## Four verification & validation levels (Tips 6–7)
+
+Report **Verification** separately from **Validation** across all four levels:
 
 1. **Level 1 — Unit & seam TDD:** Name the failing test first in `grill` (`check-first`), with expected values from hand-worked literals—never from the code under test.
-2. **Level 2 — Package checks & static lint:** Run `R CMD check` / `pytest && ruff` (parsed by `iterate`'s `check_summary.py` so `no tests` never passes as green) plus `scilintr`. Audit AI-generated tests so they check claimed behavior and failure modes, not just crash-free execution.
-3. **Level 3 — Reference-tool & known-truth parity:** Compare against trusted tools (`edgeR`, `limma`, `DESeq2`, `scanpy`) pinned by version in fixture headers and against simulated ground truth.
-4. **Level 4 — Intended-use biological & envelope tests:** Validate on realistic biological datasets with inspected figures, and test replication unit (donor vs. cell), shuffled order, missing levels (`NA` or error), edge sizes (single donor, all-zero, empty), sparse/dense parity, and seeds.
+2. **Level 2 — Integration, package checks & static lint:** Run `R CMD check` (including examples/vignettes) or `pytest && ruff` (parsed by `iterate`'s `check_summary.py` so `no tests` never passes as green) plus `scilintr`. Audit AI-generated tests so they check claimed behavior and failure modes, not just crash-free execution.
+3. **Level 3 — Reference-tool & known-truth parity:** Compare against trusted tools (`edgeR`, `limma`, `DESeq2`, `scanpy`) pinned by version in fixture headers and against simulated ground truth. Simulated data test software functionality under simulator assumptions and cannot substitute for biological validation.
+4. **Level 4 — Intended-use biological & software-class validation:** Match validation to the software class (interpretive biological tools using independent experimental/orthogonal/external evidence with LLM biology treated as hypotheses; predictive models using leave-one-study-out or independent cohorts; algorithmic comparators; end-to-end pipelines; DB/infrastructure failure modes), inspect figures, and test biological/technical variation: replication unit (donor vs. cell), shuffled order, missing levels (`NA` or error), edge sizes (single donor, all-zero, empty, low depth, rare populations), sparse/dense parity, reference genome updates (e.g., GRCh38 vs. CHM13), and seeds.
 
-## Interactive edits vs. gated iteration
+## Three human-oversight & release-maturity levels (Tips 9–10)
+
+- **Human oversight (Tip 9):** Match oversight to consequence: **Oversight Level A** (exploratory/internal prototype via `allow explore` or `check-first` toy run), **Oversight Level B** (reusable research package with approved `grill` plan, 4-level V&V, clean-env CI, and `/lucid-lab:review`), **Oversight Level C** (published/clinical claim with full domain-expert code and assumption audit, independent cohort validation, third-party reproduction, and frozen `verify` provenance).
+- **Release maturity (Tip 10):** Label every release `experimental` (when reproducibility, biological validation, or ongoing support is unestablished), `maintained` (clean-env CI, third-party reproduction, user-doc limitations, and active owners), or `deprecated` (with explicit deprecation criteria communicated upfront).
+
+## Interactive edits vs. bounded iteration
 
 - **Interactive edits (`gate off` / `/goal`):** Type `gate off` (or `/goal <condition>` in Claude Code) when editing package source interactively. `gate on` restores the gate; `.living/` Stop hooks remain independent.
 - **Bounded iteration (`iterate`):**
@@ -30,4 +37,4 @@ Use Lucid Lab to build and iterate on R (`DESCRIPTION`) or Python (`pyproject.to
 
 ## Reference
 
-[iterate](../reference/skills/iterate.md) · [grill](../reference/skills/grill.md) · [review](../reference/skills/review.md) · [package-lifecycle.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/iterate/references/package-lifecycle.md) · [gate.json](../reference/gate-json.md)
+[iterate](../reference/skills/iterate.md) · [grill](../reference/skills/grill.md) · [review](../reference/skills/review.md) · [verify](../reference/skills/verify.md) · [package-lifecycle.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/iterate/references/package-lifecycle.md) · [gate.json](../reference/gate-json.md)

@@ -183,8 +183,29 @@ class SphinxSiteTest(unittest.TestCase):
         ):
             text = (ROOT / rel).read_text(encoding="utf-8")
             self.assertIn("10.1371/journal.pcbi.1015015", text, rel)
-            for stage in ("Foundation", "Scope", "Evidence", "Rigor", "Delivery"):
-                self.assertIn(stage, text, f"{rel} missing {stage}")
+            text_lower = text.lower()
+            for marker in (
+                "Foundation",
+                "Scope",
+                "Evidence",
+                "Rigor",
+                "Delivery",
+                "Level 1",
+                "Level 2",
+                "Level 3",
+                "Level 4",
+                "Oversight Level A",
+                "Oversight Level B",
+                "Oversight Level C",
+                "experimental",
+                "maintained",
+                "deprecated",
+                "minimum testable",
+                "condition-specific",
+                "sensitivity",
+                "third-party",
+            ):
+                self.assertIn(marker.lower(), text_lower, f"{rel} missing {marker}")
 
 
 if __name__ == "__main__":

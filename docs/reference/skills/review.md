@@ -36,4 +36,5 @@ Target diff or `analysis/<name>/` directory, `UPPER_SNAKE_CASE.md`, `.living/dec
 ## Notes
 
 - `review` judges methods, code, and interpretation; [verify](verify.md) checks only whether the execution record matches the approved plan. Run `review` before `freeze <hash>` for reportable work.
+- When reviewing R/Python packages or reusable tools, pair the checklists with [Develop a package](../../guides/develop-a-package.md) (buried defaults, AI test quality, dependencies/citations, operational boundaries, release status).
 - For automated `@codex` pull-request review comments, use [codex-review](codex-review.md).

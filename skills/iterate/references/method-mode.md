@@ -17,13 +17,14 @@ The repair cap and the readout work as in `loop-rules.md`.
 
 ## The benchmark card
 
-A plain file, for example `bench/card.md`, with these lines:
+A plain file, for example `bench/card.md`, covering the seven pre-optimization elements and condition-specific reporting required by [package-lifecycle.md](package-lifecycle.md) (Tips 5 and 7):
 
-- the metric and which direction is better;
-- how the data are split and which split each candidate is scored on;
-- the protected files: the scorer, the split lists, the labels;
+- intended use, the metric, and which direction is better (matched to tool function: correctness, predictive performance, runtime, resources, or interoperability);
+- test datasets/cases, exclusion criteria, parameter-selection procedures, and computational resource bounds;
+- how the data are split (partitioned by donor, batch, site, or study to prevent leakage) and which split each candidate is scored on;
+- the protected files: the scorer, the split lists, the labels, and named comparators/baselines;
 - the sealed test split, scored once at promotion, or `none` (record it with `--test-split`);
-- what a candidate may change.
+- what a candidate may change, plus condition-specific reporting requirements (not averages alone).
 
 `tree.py` reads none of it. It hashes the card and the files you pass with `--file`, so write the protected files into the `freeze-evaluator` call yourself. A folder is hashed file by file, including folders behind a symlink; a dangling link in a folder is refused. A card that is a folder is watched like any other folder.
 

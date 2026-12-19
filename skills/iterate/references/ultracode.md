@@ -47,7 +47,7 @@ const results = await parallel(names.map(name => () => agent(
 return names.map((name, i) => ({lens: name, result: results[i]}))
 ```
 
-Show the user every finding and every `not_checked` line before the promotion plan. A reviewer that returned `null` did not review: say so.
+Show the user every finding and every `not_checked` line before the promotion plan. A reviewer that returned `null` did not review: say so. Per [package-lifecycle.md](package-lifecycle.md) (Tip 9), consensus across the four lenses does not ensure accuracy—treat all findings strictly as investigative leads for human verification against code, tests, and scientific assumptions.
 
 ## Arena of siblings
 

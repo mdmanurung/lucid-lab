@@ -25,6 +25,8 @@ If unclear, ask once ("review the working tree, last commit, or a specific PR?")
 
 Collect project context (`UPPER_SNAKE_CASE.md`, `specification.md`, `.living/decisions.md`, `.living/conventions/`, results docs, `outputs/tables/*`, `outputs/numbers.json`) for every scope.
 
+For R/Python packages or reusable tools (`DESCRIPTION`, `pyproject.toml`), also audit against [package-lifecycle.md](../iterate/references/package-lifecycle.md) (`10.1371/journal.pcbi.1015015`): buried cohort defaults and parameter sensitivity (Tips 3, 8), crash-only or tautological AI tests (Tip 6), official-registry dependencies/licenses/citations (Tip 8), user-doc operational boundaries and release status (`experimental | maintained | deprecated`, Tips 7, 10), treating multi-agent findings as leads for human verification (Tip 9).
+
 ## Default Mode Protocol
 
 ### Step 1 — Establish review scope

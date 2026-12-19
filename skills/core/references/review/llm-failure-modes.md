@@ -230,6 +230,17 @@ reference to a sensitivity analysis.
   logistic regression)
 - A required input missing and substituted with a default
 
+### AI-packaged tool and test-suite pitfalls
+
+- AI-generated tests that only assert crash-free execution or tautological
+  self-recomputation instead of claimed behavior, failure modes, and
+  independent expectations (Avila et al. 2026, Tip 6)
+- Study-specific scripts wrapped into a package interface with cohort-specific
+  normalizations, thresholds, or sample-group definitions buried inside the
+  implementation (Tip 3)
+- Unverified registry packages, unpinned transitive dependencies, or
+  AI-generated install commands not tested in a clean environment (Tip 8)
+
 ## Skip-flag
 
 - Don't flag every `try/except` — only those in analysis-flow paths

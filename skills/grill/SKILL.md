@@ -37,7 +37,7 @@ Test only relevant axes: goal, evidence/data, assumptions, meaningful alternativ
 
 Challenge vocabulary as you go. When the user's word conflicts with `GLOSSARY.md`, or is overloaded (sample: donor, library or cell? replicate: biological or technical? batch, contrast, layer), name the conflict and propose one term. A term the plan settles goes in the brief's Terms to record.
 
-When the task changes a package (a `DESCRIPTION`, or a `pyproject.toml` with a package folder), follow [references/package-plans.md](references/package-plans.md): each row names its seam and the test that fails first, with an expected value from an independent source.
+When the task creates, wraps, or changes a package or reusable bioinformatics tool (a `DESCRIPTION`, a `pyproject.toml` or `setup.cfg` with a package folder, or turning scripts into a package), follow [references/package-plans.md](references/package-plans.md) and [../iterate/references/package-lifecycle.md](../iterate/references/package-lifecycle.md): prove the gap and minimum testable claim first, and name each row's seam and the test that fails first with an expected value from an independent source.
 
 Challenge a premise directly when the repository contradicts it. When a prior decision or finding rejects the design the user asked for, do not silently override either side: present the evidence, recommend the repository's position or a reconciled design, and ask if the user owns the trade-off. Do not manufacture objections or expand the scope into an exhaustive audit.
 

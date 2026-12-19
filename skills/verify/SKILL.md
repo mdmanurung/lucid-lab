@@ -87,6 +87,10 @@ Ask once whether to record this check, naming the analysis folder and status. If
 
 It writes `<folder>/provenance/` (`plan-<hash>.md`, `receipts-<hash>.jsonl`, `outputs-<hash>.tsv`, `validation-<hash>.json`, `verify-<hash>.md`, `lint-<hash>.txt`, `env-<hash>.txt`, `pip-<hash>.txt`, `PROVENANCE.md`) and updates the analysis doc's `## Outputs` table. To export a Process Run RO-Crate, confirm again and run `<skill-dir>/../../hooks/ll verify crate <hash> --analysis-dir <folder>` (`references/crate.md`).
 
+## Package and tool release checks
+
+For package or reusable-tool releases ([../iterate/references/package-lifecycle.md](../iterate/references/package-lifecycle.md), `10.1371/journal.pcbi.1015015`), pair `knobs` (buried defaults, Tips 3, 8), `report <hash> --resolve-citations` (primary-source citations, Tip 8), `disclose <hash>` (transparent AI declaration for upstream PRs and releases, Tips 2, 10), and `crate` + `reproduce` (independent third-party clean-environment reproduction from public docs, Tip 10). Report **Verification** separately from **Validation** alongside the release maturity status (`experimental`, `maintained`, or `deprecated`).
+
 ## 5. Hand off
 
 - Record the verify status and "Decisions to record" in `.living/` through Mycelium's normal logging.

@@ -168,6 +168,19 @@ Your job is consistency, not correctness of the underlying choice.
 - A function whose output ordering is nondeterministic, where
   downstream code assumes a particular order — undocumented
 
+### Package scope, operational boundaries, and lifecycle status
+
+- Unmeasured marketing adjectives (*powerful*, *comprehensive*, *user-friendly*)
+  without a minimum testable scientific claim or measurable criterion
+  (Avila et al. 2026, Tip 3)
+- User documentation missing evaluated organisms, platforms, reference genome
+  versions (e.g., GRCh38 vs. CHM13), input ranges, condition-specific
+  performance, or known failure modes such as low depth or rare cell
+  populations (Tips 7, 10)
+- Missing release maturity status (`experimental`, `maintained`, `deprecated`),
+  named governance leads (bugs, security, dependencies), or deprecation
+  criteria (Tip 10)
+
 ## Skip-flag
 
 - Don't flag a docstring as wrong if the discrepancy is purely
