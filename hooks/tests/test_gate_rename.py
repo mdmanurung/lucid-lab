@@ -207,20 +207,24 @@ class LauncherExecOptionTest(Base):
             self.assertIsNone(self.decision(self.bash(command)), command)
 
 
-class LauncherAnyOperandTest(Base):
+class LauncherReadOperandTest(Base):
     def setUp(self):
         super().setUp()
         self.config({})
-        for name in ("run.sh", "tool", "a.tsv", "r.qmd"):
+        for name in ("run.R", "tool", "a.tsv.gz", "o.rds", "x.h5mu", "r.qmd"):
             self.write(os.path.join(self.repo, "analysis", name), "x\n")
+        os.makedirs(os.path.join(self.repo, "analysis", "x"))
 
-    def test_any_operand_or_option_value_naming_a_gated_file_is_a_run(self):
+    def test_operands_a_subcommand_only_reads_are_not_runs(self):
         ll = os.path.join(HOOKS, "ll")
-        for launcher in (ll, "sh " + ll, "sh -e " + ll, "llpy " + os.path.join(HOOKS, "cli.py")):
-            launcher = launcher.replace("llpy ", os.path.join(HOOKS, "llpy") + " ")
-            for tail in (" diagnose analysis/run.sh", " where --new-option analysis/tool",
-                         " where --new-option=analysis/tool"):
-                self.assertEqual(self.decision(self.bash(launcher + tail)), "deny", launcher + tail)
+        for tail in (" verify knobs analysis/run.R", " verify refs analysis/run.R",
+                     " diagnose analysis/a.tsv.gz analysis/a.tsv.gz", " contract analysis/o.rds",
+                     " contract analysis/x.h5mu", " diagnose analysis/tool",
+                     " init --paths 'analysis/**/*.R' --dry-run", " init --paths 'analysis/*.py'",
+                     " ideas 'analysis/run.R is slow, rewrite it.py'",
+                     " iterate freeze-evaluator --file analysis/run.R", " verify report analysis/x",
+                     " verify report abc --claims analysis/r.qmd", " where > analysis/tool"):
+            self.assertIsNone(self.decision(self.bash(ll + tail)), tail)
 
     def test_an_inline_variable_the_call_executes_is_a_run(self):
         ll = os.path.join(HOOKS, "ll")
@@ -229,14 +233,8 @@ class LauncherAnyOperandTest(Base):
             for command in (name + "=analysis/tool " + ll + " init --tools",
                             "env " + name + "=analysis/tool sh " + ll + " init --tools"):
                 self.assertEqual(self.decision(self.bash(command)), "deny", command)
-
-    def test_documents_tables_folders_redirects_and_other_variables_pass(self):
-        ll = os.path.join(HOOKS, "ll")
-        os.makedirs(os.path.join(self.repo, "analysis", "x"))
-        for command in (ll + " diagnose analysis/a.tsv analysis/a.tsv", ll + " verify report analysis/x",
-                        ll + " verify report abc --claims analysis/r.qmd", ll + " where > analysis/tool",
-                        "OUT=analysis/tool LL_RSCRIPT=/usr/bin/Rscript " + ll + " init --tools"):
-            self.assertIsNone(self.decision(self.bash(command)), command)
+        self.assertIsNone(self.decision(self.bash("OUT=analysis/tool LL_RSCRIPT=/usr/bin/Rscript " + ll
+                                                  + " init --tools")))
 
 
 class CheckerTest(Base):

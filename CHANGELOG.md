@@ -19,10 +19,10 @@ The review ids refer to the harmonization review of that date.
 - `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are read again.
 - Data contracts with `mycelium-extra.data_contract.v1` are accepted.
 - `ll` prints the message of a failed subcommand. Skill texts call scripts through a path that resolves from a user project.
-- Gate: every operand and option value of an `ll` call that names a gated file now counts as a run. Documents and tables (`.md`, `.qmd`, `.tsv`, `.json` and the like), folders and output redirects do not. The values the call executes (`--helper`, `--python`, `--rscript`, `--scilintr`, `--sacct`, `--plugin-root`, and inline `LL_RSCRIPT`, `LL_SCILINTR`, `LUCID_LAB_PYTHON`, `*PLUGIN_ROOT` and `LL_LUCID_CODER_ROOT`) count whatever their name. So `ll verify knobs` on a gated script now needs an approved plan.
+- Gate: an `ll` call counts as a run only for the values it executes (`--helper`, `--python`, `--rscript`, `--scilintr`, `--sacct`, `--plugin-root`, and inline `LL_RSCRIPT`, `LL_SCILINTR`, `LUCID_LAB_PYTHON`, `*PLUGIN_ROOT` and `LL_LUCID_CODER_ROOT`), whatever the file is called. Other operands are read, so `ll verify knobs`, `ll verify refs`, `ll diagnose` and `ll init --paths` need no approval. `grill` now lists knobs with `ll verify knobs`, because the gate denies the stdin form on a gated script.
 - `migrate` deletes nothing when a symlink joins `.lucid-lab/` and the legacy folder, or when `.lucid-lab` is a dead link; it says so and exits 1.
 - Restored text that the absorption dropped: the review context-pack and dispatch steps, the `mitigation_type` rule at each step that writes a learning, and the README notes on Codex hook approval and the claim ledger. The installation page now says to approve Codex hooks from the desktop app.
-- `migrate` unlinks a symlinked legacy folder after the merge and keeps the folder it points at.
+- `migrate` unlinks a symlinked legacy folder after the merge and keeps the folder it points at. A legacy link that points at `.lucid-lab` itself is removed.
 - The task tracker is off on Codex, as documented, except that writes into its log are still refused; it was already absent on OpenCode.
 - Session start and `init --diagnose` name an old `mycelium` or `mycelium-extra` plugin that is still enabled.
 - Records and contract results with `mycelium-extra.` schema ids are read by `verify`, and old `MYCELIUM_EXTRA_EXPLORE=1` receipts still match.

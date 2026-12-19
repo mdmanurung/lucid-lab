@@ -15,7 +15,7 @@ Mycelium's hooks do not open the post-action cycle:
     <root>/hooks/llpy - --plugin-root <root> diff <old-hash> <new-hash> < verify.py
     <root>/hooks/llpy - --plugin-root <root> multiplicity <hash> [--json] < verify.py
     <root>/hooks/llpy - --plugin-root <root> reproduce --analysis-dir DIR [--claims DOC] [--json] < verify.py
-    <root>/hooks/llpy - --plugin-root <root> knobs SCRIPT [SCRIPT ...] < verify.py
+    <root>/hooks/ll verify knobs SCRIPT [SCRIPT ...]     (the stdin form is denied for a gated script)
 
 It reuses the approval gate's own parsers (`<root>/hooks/gate.py`), so a plan
 covers here exactly the scripts it let through. `report` only reads. `write`

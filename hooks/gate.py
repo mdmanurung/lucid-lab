@@ -841,44 +841,24 @@ def own_launcher(cwd, token, name="ll"):
 # the variables it reads for the same. Their values count whatever the file is called.
 EXEC_OPTIONS = ("--helper", "--python", "--rscript", "--scilintr", "--sacct", "--plugin-root")
 EXEC_ENV = re.compile(r"^\w*(RSCRIPT|SCILINTR|PYTHON|HELPER|PLUGIN_ROOT|LUCID_CODER_ROOT)=")
-# what `ll` subcommands read as documents and tables
-DATA_EXT = PROSE_EXT + (".tsv", ".csv", ".json", ".jsonl", ".yaml", ".yml", ".parquet", ".h5", ".h5ad", ".xlsx",
-                        ".html", ".pdf", ".png", ".svg", ".log")
 
 
 def ll_runs(prefix, args, cwd, script_rel):
-    """The gated files an `ll` call names, each read as a run. Every operand and option value that names a gated
-    file counts, unless it is a document or table (DATA_EXT) or an output redirect. A value the call executes
-    (EXEC_OPTIONS, EXEC_ENV) counts whatever it is, also when it is unresolved or a folder."""
-    values = [(t.split("=", 1)[1], True) for t in prefix if EXEC_ENV.match(t)]
+    """The gated files an `ll` call runs: the values of EXEC_OPTIONS and of the inline EXEC_ENV variables. No
+    subcommand executes any other operand: it reads it, records it or takes it as a pattern or free text."""
+    values = [t.split("=", 1)[1] for t in prefix if EXEC_ENV.match(t)]
     for k, token in enumerate(args):
-        before = args[k - 1] if k else ""
         name, equals, value = token.partition("=")
-        if re.match(r"^(\d*|&)>>?\|?$", before):
-            continue
-        if token.startswith("-"):
-            if equals:
-                values.append((value, is_exec_option(name)))
-        else:
-            values.append((token, is_exec_option(before)))
+        if is_exec_option(name):
+            values += [value] if equals else args[k + 1:k + 2]
     found = []
-    for value, executed in values:
+    for value in values:
         value = re.sub(r"\$(?:\{(PWD|HOME)\}|(PWD|HOME)(?![A-Za-z0-9_]))",
                        lambda m: cwd if "PWD" in m.group(0) else os.path.expanduser("~"), value)
-        if executed and re.search(r"[$`]", value):  # read as written; a plugin root variable is no script
+        if re.search(r"[$`]", value):  # unresolved, so read as written; a plugin root variable is no script
             found += [] if PLUGIN_ROOT_VAR.match(value + "/") else [value]
-            continue
-        rel = script_rel(value, executed) if value else None
-        if not rel:
-            continue
-        if executed:  # a bare word that names nothing here is a PATH lookup
-            named = "/" in value or SCRIPT_EXT.search(value) or operand_exists(cwd, value)
-        else:
-            named = not value.lower().endswith(DATA_EXT) and (
-                operand_exists(cwd, value) and not os.path.isdir(physical_join(cwd, expand_user(cwd, value)))
-                or SCRIPT_EXT.search(value) and ("/" in value or isinstance(cwd, UnknownFolder)))
-        if named:
-            found.append(rel)
+        elif "/" in value or SCRIPT_EXT.search(value) or operand_exists(cwd, value):  # else a PATH lookup
+            found += [rel for rel in [script_rel(value, True)] if rel]
     return found
 
 

@@ -96,13 +96,18 @@ def _merge_tree(src: Path, dst: Path, dry_run: bool) -> tuple[list[str], list[st
     if not src.exists():
         return actions, problems
     real_src, real_dst = os.path.realpath(src), os.path.realpath(dst)
+    if src.is_symlink() and dst.is_dir() and not dst.is_symlink() and real_src == real_dst:
+        # a compatibility link to the new folder holds nothing of its own
+        if not dry_run:
+            src.unlink()
+        return [f"removed {src.name}, a link to {dst.name}"], problems
     links = [os.path.realpath(os.path.join(root, n)) for root, dirs, files in os.walk(dst) for n in dirs + files
              if os.path.islink(os.path.join(root, n))]
     if (os.path.commonpath([real_src, real_dst]) in (real_src, real_dst) or (dst.is_symlink() and not dst.exists())
             or any(os.path.commonpath([real_src, link]) == real_src for link in links)):
         # one folder under two names, or one inside the other: a merge would delete the only copy
         problems.append(f"{src.name} and {dst.name} share files through a symlink, or {dst.name} is a dead link; "
-                        f"make {dst.name} a real folder by hand, then run migrate again")
+                        f"replace the link by hand so that {dst.name} is a real folder holding the files, then run migrate again")
         actions.append(f"kept {src.name}")
         return actions, problems
     if not dst.exists():

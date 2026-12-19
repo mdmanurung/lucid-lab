@@ -169,6 +169,20 @@ class MigrateTests(unittest.TestCase):
                 self.assertIn("symlink", json.loads(proc.stdout)["problems"][0])
                 self.assertEqual((old / "keep.txt").read_text(encoding="utf-8"), "only copy\n")
 
+    def test_compatibility_link_to_the_new_folder_is_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            old, new = repo / LEGACY_STATE, repo / ".lucid-lab"
+            new.mkdir()
+            (new / "gate.json").write_text("{}\n", encoding="utf-8")
+            old.symlink_to(new.name)
+
+            proc = self.run_cli("--repo", str(repo))
+
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertFalse(old.is_symlink())
+            self.assertEqual((new / "gate.json").read_text(encoding="utf-8"), "{}\n")
+
     def test_clashing_file_keeps_the_legacy_tree_and_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
