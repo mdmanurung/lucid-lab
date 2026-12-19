@@ -90,6 +90,9 @@ def test_ungated_plan_is_shown_first_and_waits_on_impactful_choices() -> None:
     assert "make it a `user` row" in ungated
     assert "If a row is still to confirm, stop and wait" in ungated
     assert "skip planning or just run it, do not wait" in ungated
+    # A skip accepts the recommendation; it never relabels an impactful choice.
+    assert "each open row stays `user`" in ungated
+    assert "default: planning skipped" not in ungated
     # Live test: a plan written after the run hid the defaults from the user.
     assert "Your first message is a short plan" in ungated
     assert "before you create a file or run anything" in ungated
