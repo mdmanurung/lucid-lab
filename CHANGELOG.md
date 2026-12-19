@@ -28,6 +28,7 @@ The review ids refer to the harmonization review of that date.
 - `migrate` unlinks a symlinked legacy folder after the merge and keeps the folder it points at. A legacy link that points at `.lucid-lab` itself is removed.
 - The task tracker is off on Codex, as documented, except that writes into its log are still refused; it was already absent on OpenCode.
 - Session start and `init --diagnose` name an old `mycelium` or `mycelium-extra` plugin that is still enabled.
+- One owner per job (H5, skills-7, skills-8): the core `ingest`, `transfer`, `migrate` and `todo-idea` modes only point at their owner. Core `migrate` now shows a dry run and writes only when you typed the mode or say yes. `decision-status` reads its resolution rules from `core/references/decision-status.md`, so it gains the compatible-entries rule, and it trusts a `**Scope**:` line on an entry that has `**Status**:` or `**Resolved-by**:`.
 - Records and contract results with `mycelium-extra.` schema ids are read by `verify`, and old `MYCELIUM_EXTRA_EXPLORE=1` receipts still match.
 - `transfer` proposes entries and writes only after you confirm.
 - Install and upgrade docs name `mdmanurung/lucid-lab`, cover `mycelium-extra` users, and no longer name removed skills (B1, migrate-release-7, docs-tests-9, -13, -14, -15).

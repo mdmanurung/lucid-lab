@@ -84,6 +84,26 @@ class SkillText(unittest.TestCase):
             self.assertRegex(read(rel), r"confirm_write\.py prepare --kind (decision-status|idea-triage)", rel)
 
 
+    def test_core_mode_details_point_at_their_owner(self):
+        text = read("skills", "core", "references", "modes-detail.md")
+        for mode, owner in (("ingest", "ingest"), ("transfer", "transfer"), ("migrate", "init"), ("todo-idea", "ideas")):
+            section = text.split("## Mode: `%s`" % mode)[1].split("## Mode:")[0]
+            self.assertIn("<skill-dir>/../%s/SKILL.md" % owner, section, mode)
+            self.assertNotRegex(section, r"(?m)^\d\. ", mode)
+
+    def test_core_migrate_writes_only_on_request(self):
+        row = next(line for line in read("skills", "core", "SKILL.md").splitlines() if line.startswith("| `migrate`"))
+        self.assertIn("only when the user typed this mode or says yes", row)
+        self.assertIn("NEEDS YOU", read("skills", "init", "SKILL.md"))
+
+    def test_decision_rules_have_one_copy(self):
+        skill = read("skills", "decision-status", "SKILL.md")
+        self.assertIn("../core/references/decision-status.md", skill)
+        self.assertIn("explicit supersession, scope match, compatible entries, contested", skill)
+        self.assertNotIn("**Scope match.**", skill)
+        self.assertIn("**Compatible entries**", read("docs", "reference", "skills", "decision-status.md"))
+
+
 class Finder(unittest.TestCase):
     def setUp(self):
         self.config = tempfile.mkdtemp()

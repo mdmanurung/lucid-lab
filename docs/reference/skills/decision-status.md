@@ -28,7 +28,8 @@ For each decision point, the first rule that fits:
 
 1. **Explicit supersession**: an entry that names an earlier one (a `**Supersedes**:` line, or replace, supersede, overturn or reverse wording) replaces it for its scope. An addendum amends.
 2. **Scope match**: entries answering different questions do not conflict; the one whose scope matches binds.
-3. **Contested**: otherwise ask you. An entry with no status is `unknown`, not `current`. Recency alone never wins.
+3. **Compatible entries**: entries that agree on what binds do not conflict. Rejecting, shelving or holding option B leaves an active choice of A binding.
+4. **Contested**: otherwise ask you. An entry with no status is `unknown`, not `current`. Recency alone never wins.
 
 At most three questions per session, one per message. Past the cap, each remaining point is carried forward as `contested`.
 

@@ -24,17 +24,13 @@ Settle which past decision binds the current task. Retrieve only the entries the
 
 ## 2. Resolve by rule
 
-For each decision point, apply the first rule that fits:
-
-1. **Explicit supersession.** An entry that names an earlier one in a `**Supersedes**:` line, or in its heading or body text ("supersedes the entry above", "ADDENDUM to ..."), replaces it for the stated scope. Follow the chain to its end. Only replace, supersede, overturn, or reverse wording counts. An addendum amends: it binds together with the original and overrides only the part it changes.
-2. **Scope match.** Entries that answer different questions (different datasets, stages, or estimands) do not conflict. The entry whose scope matches the task binds. Existing entries often use `**Scope**:` for other things (for example what a fix covered), so read it; trust it as a binding scope only on entries with a `**Resolved-by**:` line.
-3. **Contested.** Otherwise the thread is contested. Status words are not interchangeable: "held", "shelved", "rejected for cause", and "superseded" leave different options open, and a later "shelved" does not undo an earlier "confirmed" on a different method.
+Read `<skill-dir>/../core/references/decision-status.md`, "The fields" and section 2, and apply its rules. It holds the only copy. For each decision point, the first rule that fits wins: explicit supersession, scope match, compatible entries, contested.
 
 An entry with no status is `unknown`, not `current`. You may say an entry looks superseded and why, but never treat it as demoted until the log or the user says so. Positional IDs (`D-143`, `L-42`) in headings are not stable; cite entries by date and exact heading title with the line number.
 
 ## 3. Ask only what is contested
 
-- Ask only about a decision point the task touches that has two or more entries unresolved by rules 1–2, or where a premise named in an entry has changed (for example new data, or a `**Revisit when**:` condition that now holds).
+- Ask only about a decision point the task touches that has two or more entries unresolved by rules 1–3, or where a premise named in an entry has changed (for example new data, or a `**Revisit when**:` condition that now holds).
 - One question per message, most consequential first. Quote the competing entries by date, title, and line, say what each implies for the task, and recommend one.
 - When called from grill, ask nothing here: return each contested point to grill, which asks it within its own five-question cap.
 - Cap: **three questions per session**. Past the cap, carry each remaining contested point forward as `contested` with your recommended reading, and name it in the answer; do not quietly pick one.
@@ -62,7 +58,7 @@ Cite superseded entries by date and exact heading title only; line numbers shift
 
 ## 5. Report
 
-End with a short table, one row per touched decision point: the point, the binding entry (date, title, line) or `contested`, the rule that settled it (`supersedes`, `scope`, `user`, or `contested`), and what it means for the task. Below it, list any entry written, and any contested point carried forward. When called from grill, this table is `repo` or `user` evidence for the plan; a `contested` point becomes one of grill's questions or a `DECISION_REQUIRED`.
+End with a short table, one row per touched decision point: the point, the binding entry (date, title, line) or `contested`, the rule that settled it (`supersedes`, `scope`, `compatible`, `user`, or `contested`), and what it means for the task. Below it, list any entry written, and any contested point carried forward. When called from grill, this table is `repo` or `user` evidence for the plan; a `contested` point becomes one of grill's questions or a `DECISION_REQUIRED`.
 
 ## 6. Glossary and research-note modes
 

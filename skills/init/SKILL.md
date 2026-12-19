@@ -69,3 +69,5 @@ Use when the user needs an interactive bash script for human-only setup (SLURM a
 ## 7. Mode `migrate`: Upgrade legacy Mycelium or `mycelium-extra` repos
 
 Use when upgrading an existing Mycelium or `mycelium-extra` repository to `lucid-lab`. Runs idempotently (`<skill-dir>/../../hooks/ll migrate --dry-run`, then `<skill-dir>/../../hooks/ll migrate [--repo . | --scan <parent-dir>]`): moves/merges `.mycelium-extra/` -> `.lucid-lab/` and `.mycelium-extra-artifacts/` -> `.lucid-lab-artifacts/`, updates `.gitignore` and state schema IDs, runs bundled Mycelium's `.living/` backfill, points `.mycelium/plugin-root` at `<plugin-root>`, and rewrites `/mycelium:` / `/mycelium-extra:` skill commands in `CLAUDE.md`, `AGENTS.md`, and `MYCELIUM.md` to `/lucid-lab:<skill>`.
+
+Exit 1 means something needs the user: fix every `NEEDS YOU` line before the old plugin is uninstalled. Exit 2 means nothing to migrate. For `.living/`-only updates, run `<skill-dir>/../../hooks/llpy <skill-dir>/../core/scripts/migrate_existing_repos.py --repo .` (`--scan <parent-dir>`, `--dry-run`).

@@ -38,12 +38,7 @@ Detailed step-by-step protocols for `/lucid-lab:core` modes. Resolve `skills/` a
 
 ## Mode: `ingest`
 
-1. Consult `skills/core/references/data-ingest-conventions.md`.
-2. Determine data type, source, and format; check active domain conventions.
-3. Place raw data in `data/raw/[dataset-name]/`.
-4. Generate metadata in `data/metadata/[dataset-name]/` using `skills/core/templates/{schema.yaml,provenance.md,summary_stats.md}`.
-5. Update `data/DATA_MANIFEST.md` using `skills/core/templates/dataset-manifest-entry.yaml`.
-6. Log data cleaning/exclusion choices to `.living/decisions.md` and run the post-action protocol.
+Follow `<skill-dir>/../ingest/SKILL.md`. It owns the steps.
 
 ---
 
@@ -78,7 +73,7 @@ Detailed step-by-step protocols for `/lucid-lab:core` modes. Resolve `skills/` a
 
 > Dormant unless nested in or acting as a meta-project with >=2 `.living/` sibling projects.
 
-Follow `../transfer/SKILL.md` (designed for a background subagent). Propose each transfer first and write only what the user confirms. Confirmed transfers go to target `.living/learnings.md` with `source: {project} (auto-transferred)` and audit reports to `{meta-project}/.living/outputs/knowledge-transfers/YYYY-MM-DD.md`. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.
+Follow `<skill-dir>/../transfer/SKILL.md` as a background subagent. It owns the steps. Propose each transfer first and write only what the user confirms.
 
 ---
 
@@ -108,13 +103,13 @@ Read-only. Follow sections 1 and 2 of `skills/core/references/decision-status.md
 
 ## Mode: `migrate`
 
-Use `/lucid-lab:init` (`<skill-dir>/../../hooks/ll migrate --dry-run`, then `<skill-dir>/../../hooks/ll migrate --repo .`) to upgrade legacy `mycelium` / `mycelium-extra` repos to `lucid-lab`. For `.living/`-only migration, run `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/migrate_existing_repos.py --repo .` (`--scan <parent-dir>`, `--dry-run`).
+`ll migrate` does the work, and the `init` skill documents it (`<skill-dir>/../init/SKILL.md`, section 7). Run `<skill-dir>/../../hooks/ll migrate --dry-run`, show the output, and follow that section. Run the write only when the user typed this mode or says yes to the dry run.
 
 ---
 
 ## Mode: `todo-idea`
 
-Follow the capture step of `../../ideas/SKILL.md`. It reserves the file name and keys the registry row on the file, so equal titles stay separate.
+Follow the capture step of `<skill-dir>/../ideas/SKILL.md`. It reserves the file name and keys the registry row on the file, so equal titles stay separate.
 
 ---
 
