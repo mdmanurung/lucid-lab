@@ -49,7 +49,7 @@ Not on until invoked. Type `gate off` to switch the gate off without deleting an
 
 ## What `--diagnose` reports
 
-Effective config (defaults merged with `gate.json`, invalid values flagged, unknown keys named; `loops` takes `off`, `warn` or `block`), the events registered in `hooks.json` and `codex.json` (the OpenCode adapter is not checked), the Mycelium version and whether it is one lucid-lab was tested with (0.6.0, 0.7.2), tool presence, the newest receipt's host and exit status, and the last gate error. Its closing note applies: a registration or a `gate.json` does not prove your host has enabled or trusted the hooks. Check `/hooks` in Codex or Claude Code and restart the session.
+Effective config (defaults merged with `gate.json`, invalid values flagged, unknown keys named; `loops` takes `off`, `warn` or `block`), the events registered in `hooks/hooks.json`, `hooks/codex.json` and `hooks.json` (the OpenCode adapter is not checked), whether an existing `.mycelium/plugin-root` came from a tested Mycelium release (`0.9.3`, `0.11.0`), tool presence, the newest receipt's host and exit status, and the last gate error. Its closing note applies: a registration or a `gate.json` does not prove your host has enabled or trusted the hooks. Check `/hooks` in Codex or Claude Code and restart the session.
 
 ## Confirmation
 

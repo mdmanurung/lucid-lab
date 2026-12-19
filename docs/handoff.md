@@ -34,6 +34,6 @@ To resume, start a fresh session and say: `Read HANDOFF.md, run its Check first,
 
 ## What it does not do
 
-A handoff is a summary, not a record. Decisions that must last belong in your repository, for example in Mycelium's `.living/decisions.md`. A plan that is waiting for approval is never summarised: the handoff points to the stored copy, or pastes the plan unchanged, so you approve exactly what you read. A pasted plan is not redacted.
+A handoff is a summary, not a record. Decisions that must last belong in your repository, for example in `.living/decisions.md` (when using living memory) or your project docs. A plan that is waiting for approval is never summarised: the handoff points to the stored copy, or pastes the plan unchanged, so you approve exactly what you read. A pasted plan is not redacted.
 
 Next: the [reference](commands.md) lists every command and skill.

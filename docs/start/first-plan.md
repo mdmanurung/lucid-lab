@@ -1,66 +1,72 @@
-# Your first plan in ten minutes
+# Quickstart
 
-You will plan, approve, run and verify one small analysis. This walks through [the method](method.md) once. Commands use Claude Code's `/lucid-lab:` prefix; in Codex, use `$lucid-lab:`. A complete real transcript is in [a worked example](https://github.com/mdmanurung/lucid-lab/blob/main/docs/example.md).
+Plan, approve, run, and verify one analysis in about ten minutes. Commands use Claude Code and OpenCode's `/lucid-lab:` prefix (in Codex, use `$lucid-lab:`).
 
 ![Six steps: install, enable the gate, plan, type approval, run covered steps, and verify recorded evidence.](../figures/first-plan.svg)
 
-Setup comes first; your typed approval separates a proposed plan from an approved
-run. Verification checks its recorded evidence, not whether the science is right.
-
-## What you control here
-
-- **Your typed word:** `approve plan <hash>` (or bare `approve` for the card shown last). Nothing covered runs before you type it.
-- **Shown to you:** the plan, then a card with the question, each choice and who made it, the checks, and what the plan lets run.
-- **To say no:** don't approve, or ask `grill` to change the plan. To skip the gate entirely, don't run `init`.
-
 ## 1. Install
 
-Follow [Installation](../installation.md) for your host, then restart it. Check that `/lucid-lab:grill` is available.
+Requires Python 3.12 or later. Install for your host and restart it:
 
-## 2. Turn the gate on (once per repository)
+```bash
+# Claude Code
+claude plugin marketplace add mdmanurung/lucid-lab
+claude plugin install lucid-lab@lucid-lab
+
+# Codex (CLI 0.160.0+; then trust hooks in the desktop app)
+codex plugin marketplace add mdmanurung/lucid-lab
+codex plugin add lucid-lab@lucid-lab
+
+# Antigravity (CLI 1.6.0+)
+agy plugin install /path/to/lucid-lab
+```
+
+See [Installation](../installation.md) for OpenCode config, Codex desktop hook approval, `LUCID_LAB_PYTHON` on older systems, and upgrading legacy `mycelium` or `mycelium-extra` repositories.
+
+## 2. Turn on the gate (once per repository)
 
 ```text
 /lucid-lab:init
 ```
 
-`init` writes `.lucid-lab/gate.json` and adds `.lucid-lab/`, `.lucid-lab-artifacts/` and verify's lock files to `.gitignore`. By default it gates scripts under `analysis/**` and `nbs/**` and the commands `sbatch`, `snakemake` and `nextflow`, and an approval lasts 24 hours. An approval covers only the session that approved it. `init` never changes a gate that is already on.
+`init` writes `.lucid-lab/gate.json` and updates `.gitignore`. By default it gates scripts under `analysis/**` and `nbs/**` and job commands (`sbatch`, `snakemake`, `nextflow`). Skip this step if you only want `grill` plans without execution gating.
 
-## 3. Grill
+## 3. Plan
 
 ```text
 /lucid-lab:grill Test whether the day 28 minus day 0 change differs between the vaccine and placebo arms.
 ```
 
-`grill` quotes your question from what you typed, with an optional line for the claim you hope to make. It reads the repository, asks only what you must decide (five questions, not counting impactful choices, which it always asks), and ends with a brief and one status line: `Plan status: READY`, `READY_WITH_ASSUMPTIONS` or `DECISION_REQUIRED`. It runs nothing.
-
-Read the plan table. Only its **Step** column grants a run, so check that it names every script.
+`grill` reads your repository, asks only the decisions you own, and ends with a plan table and `Plan status: READY` (or `READY_WITH_ASSUMPTIONS` / `DECISION_REQUIRED`). Nothing runs.
 
 ## 4. Approve
 
-The Stop hook shows the card. Check the science on it, then type:
+The Stop hook displays a one-screen **card** with an 8-character hash. Check the choices and `Inputs:` files, then type:
 
 ```text
-approve plan 84bb5fce
+approve
 ```
 
-(`84bb5fce` is the hash from [the example](https://github.com/mdmanurung/lucid-lab/blob/main/docs/example.md); yours differs.) Type `card <hash> full` first to see every grant, file and check.
+Only the exact word `approve` (or `approve plan <hash>`) grants execution. Covered runs stay blocked until you approve.
 
 ## 5. Run
 
-Ask the agent to run the plan's steps. The gate denies a run the plan does not name, and says why. Each allowed run leaves a receipt in `.lucid-lab/receipts.jsonl`.
+Ask the agent to run the approved steps (or use `/lucid-lab:analyze`). Each covered run leaves a receipt in `.lucid-lab/receipts.jsonl`. For quick non-reportable debugging, type `allow explore` and prefix runs with `LUCID_LAB_EXPLORE=1`.
 
 ## 6. Verify
 
 ```text
-/lucid-lab:verify 84bb5fce
+/lucid-lab:verify <hash>
 ```
 
-Read the five summary rows first (`Ran as planned`, `Numbers match`, `Code checks`, `Not checked`, `Next`), then the status: `CONFORMS`, `CONFORMS_WITH_GAPS` or `DOES_NOT_CONFORM`. A gap is not a failure, and it never shows as a pass. Confirm if you want the check saved; it goes under `<analysis>/provenance/`.
+Read the five summary rows and status: `CONFORMS`, `CONFORMS_WITH_GAPS`, or `DOES_NOT_CONFORM`. Unchecked items always show as gaps, never passes. Confirm if you want provenance saved under `<analysis>/provenance/`.
 
-## What this does not guarantee
+## Add depth only when you need it
 
-`CONFORMS` means the record agrees with the plan. It does not mean the analysis is right. See [what this does not guarantee](https://github.com/mdmanurung/lucid-lab/blob/main/docs/concepts/not-guaranteed.md).
-
-## Next
-
-Guides by task: [plan](../guides/plan-an-analysis.md), [approve and run](../guides/approve-and-run.md), [verify](../guides/verify-and-provenance.md). Reference: [grill](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/grill.md), [init](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/init.md), [verify](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/verify.md).
+| When you need… | Read next |
+|---|---|
+| Gradual adoption across 4 tiers | [Usage tiers](../usage.md) |
+| Persistent `.living/` decisions, learnings, and claim ledger | [Living repositories and plain repos](../guides/with-mycelium-or-plain-repo.md) |
+| Iterative R/Python package & tool development | [Develop a package](../guides/develop-a-package.md) |
+| A full real transcript or limits | [A worked example](../example.md) · [What is not guaranteed](../concepts/not-guaranteed.md) |
+| Details of each loop step | [The method](method.md) · [Plan](../plan.md) · [Approve](../approve.md) · [Verify](../verify.md) |

@@ -39,7 +39,7 @@ The differences between hosts are in the table `Host compatibility` in `docs/ins
 | Source | Value |
 |---|---|
 | `skills/init/scripts/gate_init.py:29` | `TESTED_MYCELIUM = ("0.9.3", "0.11.0")` |
-| `docs/installation.md:130` | "Lucid Lab is tested against Mycelium 0.9.3 and 0.11.0" |
+| `docs/installation.md:132` | "Lucid Lab is tested against Mycelium 0.9.3 and 0.11.0" |
 | Pinned version | TODO-MYCELIUM-PIN: the user names the pinned version |
 
 The two sources do not agree and this page changes neither. The pin is open until the user names the version.

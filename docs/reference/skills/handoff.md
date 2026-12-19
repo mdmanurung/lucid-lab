@@ -1,6 +1,6 @@
 # handoff
 
-Writes a short `HANDOFF.md` at the project root so a fresh session can resume from one small file. Guide: [Hand off](../../guides/hand-off.md). It is not Mycelium's session summary (`.mycelium/last-session.md`).
+Writes a short `HANDOFF.md` at the project root so a fresh session can resume from one small file. Guide: [Hand off](../../guides/hand-off.md). It is separate from the `.mycelium/last-session.md` session summary.
 
 ## Synopsis
 
@@ -25,7 +25,7 @@ Adapted from Matt Pocock's handoff and claude-handoff skills (MIT).
 
 ## Reads and writes
 
-Reads git state, the conversation, `.lucid-lab/pending/` and `.lucid-lab/track-changes/<analysis>/brief.md` (listed as a pointer). Writes only `HANDOFF.md`, overwriting. It does not commit, change `.gitignore`, or write `.living/` or Mycelium's files. A focus is never restored for you: the next action may tell you which `focus analysis/X` to type.
+Reads git state, the conversation, `.lucid-lab/pending/` and `.lucid-lab/track-changes/<analysis>/brief.md` (listed as a pointer). Writes only `HANDOFF.md`, overwriting. It does not commit, change `.gitignore`, or write `.living/` or `.mycelium/` files. A focus is never restored for you: the next action may tell you which `focus analysis/X` to type.
 
 ## Default on or off
 

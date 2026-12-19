@@ -76,4 +76,4 @@ The bridge message names `record-blocker --kind user` for the agent to run when 
 | Branch per node, nodes differ only in committed code, results read from logs | The agent's instruction |
 | The five plan rows are yours | The agent's instruction; the plan itself is the gate's |
 
-See [decision-status](decision-status.md) for `ITERATIONS.md` loops with no metric, [grill](grill.md) for the plan and the promote-explore path, and [verify](verify.md) for the checked record.
+See [decision-status](decision-status.md) for `ITERATIONS.md` loops with no metric, [grill](grill.md) for the plan and the promote-explore path, [verify](verify.md) for the checked record, and [Develop a package](../../guides/develop-a-package.md) for the five-stage (`Foundation`, `Scope`, `Evidence`, `Rigor`, `Delivery`) trustworthy package-development lifecycle (`10.1371/journal.pcbi.1015015`) used by `iterate package` and `iterate engine`.

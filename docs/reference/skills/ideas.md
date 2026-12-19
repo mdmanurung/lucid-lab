@@ -1,6 +1,6 @@
 # ideas
 
-Parks passing ideas in one line (`todo/`), triages open ideas in `todo/TODO_REGISTRY.md`, or brainstorms research directions using Mycelium persona conventions. Guide: [Stay oriented](../../guides/stay-oriented.md).
+Parks passing ideas in one line (`todo/`), triages open ideas in `todo/TODO_REGISTRY.md`, or brainstorms research directions using Lucid Lab persona conventions. Guide: [Stay oriented](../../guides/stay-oriented.md).
 
 ## Synopsis
 
@@ -14,7 +14,7 @@ Parks passing ideas in one line (`todo/`), triages open ideas in `todo/TODO_REGI
 |---|---|
 | `--plugin-root` | this plugin's folder (required; where it finds `hooks/stateio.py`) |
 | `--root` | project root (default: current folder) |
-| `--helper` | Mycelium's `skills/core/scripts/upsert_table_row.py` (required) |
+| `--helper` | Lucid Lab's `skills/core/scripts/upsert_table_row.py` (required) |
 | `--python` | the Python the helper needs (required) |
 | `--text-file` | file holding your exact text |
 | `--recover` | finish a pending capture after a failed publication; idempotent; replaces `--text-file` (the two are mutually exclusive) |

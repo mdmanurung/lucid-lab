@@ -1,6 +1,6 @@
 # Reference
 
-Every command you type and every skill, on one page. To learn the loop first, start with [Plan](plan.md). The [jobs page](https://github.com/mdmanurung/lucid-lab/blob/main/docs/concepts/jobs.md) groups the skills by what they are for.
+Every command you type and every skill, on one page. To learn the loop first, start with [Plan](plan.md). The [jobs page](concepts/jobs.md) groups the skills by what they are for.
 
 ## Typed commands
 
@@ -30,7 +30,7 @@ Only the exact words count. `approve it` is an ordinary message and approves not
 
 ## Task tracker words
 
-Claude Code and Antigravity only; the tracker is off on Codex and OpenCode. The [task tracker](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/task-tracker.md) reads these from your prompt.
+Claude Code and Antigravity only; the tracker is off on Codex and OpenCode. The [task tracker](reference/task-tracker.md) reads these from your prompt.
 
 | You type | Meaning |
 |---|---|
@@ -46,33 +46,26 @@ Claude Code, OpenCode, and Antigravity: `/lucid-lab:<skill>`. Codex: `$lucid-lab
 |---|---|
 | `grill` | Turns a task into a sourced, numbered plan and waits for approval; includes `visual`, `map`, and `questionnaire` modes. |
 | `init` (you) | Turns on the approval gate (`--preset standard|strict|minimal`), lays out new repos, builds cluster setup wizards, or migrates legacy `mycelium` / `mycelium-extra` repos (`hooks/ll migrate`). |
-| `verify` | Checks what ran against the approved plan, checks a manuscript's declared figures and tables (`verify manuscript --config <contract>`), and writes provenance (`PROVENANCE.md`, `disclose`, `crate`). |
-| `plan-review` | Challenges a plan before approval. `review_packet.py` sends nothing without your typed `send packet <digest>`. |
+| `core` | Initializes and maintains `.living/` decisions, learnings, findings, convention packs, and targeted `recall`. |
 | `new-analysis` (you) | Scaffolds an analysis folder with stubs, plot theme, plan, Snakefile, and `run.sh`. |
-| `report` (you) | Fills the Quarto report after a run (`report artifact` builds a private evaluation page) or routes Mycelium LaTeX/HTML reports with claim-ledger checks. |
-| `data-contract-check` | Checks a plan's data assumptions against the sample table, read-only. |
-| `decision-status` (you) | Resolves contested `.living/decisions.md` threads, maintains `GLOSSARY.md`/`ITERATIONS.md`, and drafts cited research notes. |
+| `ingest` | Imports raw datasets with immutable storage, metadata, sample-ledger checks, and `DATA_MANIFEST.md` updates. |
+| `data-contract-check` | Checks a plan's data assumptions against the sample table or H5AD, read-only. |
+| `plan-review` | Challenges a plan before approval. `review_packet.py` sends nothing without your typed `send packet <digest>`. |
+| `analyze` | Executes analyses using registered datasets, installed convention packs, `scilintr`, and plot-first evidence. |
+| `check-first` | Writes known-answer checks before code, prototypes on toy datasets, and enforces plot-first evidence. |
+| `diagnose-result` | Ranks hypotheses for surprising/failing results, diffs tables, and audits folder layout. |
+| `iterate` | Runs experiment trees on one fixed command, package check loops (`check_summary.py`), or external search engines (`--mode method`). |
+| `review` | Audits analytical code, statistical methods, bioinformatics pipelines, and stated results against output tables and seven checklists. |
+| `codex-review` | Addresses `@codex` PR review comments with a branch-wide error-pattern sweep and confirmed reply. |
+| `verify` | Checks what ran against the approved plan, audits manuscripts (`verify manuscript --config <contract>`), and writes provenance (`PROVENANCE.md`, `disclose`, `crate`). |
 | `track-changes` | Shows what changed against the approved plan, read-only. |
 | `where` (you) | Shows the orientation card for one analysis, switches focused folders (`focus`), prints the skills router (`where --skills`), and re-pitches summaries. |
 | `handoff` (you) | Writes a short `HANDOFF.md`, arms cross-session resume (`handoff request|arm`), runs cold-reader checks (`handoff test`), and prints `handoff bg`. |
-| `harden` (you) | Reflects on a work stretch to propose `.living/learnings.md` entries and ships structural mitigations as tests. |
-| `check-first` | Writes invariants/known-answer checks before analysis code, prototypes on synthetic toys, and enforces plot-first evidence for conclusions. |
-| `diagnose-result` (you) | Finds why a result looks wrong, unstable, or slow, diffs tables, and audits directory structure (`diagnose structure`). |
-| `iterate` (you) | Runs experiment trees on one fixed command, package check loops (`check_summary.py`), or external search engines. |
-| `ideas` | Parks an idea in `todo/`, triages `todo/TODO_REGISTRY.md`, or brainstorms research directions. |
-
-## Mycelium skills
-
-These six skills are absorbed from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors and live directly under `skills/`. They use the same `/lucid-lab:<skill>` form. Mycelium's `harden`, `report`, and `ideas` are merged into `harden`, `report`, and `ideas` above, and Mycelium's two maintainer skills are not shipped.
-
-| Skill | What it does |
-|---|---|
-| `core` | Sets up and maintains a living repository: `.living/`, manifests, conventions, decisions. `migrate` moves an older project to this plugin. |
-| `analyze` | Runs an analysis with the repository's datasets, conventions and validation rules. |
-| `review` | Reviews analysis code and statistics, and checks stated results against output tables. |
-| `ingest` | Adds files or datasets with metadata, provenance and a manifest entry. |
-| `transfer` | Proposes learnings to carry across sibling projects, and writes them after you confirm. |
-| `codex-review` | Answers Codex review comments on a pull request. |
+| `report` (you) | Fills the Quarto report after a run (`report artifact` builds a private evaluation page) or builds LaTeX/HTML reports with claim-ledger checks. |
+| `decision-status` (you) | Resolves contested `.living/decisions.md` threads, maintains `GLOSSARY.md`/`ITERATIONS.md`, and drafts cited research notes. |
+| `ideas` (you) | Parks ideas in `todo/`, triages `todo/TODO_REGISTRY.md`, and brainstorms research directions. |
+| `harden` (you) | Reflects on a stretch to propose `.living/learnings.md` entries and ships structural mitigations as tests. |
+| `transfer` | Cross-pollinates `.living/learnings.md` across sibling projects in a meta-project, writing only after confirmation. |
 
 ## Limits
 
@@ -92,7 +85,21 @@ Each mark is an event the gate recorded in the walkthrough session: the card sho
 
 ## Full reference
 
-- [Gate reference](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/gate.md)
-- [Skill reference pages](https://github.com/mdmanurung/lucid-lab/tree/main/docs/reference/skills)
-- [Advanced use](https://github.com/mdmanurung/lucid-lab/blob/main/docs/advanced.md)
+- [Reference index](reference/index.md)
+- [Gate reference](reference/gate.md)
+- [Skill reference pages](skills.md)
+- [Advanced use](advanced.md)
 - [Changelog](https://github.com/mdmanurung/lucid-lab/blob/main/CHANGELOG.md)
+
+```{toctree}
+:hidden:
+:caption: Reference
+:maxdepth: 2
+
+skills
+reference/index
+advanced
+decisions
+development
+Changelog <https://github.com/mdmanurung/lucid-lab/blob/main/CHANGELOG.md>
+```

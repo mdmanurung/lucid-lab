@@ -2,13 +2,13 @@
 
 A finished job does not tell you the analysis is right. Did every planned step run? Did an input change? Does the number in the write-up match the saved table? `verify <hash>` compares the approved plan with the records that answer those questions. It reads the record and **never re-runs the analysis**, and it covers the same scripts as approval.
 
-New to it? Start with [Tier 3](usage.md#tier-3-verify-reportable-work). **Full detail** on every check is in the [complete verification reference](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/verification-full.md).
+New to it? Start with [Tier 3](usage.md#tier-3-verify-reportable-work). **Full detail** on every check is in the [complete verification reference](reference/verification-full.md).
 
 ![Conformity uses CONFORMS, CONFORMS_WITH_GAPS or DOES_NOT_CONFORM. Qualification separately uses qualified or not qualified and lists its dimensions. Neither assesses scientific validity.](figures/independent-assessments.svg)
 
 These are the exact recorded vocabularies, not a combined health score. Read the qualification, the reasons and the missing evidence even when the legacy status line reads CONFORMS.
 
-For an optional practice exercise, use `/lucid-lab:verify exercise`, then `exercise reveal` after your answer. These labelled synthetic records are printed only; nothing is saved. See [the exercise](https://github.com/mdmanurung/lucid-lab/blob/main/docs/exercise.md#quick-synthetic-review).
+For an optional practice exercise, use `/lucid-lab:verify exercise`, then `exercise reveal` after your answer. These labelled synthetic records are printed only; nothing is saved. See [the exercise](exercise.md#quick-synthetic-review).
 
 ## What the report shows
 
@@ -80,4 +80,4 @@ After you confirm, `verify` writes `<analysis>/provenance/`: the frozen plan, it
 
 State every discrepancy the same way: **expected**, **observed**, **evidence**, **consequence**, whether the run stopped, and the **next legitimate action**. An operational retry (same command) stays visible and needs no new approval. A changed command after a failure is a gap until you say it is equivalent. A planned script edited after approval is a gap until you [`freeze`](approval-gate.md#freeze) it.
 
-Also in the [complete reference](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/verification-full.md): output producers, recovery, rerun evidence, citations and the disclosure draft (`verify disclose <hash>`, a read-only methods paragraph where each sentence names its record).
+Also in the [complete reference](reference/verification-full.md): output producers, recovery, rerun evidence, citations and the disclosure draft (`verify disclose <hash>`, a read-only methods paragraph where each sentence names its record).

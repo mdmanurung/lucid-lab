@@ -42,7 +42,7 @@ Focus supplies context, not ownership or approval. Open one observation to inspe
    It prints Observed, Potential, Unknown, Authorization and Evidence, reads the same records, and writes nothing. Under the hood the flag is `track_changes.py --explain <item_id>`.
 5. Decide: review the diffs then `freeze <hash>`, revise the plan with `grill`, or `verify report <hash>` for failed runs. None of these run from the report; its buttons only copy text.
 
-An [example report.html](../examples/track-changes-report.html) shows the report itself: real output on a synthetic analysis, one offline file.
+An [example report.html](https://mdmanurung.github.io/lucid-lab/track-changes-report.html) shows the report itself: real output on a synthetic analysis, one offline file.
 
 ## Worked example
 

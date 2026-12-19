@@ -46,6 +46,6 @@ Only the exact words count. "approve it" or "sounds good" approves nothing. To d
 
 ## What it does not do
 
-The gate sees only commands the agent runs. **Anything you run yourself, in RStudio or your own terminal, is invisible to it**: not denied, not recorded. Among the agent's commands, it denies a covered run that no approval names, of the command forms it reads; some forms, such as `make`, it does not read. The list is under [Limits](https://github.com/mdmanurung/lucid-lab/blob/main/docs/approval-gate.md#limits). It catches mistakes; it is not a security boundary.
+The gate sees only commands the agent runs. **Anything you run yourself, in RStudio or your own terminal, is invisible to it**: not denied, not recorded. Among the agent's commands, it denies a covered run that no approval names, of the command forms it reads; some forms, such as `make`, it does not read. The list is under [Limits](approval-gate.md#limits). It catches mistakes; it is not a security boundary.
 
 Next: [Verify](verify.md). Every typed command is on the [reference page](commands.md).

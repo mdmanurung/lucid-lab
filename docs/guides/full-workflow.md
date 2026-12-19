@@ -10,7 +10,7 @@ flowchart TD
     accDescr: Set up inputs, plan and approve, implement, review and freeze code, run, verify, review again only if triggered, report, and record project memory.
     subgraph prepare["1. Set up and plan"]
         question["Analysis question + available data"]
-        setup["Install Extra; enable hooks; init once per repository"]
+        setup["Install Lucid Lab; enable hooks; init once per repository"]
         inputs["lucid-lab:ingest or your usual data setup<br/>Register inputs and inspect the sample table"]
         folder["Use an existing analysis folder<br/>or create one with new-analysis"]
         plan["grill: read project evidence and draft a plan<br/>decision-status + data-contract-check when needed"]
@@ -32,7 +32,7 @@ flowchart TD
         provenance["Confirm saving the check<br/>Commit analysis + provenance with its recorded status"]
         recheck["Targeted review, only if triggered<br/>Unresolved failures or gaps, a surprising result, or a deeper review you ask for"]
         report["lucid-lab:report<br/>Write findings and figures with output-backed claims"]
-        memory["Mycelium's normal memory updates<br/>Record findings, decisions, learnings, and verification status"]
+        memory["Update .living/ memory (if used)<br/>Record findings, decisions, learnings, and verification status"]
         verify -->|"after reading failures and gaps"| provenance --> report --> memory
         provenance -.->|"if triggered"| recheck -.-> report
     end
@@ -97,4 +97,4 @@ Plain `allow explore` stays the broader, session-wide grant. See
 
 Use `handoff` at any pause. `harden` is for a specific recurring mistake,
 not a mandatory finishing step. See [Skill reference](../skills.md) for each tool's
-writes and [Mycelium integration](https://github.com/mdmanurung/lucid-lab/blob/main/docs/mycelium-integration.md) for ownership.
+writes and [Provenance and absorbed Mycelium architecture](../mycelium-integration.md) for subsystem boundaries.

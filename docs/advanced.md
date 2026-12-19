@@ -92,7 +92,7 @@ When an `Outputs:` path names the same file or folder as an `Inputs:` path, the 
 | `lint_before_run` | `false` | `"warn"` or `"block"`: before a gated run, tell about or deny a script whose findings lint-on-write recorded and that has not been edited since. See [Lint on write](reference/approval-gate-full.md#lint-on-write). |
 | `lint_before_stop` | `false` | `true` blocks the Stop once per change while scripts written this session have open findings. See [Lint on write](reference/approval-gate-full.md#lint-on-write). |
 | `pin_scripts` | `true` | Pin the scripts a plan names and re-pin with a notice when one is edited; `freeze` and `verify` show the change. `false` turns it off. |
-| `loops` | `"off"` | `"warn"` or `"block"`: the loop guard for the `iterate` skill. Refuses or notes a commit on a frozen experiment branch and the fixed run command run behind an env var, refuses an edit of a hashed evaluator file, and blocks the end of a turn once while the tree's stop rule or iteration floor is not met (and, with a tusoskill run in the repo, while its own stop gate says to keep iterating). See [iterate](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/iterate.md). |
+| `loops` | `"off"` | `"warn"` or `"block"`: the loop guard for the `iterate` skill. Refuses or notes a commit on a frozen experiment branch and the fixed run command run behind an env var, refuses an edit of a hashed evaluator file, and blocks the end of a turn once while the tree's stop rule or iteration floor is not met (and, with a tusoskill run in the repo, while its own stop gate says to keep iterating). See [iterate](reference/skills/iterate.md). |
 | `dev_packages` | `[]` | Paths of packages an analysis loads from a working copy (`pip install -e`, `devtools::load_all()`), relative to the repository root. Each run receipt records each one's git commit and whether it had uncommitted changes, and `verify report` lists them. Only the first three are read: two git calls each must fit the 20 s post hook. |
 
 ### Plan-review packets and consent
@@ -163,7 +163,7 @@ When a link cannot be established the trace says so instead of choosing. A row w
 
 `verify stale` sweeps every verified plan. It lists the ones whose scripts, pinned inputs, or outputs changed since their provenance was written. For each, it gives a ready `rg` command that finds the findings resting on it in `.living/findings/`, by session ID or plan hash.
 
-After a planned run in a Mycelium repository, the gate suggests writing the finding's Evidence Ledger Run/Session cell as `<session-id>; plan <hash>`, and ending its Result cell with `[agent-derived: <output path>]`. Mycelium reads only the ledger's date cell.
+After a planned run in a living repository, the gate suggests writing the finding's Evidence Ledger Run/Session cell as `<session-id>; plan <hash>`, and ending its Result cell with `[agent-derived: <output path>]`. The ledger reader reads only the date cell.
 
 `verify stale` reads only committed provenance, so it works without the gate on any clone. By default outputs are compared by size and time, and the result says `Not content-checked` and `metadata checked`: a same-size file with its old modification time looks unchanged. `verify stale --content` instead hashes each output and compares it with the SHA256 verify saved (in `outputs-<hash>.tsv`), so such a change is caught and a file merely touched is not reported. A file with no saved SHA256, or one the `--hash-mb` or `--seconds` budget did not reach, is `content not checked` and keeps the size and time check; the summary counts both. A notebook output is hashed as the raw file (its executed results), not as its code cells, which are the right identity for the code that ran. Bundles written before this change recorded a notebook's code-cell hash, so those entries can read as changed until the next `write`.
 
@@ -179,7 +179,7 @@ After a planned run in a Mycelium repository, the gate suggests writing the find
 - whether the saved report was `qualified` for reporting (the `Reportable` column), shown as `qualified (stale)` once a script, input or output has changed since, and `not established (bundle interrupted)` when the bundle's checksum failed;
 - the lint verify recorded (`N finding(s)`, `M approved threshold(s)` for threshold findings the plan approved, `clean`, `not run`, `not recorded`; a missing or unreadable linter shows as a gap, never `clean`);
 - the verify status from `PROVENANCE.md` with the bundle's state appended (`CONFORMS (complete)`; `legacy producers` for a table from an older verify);
-- the folder's `ANALYSIS_MANIFEST.md` entry: `listed: <first status word>`, `listed`, or `not listed`. It reads Mycelium's YAML `status:`, `**Status**:` lines, and a table's Status cell.
+- the folder's `ANALYSIS_MANIFEST.md` entry: `listed: <first status word>`, `listed`, or `not listed`. It reads YAML `status:`, `**Status**:` lines, and a table's Status cell.
 - with `max_runs_per_approval` set in `gate.json`, whether a plan has reached it: the run count then reads `N (limit L reached (M since approval))`.
 
 No hook runs it.

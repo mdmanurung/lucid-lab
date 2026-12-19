@@ -12,7 +12,7 @@ A handoff carries a continuation plan, not an authorization. The next session ch
 
 - **Your typed word:** the invocation, and whether to commit the file. It never commits for you and never changes `.gitignore`. You also type `/clear` (or open a new session) and paste the resume prompt.
 - **Shown to you:** the first ten lines of any older `HANDOFF.md` before it is replaced, and the resume prompt at the end.
-- **To say no:** don't invoke it. It never writes to Mycelium's files, and a handoff never restores a focus or an approval for you.
+- **To say no:** don't invoke it. It never writes to `.living/` files, and a handoff never restores a focus or an approval for you.
 
 ## Steps
 
@@ -55,8 +55,8 @@ Check first lists the commits made and the files changed since the handoff was w
 
 ## What this does not guarantee
 
-A handoff is the agent's summary of the session. It can omit or misstate something, so read it before you rely on it. It points to code and decisions; it does not verify them. See [what this does not guarantee](https://github.com/mdmanurung/lucid-lab/blob/main/docs/concepts/not-guaranteed.md).
+A handoff is the agent's summary of the session. It can omit or misstate something, so read it before you rely on it. It points to code and decisions; it does not verify them. See [what this does not guarantee](../concepts/not-guaranteed.md).
 
 ## Reference
 
-[handoff](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/handoff.md) · [focus](https://github.com/mdmanurung/lucid-lab/blob/main/docs/guides/stay-oriented.md) · next: [second-model review](https://github.com/mdmanurung/lucid-lab/blob/main/docs/guides/second-model-review.md)
+[handoff](../reference/skills/handoff.md) · [focus](stay-oriented.md) · next: [second-model review](second-model-review.md)

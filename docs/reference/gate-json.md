@@ -37,7 +37,7 @@ To see the effective values, with invalid ones flagged, run `init --diagnose` ([
 | `scan_seconds` | number | `5` | 0 or more (used between 1 and 8) | Seconds the gate may spend reading `approvals/`. See [settings](../approval-gate.md#settings). |
 | `scan_mtime_filter` | boolean | `false` | `true` or `false` | Skip approval files older than `approval_hours` plus one day. See [settings](../approval-gate.md#settings). |
 | `planning_line` | boolean | `true` | `true` or `false` | At approval, mark the analysis doc's `**Planning**: pending` line in a repository with `.living/`. See [settings](../approval-gate.md#settings). |
-| `where_mycelium` | boolean | `false` | `true` or `false` | `where` also reads Mycelium's registries. Read by `hooks/whereami.py`, not by the gate. See [settings](../approval-gate.md#settings). |
+| `where_mycelium` | boolean | `false` | `true` or `false` | `where` also reads `.living/` and `todo/` registries. Read by `hooks/whereami.py`, not by the gate. See [settings](../approval-gate.md#settings). |
 
 ### Notes on single keys
 

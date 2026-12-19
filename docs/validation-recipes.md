@@ -269,7 +269,7 @@ Pin the sums file in `test_paths`, so a baseline edited after approval reads `ch
 A check can be faithful to a wrong expected answer: the plan, the code and the expectation share one mistake, every check passes, and the result is still wrong. Approval froze the expectation, so it does not change by itself. When you find the mistake:
 
 1. **Keep the original.** Leave the old expectation file and the saved provenance as they are. The run conformed to the plan it was approved under; that stays true.
-2. **Record the correction.** Use Mycelium's usual decision log, and `decision-status` for a decision that is being superseded. Say which file was wrong and why.
+2. **Record the correction.** Log the correction in `.living/decisions.md` (or your ADR), and use `decision-status` for a decision that is being superseded. Say which file was wrong and why.
 3. **Find the affected analyses.** From the repository root, run `verify refs <old path> --sha <old sha256>` (see [Advanced features](advanced.md)). Each check that pinned the file is listed as *definite* (same path and same digest), *possible* (same path, different or unrecorded digest, or a bundle with no validation record) or has *no recorded reference*. *No recorded reference* is not proof the file was unused.
 4. **Decide.** Rerun under a new approval, amend the finding, ask for review, or keep the result with a stated limitation. Nothing rewrites an old receipt or a finding for you.
 

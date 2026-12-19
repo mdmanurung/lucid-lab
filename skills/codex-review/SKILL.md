@@ -5,7 +5,7 @@ description: Address Codex review comments on a pull request with a branch-wide 
 
 # Lucid Lab: Codex Review
 
-Resolve bundled `skills/` paths relative to the Mycelium plugin root (two
+Resolve bundled `skills/` paths relative to the Lucid Lab plugin root (two
 directories above this `SKILL.md`). Resolve repository and `.living/` paths
 relative to the user's working repository.
 

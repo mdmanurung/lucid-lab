@@ -1,6 +1,6 @@
 # new-analysis
 
-Scaffolds a new, self-contained analysis folder that plugs into Mycelium. Guide: [Plan an analysis](../../guides/plan-an-analysis.md). It is not for turning the gate on ([init](init.md)) or continuing an existing analysis (Mycelium's `analyze`).
+Scaffolds a new, self-contained analysis folder. Guide: [Plan an analysis](../../guides/plan-an-analysis.md). It is not for turning the gate on ([init](init.md)) or continuing an existing analysis ([analyze](analyze.md)).
 
 ## Synopsis
 
@@ -16,14 +16,14 @@ Invoke with `/lucid-lab:new-analysis analysis/<name>: <question>`. Write every o
 
 | Option | Meaning |
 |---|---|
-| `--dest` | Folder to create (required). In a Mycelium repository use `analysis/<name>/`, lowercase with hyphens. |
+| `--dest` | Folder to create (required). In a living repository use `analysis/<name>/`, lowercase with hyphens. |
 | `--steps` | Comma-separated `NN_name.R`, `.py`, `.ipynb`, `.qmd` or `.marimo.py`, numbered in increasing order. A name with no extension takes `--format`. Default `01_prepare.R,02_fit.R,03_show.R`, or the same names with the `--format` extension. |
 | `--format` | `R`, `py`, `ipynb`, `qmd` or `marimo`: the extension of the default steps and of bare names. Default: `step_format` in `.lucid-lab/gate.json`, else none (the mixed default above). |
 | `--lang` | `r` (default, knitr) or `python` (jupyter): the language of qmd steps. |
 | `--data` | File or folder to link into `data/` (repeatable). |
 | `--code` | File or folder to link into `code/` (repeatable). |
-| `--doc-template` | Analysis doc template. Default: Mycelium's `analysis-readme.md`, found through `.mycelium/plugin-root`, else a bundled copy. |
-| `--panels` | Comma-separated manuscript panels, `<id>.R` or `<id>.py`. Adds a `code/plot_<id>` stub per panel, `config/figure_map.tsv` and `config/manuscript_checks.json` for [verify manuscript](verify.md). Needs a git or Mycelium repository. On an existing folder it adds only the missing manuscript files. |
+| `--doc-template` | Analysis doc template. Default: bundled `skills/core/templates/analysis-readme.md` (or `.mycelium/plugin-root` if set). |
+| `--panels` | Comma-separated manuscript panels, `<id>.R` or `<id>.py`. Adds a `code/plot_<id>` stub per panel, `config/figure_map.tsv` and `config/manuscript_checks.json` for [verify manuscript](verify.md). Needs a git or living repository. On an existing folder it adds only the missing manuscript files. |
 | `--wrapper` | `NN_name:skill-name`, repeatable. Adds `code/NN_name.sh`, a stub that runs a pipeline skill's script from lucid-coder's folder, found at run time (`LUCID_CODER_ROOT` overrides it), with results in `outputs/NN_name/`, plus a plan row and a tracker row. It is not in the Snakefile. The number and name must not repeat a step's. New scaffolds only. |
 | `--templates` | This skill's `templates/` folder (required when run from stdin). |
 | `--dry-run` | Report what would change; write nothing. |
@@ -35,14 +35,14 @@ Invoke with `/lucid-lab:new-analysis analysis/<name>: <question>`. Write every o
 
 ```
 analysis/<name>/
-  <NAME>.md  Snakefile  run.sh  run.sbatch     analysis doc (README.md outside Mycelium); `bash run.sh` runs the steps and logs changes
+  <NAME>.md  Snakefile  run.sh  run.sbatch     analysis doc (README.md outside living repos); `bash run.sh` runs the steps and logs changes
   code/      01_prepare.R  02_fit.R  03_show.R   numbered step stubs; 03_show writes figures/ and source_data/
              theme.R  theme.py                  the theme (your learned rule, else theme_pubr), PALETTE, save_panel()
              NN_name.sh                        (--wrapper) calls a pipeline skill's script
              plot_<panel>.R|.py                (--panels) export the plotted values, then draw from them alone
   plans/     PLAN.md  TRACKER.md               the one plan, the tracker
-  config/    figure_map.tsv  manuscript_checks.json   (--panels) what manuscript-audit checks
-  reports/   README.md  <name>.qmd         file index; Quarto report skeleton, filled by analysis-report
+  config/    figure_map.tsv  manuscript_checks.json   (--panels) what verify manuscript checks
+  reports/   README.md  <name>.qmd         file index; Quarto report skeleton, filled by report
   data/      <links>  SOURCES.md           one row per --data link
   outputs/   <step stem>/                  one folder per script, e.g. 01_prepare/; a rerun overwrites it
   logs/      CHANGES.md  .code-hashes.tsv  SLURM output; CHANGES.md has one entry per run
@@ -56,13 +56,13 @@ The Snakefile runs R and Python with the interpreters `lucid-coder.yaml` names a
 
 Every stub opens with Purpose, Run, Inputs and Outputs, has a `# Parameters ---` block and 80-column dividers, and writes session info last. The R stubs name their `stopifnot`. Stubs still stop on purpose.
 
-`data/` holds symlinks only; `code/` holds the stubs and links to shared code. The analysis doc is `<NAME>.md` (folder name in UPPER_SNAKE_CASE) in a Mycelium repository, `README.md` elsewhere. Stubs stop until implemented. A panel stub writes `<run>/source_data/<panel>.tsv`, then re-reads only that table to draw `<run>/figures/<panel>.pdf`, so the released source data can redraw the panel; its toy `donor`/`label`/`y` columns are placeholders, and the contract points at `outputs/panels/`. `reports/<name>.qmd` is a static Quarto report (`engine: markdown`) with a mermaid chain of the steps and one Methods and one Results tab per step; [report](report.md) fills it after a run, and Mycelium's `report` mode writes its LaTeX PDF beside it. Without `--panels` it refuses a non-empty folder; with it, it adds each missing manuscript file and keeps every existing file unchanged. It also refuses a missing link target and anything it would overwrite (`refused:` line, nothing written). A `WARNING: git ignores ...` line means that file would never be committed; stop and ask. It writes nothing outside the new folder except an empty `.<name>.scaffold.lock` file in its parent folder (the lock that keeps two runs from filling the same folder; delete it if you like): not `.living/`, not `analysis/ANALYSIS_MANIFEST.md` (it prints a suggested manifest entry).
+`data/` holds symlinks only; `code/` holds the stubs and links to shared code. The analysis doc is `<NAME>.md` (folder name in UPPER_SNAKE_CASE) in a living repository, `README.md` elsewhere. Stubs stop until implemented. A panel stub writes `<run>/source_data/<panel>.tsv`, then re-reads only that table to draw `<run>/figures/<panel>.pdf`, so the released source data can redraw the panel; its toy `donor`/`label`/`y` columns are placeholders, and the contract points at `outputs/panels/`. `reports/<name>.qmd` is a static Quarto report (`engine: markdown`) with a mermaid chain of the steps and one Methods and one Results tab per step; [report](report.md) fills it after a run, and its PDF mode writes a LaTeX PDF beside it. Without `--panels` it refuses a non-empty folder; with it, it adds each missing manuscript file and keeps every existing file unchanged. It also refuses a missing link target and anything it would overwrite (`refused:` line, nothing written). A `WARNING: git ignores ...` line means that file would never be committed; stop and ask. It writes nothing outside the new folder except an empty `.<name>.scaffold.lock` file in its parent folder (the lock that keeps two runs from filling the same folder; delete it if you like): not `.living/`, not `analysis/ANALYSIS_MANIFEST.md` (it prints a suggested manifest entry).
 
 ### The theme
 
 `theme.R` and `theme.py` take the theme from your learned rules. The script runs `node <lucid-coder>/scripts/rules.js list --status active --json` (found through `~/.claude/plugins/installed_plugins.json`; read only). When an active `fig.theme` rule scoped to the stub's language holds a `theme_set(...)` call, that call goes into the file, the package it names is loaded, and the script prints `theme from learned rule <id>`. A call with `;`, a backtick, `system(` or similar is not written. Otherwise `theme.R` sets `ggpubr::theme_pubr(base_size = 8)`, `theme.py` uses plotnine's `theme_classic(base_size=8)`, and a note says why. The lookup fails open: no lucid-coder, no `node`, a run over 5 seconds, bad JSON or no rule each give the fallback and never an error.
 
-The analysis doc's Steps section tells Mycelium's agent that scripts live in `code/` and each writes only `outputs/<its stem>/`.
+The analysis doc's Steps section tells the agent that scripts live in `code/` and each writes only `outputs/<its stem>/`.
 
 ## Migrating a run-folder analysis
 
@@ -100,7 +100,7 @@ The agent asks for the aim, and the claim you hope to make, in your own words, u
 
 ## Afterwards
 
-The agent writes your words and your hoped-for claim, tagged `[human-stated]`, and the confirmed aim into the Purpose of `<NAME>.md` and fills its Steps table. It copies an approved grill brief into `PLAN.md` and `TRACKER.md` when one exists in the conversation. `PLAN.md` records no plan hash. Each R step opens with a `scilintr stage` line; the stage is your choice. Next: [grill](grill.md) a plan naming this folder's scripts or `run.sh`, then Mycelium's `analyze`.
+The agent writes your words and your hoped-for claim, tagged `[human-stated]`, and the confirmed aim into the Purpose of `<NAME>.md` and fills its Steps table. It copies an approved grill brief into `PLAN.md` and `TRACKER.md` when one exists in the conversation. `PLAN.md` records no plan hash. Each R step opens with a `scilintr stage` line; the stage is your choice. Next: [grill](grill.md) a plan naming this folder's scripts or `run.sh`, then [analyze](analyze.md).
 
 ## Default on or off
 

@@ -51,7 +51,7 @@ challenge row 2
 
 ## Worked example
 
-This plan comes from [a worked example](https://github.com/mdmanurung/lucid-lab/blob/main/docs/example.md). It is hand-written, because the model writes it in a real session. The file is `tests/e2e/plans/baseline_plan.md`. The fixture project's names are synthetic.
+This plan comes from [a worked example](../example.md). It is hand-written, because the model writes it in a real session. The file is `tests/e2e/plans/baseline_plan.md`. The fixture project's names are synthetic.
 
 ```markdown
 | # | Step | Choice | Source | Validation |
@@ -67,8 +67,8 @@ Row 3 has a `default:` source, so read it twice and, if unsure, `challenge row 3
 
 ## What this does not guarantee
 
-A sourced plan shows where each choice came from, not that the choice is right. The tag `repo:` means the repository says so, not that the repository is correct. See [what this does not guarantee](https://github.com/mdmanurung/lucid-lab/blob/main/docs/concepts/not-guaranteed.md).
+A sourced plan shows where each choice came from, not that the choice is right. The tag `repo:` means the repository says so, not that the repository is correct. See [what this does not guarantee](../concepts/not-guaranteed.md).
 
 ## Reference
 
-[grill](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/grill.md) · [gaps and passes](https://github.com/mdmanurung/lucid-lab/blob/main/docs/concepts/gaps-and-passes.md) · next: [approve and run](approve-and-run.md)
+[grill](../reference/skills/grill.md) · [gaps and passes](../concepts/gaps-and-passes.md) · next: [approve and run](approve-and-run.md)

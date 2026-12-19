@@ -37,7 +37,7 @@ Anything else (a changed or removed row, a new input, a folder or command grant)
 
 ### Freeze
 
-Review the code first (Mycelium's `review`, or your own), then type it yourself:
+Review the code first (`/lucid-lab:review`, or your own), then type it yourself:
 
 ```text
 freeze 84bb5fce

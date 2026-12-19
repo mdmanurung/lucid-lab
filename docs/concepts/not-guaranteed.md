@@ -27,7 +27,7 @@ A run of this kind is not denied and leaves no receipt. The hooks fire only on t
 - code run through an MCP notebook tool (`nb_*_execute`) or any other tool the gate does not match. It bypasses both the gate and the lineage;
 - a file a script sources or imports, unless you list it on the plan's `Inputs:` line.
 
-Runner operands that are a shell expansion (`python3 $f`, a loop variable, `$(...)`, find's `{}`) are denied rather than traced, so write script paths literally. The current list is in [Forms the gate does not trace](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/gate.md#forms-the-gate-does-not-trace).
+Runner operands that are a shell expansion (`python3 $f`, a loop variable, `$(...)`, find's `{}`) are denied rather than traced, so write script paths literally. The current list is in [Forms the gate does not trace](../reference/gate.md#forms-the-gate-does-not-trace).
 
 A `run.sh` that does real work when given `-n` runs without a plan and is not checked: a `-n` dry run passes the gate. Only a true dry run passes: an environment prefix, a script named `snakemake`, `bash -s`, `snakemake -- -n` and an unresolved expansion or glob in a path or argument are still denied.
 
@@ -37,11 +37,11 @@ A host that never runs the hook cannot be controlled by it. A gate that fails op
 
 ## A switched-off gate records nothing
 
-While `gate off` is set, or a `/goal` pause holds, the gate checks nothing and writes no receipts. The [task tracker](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/task-tracker.md) is separate and keeps recording until `tracker off`. `verify` then sees those runs as missing, never as conforming, so a plan whose runs all happened in that window reports gaps. Mycelium's own hooks are separate: its Stop check can still ask for `.living/` updates after real work. The `/goal` pause reads Claude Code 2.1.316's `goal_status` transcript lines; another version may write them differently, and the pause then lasts until `/goal clear` or `gate on`.
+While `gate off` is set, or a `/goal` pause holds, the gate checks nothing and writes no receipts. The [task tracker](../reference/task-tracker.md) is separate and keeps recording until `tracker off`. `verify` then sees those runs as missing, never as conforming, so a plan whose runs all happened in that window reports gaps. The `.living/` hooks are separate: their Stop check can still ask for `.living/` updates after real work. The `/goal` pause reads Claude Code 2.1.316's `goal_status` transcript lines; another version may write them differently, and the pause then lasts until `/goal clear` or `gate on`.
 
 ## The task tracker copies what you type
 
-On Claude Code and Antigravity, the [task tracker](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/task-tracker.md) copies your request and its commands into `todo/` and `labbook/`. It redacts common secret forms only. In a Mycelium project these folders are not excluded from git, so read them before you commit or share.
+On Claude Code and Antigravity, the [task tracker](../reference/task-tracker.md) copies your request and its commands into `todo/` and `labbook/`. It redacts common secret forms only. In a living repository (with `.living/`), these folders are not excluded from git, so read them before you commit or share.
 
 ## Edits after approval
 
@@ -62,7 +62,7 @@ A pin by size and time, or by folder listing, misses an edit that keeps both (fo
 - Whether a number is true. A claim is checked against its output cell, and only where a `<!-- claims -->` block names the cell. Other numbers in the text are listed, not checked.
 - Whether a cited paper supports its sentence. A resolved citation shows the identifier exists and matches the text next to it.
 - What a validation binding's author intended. `defined_by` is the plan's own claim.
-- Runs outside the gate's view (the list above) and Mycelium's lineage for sessions that have not finished.
+- Runs outside the gate's view (the list above) and `.living/` data lineage for sessions that have not finished.
 - Anything on a host that dropped its hook events.
 
 `verify` never re-runs the analysis. `CONFORMS` means the records agree with the plan. It does not mean the run is complete in the world.

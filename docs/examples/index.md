@@ -1,14 +1,23 @@
 # Real-project examples
 
-These three episodes come from real analysis projects, anonymised: no result values, sample or cohort labels, gene names, job ids or cluster paths. Tool text (notices, cards, verify output) is regenerated on a synthetic fixture. Each page says which parts are recorded.
+Short episodes from real analyses, with names and data changed. Every example shows what happened when a check fired, when one missed, or when exploration stayed separate from reportable work.
 
-![E01 asks what counted as consent, E03 asks whether the report matches its score direction, and E07 asks what was actually recorded. The other eight cases remain available in the repository.](../figures/example-lessons.svg)
+Two projects supplied the episodes: a single-cell study and an antibody cohort. Each page names the file or output it shows.
 
-Choose a case by the question it teaches. The three cases below are on the site; the other eight are linked separately in the repository.
+```{toctree}
+:hidden:
+:maxdepth: 1
 
-- [E01. A chat "yes" is not an approval](E01-chat-yes-is-not-consent.md) (consent)
-- [E03. Sign-flipped comparison fixed through a one-step plan](E03-sign-flipped-comparison.md) (honesty)
-- [E07. verify: planned command unrecorded, unplanned script ran](E07-verify-unplanned-and-unrecorded.md) (honesty)
-- [Track changes: a real report](track-changes.md): the HTML report `track-changes` writes.
-
-The other eight are on [GitHub](https://github.com/mdmanurung/lucid-lab/tree/main/docs/examples).
+E01-chat-yes-is-not-consent
+E02-command-the-plan-did-not-name
+E03-sign-flipped-comparison
+E04-duplicate-aliquots
+E05-documented-folder-does-not-exist
+E06-edited-script-repinned
+E07-verify-unplanned-and-unrecorded
+E08-verify-blind-spot-failed-job
+E09-python36-fail-open
+E10-explore-is-session-scoped
+E11-handoff-carries-the-lessons
+track-changes
+```

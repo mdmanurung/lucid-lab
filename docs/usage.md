@@ -40,13 +40,13 @@ Answer the questions that affect the plan, then read its steps, assumptions and 
 1. `/lucid-lab:init`, once per repository. Check that it covers your analysis paths.
 2. `/lucid-lab:grill <your task>`. Read the plan and its `Inputs:` line.
 3. Type `approve` in the same session. It approves the card shown last; `approve plan <hash>` picks an older one.
-4. Run the approved steps as you usually do. In a Mycelium project, use `/lucid-lab:analyze <name>`.
+4. Run the approved steps as you usually do, or use `/lucid-lab:analyze <name>`.
 
 Covered commands are denied until approved, changed pinned inputs block, and each run leaves a receipt. Default gated paths are `analysis/**` and `nbs/**`; default gated commands are `sbatch`, `snakemake` and `nextflow`. Details: [Approval gate](approval-gate.md).
 
 ## Tier 3: Verify reportable work
 
-1. Review the code **before** you freeze it (Mycelium's `review`, or your own), and run the checks you choose. Every code edit belongs before the freeze.
+1. Review the code **before** you freeze it (`/lucid-lab:review`, or your own), and run the checks you choose. Every code edit belongs before the freeze.
 2. Type `freeze <hash>`. It shows each script's diff since approval, which steps to rerun and which numbers moved. `approve` it, then rerun the covered steps.
 3. `/lucid-lab:verify <hash>`. Read the failures and gaps, then confirm if you want the check saved under `<analysis>/provenance/`.
 
@@ -78,3 +78,22 @@ Add a tool when the project needs it. You do not need every skill.
 | Stop a recurring mistake | `harden` |
 
 `plan-review` sends a packet outside the machine only after you type `send packet <digest>`. Review never approves a run. The whole path, with a diagram and the two approval checkpoints, is in [the full workflow](guides/full-workflow.md).
+
+```{toctree}
+:hidden:
+:caption: Guides
+:maxdepth: 1
+
+guides/full-workflow
+guides/plan-an-analysis
+guides/approve-and-run
+guides/verify-and-provenance
+guides/amend-freeze-rescope
+guides/stay-oriented
+guides/hand-off
+guides/second-model-review
+guides/harden-against-repeats
+guides/with-mycelium-or-plain-repo
+guides/develop-a-package
+examples/index
+```

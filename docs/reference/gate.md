@@ -106,7 +106,7 @@ Reading gated files (`cat`, `rg`, `git`) is never gated. A deny is logged in `de
 | Answer | When |
 |---|---|
 | Receipt written | after a covered shell call: one line per run in `receipts.jsonl` |
-| Notice to the agent | in a repository with `.living/`, once, that Mycelium's post-action protocol did not fire for a run it cannot see (`bash run.sh`, snakemake, sbatch, nextflow); after an explore run, that it is not reportable |
+| Notice to the agent | in a repository with `.living/`, once, that the `.living/` post-action protocol did not fire for a run its hook cannot see (`bash run.sh`, snakemake, sbatch, nextflow); after an explore run, that it is not reportable |
 | Lint findings to the agent | after a gated script is written or edited, once per change (`lint_on_write`) |
 
 ### Stop

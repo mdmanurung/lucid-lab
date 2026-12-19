@@ -78,7 +78,7 @@ Pick the matching host tab below, then check that its hooks are active. The comp
 
 The versions each requirement rests on, with the file that states each, are on the [platform page](reference/platform.md).
 
-- **Python 3.12 or later.** Skill commands run through `hooks/llpy` (no `.sh` suffix, so Mycelium's post-action detector ignores it). Hooks run through `hooks/py.sh`, which hands over to it and uses `LUCID_LAB_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip that probe), else the newest `python3.N` on `PATH`. On RHEL 8, `python3` is 3.6 but `python3.12` usually exists. Set `LUCID_LAB_PYTHON` to choose one.
+- **Python 3.12 or later.** Skill commands run through `hooks/llpy` (no `.sh` suffix, so `.living/` post-action script detectors ignore it). Hooks run through `hooks/py.sh`, which hands over to it and uses `LUCID_LAB_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip that probe), else the newest `python3.N` on `PATH`. On RHEL 8, `python3` is 3.6 but `python3.12` usually exists. Set `LUCID_LAB_PYTHON` to choose one.
 - **Scientific checks** use the tools for the files you have: R with scilintr, Python scilintr, or h5py for H5AD. A missing tool is reported as a gap, never as a pass. On a cluster, record where they are with `gate_init.py --tools` (see [Verification](verification.md)).
 - **Independent plan review** needs a Codex CLI and a connected Biomni MCP in a Claude Code, OpenCode or Antigravity session. Missing reviewers are reported unavailable, and a packet leaves the machine only after you agree.
 
@@ -125,18 +125,18 @@ Lucid Lab's markers map to lucid-writer's when text moves from a record into a d
 
 Keep the Lucid Lab marker in the record. Use the lucid-writer marker only in the deliverable. A choice the decision log does not show is not reported as a method; a decision row with no plan row blocks `verify`, so it is fixed before the text moves.
 
-## Mycelium is included
+<a id="mycelium-is-included"></a>
 
-Lucid Lab is tested against Mycelium 0.9.3 and 0.11.0; 0.11.0 is the copy it ships.
+## Living project memory (absorbed from Mycelium)
 
-Lucid Lab integrates [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 directly under `skills/` and `network/conventions/`. Its `.living/` skills are `/lucid-lab:core`, `analyze`, `review`, `ingest`, `transfer`, and `codex-review` (with `harden`, `report`, and `ideas` merged into Lucid Lab's skills).
+Lucid Lab is a standalone package that ships its own `.living/` project-memory layer, convention packs (`network/conventions/`), and living-repository skills (`core`, `analyze`, `review`, `ingest`, `transfer`, `codex-review`), absorbed and adapted from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) (0.11.0, MIT). No separate Mycelium plugin is needed. For repositories initialized by earlier standalone Mycelium releases, Lucid Lab is tested against Mycelium 0.9.3 and 0.11.0; 0.11.0 is the copy it ships.
 
 ## Upgrading from Mycelium or mycelium-extra
 
 This applies to `mycelium@mycelium` (the separate Mycelium plugin) and `mycelium-extra@mycelium-extra` (this plugin's old name). Migrate every project before you remove the old plugin. A project that still points at a removed plugin has hooks that fail.
 
 1. Install `lucid-lab` with the steps for your host above. On Codex, trust the new hooks from the desktop app, as described under Codex above. On OpenCode, point `plugins` and `skills` at the new checkout and delete any entry under `mycelium/`.
-2. In every repository that used either plugin, run `/lucid-lab:core migrate` (Codex: `$lucid-lab:core migrate`). From a checkout, one command covers every repository under a folder: `/path/to/lucid-lab/hooks/ll migrate --scan <parent-dir>`. Add `--dry-run` to see the changes first.
+2. In every repository that used either plugin, run `/lucid-lab:init` migrate mode (or `/lucid-lab:core migrate` for a dry-run preview first). From a checkout, one command covers every repository under a folder: `/path/to/lucid-lab/hooks/ll migrate --scan <parent-dir>`. Add `--dry-run` to see the changes first.
 3. Read its output. It exits 0 when done, 1 when something needs you, and 2 when the path has nothing to migrate. A `NEEDS YOU` line names a file or hook to fix by hand. When a legacy file differs from the new one, the legacy folder is kept. A `WARNING` line names an old plugin still installed, or a command that names a retired skill, such as `/mycelium:develop`.
 4. Remove the old plugin and, for `mycelium-extra`, its marketplace:
 
@@ -160,16 +160,7 @@ The environment variables are now `LUCID_LAB_PYTHON` and `LUCID_LAB_EXPLORE`. Th
 
 ## The task tracker is on after install
 
-On Claude Code and Antigravity, a task tracker runs in every git or Mycelium project, with or without `init`. At your first file change it writes `todo/`, `labbook/` and `.lucid-lab/tasks/`. Type `tracker off` to stop it in a project. See [task tracker](reference/task-tracker.md) for what it writes and how to remove it.
-
-## The 1.0.0 release candidate
-
-The plugin you install from GitHub is the development version. To use the 1.0.0 release candidate, clone the tag `v1.0.0-rc.1` and add that folder as the marketplace:
-
-```bash
-git clone --branch v1.0.0-rc.1 https://github.com/mdmanurung/lucid-lab lucid-lab-rc1
-claude plugin marketplace add ./lucid-lab-rc1
-```
+On Claude Code and Antigravity, a task tracker runs in every git or living repository, with or without `init`. At your first file change it writes `todo/`, `labbook/` and `.lucid-lab/tasks/`. Type `tracker off` to stop it in a project. See [task tracker](reference/task-tracker.md) for what it writes and how to remove it.
 
 ## Host compatibility
 

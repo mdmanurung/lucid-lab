@@ -1,6 +1,6 @@
 # Development
 
-[Back to README](../README.md)
+[Back to README](https://github.com/mdmanurung/lucid-lab/blob/main/README.md)
 
 Lucid Lab sits between a plan and its execution. A small change to command
 recognition or a hook payload can change which runs are allowed, so development
@@ -24,7 +24,7 @@ adapter spawns `hooks/py.sh`, so the Node tests need Python 3.12 or later on `PA
 Then run `python3 tests/test_end_to_end.py` on the fixture project (about two
 minutes) and `python3 tests/test_fixture_data.py`. The 17 ablations in
 `python3 tests/e2e/ablate.py` remove individual guards (verify, gate and launcher, including the consent guards) to check that the defect
-cases actually depend on them; each ablation must turn its named test red, and a new guard gets one. See the [fixture design](archive/design/c1-fixture-project.md).
+cases actually depend on them; each ablation must turn its named test red, and a new guard gets one. See the [fixture design](https://github.com/mdmanurung/lucid-lab/blob/main/docs/archive/design/c1-fixture-project.md).
 
 Two more files under `tests/` cover the edges of the checks. `tests/test_contract_compatibility.py`
 runs a fixed corpus of small tables through the data-contract checker and through its shim
@@ -92,13 +92,13 @@ The `new-analysis --migrate` tests (`skills/new-analysis/tests/test_migrate.py`)
 
 ### Gate classifier benchmark
 
-`tests/bench/` scores the gate's command classifier (`gate.analyse_command`) against labelled commands: a false pass is a covered run it misses, a false deny is a benign command it gates. [`tests/bench/card.md`](../tests/bench/card.md) is the authority: metric, splits, protected files, guardrails and the baseline. Score the dev corpora with:
+`tests/bench/` scores the gate's command classifier (`gate.analyse_command`) against labelled commands: a false pass is a covered run it misses, a false deny is a benign command it gates. [`tests/bench/card.md`](https://github.com/mdmanurung/lucid-lab/blob/main/tests/bench/card.md) is the authority: metric, splits, protected files, guardrails and the baseline. Score the dev corpora with:
 
 ```bash
 python3.12 tests/bench/score_gate.py tests/bench/gate_corpus/seeds.jsonl tests/bench/gate_corpus/mined.jsonl
 ```
 
-The mined anchors must stay at 0 and 0. The held-out set lies outside the tree and is scored only with `--sealed`, at the end of a round; every sealed look is logged in `tests/bench/results/heldout_looks.log`. A classifier change adds a seed case first and records its dev and held-out counts in [roadmap 19](archive/roadmap/19-benchmark-refinement.md). `tests/bench/plot_gate_baseline.R <dir>` draws the per-family figure for a results folder. Hook faults that are not classification (time limits, lock races, pin precision) are tested by fault injection in `hooks/tests/test_gate_faults.py`.
+The mined anchors must stay at 0 and 0. The held-out set lies outside the tree and is scored only with `--sealed`, at the end of a round; every sealed look is logged in `tests/bench/results/heldout_looks.log`. A classifier change adds a seed case first and records its dev and held-out counts in [roadmap 19](https://github.com/mdmanurung/lucid-lab/blob/main/docs/archive/roadmap/19-benchmark-refinement.md). `tests/bench/plot_gate_baseline.R <dir>` draws the per-family figure for a results folder. Hook faults that are not classification (time limits, lock races, pin precision) are tested by fault injection in `hooks/tests/test_gate_faults.py`.
 
 ### Parallel test runner
 
@@ -203,7 +203,7 @@ A skill only a human types is user-invoked in both hosts, and the two flags stay
 1. Work in a worktree and land on `main`; do not edit `hooks/` in a tree that live sessions run from.
 2. Run the whole CI set with `python3.12`: every `hooks/tests/test_*.py`, `skills/*/tests/test_*.py` and `tests/test_*.py`, `python3.12 tests/e2e/ablate.py`, `python3.12 tests/adversarial_audit.py --output /tmp/audit.json`, `python3.12 tests/check_links.py $(git ls-files '*.md')`, `node --test opencode/tests/gate.test.js`, and the Sphinx build in [Documentation website](#documentation-website). With a gate change, add the `gate_diff` commands above. `tests/run_suite.py` sets `LUCID_LAB_TEST_HOOK_SCALE=3`, which triples the hooks' watchdog limits in tests only, so a loaded machine does not fail `LauncherTest` or ablation A-10; a host session never sets it.
 3. One feature, two commits: the change, then the version bump. Bump `version` in the five manifests and `CITATION.cff` together and add the `CHANGELOG.md` entry in the same commit; `python3.12 tests/test_versions.py` checks they agree.
-4. Require a green CI run on the commit to tag: its `mycelium` job is the only run of Mycelium's own tests, which the suite runner leaves out. Run `python3.12 tests/run_suite.py release --verdict release-verdict.json --tag vX.Y.Z` on the commit to tag. It runs every stage, checks versions and the tag, and writes the verdict file; quote it in the release notes.
+4. Require a green CI run on the commit to tag: its `mycelium` job is the only run of the `skills/core` living-layer tests, which the suite runner leaves out. Run `python3.12 tests/run_suite.py release --verdict release-verdict.json --tag vX.Y.Z` on the commit to tag. It runs every stage, checks versions and the tag, and writes the verdict file; quote it in the release notes.
 5. Push and tag only on request. The installed plugin follows `origin/main`, so a push is a release.
 6. 1.0.0 is tagged from branch `release/1.0`. `main` stays at `1.0.0-rc.1` (2026-12-19), and tag `v1.0.0-rc.1` moves to the fixed `main` commit. See the open study pin in [decisions](decisions.md).
 
@@ -211,7 +211,7 @@ A skill only a human types is user-invoked in both hosts, and the two flags stay
 
 The plugin needs Python 3.12 or later. Hooks go through `hooks/py.sh`, which delegates to `llpy`. Skill commands run through `hooks/llpy`, which uses `LUCID_LAB_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip this probe), else the newest `python3.N` on `PATH`; on RHEL 8, bare `python3` is 3.6. `hooks/gate_run.py` up to its version check stays parseable by Python 3.6, so an old interpreter is not a SyntaxError: a hook registration from before 0.9.76 (`python3 gate_run.py`, which a directory marketplace keeps until the plugin is updated) first hands the event to `py.sh --hook` once (guarded by `LUCID_LAB_REEXEC`), and only if that also lands on an old Python is it reported through `on_error`; `hooks/tests/test_py_launcher.py` runs it under `/usr/bin/python3.6` when that exists.
 
-Bump `version` in `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `opencode/package.json`, and the root `plugin.json` together with `CITATION.cff`, so `claude plugin update` picks up the change and every host reports the same version. The same commit adds a [CHANGELOG.md](../CHANGELOG.md) entry for the new version.
+Bump `version` in `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `opencode/package.json`, and the root `plugin.json` together with `CITATION.cff`, so `claude plugin update` picks up the change and every host reports the same version. The same commit adds a [CHANGELOG.md](https://github.com/mdmanurung/lucid-lab/blob/main/CHANGELOG.md) entry for the new version.
 
 ## Cross-host checks
 

@@ -25,4 +25,4 @@ A researcher who knows R or Python and their own data, and has never used an AI 
 
 ## Terms
 - "plan" (not "brief") on user pages; "card" for the approval summary; "receipt" for a run record; "gap" for an unchecked item.
-- "Lucid Lab" in prose on first use per page, then "Extra" or "the plugin".
+- "Lucid Lab" in prose on first use per page, then "Lucid Lab" or "the plugin". Never call it "Extra" or "Mycelium Extra".

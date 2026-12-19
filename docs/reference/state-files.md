@@ -84,15 +84,15 @@ Written only by `verify write <hash> --analysis-dir <folder>`, after you confirm
 |---|---|---|
 | `.gitignore` | `init` | gains `.lucid-lab/`, `.lucid-lab-artifacts/`, `**/provenance/.publish.lock` and `**/provenance/.transactions/` |
 | `HANDOFF.md` (project root) | `handoff` | overwritten each time |
-| `todo/<slug>.md`, `todo/TODO_REGISTRY.md` | `ideas`; its triage mode annotates items and sets one status | Mycelium's own todo format |
-| `todo/<date>-<slug>.md`, `labbook/` | the [task tracker](task-tracker.md), by default | adds one row per task to `todo/TODO_REGISTRY.md` when Mycelium is present |
+| `todo/<slug>.md`, `todo/TODO_REGISTRY.md` | `ideas`; its triage mode annotates items and sets one status | living-repository todo format |
+| `todo/<date>-<slug>.md`, `labbook/` | the [task tracker](task-tracker.md), by default | adds one row per task to `todo/TODO_REGISTRY.md` when `.living/` is present |
 | `.living/decisions.md` | `decision-status` | one appended entry, after you confirm |
 | `.living/learnings.md` | `harden` | one entry edited, after you confirm |
 | the new analysis folder | `new-analysis` | never overwrites |
 | `<analysis>/plans/questionnaire-<slug>.md` or `questionnaire-<slug>.md` | `grill questionnaire` | asks before replacing an existing one |
 | `.lucid-lab-artifacts/grill-<slug>.json` and `.html` | `grill visual` | replaces the earlier page of that slug and says so; gitignored |
 
-`lucid-coder.yaml` at the project root is lucid-coder's file, written by `/lucid-coder:align`. Extra only reads it: `new-analysis` (Snakefile interpreters), `grill` (the Environment evidence line) and `init --diagnose`.
+`lucid-coder.yaml` at the project root is lucid-coder's file, written by `/lucid-coder:align`. Lucid Lab only reads it: `new-analysis` (Snakefile interpreters), `grill` (the Environment evidence line) and `init --diagnose`.
 
 See also: [Gate](gate.md), [gate.json](gate-json.md).
 
@@ -104,5 +104,5 @@ addition to the usual generated report paths. Commit these compact observations;
 they retain earlier events and verification projections without ignored local
 state. A lock is working coordination, not evidence. Checkpoint files are
 immutable to the writer, validated on read and reused for unchanged content.
-See the [journal schema](../../skills/track-changes/references/schema.md#analysis-journal-v1)
+See the [journal schema](https://github.com/mdmanurung/lucid-lab/blob/main/skills/track-changes/references/schema.md#analysis-journal-v1)
 for identities, note containment, time semantics, source gaps and limitations.

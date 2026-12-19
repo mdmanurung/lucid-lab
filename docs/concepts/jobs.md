@@ -16,9 +16,9 @@ This page maps every skill, typed command and hook to the job it serves. The map
 
 Control is the mechanism under Decide and Check. The gate makes an approval name what may run, and receipts give `verify` records to compare with the plan. The gate is not a job of its own. The [control model](control-model.md) lists the seven promises that describe how it behaves.
 
-Checking means comparing the run with the plan. Review of code and statistics stays with Mycelium's `review`.
+Checking means comparing the run with the plan. Review of code and statistics stays with `review`.
 
-The Learn job rests on Mycelium's `.living/learnings.md` (`harden` and its `reflect` mode). Lucid Lab keeps no second memory.
+The Learn job rests on `.living/learnings.md` (`harden` and its `reflect` mode). Lucid Lab keeps no second memory.
 
 Release reviews record each function's job beside its score on the seven promises.
 
@@ -53,7 +53,7 @@ All 22 skills, one row each. "control-only" means the skill is part of the mecha
 
 ## Typed commands
 
-Typed commands are the ones in [Commands](https://github.com/mdmanurung/lucid-lab/blob/main/docs/commands.md). The gate reads them only from your prompt.
+Typed commands are the ones in [Commands](../commands.md). The gate reads them only from your prompt.
 
 | Command | Job | Note |
 |---|---|---|
@@ -84,3 +84,20 @@ Typed commands are the ones in [Commands](https://github.com/mdmanurung/lucid-la
 | `loop_guard.py` | control-only | Guards frozen branches and the evaluator under `iterate`; off by default. |
 | `confirm_write.py` | control-only | Opt-in write consent. |
 | `shellwords.py`, `plantable.py`, `stateio.py`, `gate_run.py`, `py.sh`, `llpy` | control-only | Parsing, state and loading. |
+
+```{toctree}
+:hidden:
+:caption: Concepts
+:maxdepth: 1
+
+control-model
+gaps-and-passes
+not-guaranteed
+analysis-layout
+../approval-gate
+../verification
+../focus-and-track-changes
+../five-safes
+../validation-recipes
+../mycelium-integration
+```

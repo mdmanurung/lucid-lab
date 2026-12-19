@@ -21,13 +21,13 @@ Read-only planning before anything runs. Quotes your question from what you type
 
 ## Reads
 
-Project instructions (`CLAUDE.md`, `AGENTS.md`); in a Mycelium repository, `.living/` decisions, learnings, findings and manifests (lookup order in `references/mycelium.md`); analysis docs, code, config; `.lucid-lab/track-changes/<analysis>/brief.md` when the task revises an approved plan; `GLOSSARY.md` when it exists. It looks facts up itself instead of asking you, and runs a slow lookup in a read-only sub-agent while it asks the other questions. In a package repository it follows `references/package-plans.md`: each row names its seam and a test that fails first, with an expected value from an independent source. It may run brief read-only probes (`python3 -c`, `Rscript -e`) that write nothing. For sample-table properties it uses [data-contract-check](data-contract-check.md) in its no-file form. It never runs a repository script, notebook or pipeline by path.
+Project instructions (`CLAUDE.md`, `AGENTS.md`); in a living repository (with `.living/`), `.living/` decisions, learnings, findings and manifests (lookup order in `references/mycelium.md`); analysis docs, code, config; `.lucid-lab/track-changes/<analysis>/brief.md` when the task revises an approved plan; `GLOSSARY.md` when it exists. It looks facts up itself instead of asking you, and runs a slow lookup in a read-only sub-agent while it asks the other questions. In a package repository it follows `references/package-plans.md`: each row names its seam and a test that fails first, with an expected value from an independent source. It may run brief read-only probes (`python3 -c`, `Rscript -e`) that write nothing. For sample-table properties it uses [data-contract-check](data-contract-check.md) in its no-file form. It never runs a repository script, notebook or pipeline by path.
 
 The librarian dossier (`references/evidence-assistance.md`) may look for evidence on a methodological question when you add it as an option: offline sources first; an external lookup only with your consent in that turn and with no project data in the query; retrieved text is treated as untrusted; no invented citations.
 
 ## Writes
 
-Nothing. The plan is the final message. In that turn it does not execute, create analysis folders, or write to `.living/`, manifests, todo or analysis files. Decisions you confirm are listed under "Decisions to record" for the executing workflow: `.living/decisions.md` in a Mycelium repository, otherwise an ADR under `docs/adr/` when the decision is hard to reverse, surprising and a real trade-off. Settled terms are listed under "Terms to record" for `GLOSSARY.md`. Under `gate off`, grill says so and goes on to execute the plan instead of waiting. With the gate on it waits for `approve`, even under an active `/goal`.
+Nothing. The plan is the final message. In that turn it does not execute, create analysis folders, or write to `.living/`, manifests, todo or analysis files. Decisions you confirm are listed under "Decisions to record" for the executing workflow: `.living/decisions.md` in a living repository, otherwise an ADR under `docs/adr/` when the decision is hard to reverse, surprising and a real trade-off. Settled terms are listed under "Terms to record" for `GLOSSARY.md`. Under `gate off`, grill says so and goes on to execute the plan instead of waiting. With the gate on it waits for `approve`, even under an active `/goal`.
 
 ## The question cap and the status line
 
@@ -78,4 +78,4 @@ On when invoked. Nothing in the gate depends on grill having run: any message th
 
 ## Related
 
-[verify](verify.md) checks the run against the approved plan. [track-changes](track-changes.md) shows drift from it. [plan-review](plan-review.md) adds independent reviewers before you approve.
+[verify](verify.md) checks the run against the approved plan. [track-changes](track-changes.md) shows drift from it. [plan-review](plan-review.md) adds independent reviewers before you approve. [Develop a package](../../guides/develop-a-package.md) documents the five-stage package-planning rules (`Foundation` through `Delivery`, `10.1371/journal.pcbi.1015015`).

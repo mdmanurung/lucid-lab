@@ -1,61 +1,33 @@
 # Develop a package
 
-Package work needs fewer approvals than a reportable analysis, but the same care about tests and versions. Switch the gate off where approvals only slow you down, let grill plan the change test-first, and record which package commit an analysis used.
+Use Lucid Lab to build and iterate on R (`DESCRIPTION`) or Python (`pyproject.toml`) bioinformatics packages without losing validation rigor. When iterating on a package with Lucid Lab skills, follow the five lifecycle stages and ten tips from Avila et al. (*PLOS Comput Biol* 2026, [doi:10.1371/journal.pcbi.1015015](https://doi.org/10.1371/journal.pcbi.1015015)).
 
-## What you control here
+## Five lifecycle stages (Tips 1–10)
 
-- **Your typed word:** `gate off` and `gate on` for the repository; `/goal <condition>` and `/goal clear` for one Claude Code session. The gate reads them only from your prompt and denies a Bash call that hands them to `claude`, `codex` or `opencode`; a script that starts a host some other way is not read.
-- **Shown to you:** one line when the gate switches off or on, or when a `/goal` pause starts or ends.
-- **To say no:** type `gate on`. It also ends this session's `/goal` pause.
+| Stage | Tips | What you do in Lucid Lab |
+|---|---|---|
+| **1. Foundation** | **1** Prove the gap; **2** Contribute before you create | Search literature, CRAN, Bioconductor, PyPI, Bioconda, and nf-core first (`decision-status research-note`). Make *contribute upstream vs. new package* a `user` row in `grill`. |
+| **2. Scope** | **3** Pipeline vs. tool; **4** Match validation & maintenance capacity | Decide in `grill` whether the work is a study pipeline (`new-analysis`) or a reusable package with public seams. Park extras under `## Parked`; log API/container lock-ins in `.living/decisions.md` or `docs/adr/`. |
+| **3. Evidence** | **5** Pre-register criteria; **6** Verify & validate (4 levels); **7** Test across intended use | Before `iterate` tunes anything, approve the 5+ `user` rows, freeze the evaluator (`freeze-evaluator`), and seal a held-out split by donor/batch/study (`"loops": "block"`). Walk all 4 levels below and test operating-condition variation. |
+| **4. Rigor** | **8** Verify statistical foundations & dependencies; **9** Human oversight | Audit models, assumptions, dependencies, licenses, and citations with `/lucid-lab:review` and `verify --resolve-citations`. Keep design choices, `approve`, and `freeze` with human experts. |
+| **5. Delivery** | **10** Release evidence, limitations & life-cycle plan | Promote the winner through `grill`, `review`, `freeze`, and `verify`. Publish CI/environment locks, benchmarks, documented limitations, maintenance governance, and deprecation/experimental criteria. |
 
-## Work without approvals
+## Four verification and validation levels (Tip 6 & Tip 7)
 
-```text
-gate off                                     # this repository, until gate on
-/goal the tests in tests/testthat pass       # this session, until the goal is met or fails
-```
+1. **Level 1 — Unit & seam TDD:** Name the failing test first in `grill` (`check-first`), with expected values from hand-worked literals—never from the code under test.
+2. **Level 2 — Package checks & static lint:** Run `R CMD check` / `pytest && ruff` (parsed by `iterate`'s `check_summary.py` so `no tests` never passes as green) plus `scilintr`. Audit AI-generated tests so they check claimed behavior and failure modes, not just crash-free execution.
+3. **Level 3 — Reference-tool & known-truth parity:** Compare against trusted tools (`edgeR`, `limma`, `DESeq2`, `scanpy`) pinned by version in fixture headers and against simulated ground truth.
+4. **Level 4 — Intended-use biological & envelope tests:** Validate on realistic biological datasets with inspected figures, and test replication unit (donor vs. cell), shuffled order, missing levels (`NA` or error), edge sizes (single donor, all-zero, empty), sparse/dense parity, and seeds.
 
-`gate off` lasts for the repository, across sessions. While it holds, runs need no approved plan, no plans are pinned and no receipts are written. Approvals you gave before are kept for when you switch it back on.
+## Interactive edits vs. gated iteration
 
-`/goal` pauses the gate for one session only. The pause ends when Claude Code reports the goal met or impossible, which the gate sees at your next prompt, or on `/goal clear` or `gate on`. Other sessions keep the gate.
-
-Under `gate off`, grill shows its plan and goes on to execute it. With the gate on, grill waits for `approve` even under `/goal`, so a goal that needs a grill plan stalls until you approve it.
-
-Mycelium's own hooks are not part of this. In a Mycelium repository its Stop check can still ask you to update `.living/` after real work. Remove the `mycelium-*.sh` hooks from the package repository's `.claude/settings.local.json` if you do not want that.
-
-## Plan a change test-first
-
-```text
-/lucid-lab:grill <the change you want>
-```
-
-When the repository has a `DESCRIPTION` or a `pyproject.toml` with a package folder, grill follows [package plans](https://github.com/mdmanurung/lucid-lab/blob/main/skills/grill/references/package-plans.md):
-
-1. Each row names its seam: the exported function a test calls.
-2. Each row's check is a test that fails before the change. The red-green loop is Pocock's `/mattpocock-skills:tdd` where it is installed, otherwise `devtools::test()` or `pytest`.
-3. Each expected value comes from a hand-worked literal, a published example, or a reference tool's output saved as a fixture with its version. It never comes from the code under test.
-4. A checklist covers the replication unit, shuffled order, missing levels, edge sizes, sparse versus dense input, and seeds.
-
-Grill also reads `GLOSSARY.md` and flags an overloaded word (sample, replicate, batch). The brief lists settled terms under Terms to record, for `GLOSSARY.md`. Outside a Mycelium repository, a decision that is hard to reverse, surprising, and a real trade-off becomes an ADR under `docs/adr/`.
-
-## Record which package version an analysis used
-
-When an analysis repository loads the package from a working copy, name the copy in its `gate.json`:
-
-```json
-{"dev_packages": ["../mypkg"]}
-```
-
-Each run receipt then records the package's commit and whether it had uncommitted changes. `verify report` lists them under Packages in development. Keep the gate on in the analysis repository: a switched-off gate writes no receipts.
-
-## Build the package in small units
-
-To grow a package over several steps, use `/lucid-lab:iterate` (`package` mode). It makes each unit a node of an `iterate` tree and ends the unit on a green check (R CMD check, pytest or ruff) before the next one starts, with one fixed command, one git branch per variant, and a stop rule you set. Set `"loops"` to `"warn"` or `"block"` in `gate.json` (or `"preset": "strict"`) to have the loop guard enforce the frozen branches and the stop rule. See [iterate](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/iterate.md).
-
-## Run a long search on the package
-
-`/lucid-lab:iterate` (`engine` mode) hands the search to an outside skill you installed: `tusoskill` for a better score against a benchmark card, or `auto-optimize-code` for faster or smaller code with outputs held fixed. You approve one plan, then type `/goal` so the search runs without approvals. Its numbers are exploratory until the winner re-runs under an approved plan. See [iterate](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/iterate.md).
+- **Interactive edits (`gate off` / `/goal`):** Type `gate off` (or `/goal <condition>` in Claude Code) when editing package source interactively. `gate on` restores the gate; `.living/` Stop hooks remain independent.
+- **Bounded iteration (`iterate`):**
+  - `/lucid-lab:iterate package` runs one fixed package check command per `exp/<slug>` branch until your stop rule is met.
+  - `/lucid-lab:iterate --mode method` freezes the benchmark card and evaluator before tuning, requires `baseline` and `sanity` nodes, and enforces an iteration floor.
+  - `/lucid-lab:iterate engine` hands search to `tusoskill` or `auto-optimize-code` under `/goal`; winners become reportable only after re-running under an approved `grill` plan and `verify`.
+- **Track dev copies in analyses (`dev_packages`):** In an analysis repository loading a working copy (`pip install -e`, `devtools::load_all()`), add `{"dev_packages": ["../mypkg"]}` to `.lucid-lab/gate.json` so run receipts and `verify report` record its git commit and dirty state.
 
 ## Reference
 
-[gate](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/gate.md#typed-commands) · [gate.json](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/gate-json.md) · [grill](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/grill.md) · [what is not guaranteed](../concepts/not-guaranteed.md)
+[iterate](../reference/skills/iterate.md) · [grill](../reference/skills/grill.md) · [review](../reference/skills/review.md) · [package-lifecycle.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/iterate/references/package-lifecycle.md) · [gate.json](../reference/gate-json.md)

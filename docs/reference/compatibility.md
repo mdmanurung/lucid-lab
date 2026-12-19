@@ -202,7 +202,7 @@ The old names `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are still rea
 
 ### (l) Grill-visual questions file
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: [questions-schema.md](../../skills/grill/references/questions-schema.md). Every key it marks required is read by `skills/grill/scripts/build_deck.py`.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: [questions-schema.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/grill/references/questions-schema.md). Every key it marks required is read by `skills/grill/scripts/build_deck.py`.
 
 | Surface | Source |
 |---|---|

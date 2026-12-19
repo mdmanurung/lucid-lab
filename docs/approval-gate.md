@@ -4,7 +4,7 @@ The gate checks covered analysis commands before they run, so an agent cannot st
 
 Turn it on per repository with `/lucid-lab:init` (Codex: `$lucid-lab:init`). By hand: create `.lucid-lab/gate.json` (`{}` uses the defaults) and add `.lucid-lab/`, `.lucid-lab-artifacts/` (optional, needed only for the artifact pages), `**/provenance/.publish.lock` and `**/provenance/.transactions/` to `.gitignore`. The first holds short-lived execution state, not project knowledge; the other two are verify's write lock and in-flight transaction. `init` never changes a gate that is already on.
 
-**Full detail** for every section below, including card fields, receipt fields and edge cases, is in the [complete gate reference](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/approval-gate-full.md).
+**Full detail** for every section below, including card fields, receipt fields and edge cases, is in the [complete gate reference](reference/approval-gate-full.md).
 
 ![Covered execution needs a matching approval in the session. Changed pinned inputs block. Ordinary script edits re-pin with a notice. Exploration needs its own typed grant. More exact execution contracts can add constraints.](figures/gate-checks.svg)
 
@@ -88,14 +88,14 @@ Two optional keys help a large `approvals/` folder or a slow disk:
 
 A hook call reads `approvals/` once and reuses the result for every check in that call. Any approval write clears the saved result. Nothing is stored on disk, so no index file can go stale or be mistaken for an approval. If the time limit runs out, the gate blocks the run. The message gives the number of files seen, the seconds used and the exact command that moves old approvals aside. The command moves files to `approvals-old/`; `verify` reads `approvals/` only, so move back any approval it needs.
 
-Two keys concern Mycelium repositories:
+Two keys concern living repositories (`.living/`):
 
 | Key | Default | Meaning |
 |---|---|---|
 | `planning_line` | `true` | In a repository with `.living/`, approving a plan changes the analysis doc's single `**Planning**: pending` line to `**Planning**: discussed <date> (approved plan <hash>)`, so `analyze` does not send the same work back to planning. It edits only a doc inside the repository that is not a link and holds exactly one such line. `false` turns it off. |
-| `where_mycelium` | `false` | When `true`, `where` also reads open items and findings from Mycelium's registries. |
+| `where_mycelium` | `false` | When `true`, `where` also reads open items and findings from `.living/` and `todo/` registries. |
 
-Other optional keys, the `.lucid-lab/` file layout, lint-on-write, command hints and Mycelium's post-action reminder are in the [complete reference](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/approval-gate-full.md#settings).
+Other optional keys, the `.lucid-lab/` file layout, lint-on-write, command hints and the `.living/` post-action reminder are in the [complete reference](reference/approval-gate-full.md#settings).
 
 ## Limits
 

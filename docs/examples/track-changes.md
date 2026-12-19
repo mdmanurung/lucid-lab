@@ -12,15 +12,15 @@ The generated screenshots below show the actual synthetic report.
 
 The report lists what needs your attention first, such as a changed plan choice, a script edited since approval, or work in another analysis while this one was in focus. It then lists what was authorised and what it could not see. You review the diffs, then type `freeze <hash>` or ask `grill` to amend the plan.
 
-New to this? See the [`track-changes` reference](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/track-changes.md) for the options and what it compares.
+New to this? See the [`track-changes` reference](../reference/skills/track-changes.md) for the options and what it compares.
 
 To regenerate the file, run `python3 tests/e2e/make_track_changes_example.py`.
 
 
 ## Analysis Journal example
 
-Open [the multi-session Journal](analysis-journal.html) or
-[its missing-source view](analysis-journal-missing.html). Both are generated,
+Open [the multi-session Journal](https://mdmanurung.github.io/lucid-lab/analysis-journal.html) or
+[its missing-source view](https://mdmanurung.github.io/lucid-lab/analysis-journal-missing.html). Both are generated,
 self-contained offline reports. No real research data or scheduler was used.
 The synthetic portable records are generated into `docs/examples/journal-demo/`
 (not tracked) by the script below. The HTML was last regenerated for 0.23.0, so
@@ -46,7 +46,7 @@ To inspect the portable records, copy them outside a gated ancestor so the demo
 does not inherit that repository's gate configuration:
 
 ```bash
-journal_demo=$(mktemp -d /tmp/mycelium-journal-demo.XXXXXX)
+journal_demo=$(mktemp -d /tmp/lucid-lab-journal-demo.XXXXXX)
 cp -R docs/examples/journal-demo/. "$journal_demo/"
 python3.12 -B skills/track-changes/scripts/track_changes.py \
   --plugin-root "$PWD" --repo "$journal_demo" --analysis analysis/a \

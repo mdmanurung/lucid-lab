@@ -36,7 +36,7 @@ The agent is stopped once, then let go, when: the task has no checklist; a ticke
 - Every project: uninstall the plugin. There is no global switch.
 - What stays behind: `todo/` task files, `labbook/`, `.lucid-lab/`, and the lines it added to `.git/info/exclude` and `.Rbuildignore`. Delete them yourself.
 
-With Mycelium, each task also gets a row in `todo/TODO_REGISTRY.md`.
+In a living repository (with `.living/`), each task also gets a row in `todo/TODO_REGISTRY.md`.
 
 ## Limits
 

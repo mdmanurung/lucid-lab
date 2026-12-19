@@ -33,7 +33,7 @@ The agent writes the scripts each step names. A script edited after you approve 
 Read it column by column:
 
 - **Step** is what may run once you approve. Nothing else in the plan grants a run.
-- **Source** says who made the choice: `repo:` with the file that settled it, `user` for your answer, or `inherited:` for a choice an earlier stage made (you confirm it in one line), or `default:` for a choice the agent made. Read the defaults first. In a new project most sources are `user` or `default`; `repo:` rows appear once your repository records decisions, for example in Mycelium's `.living/decisions.md`.
+- **Source** says who made the choice: `repo:` with the file that settled it, `user` for your answer, or `inherited:` for a choice an earlier stage made (you confirm it in one line), or `default:` for a choice the agent made. Read the defaults first. In a new project most sources are `user` or `default`; `repo:` rows appear once your repository records decisions, for example in `.living/decisions.md`.
 - **Validation** is how you will know the step worked.
 - **Inputs** lists the files the result rests on. Approval pins them, so a later change is caught.
 
@@ -51,4 +51,4 @@ None of these approves or edits anything. To change the plan, say what to change
 
 The plan is only as good as its sources. Grill cites what it read and marks what it could not find, but it does not judge whether your method is right. That stays your call, or a reviewer's.
 
-Next: [Approve](approve.md). All grill options are in the [grill reference](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/grill.md).
+Next: [Approve](approve.md). All grill options are in the [grill reference](reference/skills/grill.md).

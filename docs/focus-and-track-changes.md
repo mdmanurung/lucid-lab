@@ -55,7 +55,7 @@ Unknown    shell-made edits; file reads; subagent work not marked in the transcr
 Files      .lucid-lab/track-changes/analysis__pbmc-ifn (brief.md, report.html: open the HTML in a browser)
 ```
 
-Open [an example `report.html`](examples/track-changes-report.html) to see the report itself: it is the real output on a synthetic analysis (invented names, no data), a single offline file you can open from disk. Regenerate it with `python3 tests/e2e/make_track_changes_example.py`.
+Open [an example `report.html`](https://mdmanurung.github.io/lucid-lab/track-changes-report.html) to see the report itself: it is the real output on a synthetic analysis (invented names, no data), a single offline file you can open from disk. Regenerate it with `python3 tests/e2e/make_track_changes_example.py`.
 
 It reads, and only reads:
 
@@ -68,7 +68,7 @@ It reads, and only reads:
 | Declared outputs | Files older than the newest code change. A file time never shows the code produced the output. |
 | A Claude Code transcript (optional) | Direct Edit/Write calls to another analysis after the focus started. |
 
-Every item separates what was **observed**, what is only a **potential analytical implication**, and what is **unknown**, and carries independent labels (difference, focus relation, authorization, consequence, attribution, currency; see [the schema](../skills/track-changes/references/schema.md)). A changed number is an observed edit, not a changed conclusion. Another analysis's folder may be a supporting dependency, so it is called "relationship not established", not "off task".
+Every item separates what was **observed**, what is only a **potential analytical implication**, and what is **unknown**, and carries independent labels (difference, focus relation, authorization, consequence, attribution, currency; see [the schema](https://github.com/mdmanurung/lucid-lab/blob/main/skills/track-changes/references/schema.md)). A changed number is an observed edit, not a changed conclusion. Another analysis's folder may be a supporting dependency, so it is called "relationship not established", not "off task".
 
 The HTML report has Review, Plan, Diff, Timeline and Evidence tabs, filters and search. The Plan tab walks the approved plan's steps in order and shows, for each, the read-only command it recorded and that command's output, as recorded; the page never runs one, and `verify report` is what re-runs them. It is one offline file: no network, no scripts from elsewhere, and its buttons only copy text (for example `freeze aabbccdd`). Nothing in it can run a command.
 
@@ -110,8 +110,8 @@ Regenerate the large synthetic and missing-source demonstration with
 two sessions, three plans, two instances sharing a hash, retries, repinning,
 submission without completion, over 40 receipts, legacy/malformed/conflicting
 records and two saved verifications. No real data or scheduler is used. The
-standalone [handoff consumer](../examples/read_evidence.py) validates saved bundles
+standalone [handoff consumer](https://github.com/mdmanurung/lucid-lab/blob/main/examples/read_evidence.py) validates saved bundles
 without plugin imports. Contract details are in the
-[journal schema](../skills/track-changes/references/schema.md#analysis-journal-v1).
+[journal schema](https://github.com/mdmanurung/lucid-lab/blob/main/skills/track-changes/references/schema.md#analysis-journal-v1).
 
 For how checkpoints relate to external audit, see [Five Safes and the consent step](five-safes.md#audit-trail-limit).

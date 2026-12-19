@@ -41,7 +41,7 @@ In a Mycelium repository the analysis doc is `<NAME>.md` (the folder name in upp
 6. **`provenance/` stays flat** with hash-named files, read through git by `verify stale` and `verify runs`. A rerun changes the files a record hashed, so the record reads `stale`. That is the signal to verify again.
 7. **`.snakemake/` stays at the analysis root**, one per analysis; `verify` reads its conda envs there.
 8. **Not a record:** `.lucid-lab-artifacts/<name>.html` (the evaluation page) and a step's `logs/`.
-9. **`numbers.json`:** Mycelium's `register_value` writes `outputs/numbers.json`, and the resolver reads it. On an old run folder the resolver reads `<run>/numbers.json` first. The clash is Mycelium's to settle; this plugin reads both.
+9. **`numbers.json`:** `register_value` writes `outputs/numbers.json`, and the resolver reads it. On an old run folder the resolver reads `<run>/numbers.json` first.
 
 ## `logs/CHANGES.md`
 
@@ -60,7 +60,7 @@ outputs rewritten:
 - outputs/numbers.json: numbers.json changed
 ```
 
-Each list line is `- <path>: changed`, `new` or `removed`. A tracked file that changed also gets the first line of `git diff --stat`. When nothing changed, the line reads `code changed: none` or `outputs rewritten: none`. `run.sh` hashes `outputs/numbers.json` before and after the run, because Mycelium's `register_value` rewrites that one file in place and it sits outside every step folder. `run.sh` only logs the change; it never resets the file.
+Each list line is `- <path>: changed`, `new` or `removed`. A tracked file that changed also gets the first line of `git diff --stat`. When nothing changed, the line reads `code changed: none` or `outputs rewritten: none`. `run.sh` hashes `outputs/numbers.json` before and after the run, because `register_value` rewrites that one file in place and it sits outside every step folder. `run.sh` only logs the change; it never resets the file.
 
 `track-changes` watches this file, `verify runs` and `report` show the newest heading, and `handoff` quotes it. `analysis_paths.change_log(folder)` returns its path and `last_change(folder)` returns the newest heading line.
 
@@ -147,4 +147,4 @@ Surfaces a person reads say the same five words. `verify` keeps its machine word
 | handoff | the doc, `logs/CHANGES.md`, `current` and `RUN.txt` (legacy), `plans/` | `HANDOFF.md` |
 | manuscript-audit, data-contract-check | `config/`, `outputs/` (or `outputs/current/`) | nothing |
 
-Mycelium's own files (`.living/`, `analysis/ANALYSIS_MANIFEST.md`, `todo/`) are read where present and never written by this plugin.
+Living-repository files (`.living/`, `analysis/ANALYSIS_MANIFEST.md`, `todo/`) are read where present and never written by the scaffolding or gate hooks themselves.
