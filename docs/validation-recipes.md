@@ -6,7 +6,7 @@ Nine small acceptance checks that catch a wrong analysis a plain run would not, 
 
 A bound check is one claim, not a certificate. `verify` reads the check's result file and reports `passed`, `failed`, `not run`, `changed`, `unsupported`, `unattributable` or `stale` (see [Validation in the report](advanced.md#validation-in-the-report)). It does not run the check and does not say the analysis is right.
 
-**On this page:** [How a recipe is written](#how-a-recipe-is-written) · [How a result is read](#how-a-result-is-read) · [Contract kinds, and what they cannot show](#contract-kinds-and-what-they-cannot-show) · [Running a step that takes paths on the command line](#running-a-step-that-takes-paths-on-the-command-line) · [1. Sample and key join](#1-sample-and-key-join) · [2. Contrast direction](#2-contrast-direction) · [3. Complete result table](#3-complete-result-table) · [4. Missing values and type conversion](#4-missing-values-and-type-conversion) · [5. Join cardinality and denominator](#5-join-cardinality-and-denominator) · [6. Identifier normalization](#6-identifier-normalization) · [7. Output invariants](#7-output-invariants) · [8. Negative controls](#8-negative-controls) · [9. Same results after a refactor](#9-same-results-after-a-refactor) · [Correcting a wrong expectation](#correcting-a-wrong-expectation) · [Limits](#limits)
+**On this page:** [The 4-layer validation recipe](#the-4-layer-validation-recipe) · [How a recipe is written](#how-a-recipe-is-written) · [How a result is read](#how-a-result-is-read) · [Contract kinds, and what they cannot show](#contract-kinds-and-what-they-cannot-show) · [Running a step that takes paths on the command line](#running-a-step-that-takes-paths-on-the-command-line) · [1. Sample and key join](#1-sample-and-key-join) · [2. Contrast direction](#2-contrast-direction) · [3. Complete result table](#3-complete-result-table) · [4. Missing values and type conversion](#4-missing-values-and-type-conversion) · [5. Join cardinality and denominator](#5-join-cardinality-and-denominator) · [6. Identifier normalization](#6-identifier-normalization) · [7. Output invariants](#7-output-invariants) · [8. Negative controls](#8-negative-controls) · [9. Same results after a refactor](#9-same-results-after-a-refactor) · [Correcting a wrong expectation](#correcting-a-wrong-expectation) · [Limits](#limits)
 
 ## How a result is read
 
@@ -59,6 +59,17 @@ def run_step(samples, counts, out):
 ```
 
 For an R step, use `["Rscript", "analysis/vaccine-response/scripts/02_de.R", ...]` and treat a missing `Rscript` (`FileNotFoundError`) as `unsupported` with exit `0`. Write the values the check compares into the result file: the report never reads a log to decide an outcome.
+
+## The 4-layer validation recipe
+
+The [4-layer validation recipe template](https://github.com/mdmanurung/lucid-lab/blob/main/skills/verify/templates/validation_recipe.md) organizes checks from execution up to clean-environment reproducibility so that passing Layer 1 never gets mistaken for passing Layers 2–4:
+
+- **L1 — Implementation Verification (*Did it run right?*):** `verify report` receipt and provenance match, data contracts and schemas, unit and regression tests, and deterministic figure/number builds (Recipes 1, 3, 4, 5, 6, 7, 9 and single-cell contracts R1, R2, R4).
+- **L2 — Biological / Scientific Validation (*Is it scientifically right?*):** Positive controls, negative/null controls, statistical assumption audits, data leakage checks, and external/literature sanity checks (Recipes 2, 8 and single-cell checks R3, R5).
+- **L3 — Parameter Robustness & Sensitivity (*Does it hold under perturbation?*):** Hyperparameter/threshold sweeps, seed and resampling stability, edge-case/noisy inputs, and fair baseline comparisons (including Recipe 2/8 and R3/R5 sensitivity extensions).
+- **L4 — Clean-Environment Reproducibility (*Can someone else run it?*):** Dependency lockfile inspection (`renv.lock`, `conda`/`pixi.lock`, `uv.lock`, or container digest), fresh-environment top-to-bottom execution, output equivalence against approved `receipt`s, and a minimal runnable example (`<2 min` on bundled sample data, required for `reusable-package`).
+
+Any check that has not run with an attributable `gate` `receipt` (or explicit `user` hand-check record) stays `gap`, never `pass`.
 
 ## How a recipe is written
 

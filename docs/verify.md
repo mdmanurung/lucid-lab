@@ -46,6 +46,6 @@ Verify asks before it writes. When you confirm, it saves `<analysis>/provenance/
 
 ## What it does not do
 
-`CONFORMS` means the record agrees with the plan. It does not mean the science is right: a run can follow a flawed plan exactly. A run the gate never saw has no receipt, so verify shows that step as a gap, never as done.
+`CONFORMS` means the record agrees with the plan. It does not mean the science is right: a run can follow a flawed plan exactly. Passing Layer 1 implementation checks never implies passing Layers 2–4; unchecked scientific, robustness, or clean-environment checks stay explicit `gap`s per [Validation recipes](validation-recipes.md#the-4-layer-validation-recipe). A run the gate never saw has no receipt, so verify shows that step as a gap, never as done.
 
 Next: [Hand off](handoff.md). Statuses, checks and options are in the [verification reference](verification.md).

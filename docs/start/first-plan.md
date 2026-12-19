@@ -68,5 +68,6 @@ Read the five summary rows and status: `CONFORMS`, `CONFORMS_WITH_GAPS`, or `DOE
 | Gradual adoption across 4 tiers | [Usage tiers](../usage.md) |
 | Persistent `.living/` decisions, learnings, and claim ledger | [Living repositories and plain repos](../guides/with-mycelium-or-plain-repo.md) |
 | Iterative R/Python package & tool development | [Develop a package](../guides/develop-a-package.md) |
+| 4-layer scientific validation (`L1`–`L4`) and anti-slop guardrails | [Validation recipes](../validation-recipes.md) |
 | A full real transcript or limits | [A worked example](../example.md) · [What is not guaranteed](../concepts/not-guaranteed.md) |
 | Details of each loop step | [The method](method.md) · [Plan](../plan.md) · [Approve](../approve.md) · [Verify](../verify.md) |

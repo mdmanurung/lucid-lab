@@ -44,3 +44,4 @@ Invoke with `/lucid-lab:core [mode]` (Claude Code, OpenCode, Antigravity) or `$l
 
 - Everything in Lucid Lab's planning, approval gate, and verification loop works without running `core living-init`.
 - `init --diagnose` and `init` gate mode are separate from `core living-init`; see [init](init.md).
+- Scientific rigor rules (the EDA firewall, `artifact_class` separation, Five Safes, and deterministic provenance) live in [scientific-rigor.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/core/references/scientific-rigor.md).

@@ -108,3 +108,4 @@ On when invoked. The gate keeps the records `verify` reads whether or not you ev
 - The report lists what it cannot see: background runs, runs through MCP notebook tools, gate errors in the plan's window, and whether a script implements the plan's choices.
 - For package or tool releases, see [Develop a package](../../guides/develop-a-package.md) (`knobs`, `--resolve-citations`, `disclose`, `crate`, and `reproduce`).
 - Settings that affect it: [gate.json](../gate-json.md).
+- Deterministic provenance and the 4-Layer Validation Recipe (`L1`–`L4`, see [Validation recipes](../../validation-recipes.md) and [scientific-rigor.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/core/references/scientific-rigor.md)) are evaluated independently: Layer 1 auto-populates from receipts and checks, while unchecked items in Layers 2–4 surface explicitly as `gap`s rather than rolling up into an overall pass.

@@ -28,7 +28,7 @@ With no clear metric, checks are invariants and sanity checks: metadata and matr
 
 ## Where checks go
 
-A check is a plan row: the grill Validation column and, when frozen, a `validation-bindings` block ([Validation bindings](../../advanced.md#validation-bindings)). The recipes in [Validation recipes](../../validation-recipes.md) (R1 to R4; there is no paired-contrast recipe yet) are ready patterns. The check files live outside `analysis/**` and `nbs/**` and are pinned under `test_paths`. A tolerance or replicate count you did not approve is an impactful choice, so the skill stops and asks.
+A check is a plan row: the grill Validation column and, when frozen, a `validation-bindings` block ([Validation bindings](../../advanced.md#validation-bindings)). The recipes in [Validation recipes](../../validation-recipes.md) (R1 to R5 and the 4-Layer Validation Recipe `L1`–`L4`) are ready patterns, alongside pre-code API/formula/version/license, leakage, and Five Safes checks. The check files live outside `analysis/**` and `nbs/**` and are pinned under `test_paths`. A tolerance or replicate count you did not approve is an impactful choice, so the skill stops and asks.
 
 ## When not to use it
 

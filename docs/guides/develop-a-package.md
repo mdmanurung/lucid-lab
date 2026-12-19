@@ -35,6 +35,15 @@ Report **Verification** separately from **Validation** across all four levels:
   - `/lucid-lab:iterate engine` hands search to `tusoskill` or `auto-optimize-code` under `/goal`; winners become reportable only after re-running under an approved `grill` plan and `verify`.
 - **Track dev copies in analyses (`dev_packages`):** In an analysis repository loading a working copy (`pip install -e`, `devtools::load_all()`), add `{"dev_packages": ["../mypkg"]}` to `.lucid-lab/gate.json` so run receipts and `verify report` record its git commit and dirty state.
 
+## Anti-slop pre-release gate
+
+Before tagging or releasing a reusable package, verify four release-gate items against the [4-layer validation recipe](../validation-recipes.md#the-4-layer-validation-recipe) ([template](https://github.com/mdmanurung/lucid-lab/blob/main/skills/verify/templates/validation_recipe.md)):
+
+1. **Capability-gap justification:** Document what existing CRAN, Bioconductor, PyPI, Bioconda, or nf-core tools cannot do and why creating a new package is justified over contributing upstream.
+2. **Scope matched to maintenance capacity:** Keep the public API bounded to the minimum testable scientific claim; park unvalidated extras rather than shipping unsupported features.
+3. **All 4 Validation Recipe layers assessed:** Record `pass` or explicit `gap` across Layers 1–4, including Layer 4.4—a minimal runnable quickstart example that completes in `<2 min` on bundled sample data.
+4. **Lifecycle governance in `README.md`:** State an explicit lifecycle badge (`experimental`, `maintained`, or `deprecated`), a named maintainer, and explicit deprecation criteria.
+
 ## Reference
 
 [iterate](../reference/skills/iterate.md) · [grill](../reference/skills/grill.md) · [review](../reference/skills/review.md) · [verify](../reference/skills/verify.md) · [package-lifecycle.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/iterate/references/package-lifecycle.md) · [gate.json](../reference/gate-json.md)

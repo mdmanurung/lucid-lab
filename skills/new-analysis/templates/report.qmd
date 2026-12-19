@@ -59,6 +59,14 @@ Status: draft. Outputs: one folder per step, `outputs/<step>/`, overwritten on a
 
 - [What stays unresolved, with the next plot or check that would settle it.]
 
+### 4-Layer validation summary & gap rollup
+
+- [Layer 1 (Implementation) through Layer 4 (Clean-Env) statuses (`L1`–`L4`) and open `gap`s from `validation_recipe.md`.]
+
+### Limitations, assumptions & known failure modes
+
+- [All accepted `gap`s, tested configurations, and unsupported uses.]
+
 ## Reproducibility
 
 ```bash
@@ -68,5 +76,9 @@ quarto render reports/@@NAME@@.qmd
 ```
 
 Each conclusion in Results cites its inspected figure and ends with the `[agent-derived: ...]` tag that `verify` counts. Numbers come from `outputs/numbers.json` (Mycelium's `register_value`) or the analysis doc's `<!-- claims -->` block. Provenance: `provenance/` after `verify write`; logs in `outputs/<step>/logs/` and `logs/CHANGES.md`.
+
+### AI disclosure & provenance
+
+- [AI disclosure from `verify disclose <hash>` and approved `card` hashes.]
 
 :::

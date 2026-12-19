@@ -12,7 +12,7 @@ Question: what should this panel look like? Read this when SKILL.md step 1 picke
    - heatmap with donors as rows
    - slope or change plot with the aspect set so slopes bank near 45 degrees
    If two drafts look alike, redo one with another family.
-3. **Lab figure rules.** Each donor is a point over a named summary (state SD, SE or CI). Bars start at 0. Axes carry units. Source the theme from `code/theme.R` (or `code/theme.py`) when present, else `ggpubr::theme_pubr(base_size = 8)`. Width 89 mm.
+3. **Lab figure rules.** Each donor is a point over a named summary (state SD, SE or CI). Bars start at 0. Axes carry units. Source the theme from `code/theme.R` (or `code/theme.py`) when present, else `ggpubr::theme_pubr(base_size = 8)`. Width 89 mm. Follow [../../core/references/visualization-style.md](../../core/references/visualization-style.md) (plot-category rules: `PaCMAP`, `PCA`, `boxplots`, `violins`, `scatter`, `heatmaps`) and [../../core/references/workflow-guide.md](../../core/references/workflow-guide.md) (`{targets}` store vs. `format = "file"`).
 4. **Same facts.** Every variant shows all donors and all rows of the table. Print `n donors` and `n rows` per variant: they must equal the table's, and a donor with a missing pair stays visible as a gap. Variants share one axis rule for the same quantity (same limits, or all free and said so on the sheet).
 5. **Render.** Save `prototype_<panel>_A.png`, `_B.png`, `_C.png` at 300 dpi, plus one contact sheet `prototype_<panel>_sheet.png` with the three side by side and a letter on each.
 

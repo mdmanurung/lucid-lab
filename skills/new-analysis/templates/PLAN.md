@@ -10,6 +10,9 @@ follow the lucid-lab grill brief, so an approved brief goes in section by sectio
 
 [The question and, for scientific work, the estimand or contrast.]
 
+Artifact class: [exploratory | analysis-pipeline | reusable-package]
+[Pre-specified claims & acceptance criteria; initialize 4-layer validation recipe (L1–L4) at gap. Exploratory outputs cannot enter report until promoted to an approved plan.]
+
 ## Evidence
 
 [Repository paths with sections or lines, decision headings from `.living/decisions.md`,

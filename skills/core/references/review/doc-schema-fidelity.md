@@ -180,6 +180,11 @@ Your job is consistency, not correctness of the underlying choice.
 - Missing release maturity status (`experimental`, `maintained`, `deprecated`),
   named governance leads (bugs, security, dependencies), or deprecation
   criteria (Tip 10)
+- Figures violating [../visualization-style.md](../visualization-style.md)
+  (plot-category rules: `PaCMAP`, `PCA`, `boxplots`, `violins`, `scatter`,
+  `heatmaps`) or R `{targets}` pipelines writing unrecorded intermediate
+  side-effect files instead of `{targets}` store values / `format = "file"`
+  per [../workflow-guide.md](../workflow-guide.md)
 
 ## Skip-flag
 

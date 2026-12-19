@@ -56,4 +56,4 @@ Off until you invoke `/lucid-lab:diagnose-result`. It adds no hook, notice or pr
 | After two failed fixes that share one premise: stop, name the premise, propose one read-only test, ask you one question (no default) | The agent's instruction; `verify report` adds an info line at two failed attempts |
 | `diff_tables.py` never writes | Enforced by the script (it opens files read-only) |
 
-See [where](where.md) to find stale steps and [track-changes](track-changes.md) to review what changed against the approved intent.
+See [where](where.md) to find stale steps and [track-changes](track-changes.md) to review what changed against the approved intent. Diagnosis enforces deterministic provenance ([scientific-rigor.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/core/references/scientific-rigor.md)), attributes failures to a Validation Recipe layer (`L1`–`L4`, [Validation recipes](../../validation-recipes.md)), and directs confirmed silent errors to `.living/` and [harden](harden.md).

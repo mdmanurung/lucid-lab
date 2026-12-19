@@ -63,3 +63,5 @@ The inventory (JSON on stdout) lists the analysis doc, the steps, each Snakefile
 | The scanner keeps an existing report unless `--overwrite` | Enforced by the script |
 | Snippets copied verbatim with a line range; conclusions cite inspected figures | The agent's instruction |
 | Numbers only from `outputs/numbers.json` or the `<!-- claims -->` block | The agent's instruction |
+
+Reports enforce the EDA firewall and deterministic provenance ([scientific-rigor.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/core/references/scientific-rigor.md)), and require three blocks in both `reports/<name>.qmd` and shareable reports: **4-Layer Validation Summary & Gap Rollup** (`L1`–`L4`), **Limitations, Assumptions & Known Failure Modes**, and **AI Disclosure & Provenance** (`verify disclose <hash>` plus approved `card` hashes).

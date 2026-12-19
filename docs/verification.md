@@ -50,7 +50,7 @@ The report ends with one of three statuses.
 - **`CONFORMS_WITH_GAPS`:** no block, but something the records cannot show, such as a missing exit status, an unattributed output, a retry that changed the command, or a tool that was not installed.
 - **`CONFORMS`:** no block and no gap.
 
-A gap is never a pass. `CONFORMS` means the record agrees with the plan, not that the analysis is right.
+A gap is never a pass. `CONFORMS` means the record agrees with the plan, not that the analysis is right: passing Layer 1 implementation checks never implies passing Layers 2–4, and any unchecked check stays an explicit `gap` per [Validation recipes](validation-recipes.md#the-4-layer-validation-recipe).
 
 ## Qualification
 

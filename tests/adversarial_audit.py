@@ -185,7 +185,7 @@ def run():
             return contract.exit_code(alerts)
         cases = [('valid', b'sample\tgroup\na\tA\n', 0), ('empty', b'', 2),
                  ('header only', b'sample\tgroup\n', 2),
-                 ('duplicate header', b'sample\tgroup\tgroup\na\tA\tB\n', 3),
+                 ('duplicate header', b'sample\tgroup\tgroup\na\tA\tB\n', 2),
                  ('extra field', b'sample\tgroup\na\tA\textra\n', 2),
                  ('unclosed quote', b'sample\tgroup\n"a\tA\n', 2),
                  ('invalid UTF8', b'sample\tgroup\n\xff\tA\n', 3)]
@@ -200,7 +200,7 @@ def run():
               lambda: table_code(b'sample\tgroup\na\tA\n', dict(base_check, filters=[{'column': 'group', 'equals': 'B'}])), lambda v: v == 2)
         for key, val in [('rows', True), ('rows', -1), ('rows', 1.5), ('min_rows', '2')]:
             check('invalid cohort ' + key + '=' + repr(val), 'data-contract-check', 'ContractError',
-                  lambda k=key, v=val: refuses(lambda: contract.validate({'kind': 'cohort', k: v}, 0), contract.ContractError), bool)
+                  lambda k=key, v=val: refuses(lambda: contract.validate_declared({'kind': 'cohort', k: v}, 0), contract.ContractError), bool)
 
         # Independent CLI test: a checker advertised as read-only must preserve its inputs.
         table.write_text('sample\tgroup\na\tA\n')

@@ -53,6 +53,14 @@ Other read-only modes (see `references/verify-details.md` and `references/manusc
 - `<skill-dir>/../../hooks/ll verify runs [RESULTS_DIR]` — list `results/` / `outputs/` runs and symlinks.
 - `<skill-dir>/../../hooks/ll verify disclose <hash>` — plain-text AI-use methods draft (`[source: ...]` / `[BLANK: ...]`).
 
+### Deterministic provenance & 4-Layer Validation Recipe
+
+Per [../core/references/scientific-rigor.md](../core/references/scientific-rigor.md) and [templates/validation_recipe.md](templates/validation_recipe.md):
+
+- **Deterministic provenance**: flag any figure, table, or statistic not traced to a version-controlled script and a valid `gate` `receipt`, as well as any prose-computed statistic or AI-retouched output.
+- **Independent 4-layer evaluation**: evaluate `templates/validation_recipe.md` layer by layer. Auto-populate **Layer 1 (Implementation)** from `gate` `receipt`s, `data-contract-check`, and test runs; require explicit `receipt`s or signed `user` hand-checks for **Layer 2 (Biological/Scientific)**, **Layer 3 (Robustness)**, and **Layer 4 (Clean-Env)**.
+- **No roll-up across layers**: never roll a Layer 1 pass into an overall pass when Layers 2–4 have unchecked items—surface every unchecked item explicitly as a `gap`.
+
 ## 3. Report to the user
 
 - Start with the five summary rows (`Ran as planned`, `Numbers match`, `Code checks`, `Not checked`, `Next`), then `Verify status:` and each `block` and `gap` finding. Never paste the plan or `Plan status:` into the reply.
