@@ -268,5 +268,63 @@ class ExtendedSkillsTests(unittest.TestCase):
         self.assertIn(".living/", harden)
 
 
+class VisualizationTargetsAndReadmeTests(unittest.TestCase):
+    def test_visualization_style_exists_and_is_linked(self):
+        viz_path = os.path.join(ROOT, "skills", "core", "references", "visualization-style.md")
+        self.assertTrue(os.path.isfile(viz_path), "missing skills/core/references/visualization-style.md")
+        viz = read_repo_file("skills", "core", "references", "visualization-style.md")
+        for term in (
+            "hadley-viz",
+            "figure-style",
+            "PaCMAP",
+            "PCA",
+            "Boxplots",
+            "Violins",
+            "Scatter",
+            "Heatmaps",
+            "coord_cartesian",
+            "unitless",
+        ):
+            self.assertRegex(viz, re.compile(re.escape(term), re.IGNORECASE), f"missing {term!r} in visualization-style.md")
+        self.assertRegex(viz, re.compile(r"donor|replication unit", re.IGNORECASE))
+        self.assertRegex(viz, re.compile(r"bare violin", re.IGNORECASE))
+        self.assertRegex(viz, re.compile(r"diverging", re.IGNORECASE))
+
+        for skill in ("core", "new-analysis", "analyze", "check-first", "report"):
+            text = read_repo_file("skills", skill, "SKILL.md")
+            self.assertIn("visualization-style.md", text, f"skills/{skill}/SKILL.md missing visualization-style.md link")
+
+    def test_workflow_guide_documents_targets_rules(self):
+        wf = read_repo_file("skills", "core", "references", "workflow-guide.md")
+        for term in ("_targets.R", "tar_target", 'format = "file"'):
+            self.assertIn(term, wf, f"workflow-guide.md missing {term!r}")
+        self.assertRegex(wf, re.compile(r"batch.?corrected|clustered", re.IGNORECASE))
+        self.assertRegex(wf, re.compile(r"side-effect|write\.csv|write_tsv|saveRDS", re.IGNORECASE))
+
+    def test_readme_satisfies_claim_ledger_and_codex_compatibility(self):
+        readme = read_repo_file("README.md")
+        for required in (
+            ".living/claims.json",
+            "strongly recommend",
+            "claim-ledger.md",
+            "codex plugin marketplace upgrade lucid-lab",
+            "Codex 0.169.0",
+            "binds each hook approval to the installed plugin's contents",
+            "SESSION HANDOFF PATH",
+            "trust the fourteen Lucid Lab command hooks",
+        ):
+            self.assertIn(required, readme, f"README.md missing {required!r}")
+
+        for banned in (
+            "needing review",
+            "not the desktop app",
+            "desktop-app slash command",
+            "desktop app does not expose",
+            "anything it could not check is shown as a gap",
+            "Extra",
+        ):
+            self.assertNotIn(banned, readme, f"README.md contains banned phrase {banned!r}")
+
+
 if __name__ == "__main__":
     unittest.main()

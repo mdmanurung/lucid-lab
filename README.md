@@ -4,7 +4,7 @@
 
 Lucid Lab is a standalone plugin for Claude Code, Codex, OpenCode, and Antigravity that keeps computational analysis decisions with the researcher. Before anything runs, `grill` surfaces each consequential choice with its source; during execution, an optional gate blocks covered runs that no approved plan names and writes receipts; afterwards, `verify` checks the record against the plan and marks anything unchecked as a gap. Whether researchers decide better or faster with it was not tested.
 
-It works in any git repository out of the box and includes an optional living project-memory and scientific review layer (`.living/` decisions, learnings, findings, claim ledger, convention packs, and multi-specialist review) absorbed and adapted from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) (0.11.0, MIT). No separate Mycelium plugin is needed.
+It works in any git repository out of the box and includes an optional living project-memory and scientific review layer (`.living/` decisions, learnings, findings, claim ledger (`.living/claims.json`, strongly recommended for multi-conclusion analyses; see [claim-ledger.md](skills/core/references/claim-ledger.md)), convention packs, and multi-specialist review) absorbed and adapted from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) (0.11.0, MIT). No separate Mycelium plugin is needed.
 
 ## Install
 
@@ -25,6 +25,15 @@ agy plugin install /path/to/lucid-lab
 
 See the [Quickstart](docs/start/first-plan.md) for your first 10 minutes, and [Installation](docs/installation.md) for OpenCode setup, Codex desktop hook approval, the task tracker (`tracker off`), and upgrading legacy `mycelium` or `mycelium-extra` repositories (`./hooks/ll migrate --repo .`).
 
+<details>
+<summary>Codex CLI hook approval, upgrades, and legacy migration</summary>
+
+- **Upgrades & marketplace sync:** Run `codex plugin marketplace upgrade lucid-lab` (check `codex plugin list --json`) or `codex update` to pull new releases from the marketplace source.
+- **Hook trust in Codex 0.169.0+:** Codex binds each hook approval to the installed plugin's contents, so after every Lucid Lab upgrade or reinstall you must open `/hooks` in the CLI and trust the fourteen Lucid Lab command hooks. Note that the desktop app may show the hooks as trusted (`hooks/list` reports `trustStatus`), so verify hook trust in the CLI when hooks do not fire.
+- **Handoffs & legacy migration:** Hook-driven handoffs write to `SESSION HANDOFF PATH`. Use `$lucid-lab:core` to migrate older `.living/` or `mycelium-extra` repositories (`./hooks/ll migrate --repo .`). Migration is idempotent.
+
+</details>
+
 ## The loop
 
 | Step | You type | What happens |
@@ -43,6 +52,7 @@ The approval gate denies a covered run that no approval names, of the command fo
 
 - **[Quickstart](docs/start/first-plan.md)** & **[Documentation site](https://mdmanurung.github.io/lucid-lab/)** — start with one planned run, then add depth only as needed.
 - **[Scientific Rigor & Anti-Slop Operating Standard](skills/core/references/scientific-rigor.md)** & **[4-Layer Validation Recipe](docs/validation-recipes.md#the-4-layer-validation-recipe)** — `L1` Implementation, `L2` Biological/Scientific, `L3` Parameter Robustness, `L4` Clean-Environment Reproducibility (passing Layer 1 never implies passing Layers 2–4).
+- **[Visualization style](skills/core/references/visualization-style.md)** & **[Declared workflows](skills/core/references/workflow-guide.md)** — plot-category rules (`PaCMAP`, `PCA`, `boxplots`, `violins`, `scatter`, `heatmaps`) and Snakemake / DVC / R `{targets}` (`_targets.R`) pipelines.
 - **[Walkthrough](docs/walkthrough.md)** & **[Worked example](docs/example.md)** — one simulated study from question to verified provenance.
 - **[All 22 skills](docs/concepts/jobs.md)**, **[Commands](docs/commands.md)** & **[Package development](docs/guides/develop-a-package.md)** — full skill map, typed commands, and iterative tool development.
 - **[Development](docs/development.md)** & **[Decisions](docs/decisions.md)** — test suite, release steps, and design choices.

@@ -69,7 +69,7 @@ During package iteration ([../iterate/references/package-lifecycle.md](../iterat
 
 ## Plot-first evidence
 
-Every analysis conclusion cites the saved, inspected figure that supports it (`outputs/` or `outputs/NN_name/`), or an explicit `table fallback: <reason>` when no plot fits (identifiers, counts). Inspect rendered images before interpreting, keep `<!-- explain -->` blocks (`number | factor | figure path`), and where neither figure nor table fallback exists write `unsupported: no inspected figure` at the end of the conclusion, before its fact tag so the tag still ends the line, in the same document.
+Every analysis conclusion cites the saved, inspected figure that supports it (`outputs/` or `outputs/NN_name/`), or an explicit `table fallback: <reason>` when no plot fits (identifiers, counts). Follow [../core/references/visualization-style.md](../core/references/visualization-style.md) (plot-category rules: `PaCMAP`, `PCA`, `boxplots`, `violins`, `scatter`, `heatmaps`) and [../core/references/workflow-guide.md](../core/references/workflow-guide.md) (`{targets}` store vs. `format = "file"`). Inspect rendered images before interpreting, keep `<!-- explain -->` blocks (`number | factor | figure path`), and where neither figure nor table fallback exists write `unsupported: no inspected figure` at the end of the conclusion, before its fact tag so the tag still ends the line, in the same document.
 
 ## Explain the number
 

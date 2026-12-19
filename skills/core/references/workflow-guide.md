@@ -199,6 +199,14 @@ stages:
   long commands there and leaves trailing spaces; if a whitespace check
   rejects the file, exclude `dvc.lock` from the check.
 
+## R {targets} pipelines (_targets.R)
+
+For R analyses managed with `{targets}`, declare the pipeline in `_targets.R` (with helper functions in `R/*.R`) and track both in-memory objects and disk deliverables explicitly:
+
+- **Intermediate objects stay in the `{targets}` store.** Return intermediate data frames and objects (batch-corrected matrices/embeddings, clustered data frames/`SingleCellExperiment`/`Seurat` objects, fitted tables) directly as tracked `{targets}` store values (`tar_target(batch_corrected_df, ...)` and `tar_target(clustered_df, ..., format = "parquet")` or `"qs"` / `"rds"`). **Never** write intermediate data frames via unrecorded side-effect calls (`write.csv()`, `write_tsv()`, `saveRDS()`) inside non-file target functions.
+- **Disk deliverables use `format = "file"`.** Wrap every disk output (`figures/*.pdf`, `figures/*.png`, `source_data/*.tsv`, `outputs/numbers.json`) in an explicit `tar_target(..., format = "file")` target that writes the file and returns its path.
+- **Run, inspect, and pin.** Invoke the pipeline from `run.sh` via `Rscript -e 'targets::tar_make()'`, inspect staleness and graph structure with `targets::tar_outdated()` and `targets::tar_manifest()`, add `_targets/` to `.gitignore`, and pin `_targets.R` plus `R/*.R` in `grill` `Inputs:`.
+
 ## What Mycelium records
 
 Today Mycelium's lineage record does not read either tool's own record. A

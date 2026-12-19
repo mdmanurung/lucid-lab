@@ -98,3 +98,7 @@ Plain `allow explore` stays the broader, session-wide grant. See
 Use `handoff` at any pause. `harden` is for a specific recurring mistake,
 not a mandatory finishing step. See [Skill reference](../skills.md) for each tool's
 writes and [Provenance and absorbed Mycelium architecture](../mycelium-integration.md) for subsystem boundaries.
+
+## Visualization categories & {targets} pipelines
+
+For figure scripts, follow the plot-category rules (`PaCMAP`, `PCA`, `boxplots`, `violins`, `scatter`, `heatmaps`) in [visualization-style.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/core/references/visualization-style.md). For R `{targets}` pipelines (`_targets.R`), keep intermediate data frames and objects in the `{targets}` store and wrap disk deliverables in `tar_target(..., format = "file")` per [workflow-guide.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/core/references/workflow-guide.md).
