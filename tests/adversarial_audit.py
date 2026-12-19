@@ -313,7 +313,7 @@ def run():
                 'conftest.py', 'journal.py', 'render.py', 'records.py', 'crate.py',
                 'access_note.py', 'antigravity_app_store.py', 'antigravity_hooks.py',
                 'lineage_redact.py', 'markdown_fences.py', 'mycelium_locks.py',
-                'upsert_registry_row.py',
+                'upsert_registry_row.py', 'lucid_coder.py',
             ):
                 continue  # Tests, libraries, and internal hook/stdin modules.
             def cli_help(p=entry):
