@@ -1,6 +1,6 @@
 """Run: python3.12 skills/data-contract-check/tests/test_dispatch.py
 
-Which checker runs: Mycelium's (0.11 or later, found through .mycelium/plugin-root) or the bundled one.
+Which checker runs: the one in the plugin .mycelium/plugin-root names (lucid-lab, or Mycelium 0.11 or later) or the bundled one.
 """
 
 import json

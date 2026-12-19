@@ -38,8 +38,21 @@ tables that hold no samples (expression matrices, layers, Seurat objects).
   crosswalk: if one person carries two IDs (a repeat-donor map, for example),
   a unit check on the raw ID column undercounts repeats. Say so in the report,
   or use a column that already resolves identity.
-- Save the contract as `analysis/<name>/data_contract.json` so it is recorded
-  with the analysis and can be re-run when the data changes.
+- Once the plan is approved, save the contract as
+  `analysis/<name>/data_contract.json` so it is recorded with the analysis and
+  can be re-run when the data changes. Before approval (in grill), use the
+  `data-contract-check` skill, which writes nothing to the repository.
+- Accepted schema ids: `mycelium.data_contract.v1`,
+  `lucid-lab.data_contract.v1` and `mycelium-extra.data_contract.v1`.
+- The check kinds `unique_key`, `sample_alignment`, `identifiers` and
+  `h5ad_layer`, a check `id`, and `--result-json`, exist only in the
+  `data-contract-check` skill's checker. A contract that uses one of them
+  exits 1 in this checker. Run it with that skill, on the same file, and never
+  drop the check to get a run. That checker does not read
+  `mycelium.data_contract.v1`, `unique`, `nesting`, `batch_estimability`,
+  `unit_scope` or `rows: samples`. A contract that mixes them with the kinds
+  above runs in neither checker, so tell the user. Give a contract meant for
+  that checker the `lucid-lab.` id.
 
 ```json
 {

@@ -515,9 +515,19 @@ class ContractValidationTest(unittest.TestCase):
         self.assertIn("duplicate key 'min_rows'", proc.stderr.decode())
 
     def test_mycelium_extra_schema_still_accepted(self):
-        code, out, _ = invoke_raw(contract([{"kind": "schema", "columns": ["sample"]}],
-                                           schema="lucid-lab.data_contract.v1"))
+        for schema in ("mycelium-extra.data_contract.v1", "lucid-lab.data_contract.v1"):
+            code, out, _ = invoke_raw(contract([{"kind": "schema", "columns": ["sample"]}], schema=schema))
+            self.assertEqual(code, 0, schema + out)
         self.assertEqual(code, 0, out)
+
+
+class SkillOnlyContractTest(unittest.TestCase):
+    def test_a_skill_only_contract_says_where_to_run_it(self):
+        for check in ({"kind": "unique_key", "columns": ["sample"]},
+                      {"kind": "schema", "columns": ["sample"], "id": "a"}):
+            code, out, err = invoke_raw(contract([check]))
+            self.assertEqual(code, 1, out + err)
+            self.assertIn("data-contract-check skill", err)
 
 
 class TableShapeTest(unittest.TestCase):

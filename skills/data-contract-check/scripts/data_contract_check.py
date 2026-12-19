@@ -32,6 +32,9 @@ import tempfile
 from collections import Counter, defaultdict
 
 SCHEMA = "lucid-lab.data_contract.v1"
+# Legacy id: committed contracts and lucid-coder's translation still carry it. `mycelium.` stays out:
+# those contracts assume the core checker's rules (`n/a` is missing, spelling variants block).
+ACCEPTED_SCHEMAS = (SCHEMA, "mycelium-extra.data_contract.v1")
 ALERT_SCHEMA = "lucid-lab.contract_alert.v1"
 RESULT_SCHEMA = "lucid-lab.contract_result.v1"
 MISSING = {"", "na", "nan", "null", "none", "<na>"}
@@ -981,8 +984,11 @@ def table_inputs(check, table, path, base_dir):
 
 def run_contract(contract, base_dir, inputs=None):
     """Return (per-check summaries, alerts); `inputs`, when a list, receives every file the checks name."""
-    if not isinstance(contract, dict) or contract.get("schema") != SCHEMA:
-        raise ContractError("contract schema must be " + SCHEMA)
+    if not isinstance(contract, dict) or contract.get("schema") not in ACCEPTED_SCHEMAS:
+        hint = ""
+        if isinstance(contract, dict) and contract.get("schema") == "mycelium.data_contract.v1":
+            hint = "; run a mycelium.data_contract.v1 contract with skills/core/scripts/data_contract_check.py"
+        raise ContractError("contract schema must be " + SCHEMA + hint)
     if set(contract) - {"schema", "table", "filters", "checks"}:
         # a misspelled top-level key (say `filter`) would silently drop what it declares
         raise ContractError("contract does not accept: " + ", ".join(sorted(set(contract) - {"schema", "table", "filters", "checks"})))
@@ -1210,6 +1216,7 @@ def write_result(path, result):
 # ---------------------------------------------------------------- descriptive profile
 
 PROFILE_REQUEST = "lucid-lab.data-profile-request.v1"
+ACCEPTED_PROFILE_REQUESTS = (PROFILE_REQUEST, "mycelium-extra.data-profile-request.v1")
 PROFILE_RESULT = "lucid-lab.data-profile.v1"
 PROFILE_KEYS = {"schema", "table", "unit_key", "row_key", "group_by", "missingness_columns",
                 "max_rows_inspected", "max_groups", "small_cell_suppression"}
@@ -1227,7 +1234,7 @@ def read_profile_spec(path):
             spec = json.load(handle)
     except (OSError, ValueError) as error:
         raise ContractError("cannot read the profile spec: {}".format(error))
-    if not isinstance(spec, dict) or spec.get("schema") != PROFILE_REQUEST:
+    if not isinstance(spec, dict) or spec.get("schema") not in ACCEPTED_PROFILE_REQUESTS:
         raise ContractError("the profile spec must be an object with schema '{}'".format(PROFILE_REQUEST))
     unknown = sorted(set(spec) - PROFILE_KEYS)
     if unknown:

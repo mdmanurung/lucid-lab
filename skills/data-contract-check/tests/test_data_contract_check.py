@@ -63,6 +63,28 @@ KEEP = [{"column": "keep", "equals": "TRUE"}]
 
 
 class DataContractCheckTest(unittest.TestCase):
+    def test_legacy_contract_schema_ids_still_run(self):
+        for prefix in ("lucid-lab", "mycelium-extra"):
+            with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+                json.dump({"schema": prefix + ".data_contract.v1", "table": "samples.tsv",
+                           "checks": [{"kind": "schema", "columns": ["sample"]}]}, handle)
+            self.addCleanup(os.unlink, handle.name)
+            with open(SCRIPT) as source:
+                proc = subprocess.run([sys.executable, "-", "--contract", handle.name, "--root", FIXTURES],
+                                      stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.assertEqual(proc.returncode, 0, prefix + proc.stderr.decode())
+
+    def test_a_mycelium_contract_is_refused_and_named_the_core_checker(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            json.dump({"schema": "mycelium.data_contract.v1", "table": "samples.tsv",
+                       "checks": [{"kind": "schema", "columns": ["sample"]}]}, handle)
+        self.addCleanup(os.unlink, handle.name)
+        with open(SCRIPT) as source:
+            proc = subprocess.run([sys.executable, "-", "--contract", handle.name, "--root", FIXTURES],
+                                  stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("skills/core/scripts/data_contract_check.py", proc.stderr.decode())
+
     def test_missing_column_blocks(self):
         code, alerts = run([{"kind": "schema", "columns": ["sample", "participant", "donor"]}])
         self.assertEqual(code, 2)
@@ -508,6 +530,10 @@ class ProfileOnlyTest(unittest.TestCase):
         self.assertEqual(result["descriptive"]["group_counts"], [{"group": "Control", "count": 6}, {"group": "Vaccine", "count": 6}])
         self.assertEqual([m["missing"] for m in result["descriptive"]["missingness"]], [1, 0])
         self.assertNotIn("status", result)
+
+    def test_a_legacy_profile_request_id_is_read(self):
+        code, _, err = self.profile(schema="mycelium-extra.data-profile-request.v1")
+        self.assertEqual(code, 0, err)
 
     def test_a_profile_never_says_passed_and_the_text_is_short(self):
         code, out, _ = self.profile(as_json=False, unit_key="participant_id", group_by=["group"], missingness_columns=["response"])
