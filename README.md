@@ -42,6 +42,7 @@ The approval gate denies a covered run that no approval names, of the command fo
 ## Go deeper
 
 - **[Quickstart](docs/start/first-plan.md)** & **[Documentation site](https://mdmanurung.github.io/lucid-lab/)** — start with one planned run, then add depth only as needed.
+- **[Scientific Rigor & Anti-Slop Operating Standard](skills/core/references/scientific-rigor.md)** & **[4-Layer Validation Recipe](docs/validation-recipes.md#the-4-layer-validation-recipe)** — `L1` Implementation, `L2` Biological/Scientific, `L3` Parameter Robustness, `L4` Clean-Environment Reproducibility (passing Layer 1 never implies passing Layers 2–4).
 - **[Walkthrough](docs/walkthrough.md)** & **[Worked example](docs/example.md)** — one simulated study from question to verified provenance.
 - **[All 22 skills](docs/concepts/jobs.md)**, **[Commands](docs/commands.md)** & **[Package development](docs/guides/develop-a-package.md)** — full skill map, typed commands, and iterative tool development.
 - **[Development](docs/development.md)** & **[Decisions](docs/decisions.md)** — test suite, release steps, and design choices.

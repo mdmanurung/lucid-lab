@@ -17,6 +17,7 @@ You usually have no gold standard. The signal is then a saved figure you have op
 - **Redact before you show.** Remove secrets and tokens in paths. Do not show donor or patient IDs that could identify a person, or genotype data. Show counts and pseudonymous labels (`donor_03`). If redacted output cannot settle the question, say so and ask.
 - **Tag every debug output.** Pick one prefix, for example `[DEBUG-a4f2]` in log lines and `debug-a4f2_` in file names. Write probe files and scratch reruns to a scratch folder outside `outputs/<stem>/` and outside the gated paths, for example `scratch/<prefix>/` in the analysis folder. A step overwrites its own `outputs/<stem>/`, so a debug file there is lost on the next run. Cleanup is then one grep.
 - **Do not touch what you do not own.** Never write to `.living/`. Never edit gated code (`analysis/**`, `nbs/**`) without an approved plan. Probes that need code go in a scratch copy, or in a script outside the gated paths.
+- **Deterministic provenance & recipe layers.** Per [../core/references/scientific-rigor.md](../core/references/scientific-rigor.md) and [../verify/templates/validation_recipe.md](../verify/templates/validation_recipe.md), flag any figure, table, or statistic lacking a versioned script and valid `gate` `receipt`, and identify which Validation Recipe layer (`L1`–`L4`) failed or remained a `gap`.
 
 ## Phase 1: Build a loop
 
@@ -78,6 +79,7 @@ When two fixes that share one premise have failed the same check, stop. Do not t
 - `grep -rn "DEBUG-a4f2" .` and `find . -name "debug-a4f2_*"` (with your prefix) find nothing.
 - Scratch copies are deleted.
 - The confirmed cause is stated in one sentence for the analysis log, with the figure that supports it.
+- Direct confirmed silent errors (with the failed `L1`–`L4` layer) to `.living/` and `/lucid-lab:harden` for a structural regression check.
 
 ## Compare two tables
 

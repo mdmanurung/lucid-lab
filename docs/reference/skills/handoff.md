@@ -33,4 +33,4 @@ On when invoked.
 
 ## Enforced versus the agent's instruction
 
-Nothing here is enforced. The Check first step is an instruction to the next session, not a check anything runs for it. Overwriting without a backup, printing the old head first, the 80-line limit, leaving out secrets and not committing are all the agent's instructions. The file is usually untracked, so the old copy is not kept anywhere; copy it aside first if you want it.
+Nothing here is enforced. The Check first step is an instruction to the next session, not a check anything runs for it. Overwriting without a backup, printing the old head first, the 80-line limit, leaving out secrets and not committing are all the agent's instructions. The file is usually untracked, so the old copy is not kept anywhere; copy it aside first if you want it. To prevent silent context drift ([scientific-rigor.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/core/references/scientific-rigor.md)), handoffs also re-anchor to the active `card` / plan `<hash>`, open `L1`–`L4` `gap`s in the 4-Layer Validation Recipe, and exact `path:line` source files.

@@ -79,8 +79,7 @@ read enough surrounding context to understand *why* it is wrong. Then name the
 - "f-string SQL / shell interpolation instead of parameterization"
 - "reading a column by positional index instead of by name"
 
-Write the pattern down (one line each). The pattern — not the line number — is
-what you will hunt for in Step 3.
+Write the pattern down (one line each). Also check for rigor-pattern classes per [../core/references/scientific-rigor.md](../core/references/scientific-rigor.md): unconfirmed `default:` statistical assumptions, unverified library APIs/versions/licenses (`gap`), data leakage / p-hacking drift (donor/group splits, full-data preprocessing, unlocked metrics), and Five Safes / least-privilege violations. The pattern — not the line number — is what you will hunt for in Step 3.
 
 ### Step 2 — Fix the flagged instance
 
@@ -105,7 +104,9 @@ flagged file — for other instances, and fix them all now.
 2. Search for the pattern with `grep`/`rg`/`Glob` using a signature that matches
    the *generalized* mistake (e.g. for swallowed exceptions, search
    `except.*:\s*pass` and bare `except:`; for hardcoded paths, search for
-   absolute-path string literals). Reason about each hit — do not blindly
+   absolute-path string literals; also sweep for unconfirmed `default:`
+   statistical assumptions, unverified APIs/versions/licenses (`gap`), data
+   leakage / p-hacking drift, and Five Safes / least-privilege violations). Reason about each hit — do not blindly
    rewrite. Guard against false positives: a construct that looks similar but is
    actually correct in its context should be left alone (and is worth a one-line
    note).
@@ -163,9 +164,7 @@ If the user chose draft-only, hand them the reply text and stop.
 If the same error pattern has now shown up across more than one Codex round (or
 more than one PR), log a short entry to `.living/learnings.md` per the core
 Post-Action Hook Protocol (Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.) — e.g. "Codex has flagged swallowed exceptions on three
-PRs; candidate for a lint rule / convention." Recurring patterns are exactly what
-should crystallize into a convention so the mistake stops being made in the first
-place. Otherwise no logging is needed.
+PRs; candidate for a lint rule / convention." For recurring silent errors, point the user to `/lucid-lab:harden` so the pattern is captured structurally instead of recurring. Otherwise no logging is needed.
 
 ## What this skill is NOT for
 

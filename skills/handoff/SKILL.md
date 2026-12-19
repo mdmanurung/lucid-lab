@@ -69,6 +69,7 @@ Run `git log --oneline <hash>..HEAD` and `git status --short`, with `<hash>` fro
 - Uncommitted: <files, or "clean">
 - Tests: <passing / failing, with the failing name>
 - Run: <newest `logs/CHANGES.md` heading, with its changed code files and step folders> (or, for a legacy run, <`outputs/current` target, or the newest run> · status <RUN.txt status> · kind <kind>; or `flat layout`, or `no run`); read from `logs/CHANGES.md`, else `outputs/*/RUN.txt` ([analysis layout](../../docs/concepts/analysis-layout.md))
+- Active card / validation gaps: <active `card` / plan `<hash>`, open `L1`–`L4` `gap`s in the 4-Layer Validation Recipe>
 - Results: <conclusion> — <its inspected figure path, `table fallback: <reason>`, or `unsupported`> (one line each; see plot-first)
 - Assumed, not run: <belief not checked this session, or none>
 - <anything running: job IDs, servers, envs>
@@ -92,6 +93,7 @@ Run `git log --oneline <hash>..HEAD` and `git status --short`, with `<hash>` fro
 Rules:
 
 - Point, don't paste: cite `path:line` and commit hashes, never copy code, logs, or long output.
+- Re-anchor to prevent silent context drift ([../core/references/scientific-rigor.md](../core/references/scientific-rigor.md)): every handoff must carry the active `card` / plan `<hash>`, open `gap`s in the 4-Layer Validation Recipe (`L1`–`L4`), and exact `path:line` source files.
 - Facts, not narrative. Each bullet is one line.
 - `Assumed, not run` lists what the next session must not treat as verified: a belief from memory, a command not run, a path not opened. Write `none` when there is nothing.
 - Each open item carries `lean (not a decision): …`, the agent's leaning in one line. The user has not approved it. The next session must not read it as a decision or act on it without asking.

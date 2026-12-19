@@ -24,6 +24,13 @@ A check here is an invariant or a known-answer test. It never scores the biology
 5. **Green.** Write only enough step code to pass. Do not add features the check does not ask for.
 6. **Widen.** Run the step on the full data. The check stays; add the next slice's check. Write one check per slice, after seeing the shape of the data it will meet, never all checks up front.
 
+## Audit methods, APIs, and dependencies first
+
+Before writing checks or analysis code (see [../core/references/scientific-rigor.md](../core/references/scientific-rigor.md)):
+- Verify proposed library APIs, statistical formulas, parameter defaults, version constraints, and licenses against local envs and primary docs; flag any unverified item as `gap` on the `card`.
+- Check donor/group split boundaries against data leakage (no full-data preprocessing before splits) and confirm metrics/thresholds are locked before optimization.
+- Enforce **Five Safes** least-privilege boundaries (no unredacted identifiers, raw exports, or widened permissions).
+
 ## Which checks fit when there is no metric
 
 Use invariants and sanity checks, not performance targets:

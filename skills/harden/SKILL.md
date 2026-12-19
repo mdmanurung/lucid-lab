@@ -68,7 +68,7 @@ In package maintenance ([../iterate/references/package-lifecycle.md](../iterate/
 Show the test path (or the changed files), both runs, and the exact edit, then ask. After the user confirms, edit only that entry:
 
 - `**mitigation_type**: structural`
-- Append to the `**structural_mitigation_candidate**:` line: ` Shipped: \`<test path, or the changed file or lint rule for a level 1 to 3 fix>\` (YYYY-MM-DD).`
+- Append to the `**structural_mitigation_candidate**:` line: ` Shipped: \`<test path, or the changed file or lint rule for a level 1 to 3 fix>\` (layer L1–L4 per [../verify/templates/validation_recipe.md](../verify/templates/validation_recipe.md), YYYY-MM-DD).`
 
 Change no other field or entry. Do not commit. This confirmation is the agent's instruction, not a gate rule: nothing enforces it, unless `.lucid-lab/gate.json` sets `confirm_writes` to true. Then, before writing the test file (section 3), run `<skill-dir>/../../hooks/llpy <skill-dir>/../../hooks/confirm_write.py prepare --kind harden --target <test path or changed file> --target .living/learnings.md`, show the user the `confirm write <id>` line, and write either file only after they type it: the gate denies both before. If Mycelium's Stop hook asks for `.living/` updates afterwards, follow it. End with one line: the learning, the test path (or the changed file), and how to run it.
 

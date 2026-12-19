@@ -34,3 +34,4 @@ GitHub PR metadata and review comments via `gh`, branch diff, and affected sourc
 ## Notes
 
 - Use [review](review.md) for general scientific, statistical, or analytical code review outside Codex PR feedback.
+- Regression tests added during remediation should align with [scientific-rigor.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/core/references/scientific-rigor.md) and the 4-Layer Validation Recipe (`L1`–`L4`, [Validation recipes](../../validation-recipes.md)).

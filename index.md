@@ -25,6 +25,7 @@ It works in any git repository out of the box and includes an optional `.living/
 | Install and run one planned, approved, verified analysis in 10 minutes | [Quickstart](docs/start/first-plan.md) (and [Installation](docs/installation.md) for host details) |
 | Understand each step of the core loop | [Plan](docs/plan.md) · [Approve](docs/approve.md) · [Verify](docs/verify.md) · [Hand off](docs/handoff.md) · [Walkthrough](docs/walkthrough.md) |
 | Adopt features incrementally (plain repo, `.living/` memory, or R/Python packages) | [Usage tiers & guides](docs/usage.md) · [Develop a package](docs/guides/develop-a-package.md) |
+| Structure scientific validation from implementation through reproducibility | [Validation recipes (4-layer L1–L4)](docs/validation-recipes.md) |
 | Look up typed commands, all 22 skills, or gate internals | [Commands & reference](docs/commands.md) · [All 22 skills](docs/concepts/jobs.md) |
 
 ```{toctree}

@@ -79,3 +79,5 @@ On when invoked. Nothing in the gate depends on grill having run: any message th
 ## Related
 
 [verify](verify.md) checks the run against the approved plan. [track-changes](track-changes.md) shows drift from it. [plan-review](plan-review.md) adds independent reviewers before you approve. [Develop a package](../../guides/develop-a-package.md) documents the five-stage package-planning rules (`Foundation` through `Delivery`, `10.1371/journal.pcbi.1015015`).
+
+Plans declare an `artifact_class` (`exploratory`, `analysis-pipeline`, or `reusable-package`) to enforce the EDA firewall ([scientific-rigor.md](https://github.com/mdmanurung/lucid-lab/blob/main/skills/core/references/scientific-rigor.md)) and bind checks to the 4-Layer Validation Recipe (`L1`–`L4`, see [Validation recipes](../../validation-recipes.md)).

@@ -49,6 +49,6 @@ None of these approves or edits anything. To change the plan, say what to change
 
 ## What it does not do
 
-The plan is only as good as its sources. Grill cites what it read and marks what it could not find, but it does not judge whether your method is right. That stays your call, or a reviewer's.
+The plan is only as good as its sources. Grill cites what it read and marks what it could not find, but it does not judge whether your method is right. That stays your call, or a reviewer's. For scientific work, declare `Artifact class:` (`exploratory`, `analysis-pipeline`, or `reusable-package`)—keeping `exploratory` outputs out of `report` under the EDA firewall—and initialize checks across the 4-layer pattern in [Validation recipes](validation-recipes.md#the-4-layer-validation-recipe).
 
 Next: [Approve](approve.md). All grill options are in the [grill reference](reference/skills/grill.md).

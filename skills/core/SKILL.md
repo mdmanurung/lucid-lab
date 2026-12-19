@@ -18,7 +18,7 @@ Dedicated companion skills:
 - `/lucid-lab:review` — review code/analysis changes against scientific checklists
 - `/lucid-lab:codex-review` — respond to Codex PR review comments
 
-Consult `references/modes-detail.md` for full step-by-step protocols of each mode and `references/post-action-protocol.md` for the full Post-Action Hook Protocol, verification table, and troubleshooting.
+Consult `references/modes-detail.md` for full step-by-step protocols of each mode and `references/post-action-protocol.md` for the full Post-Action Hook Protocol, verification table, and troubleshooting. Consult [references/scientific-rigor.md](references/scientific-rigor.md) for the PLOS Computational Biology Scientific Rigor & Anti-Slop Operating Standard.
 
 ---
 
