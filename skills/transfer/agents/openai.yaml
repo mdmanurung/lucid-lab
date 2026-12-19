@@ -1,4 +1,6 @@
 interface:
-  display_name: "Mycelium Transfer"
+  display_name: "Lucid Lab Transfer"
   short_description: "Transfer learnings across related projects"
   default_prompt: "Use $lucid-lab:transfer to cross-pollinate relevant learnings across sibling projects."
+policy:
+  allow_implicit_invocation: true

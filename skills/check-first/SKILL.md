@@ -50,7 +50,7 @@ Use invariants and sanity checks, not performance targets:
 
 ## Example
 
-`examples/` holds a runnable known-answer check of a paired difference, with one wrong and one correct implementation. Run `python3 skills/check-first/examples/paired_check.py wrong` (exit 1) and `... right` (exit 0).
+`examples/` holds a runnable known-answer check of a paired difference, with one wrong and one correct implementation. Run `<skill-dir>/../../hooks/llpy <skill-dir>/examples/paired_check.py wrong` (exit 1) and `... right` (exit 0).
 
 ## Prototype mode (synthetic toy run)
 
@@ -59,3 +59,9 @@ Before investing in a risky branch (`references/data-branch.md`, `references/fig
 ## Plot-first evidence
 
 Every analysis conclusion cites the saved, inspected figure that supports it (`outputs/` or `outputs/NN_name/`), or an explicit `table fallback: <reason>` when no plot fits (identifiers, counts). Inspect rendered images before interpreting, keep `<!-- explain -->` blocks (`number | factor | figure path`), and where neither figure nor table fallback exists write `unsupported: no inspected figure` at the end of the conclusion, before its fact tag so the tag still ends the line, in the same document.
+
+## Explain the number
+
+Under each headline number, the report names what moves it, one `<!-- explain -->` line per factor (`number | factor | figure path`). It also states the external arbiter and the result that would change the decision, both as the plan row recorded them. A factor with no figure is `unsupported: no inspected figure`.
+
+A marker stays as written in the record (the analysis doc and the report `.qmd`). A draft deliverable (manuscript, letter, slide text) shows the gap inline as `[EVIDENCE NEEDED]`. Clean or final text carries no brackets: list each marker after the text with the sentence it belongs to.

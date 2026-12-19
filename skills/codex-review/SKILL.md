@@ -3,7 +3,7 @@ name: codex-review
 description: Address Codex review comments on a pull request with a branch-wide error-pattern sweep, tests, and a confirmed reply. Use when fixing @codex findings or a Codex review link; not for general code or scientific review without Codex feedback.
 ---
 
-# Mycelium — Codex Review
+# Lucid Lab: Codex Review
 
 Resolve bundled `skills/` paths relative to the Mycelium plugin root (two
 directories above this `SKILL.md`). Resolve repository and `.living/` paths

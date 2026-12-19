@@ -2,3 +2,5 @@ interface:
   display_name: "Lucid Lab Verify"
   short_description: "Check an approved plan against what ran, then record provenance"
   default_prompt: "Use $lucid-lab:verify to check the approved plan against what actually ran, and record provenance only after I confirm."
+policy:
+  allow_implicit_invocation: true

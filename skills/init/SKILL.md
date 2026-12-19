@@ -54,7 +54,7 @@ When the user asks why the gate seems off, or what this install can see, run `<s
 
 Use when the user asks to set up a new repository (analysis repository or Python package). Show each command and wait for a yes before running it; stop at the first failure.
 
-- **Analysis repository**: `git init` if needed, run `/lucid-lab:core init` (Mycelium owns `.living/`, `MYCELIUM.md`, `CLAUDE.md`, `AGENTS.md`, `data/`, `analysis/`), then run `init` (gate mode, `--preset standard|strict|minimal`).
+- **Analysis repository**: `git init` if needed, run `/lucid-lab:core living-init` (it owns `.living/`, `MYCELIUM.md`, `CLAUDE.md`, `AGENTS.md`, `data/`, `analysis/`), then run `init` (gate mode, `--preset standard|strict|minimal`).
 - **Python package**: warn that `cookiecutter gh:ericmjl/cookiecutter-python-project` needs network access, `cookiecutter`, and `git`/`gh` config; run it, `cd` into the folder, and run `init` only if analyses will also run there.
 - **Style and environment**: run `/lucid-coder:align` to write `lucid-coder.yaml`; optionally set `step_format` (`R`, `py`, `ipynb`, `qmd`, `marimo`) in `.lucid-lab/gate.json`; end with `bash analysis/<name>/run.sh -n` + `/lucid-lab:grill` (analysis) or `pixi run test` + `pixi run lint` (package).
 
@@ -68,4 +68,4 @@ Use when the user needs an interactive bash script for human-only setup (SLURM a
 
 ## 7. Mode `migrate`: Upgrade legacy Mycelium or `mycelium-extra` repos
 
-Use when upgrading an existing Mycelium or `mycelium-extra` repository to `lucid-lab`. Runs idempotently (`hooks/ll migrate --dry-run`, then `hooks/ll migrate [--repo . | --scan <parent-dir>]`): moves/merges `.mycelium-extra/` -> `.lucid-lab/` and `.mycelium-extra-artifacts/` -> `.lucid-lab-artifacts/`, updates `.gitignore` and state schema IDs, runs bundled Mycelium's `.living/` backfill, points `.mycelium/plugin-root` at `<plugin-root>`, and rewrites `/mycelium:` / `/mycelium-extra:` skill commands in `CLAUDE.md`, `AGENTS.md`, and `MYCELIUM.md` to `/lucid-lab:<skill>`.
+Use when upgrading an existing Mycelium or `mycelium-extra` repository to `lucid-lab`. Runs idempotently (`<skill-dir>/../../hooks/ll migrate --dry-run`, then `<skill-dir>/../../hooks/ll migrate [--repo . | --scan <parent-dir>]`): moves/merges `.mycelium-extra/` -> `.lucid-lab/` and `.mycelium-extra-artifacts/` -> `.lucid-lab-artifacts/`, updates `.gitignore` and state schema IDs, runs bundled Mycelium's `.living/` backfill, points `.mycelium/plugin-root` at `<plugin-root>`, and rewrites `/mycelium:` / `/mycelium-extra:` skill commands in `CLAUDE.md`, `AGENTS.md`, and `MYCELIUM.md` to `/lucid-lab:<skill>`.

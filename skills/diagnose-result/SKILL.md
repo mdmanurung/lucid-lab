@@ -91,4 +91,4 @@ It reports rows and columns present on one side only, type-like changes (integer
 
 ## Directory structure audit (`diagnose structure`)
 
-Read-only structural check of an analysis folder (`hooks/ll diagnose structure <dir>` or `scripts/scan_structure.py`; see `references/vocabulary.md`, `references/card-page.md`): inspects `Snakefile`, step numbering, `logs/CHANGES.md`, `plans/PLAN.md`, and orphan scripts before or after diagnosis.
+Read-only structural check of an analysis folder (`<skill-dir>/../../hooks/ll diagnose structure <dir>` or `scripts/scan_structure.py`; see `references/vocabulary.md`, `references/card-page.md`): inspects `Snakefile`, step numbering, `logs/CHANGES.md`, `plans/PLAN.md`, and orphan scripts before or after diagnosis.

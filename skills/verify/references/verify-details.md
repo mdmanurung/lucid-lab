@@ -36,7 +36,7 @@ This reference holds the full specification for `verify.py` checks, report secti
 ## Stale sweep
 
 ```bash
-hooks/ll verify stale [--content] [--json]
+<skill-dir>/../../hooks/ll verify stale [--content] [--json]
 ```
 
 Sweeps committed `provenance/receipts-<hash>.jsonl` and `outputs-<hash>.tsv` via git (no gate needed) and lists edited/deleted scripts, changed inputs, and rewritten/deleted outputs. By default uses size+mtime (`Not content-checked`); `--content` hashes against saved SHA256. In Mycelium projects, run printed `findings:` queries to spot at-risk findings in `.living/findings/`.

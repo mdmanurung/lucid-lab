@@ -152,6 +152,8 @@ Once the user explicitly confirms a resolution, append one new entry to the end
 of `.living/decisions.md`. Never edit, reorder, renumber, or delete an existing
 entry.
 
+When `.lucid-lab/gate.json` sets `confirm_writes` to true, first run `<plugin>/hooks/llpy <plugin>/hooks/confirm_write.py prepare --kind decision-status --target .living/decisions.md`, show the `confirm write <id>` line it prints, and append only after the user types it. `<plugin>` is the folder two above the calling skill's `SKILL.md`.
+
 ```markdown
 ### [YYYY-MM-DD] Resolution: <decision point>
 

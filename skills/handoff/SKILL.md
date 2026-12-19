@@ -115,6 +115,6 @@ Rules:
 
 ## Resume mode (`handoff resume`)
 
-To hand off, restart, and have the next session read `HANDOFF.md` automatically: run `hooks/ll handoff request`, write `HANDOFF.md` (with `## Next action`), run `hooks/ll handoff arm` (also supports `status` and `cancel`), and tell the user to run `/clear` and send any message. The Stop hook holds until armed; `UserPromptSubmit` delivers the resume prompt once in another session within 48 hours.
+To hand off, restart, and have the next session read `HANDOFF.md` automatically: run `<skill-dir>/../../hooks/ll handoff request`, write `HANDOFF.md` (with `## Next action`), run `<skill-dir>/../../hooks/ll handoff arm` (also supports `status` and `cancel`), and tell the user to run `/clear` and send any message. The Stop hook holds until armed; `UserPromptSubmit` delivers the resume prompt once in another session within 48 hours.
 
 End with one line: `Run "handoff test" to check that a fresh reader can follow this file.`

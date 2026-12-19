@@ -3,13 +3,13 @@ name: transfer
 description: Cross-pollinate learnings across related projects by scanning .living/learnings.md entries and proposing actionable transfers. Use on "transfer knowledge", "cross-pollinate", or "sync learnings"; not for single-repo refactoring or new analysis.
 ---
 
-# Mycelium — Knowledge Transfer
+# Lucid Lab: Knowledge Transfer
 
 Resolve bundled `skills/` paths relative to the Mycelium plugin root (two
 directories above this `SKILL.md`). Resolve project and `.living/` paths
 relative to the repositories being scanned.
 
-Scan recent learnings across all subprojects, identify actionable cross-pollination opportunities, and **automatically apply** transfers to target projects' `.living/learnings.md` files. Generates an audit report afterward. This command is designed to run AS a subagent (background task), not in the main context.
+Scan recent learnings across all subprojects, identify actionable cross-pollination opportunities, and **propose** them in a report. Write to another project's `.living/learnings.md` only after the user confirms. The scan is designed to run AS a subagent (background task), not in the main context.
 
 **Total runtime target: <2 minutes.**
 
@@ -61,9 +61,9 @@ IGNORE:
 - Trivial or obvious connections without concrete benefit
 - Theoretical similarities without an actionable outcome
 
-### 4. Apply transfers
+### 4. Draft transfers
 
-For each identified transfer, **automatically append** the learning to the target project's `.living/learnings.md` using the learning entry template format. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`. Judge enforcement in the target project (see the rules below):
+For each identified transfer, draft the entry for the target project's `.living/learnings.md` using the learning entry template format. Write nothing to any `learnings.md` at this step. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`. Judge enforcement in the target project (see the rules below):
 
 ```markdown
 ### [YYYY-MM-DD] [Short Learning Title]
@@ -90,8 +90,8 @@ source: [source project name] (auto-transferred by mycelium)
 - Keep each field to one or two sentences; the entry still carries every field above, including both mitigation fields and `source:`
 - Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`. Judge enforcement in the **target** project, never the source: search the target's code (not only its tests) for a shipped check of any of those kinds, and read the target's own `.living/conventions.md`. A check the source shipped does not protect the target.
 - The `source:` field with `(auto-transferred by mycelium)` tag makes transfers auditable and distinguishable from manual entries
-- Also append each transfer to the meta-project's `.living/learnings.md` if not already present there (the cross-project aggregate), judging enforcement in the meta-project the same way. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.
-- Use `printf >> file` to append — do NOT read the full target file first
+- Also draft each transfer for the meta-project's `.living/learnings.md` if not already present there (the cross-project aggregate), judging enforcement in the meta-project the same way. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.
+- After confirmation, use `printf >> file` to append — do NOT read the full target file first
 
 ### 5. Generate report
 
@@ -107,14 +107,18 @@ If the output directory does not exist, create it:
 mkdir -p {meta-project}/.living/outputs/knowledge-transfers/
 ```
 
-The report serves as an **audit trail** of what was transferred and why. It is written AFTER transfers are applied.
+The report serves as an **audit trail** of what was proposed and why. It holds each drafted entry and its target file.
 
 Report constraints:
 - **Max 50 lines** unless there are exceptional findings
 - If no transfers are found, write a brief "all clear" report — this is expected most days
-- Mark each transfer as `APPLIED` in the report
+- Mark each transfer as `PROPOSED` in the report
 
-### 6. Update timestamp
+### 6. Confirm, then apply
+
+Show the user each proposed transfer and its target file, and ask which to apply. Wait for the answer. A background subagent returns the proposals to the main agent, which asks. Append only the confirmed entries, then mark them `APPLIED` in the report. With no answer, leave them `PROPOSED`.
+
+### 7. Update timestamp
 
 ```bash
 date -u +"%Y-%m-%dT%H:%M:%SZ" > {meta-project}/.living/outputs/knowledge-transfers/.last-run
@@ -124,12 +128,13 @@ date -u +"%Y-%m-%dT%H:%M:%SZ" > {meta-project}/.living/outputs/knowledge-transfe
 
 - Total runtime target: <2 minutes
 - NEVER read full learnings files — always use `tail -80`
-- Use `printf >> file` to append entries — never read the target's learnings file before writing (reading its `.living/conventions.md` and grepping its tests to derive `mitigation_type` is expected)
+- Never append to a `learnings.md` without the user's confirmation
+- Use `printf >> file` to append confirmed entries — never read the target's learnings file before writing (reading its `.living/conventions.md` and grepping its tests to derive `mitigation_type` is expected)
 - Keep transferred entries concise: one or two sentences per field, with every field of the entry format above
 - The `(auto-transferred by mycelium)` tag in the source field makes transfers auditable
 - If a transfer would be a near-duplicate of an existing recent entry in the target (check with `tail -30`), skip it
 
 ## When this runs
 
-- **Automatic**: Dispatched as a background capable subagent at session start when >24h since last run (triggered by `mycelium-health.sh` checking `.last-run`)
+- **Automatic (scan and report only)**: Dispatched as a background capable subagent at session start when >24h since last run (triggered by `mycelium-health.sh` checking `.last-run`)
 - **Manual**: User invokes `/lucid-lab:transfer` or says "transfer knowledge", "cross-pollinate", "sync learnings", or "knowledge transfer"

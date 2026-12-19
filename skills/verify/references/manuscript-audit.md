@@ -1,19 +1,21 @@
 # Verify: Manuscript Audit Mode
 
-Check a manuscript's numbers, provenance links, and citations before release, read-only. Reuses `verify`'s claim-block rules without writing `.living/` or receipts.
+Check a manuscript's declared figures and tables before release. It reads a contract (`config/manuscript_checks.json`, written by `new-analysis --panels`). It does not read the manuscript text, and it writes no `.living/` or receipts.
 
 ## Run
 
 ```bash
-hooks/ll verify manuscript --manuscript <path> [--repo DIR] [--json]
+<skill-dir>/../../hooks/ll verify manuscript --config config/manuscript_checks.json [--root DIR] [--result-json PATH]
 ```
 
-(Or `<skill-dir>/scripts/manuscript_audit.py`.)
+`--config` is required and is relative to `--root` (default: the current folder). Exit 0 is pass, 1 a usage error, 2 a failed contract, 3 a gap.
 
 ## Checks performed
 
-1. **Claims & provenance**: reads `<!-- claims` blocks in the manuscript (`value | file column [row]`), verifying each quoted number against its table/JSON cell and checking that cited outputs exist in committed `provenance/outputs-<hash>.tsv` bundles.
-2. **Citations**: checks DOIs, `PMID:`, and `arXiv:` identifiers (offline gaps by default; pass `--resolve-citations [--contact EMAIL]` to verify titles and first authors online).
-3. **Explain blocks**: verifies `<!-- explain -->` figure references exist and have recorded producers.
+1. **Figures**: each script, source-data table and output exists, and the source data has the declared plotting columns.
+2. **Tables**: each declared table has its columns and unique keys, plus any finite, non-negative integer and ratio rules.
+3. **Figure map**: the declared map has one row per figure id.
+
+It does not check claims or citations. For those, run `<skill-dir>/../../hooks/ll verify report <hash> --claims <doc> --resolve-citations` against the approved plan.
 
 Report `block` and `gap` findings as printed and leave any edits or re-runs to the user or `grill`.

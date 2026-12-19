@@ -1,5 +1,7 @@
 # scilintr — Scientific Linting for Analysis Code
 
+`<skill-dir>` is the folder that holds the core skill's `SKILL.md`.
+
 `scilintr` is the static analysis linter you run after writing or modifying any analysis code. It is fast, cheap, and complementary to (not a replacement for) `/lucid-lab:review`: review catches things linting cannot, and linting catches things review tends to miss.
 
 **Repo:** https://github.com/arjunrajlaboratory/scilintr
@@ -36,7 +38,7 @@ The linter is fast (sub-second on most files), so there is no reason to defer it
 
 ## Install
 
-Each repository records once whether it uses Mycelium's linters, in `.living/linters.json`. `python3 skills/core/scripts/setup_linters.py status` exits 2 while undecided: ask the user, recommending yes, and record the answer with `setup_linters.py enable` or `disable`. Once the user has opted in, install a missing linter without asking again. Upgrades still need their agreement (see below).
+Each repository records once whether it uses Mycelium's linters, in `.living/linters.json`. `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/setup_linters.py status` exits 2 while undecided: ask the user, recommending yes, and record the answer with `setup_linters.py enable` or `disable`. Once the user has opted in, install a missing linter without asking again. Upgrades still need their agreement (see below).
 
 If `scilintr` is not already importable on the PATH, install it.
 
@@ -48,7 +50,7 @@ pip install scilintr
 
 After install, the `scilintr` CLI is on `$PATH`. Verify with `scilintr --help`.
 
-To see whether a newer release exists, run `python3 skills/core/scripts/check_linter_versions.py scilintr`. It compares the installed version with the latest on PyPI and prints an upgrade command, but never installs: ask the user before upgrading, because a new release can add rules.
+To see whether a newer release exists, run `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/check_linter_versions.py scilintr`. It compares the installed version with the latest on PyPI and prints an upgrade command, but never installs: ask the user before upgrading, because a new release can add rules.
 
 **R (R analysis code)** — published on CRAN:
 

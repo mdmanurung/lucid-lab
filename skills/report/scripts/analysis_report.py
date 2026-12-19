@@ -34,6 +34,7 @@ LANG = {"R": "r", "py": "python", "ipynb": "python", "marimo.py": "python", "qmd
 
 
 ap = None  # hooks/analysis_paths.py, loaded by load_paths from --templates
+lucid_coder_root = None  # report/scripts/lucid_coder.root, loaded by load_paths
 
 
 def load_paths(templates):
@@ -45,6 +46,12 @@ def load_paths(templates):
     if hooks not in sys.path:
         sys.path.insert(0, hooks)
     import analysis_paths
+    here = os.path.join(os.path.abspath(templates), "..", "..", "report", "scripts")
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import lucid_coder
+    global lucid_coder_root
+    lucid_coder_root = lucid_coder.root
     ap = analysis_paths
 
 
@@ -234,27 +241,6 @@ def outputs_row(dest, name, run, date):
             handle.write("\n".join(text))
         out.append("updated the run cell in reports/README.md")
     return out
-
-
-def lucid_coder_root():
-    """The installed lucid-coder root, or None. LL_LUCID_CODER_ROOT is for tests only; otherwise the user-scope
-    (then any) install in installed_plugins.json, else the newest folder in the plugin cache."""
-    forced = os.environ.get("LL_LUCID_CODER_ROOT")
-    if forced:
-        return forced if os.path.isfile(os.path.join(forced, "scripts", "rules.js")) else None
-    base = os.path.expanduser("~/.claude")
-    try:
-        with open(os.path.join(base, "plugins", "installed_plugins.json"), encoding="utf-8") as handle:
-            installs = [i for k, v in (json.load(handle).get("plugins") or {}).items()
-                        if k.split("@")[0] == "lucid-coder" for i in v if isinstance(i, dict)]
-        for item in sorted(installs, key=lambda i: i.get("scope") != "user"):
-            path = item.get("installPath")
-            if path and os.path.isfile(os.path.join(path, "scripts", "rules.js")):
-                return path
-    except (OSError, ValueError, AttributeError, TypeError):
-        pass
-    found = sorted(glob.glob(os.path.join(base, "plugins", "cache", "lucid-coder", "lucid-coder", "*", "scripts", "rules.js")))
-    return os.path.dirname(os.path.dirname(found[-1])) if found else None
 
 
 def verify_record_lines(dest, doc, dest_rel=None):

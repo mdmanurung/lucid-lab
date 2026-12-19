@@ -663,7 +663,7 @@ class NewAnalysisTest(ScaffoldCase):
                          "| `other.csv` | `data/other.csv` | not listed | |\n")
         self.assertEqual(read(os.path.join(self.dest, "reports", "README.md")),
                          "# Reports\n\n| File | What it is | From outputs | Owner |\n|---|---|---|---|\n"
-                         "| `demo-run.qmd` | the record | | analysis-report |\n"
+                         "| `demo-run.qmd` | the record | | report |\n"
                          "| `demo-run.html` | its render | | quarto render |\n"
                          "| `report.scss`, `report-dark.scss` | theme, DESIGN.md tokens | \u2014 | you |\n\n"
                          "The Artifact evaluation page lives in `.lucid-lab-artifacts/` and is not a record.\n")
@@ -842,20 +842,72 @@ class WrapperTest(ScaffoldCase):
         self.assertIn("| S05 | `analysis/demo-run/code/05_enrich.sh`", plan)
         self.assertIn("| S04 | `code/04_de.sh` | todo |", read(os.path.join(self.dest, "plans", "TRACKER.md")))
         self.assertNotIn("04_de", read(os.path.join(self.dest, "Snakefile")))
+        self.assertIn("Set LUCID_CODER_ROOT", out)
+        self.assertNotIn("CLAUDE_PLUGIN_ROOT", out)
 
-    def test_wrapper_fails_until_written_and_without_the_plugin_root(self):
+    def test_wrapper_finds_lucid_coder_at_run_time_and_keeps_old_results(self):
         self.scaffold("--wrapper=04_de:pseudobulk-de")
-        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PLUGIN_ROOT"}
+        config = os.path.join(self.root, "cc")
+        coder = os.path.join(self.root, "coder")
+        os.makedirs(os.path.join(config, "plugins"))
+        os.makedirs(os.path.join(coder, "skills", "pseudobulk-de"))
+        os.makedirs(os.path.join(coder, "scripts"))
+        open(os.path.join(coder, "scripts", "rules.js"), "w").close()
+        stale = os.path.join(self.dest, "outputs", "04_de", "old.tsv")
+        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PLUGIN_ROOT", "LUCID_CODER_ROOT")}
+        env["CLAUDE_CONFIG_DIR"] = config
+
+        def bash():
+            proc = subprocess.run(["bash", "code/04_de.sh"], cwd=self.dest, env=env, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, universal_newlines=True)
+            self.assertNotEqual(proc.returncode, 0)
+            return proc.stderr
+
+        def leftover():
+            os.makedirs(os.path.dirname(stale), exist_ok=True)
+            open(stale, "w").close()
+
+        leftover()
+        self.assertIn("set LUCID_CODER_ROOT", bash())
+        self.assertTrue(os.path.exists(stale))  # nothing is removed when the skill is not found
+        with open(os.path.join(config, "plugins", "installed_plugins.json"), "w") as handle:
+            json.dump({"plugins": {"lucid-coder@lucid-coder": [{"scope": "user", "installPath": coder}]}}, handle)
+        self.assertIn("04_de.sh is not written yet", bash())
+        self.assertTrue(os.path.exists(stale))  # the unwritten stub removes nothing
+
+        # The commented recipe, filled in: a failed call keeps the old results, a good one replaces them.
+        path = os.path.join(self.dest, "code", "04_de.sh")
+        stub = read(path)
+        recipe = [line[4:] for line in stub.split("# The skill refuses")[1].splitlines() if line.startswith("#   ")]
+        for call, kept in (('false "$OUT.new"', True), ('mkdir -p "$OUT.new"', False)):
+            lines = [call if "SKILL_DIR/scripts" in line else line for line in recipe]
+            with open(path, "w") as handle:
+                handle.write(stub.split("# The skill refuses")[0] + "\n".join(lines) + "\n")
+            subprocess.run(["bash", "code/04_de.sh"], cwd=self.dest, env=env, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE)
+            self.assertEqual(os.path.exists(stale), kept, call)
+        with open(path, "w") as handle:
+            handle.write(stub)
+        env["LUCID_CODER_ROOT"] = os.path.join(self.root, "missing")  # the override wins over the install
+        self.assertIn("set LUCID_CODER_ROOT", bash())
+
+    def test_wrapper_finds_a_cached_lucid_coder_without_an_install_entry(self):
+        self.scaffold("--wrapper=04_de:pseudobulk-de")
+        config = os.path.join(self.root, "cc")
+        cache = os.path.join(config, "plugins", "cache", "lucid-coder", "lucid-coder")
+        for version in ("0.9.0", "0.10.0"):
+            os.makedirs(os.path.join(cache, version, "scripts"))
+            open(os.path.join(cache, version, "scripts", "rules.js"), "w").close()
+        os.makedirs(os.path.join(cache, "0.10.0", "skills", "pseudobulk-de"))  # only the highest version has it
+        os.makedirs(os.path.join(self.root, "no-rules", "skills", "pseudobulk-de"))
+        with open(os.path.join(config, "plugins", "installed_plugins.json"), "w") as handle:  # lacks scripts/rules.js
+            json.dump({"plugins": {"lucid-coder@x": [{"installPath": os.path.join(self.root, "no-rules")}]}}, handle)
+        env = {k: v for k, v in os.environ.items() if k != "LUCID_CODER_ROOT"}
+        env["CLAUDE_CONFIG_DIR"] = config
         proc = subprocess.run(["bash", "code/04_de.sh"], cwd=self.dest, env=env, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, universal_newlines=True)
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("set CLAUDE_PLUGIN_ROOT", proc.stderr)
-        env["CLAUDE_PLUGIN_ROOT"] = self.root
-        proc = subprocess.run(["bash", "code/04_de.sh"], cwd=self.dest, env=env, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, universal_newlines=True)
-        self.assertNotEqual(proc.returncode, 0)
         self.assertIn("04_de.sh is not written yet", proc.stderr)
-        self.assertTrue(os.path.isdir(os.path.join(self.dest, "outputs", "04_de", "logs")))  # only its own folder
+        self.assertIn(os.path.join(cache, "0.10.0", "skills", "pseudobulk-de"), proc.stderr)
 
     def test_wrapper_refusals(self):
         for bad in ("de:skill", "04_de", "04_de:Bad Skill", "04_de:"):

@@ -32,8 +32,8 @@ Append ` (plan <hash> still waiting)` when a grill card shown in this conversati
 
 ## Triage mode
 
-When the user asks to triage or review `todo/TODO_REGISTRY.md`: read open entries, score each using [references/triage-rubric.md](references/triage-rubric.md), propose which to promote (`grill` / `new-analysis`), defer, or close, and wait for the user's choice before updating `todo/` or `.living/ideas.md`.
+When the user asks to triage or review `todo/TODO_REGISTRY.md`: read open entries, score each using [references/triage-rubric.md](references/triage-rubric.md), propose which to promote (`grill` / `new-analysis`), defer, or close, and wait for the user's choice before updating `todo/` or `.living/ideas.md`. When `.lucid-lab/gate.json` sets `confirm_writes` to true, first run `<skill-dir>/../../hooks/llpy <skill-dir>/../../hooks/confirm_write.py prepare --kind idea-triage --target <each file to change>`, show the `confirm write <id>` line, and write only after the user types it.
 
 ## Brainstorm mode
 
-When asked for fresh perspectives or creative angles in a Mycelium repo: gather manifests (`ANALYSIS_MANIFEST.md`, `DATA_MANIFEST.md`, `ALGORITHM_MANIFEST.md`), route to `.living/conventions/idea-generator/` if installed, launch persona subagents into `analysis/ideas/<session-name>/`, compile `00_index.md`, register in `ANALYSIS_MANIFEST.md`, and offer to promote selected ideas to `todo/` via `/lucid-lab:core`.
+When asked for fresh perspectives or creative angles in a Mycelium repo: gather manifests (`ANALYSIS_MANIFEST.md`, `DATA_MANIFEST.md`, `ALGORITHM_MANIFEST.md`), route to `.living/conventions/idea-generator/` if installed, launch persona subagents into `analysis/ideas/<session-name>/`, compile `00_index.md`, register in `ANALYSIS_MANIFEST.md`, and offer to promote selected ideas to `todo/` with the capture step in section 1.

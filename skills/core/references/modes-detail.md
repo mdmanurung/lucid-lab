@@ -1,8 +1,10 @@
 # Core Living-Repository Modes (Detailed Protocols)
 
+`<skill-dir>` is the folder that holds the core skill's `SKILL.md`.
+
 Detailed step-by-step protocols for `/lucid-lab:core` modes. Resolve `skills/` and `network/` paths relative to the Lucid Lab plugin root; keep `.living/`, `.mycelium/`, and manifest paths relative to the user's repository.
 
-## Mode: `init`
+## Mode: `living-init`
 
 **Trigger**: "set up living repo", "initialize living repo", "set up mycelium", "restructure this repo"
 
@@ -10,14 +12,16 @@ Detailed step-by-step protocols for `/lucid-lab:core` modes. Resolve `skills/` a
 
 **Antigravity IDE, App or CLI**: Use the short, executable sequence in `skills/core/references/antigravity-init.md` for an authorized initial scaffold. For an existing repo, audit first, propose the plan, and get user confirmation before running.
 
+**Ask first**: the scaffold writes hooks into `.claude/settings.local.json`. Say so and wait for a yes, for a new repository too.
+
 **Steps**:
 1. Check if repo already has `.living/` directory.
 2. **New repo**: Run full scaffold using `skills/core/scripts/init_repo.py`.
 3. **Existing repo**: Run in restructure mode — audit current structure, propose migration plan, ask user to confirm before proceeding.
 4. **Auto-install core convention packs**: Scan `network/conventions/*/CONVENTION_PACK.yaml` for packs with `core: true` and install each using `skills/core/scripts/install_convention.py` (`robust-analysis`, `report-generator`, `idea-generator`).
-4a. **Scientific linters (ask, recommend yes)**: `scilintr` (Python/CRAN) and `scitexlintr`. Record answer with `python3 skills/core/scripts/setup_linters.py enable` or `disable` (writes `.living/linters.json`). Check versions with `python3 skills/core/scripts/check_linter_versions.py scilintr "scitexlintr>=0.2"`.
-4b. **Workflow tool (ask)**: Snakemake, DVC, or neither. Run `python3 skills/core/scripts/setup_workflow.py status` (exit 0 = already chosen; exit 2 = choose via `choose snakemake|dvc|none`, writing `.living/workflow.json`). See `skills/core/references/workflow-guide.md`.
-4c. **Claim ledger (ask in plain text, strongly recommend yes)**: If `.living/claims.json` does not exist, strongly recommend initializing it with `python3 skills/core/scripts/claim_ledger.py init --repo <project-root>` (see `skills/core/references/claim-ledger.md`). Log opt-out in `.living/decisions.md` if declined.
+4a. **Scientific linters (ask, recommend yes)**: `scilintr` (Python/CRAN) and `scitexlintr`. Record answer with `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/setup_linters.py enable` or `disable` (writes `.living/linters.json`). Check versions with `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/check_linter_versions.py scilintr "scitexlintr>=0.2"`.
+4b. **Workflow tool (ask)**: Snakemake, DVC, or neither. Run `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/setup_workflow.py status` (exit 0 = already chosen; exit 2 = choose via `choose snakemake|dvc|none`, writing `.living/workflow.json`). See `skills/core/references/workflow-guide.md`.
+4c. **Claim ledger (ask in plain text, strongly recommend yes)**: If `.living/claims.json` does not exist, strongly recommend initializing it with `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/claim_ledger.py init --repo <project-root>` (see `skills/core/references/claim-ledger.md`). Log opt-out in `.living/decisions.md` if declined.
 5. **Set up skillpacks directory**: Create `skillpacks/` with `.gitignore` and `README.md` for external reference repos (`scientific-agent-skills`, `bioSkills`, `Autonomous-Science`).
 6. Ask which **domain** conventions to install from `network/conventions/` (`bioinformatics`, `image-analysis`, `skill-bridge`, `manuscript-reproducibility`).
 7. Generate canonical `MYCELIUM.md` guidance plus `CLAUDE.md` and `AGENTS.md` adapters using `skills/core/scripts/init_repo.py`.
@@ -54,7 +58,7 @@ Detailed step-by-step protocols for `/lucid-lab:core` modes. Resolve `skills/` a
 ## Mode: `crystallize`
 
 1. Consult `skills/core/references/skill-generation-guide.md` and `skills/core/templates/learning-entry.md`.
-2. Read `.living/learnings.md` and `.living/decisions.md`; run `python3 skills/core/scripts/detect_recurrence.py --living-dir <path>` to surface clusters (3+ related entries).
+2. Read `.living/learnings.md` and `.living/decisions.md`; run `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/detect_recurrence.py --living-dir <path>` to surface clusters (3+ related entries).
 3. Promote transferable patterns to `~/.mycelium/knowledge/{domain}.md` (`status: unreviewed`).
 4. Draft project-specific conventions in `.living/generated-conventions/[name]/` using `skills/core/templates/generated-convention.md` plus `ORIGIN.md`.
 
@@ -63,10 +67,10 @@ Detailed step-by-step protocols for `/lucid-lab:core` modes. Resolve `skills/` a
 ## Mode: `crystallize-findings`
 
 1. Read recent `.living/log/` session log and analysis outputs; extract empirical scientific findings (not tooling insights).
-2. **Claim-ledger gate**: If `.living/claims.json` exists, run `python3 skills/core/scripts/claim_ledger.py gate-crystallize <claim_ids>`. Never crystallize `open` or `retracted` claims; carry `required_caveats` for `contingent` claims; label `conjecture` findings exploratory.
+2. **Claim-ledger gate**: If `.living/claims.json` exists, run `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/claim_ledger.py gate-crystallize <claim_ids>`. Never crystallize `open` or `retracted` claims; carry `required_caveats` for `contingent` claims; label `conjecture` findings exploratory.
 3. Match against `{meta-project}/.living/findings/INDEX.md` or create `{project}/.living/findings/{topic-slug}.md` (broad scientific question slugs) using `skills/core/templates/findings-entry.md` or `findings-topic.md`.
-4. Upsert `.living/findings/FINDINGS_REGISTRY.md` using `python3 skills/core/scripts/upsert_table_row.py .living/findings/FINDINGS_REGISTRY.md F-NNN '| F-NNN | ... |'`.
-5. Run `python3 skills/core/scripts/crystallize_findings.py` to rebuild `INDEX.md` and registry tables.
+4. Upsert `.living/findings/FINDINGS_REGISTRY.md` using `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/upsert_table_row.py .living/findings/FINDINGS_REGISTRY.md F-NNN '| F-NNN | ... |'`.
+5. Run `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/crystallize_findings.py` to rebuild `INDEX.md` and registry tables.
 
 ---
 
@@ -74,7 +78,7 @@ Detailed step-by-step protocols for `/lucid-lab:core` modes. Resolve `skills/` a
 
 > Dormant unless nested in or acting as a meta-project with >=2 `.living/` sibling projects.
 
-Follow `../transfer/SKILL.md` (designed for a background subagent). Transfers go to target `.living/learnings.md` with `source: {project} (auto-transferred)` and audit reports to `{meta-project}/.living/outputs/knowledge-transfers/YYYY-MM-DD.md`.
+Follow `../transfer/SKILL.md` (designed for a background subagent). Propose each transfer first and write only what the user confirms. Confirmed transfers go to target `.living/learnings.md` with `source: {project} (auto-transferred)` and audit reports to `{meta-project}/.living/outputs/knowledge-transfers/YYYY-MM-DD.md`.
 
 ---
 
@@ -84,34 +88,33 @@ Follow `../transfer/SKILL.md` (designed for a background subagent). Transfers go
 
 1. Read `.living/generated-conventions/[name]/` and `ORIGIN.md`.
 2. Generalize repo-specific paths/names into placeholders (see `skills/core/references/skill-generation-guide.md`).
-3. Expand into `network/community-contributed/[name]/` (`CONVENTION_PACK.yaml` from `skills/core/templates/convention-pack.yaml`, `analysis-conventions.md`, `qc-checklist.md`).
+3. Expand into `.living/generated-conventions/[name]/pack/` in the user's repository (never the installed plugin folder) (`CONVENTION_PACK.yaml` from `skills/core/templates/convention-pack.yaml`, `analysis-conventions.md`, `qc-checklist.md`).
 
 ---
 
 ## Mode: `recall`
 
 Filter `.living/learnings.md` and `.living/decisions.md` without whole-file reads:
-`python3 skills/core/scripts/recall_lessons.py --living-dir .living/ [--tag <tag>] [--term '<text>'] [--follow] [--id L-42|D-7] [--since YYYY-MM-DD] [--max 0] [--count-only]`
+`<skill-dir>/../../hooks/llpy <skill-dir>/scripts/recall_lessons.py --living-dir .living/ [--tag <tag>] [--term '<text>'] [--follow] [--id L-42|D-7] [--since YYYY-MM-DD] [--max 0] [--count-only]`
 Check `.living/INDEX.md` (`By tag`) for candidate IDs first.
 
 ---
 
 ## Mode: `decision-status`
 
-Follow `skills/core/references/decision-status.md`: retrieve entries on the decision point, resolve by explicit `**Supersedes**:`, scope match, and compatible entries; ask the user about contested points only (max 3 per session), then append a `Resolution:` entry without editing prior entries.
+Read-only. Follow sections 1 and 2 of `skills/core/references/decision-status.md`: retrieve entries on the decision point, then resolve by explicit `**Supersedes**:`, scope match and compatible entries. To record a resolution, ask the user to type `/lucid-lab:decision-status <topic>`. This mode appends nothing.
 
 ---
 
 ## Mode: `migrate`
 
-Use `/lucid-lab:init` (`hooks/ll migrate --dry-run`, then `hooks/ll migrate --repo .`) to upgrade legacy `mycelium` / `mycelium-extra` repos to `lucid-lab`. For `.living/`-only migration, run `python3 skills/core/scripts/migrate_existing_repos.py --repo .` (`--scan <parent-dir>`, `--dry-run`).
+Use `/lucid-lab:init` (`<skill-dir>/../../hooks/ll migrate --dry-run`, then `<skill-dir>/../../hooks/ll migrate --repo .`) to upgrade legacy `mycelium` / `mycelium-extra` repos to `lucid-lab`. For `.living/`-only migration, run `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/migrate_existing_repos.py --repo .` (`--scan <parent-dir>`, `--dry-run`).
 
 ---
 
 ## Mode: `todo-idea`
 
-Create `todo/[kebab-title].md` from `skills/core/templates/TODO_ITEM_TEMPLATE.md` (`status: open`), then upsert `todo/TODO_REGISTRY.md` via:
-`python3 skills/core/scripts/upsert_table_row.py todo/TODO_REGISTRY.md '<item title>' '| <item title> | ... |'`.
+Follow the capture step of `../../ideas/SKILL.md`. It reserves the file name and keys the registry row on the file, so equal titles stay separate.
 
 ---
 

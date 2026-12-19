@@ -10,14 +10,40 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Parameters -------------------------------------------------------------------
-# CLAUDE_PLUGIN_ROOT is the folder of the plugin that ships the skill.
-PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:?set CLAUDE_PLUGIN_ROOT to the plugin folder that holds skills/@@SKILL@@}"
+# lucid-coder's folder ships the skill. Set LUCID_CODER_ROOT to override the install found at run time.
+PLUGIN_ROOT="${LUCID_CODER_ROOT:-$(python3 - <<'EOF'
+# The same search as lucid-lab's report/scripts/lucid_coder.py.
+import glob, json, os, re
+config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+def holds_rules(path):
+    return bool(path) and os.path.isfile(os.path.join(path, "scripts", "rules.js"))
+def version(rules):
+    return [int(n) for n in re.findall(r"\d+", os.path.basename(os.path.dirname(os.path.dirname(rules))))]
+found = []
+try:
+    with open(os.path.join(config, "plugins", "installed_plugins.json")) as handle:
+        plugins = json.load(handle)["plugins"]
+    entries = [e for k, v in plugins.items() if k.split("@")[0] == "lucid-coder" for e in v]
+    entries.sort(key=lambda e: (e.get("scope") == "user", str(e.get("lastUpdated", ""))), reverse=True)
+    found = [e["installPath"] for e in entries if holds_rules(e.get("installPath"))]
+except Exception:
+    pass
+if not found:
+    cached = glob.glob(os.path.join(config, "plugins", "cache", "lucid-coder", "lucid-coder", "*", "scripts", "rules.js"))
+    found = [os.path.dirname(os.path.dirname(max(cached, key=version)))] if cached else []
+print(found[0] if found else "")
+EOF
+)}"
 SKILL_DIR="$PLUGIN_ROOT/skills/@@SKILL@@"
-OUT=@@DIR@@ # this step's folder; a rerun overwrites it
+[ -n "$PLUGIN_ROOT" ] && [ -d "$SKILL_DIR" ] || { echo "@@SKILL@@ not found: set LUCID_CODER_ROOT to lucid-coder's folder" >&2; exit 1; }
+OUT=@@DIR@@ # this step's folder; a rerun replaces it
 
 # Run the skill script ---------------------------------------------------------
 @@SCRIPT_HINT@@
-mkdir -p "$OUT/logs"
-echo "@@FILE@@ is not written yet: call a script under $SKILL_DIR/scripts/ with its arguments," >&2
-echo "writing only into $OUT/" >&2
+# The skill refuses an existing --outdir. Write to "$OUT.new" and replace $OUT only after the call succeeds:
+#   rm -rf "${OUT:?}.new"
+#   [interpreter] "$SKILL_DIR/scripts/[script]" [arguments] --outdir "$OUT.new"
+#   rm -rf "${OUT:?}" && mv "$OUT.new" "$OUT"
+echo "@@FILE@@ is not written yet: replace these lines with a call to a script under $SKILL_DIR/scripts/," >&2
+echo "writing its results into $OUT/, then run: mkdir -p \"$OUT/logs\"" >&2
 exit 1

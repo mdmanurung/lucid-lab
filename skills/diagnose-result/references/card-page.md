@@ -2,7 +2,7 @@
 
 The review page is a private, one-off Artifact. It is an evaluation copy for the user. The record stays in the repository (the analysis doc and, later, the grill plan). Do not write the page into the repository.
 
-Write the page file in the scratch folder, then publish it with the Artifact tool. Follow `skills/analysis-report/references/artifact-page.md` for the page contract and the colour tokens, and the Artifact tool's own design rules. Do not add scripts for decoration.
+Write the page file in the scratch folder, then publish it with the Artifact tool. Follow [../../report/references/artifact-page.md](../../report/references/artifact-page.md) for the page contract and the colour tokens, and the Artifact tool's own design rules. Do not add scripts for decoration.
 
 ## Layout
 

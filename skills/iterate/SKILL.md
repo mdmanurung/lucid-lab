@@ -34,7 +34,7 @@ Commit the change on the node's branch, then run the fixed command as an explore
 
 Status is not a result. Open the log and check that it names the variant and its config, then quote the lines that hold the readout. Record it: `tree.py run` takes `--readout-value` and `--log`. Each turn that ran nodes ends with `tree.py summary`, one line per node, and you confirm the readout line matches the node you ran. Idea from OpenResearch (MIT, alphaXiv): read results from logs, not status.
 
-Every conclusion cites a saved figure you opened (`/lucid-lab:plot-first`). A conclusion with none is written `unsupported: no inspected figure`.
+Every conclusion cites a saved figure you opened ([../check-first/SKILL.md](../check-first/SKILL.md), plot-first evidence). A conclusion with none is written `unsupported: no inspected figure`.
 
 ## 5. Answer, repair or branch
 

@@ -1,6 +1,6 @@
 interface:
   display_name: "Lucid Lab New Analysis"
-  short_description: "Scaffold a new analysis folder that plugs into Mycelium"
+  short_description: "Scaffold a new analysis folder that uses the living layer"
   default_prompt: "Use $lucid-lab:new-analysis to create a new analysis folder with numbered steps, a Snakefile, PLAN.md, and TRACKER.md."
 policy:
   allow_implicit_invocation: false

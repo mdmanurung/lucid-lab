@@ -1,4 +1,6 @@
 interface:
-  display_name: "Mycelium Analyze"
+  display_name: "Lucid Lab Analyze"
   short_description: "Run robust, convention-aware data analysis"
-  default_prompt: "Use $lucid-lab:analyze to run this analysis with the project's Mycelium conventions."
+  default_prompt: "Use $lucid-lab:analyze to run this analysis with the project's conventions."
+policy:
+  allow_implicit_invocation: true

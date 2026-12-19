@@ -5,7 +5,7 @@ description: "Check what ran against an approved grill plan, audit manuscripts, 
 
 # Lucid Lab: Verify
 
-Check one approved plan against the gate's record of what ran, audit manuscript claims (`verify manuscript`), and record the result as provenance once the user agrees. The script judges only what the records show; it never re-runs anything, and nothing here edits receipts or approvals. For what changed since approval, use `/lucid-lab:track-changes`.
+Check one approved plan against the gate's record of what ran, audit a manuscript's declared figures and tables (`verify manuscript`), and record the result as provenance once the user agrees. The script judges only what the records show; it never re-runs anything, and nothing here edits receipts or approvals. For what changed since approval, use `/lucid-lab:track-changes`.
 
 ## Synthetic review exercise (only when requested)
 
@@ -17,7 +17,7 @@ Run `<skill-dir>/../../hooks/ll verify exercise`. Keep the printed synthetic lab
 - Use the hash the user gives, or list approved plans, newest first:
 
   ```bash
-  hooks/ll verify list
+  <skill-dir>/../../hooks/ll verify list
   ```
 
   (Or `<skill-dir>/../../hooks/llpy - --plugin-root <skill-dir>/../.. list < <skill-dir>/scripts/verify.py` from stdin inside the repo; never run `verify.py` by path.)
@@ -25,10 +25,10 @@ Run `<skill-dir>/../../hooks/ll verify exercise`. Keep the printed synthetic lab
 ## 2. Check, read-only
 
 ```bash
-hooks/ll verify report <hash> [--analysis-dir <folder>]
+<skill-dir>/../../hooks/ll verify report <hash> [--analysis-dir <folder>]
 ```
 
-(`hooks/ll verify <hash>` works as shorthand; `--analysis-dir` overrides folder guessing; `--json` gives raw output; `report <hash> --trace [ROW]` prints a read-only decision trace.)
+(`<skill-dir>/../../hooks/ll verify <hash>` works as shorthand; `--analysis-dir` overrides folder guessing; `--json` gives raw output; `report <hash> --trace [ROW]` prints a read-only decision trace.)
 
 What `report` checks (full rules in `references/verify-details.md`):
 
@@ -43,21 +43,21 @@ What `report` checks (full rules in `references/verify-details.md`):
 
 Other read-only modes (see `references/verify-details.md` and `references/manuscript-audit.md`):
 
-- `hooks/ll verify manuscript --manuscript <path>` — audit manuscript `<!-- claims`, citations, and provenance links (`references/manuscript-audit.md`).
-- `hooks/ll verify stale [--content]` — sweep committed provenance for changed scripts, inputs, or outputs.
-- `hooks/ll verify refs <path> [--sha SHA256]` — find saved plans pinning a file.
-- `hooks/ll verify status` — overview table of all approved/verified plans.
-- `hooks/ll verify explore` — list explore runs eligible for promotion in `grill`.
-- `hooks/ll verify diff <old-hash> <new-hash>` — compare two plan versions row-by-row.
-- `hooks/ll verify multiplicity <hash>` — count earlier plan revisions and explore runs.
-- `hooks/ll verify runs [RESULTS_DIR]` — list `results/` / `outputs/` runs and symlinks.
-- `hooks/ll verify disclose <hash>` — plain-text AI-use methods draft (`[source: ...]` / `[BLANK: ...]`).
+- `<skill-dir>/../../hooks/ll verify manuscript --config config/manuscript_checks.json` — check the declared figure and table contract (`references/manuscript-audit.md`). For a manuscript's numbers and citations, use `report <hash> --claims <doc> --resolve-citations`.
+- `<skill-dir>/../../hooks/ll verify stale [--content]` — sweep committed provenance for changed scripts, inputs, or outputs.
+- `<skill-dir>/../../hooks/ll verify refs <path> [--sha SHA256]` — find saved plans pinning a file.
+- `<skill-dir>/../../hooks/ll verify status` — overview table of all approved/verified plans.
+- `<skill-dir>/../../hooks/ll verify explore` — list explore runs eligible for promotion in `grill`.
+- `<skill-dir>/../../hooks/ll verify diff <old-hash> <new-hash>` — compare two plan versions row-by-row.
+- `<skill-dir>/../../hooks/ll verify multiplicity <hash>` — count earlier plan revisions and explore runs.
+- `<skill-dir>/../../hooks/ll verify runs [RESULTS_DIR]` — list `results/` / `outputs/` runs and symlinks.
+- `<skill-dir>/../../hooks/ll verify disclose <hash>` — plain-text AI-use methods draft (`[source: ...]` / `[BLANK: ...]`).
 
 ## 3. Report to the user
 
 - Start with the five summary rows (`Ran as planned`, `Numbers match`, `Code checks`, `Not checked`, `Next`), then `Verify status:` and each `block` and `gap` finding. Never paste the plan or `Plan status:` into the reply.
 - Do not fix files or re-run scripts in this skill; leave fixes to the user or `grill`.
-- For `<!-- reproduce -->` checks, run `hooks/ll verify reproduce --analysis-dir <folder> [--claims DOC]`: report `reproduced`, `unreproduced` (dropped), and `inconclusive` lists as printed.
+- For `<!-- reproduce -->` checks, run `<skill-dir>/../../hooks/ll verify reproduce --analysis-dir <folder> [--claims DOC]`: report `reproduced`, `unreproduced` (dropped), and `inconclusive` lists as printed.
 
 End the summary with three lines, and put in each one only what the report supports:
 
@@ -79,13 +79,13 @@ When writing findings or a report in a gated repository, declare quoted numbers 
 
 ## 4. Write provenance, after the user confirms
 
-Ask once whether to record this check, naming the analysis folder and status. If `.lucid-lab/gate.json` sets `confirm_writes` to true, run `hooks/confirm_write.py prepare --kind verify-write --target <folder>` first and wait for `confirm write <id>`. Then run:
+Ask once whether to record this check, naming the analysis folder and status. If `.lucid-lab/gate.json` sets `confirm_writes` to true, run `<skill-dir>/../../hooks/llpy <skill-dir>/../../hooks/confirm_write.py prepare --kind verify-write --target <folder>` first and wait for `confirm write <id>`. Then run:
 
 ```bash
-hooks/ll verify write <hash> --analysis-dir <folder>
+<skill-dir>/../../hooks/ll verify write <hash> --analysis-dir <folder>
 ```
 
-It writes `<folder>/provenance/` (`plan-<hash>.md`, `receipts-<hash>.jsonl`, `outputs-<hash>.tsv`, `validation-<hash>.json`, `verify-<hash>.md`, `lint-<hash>.txt`, `env-<hash>.txt`, `pip-<hash>.txt`, `PROVENANCE.md`) and updates the analysis doc's `## Outputs` table. To export a Process Run RO-Crate, confirm again and run `hooks/ll verify crate <hash> --analysis-dir <folder>` (`references/crate.md`).
+It writes `<folder>/provenance/` (`plan-<hash>.md`, `receipts-<hash>.jsonl`, `outputs-<hash>.tsv`, `validation-<hash>.json`, `verify-<hash>.md`, `lint-<hash>.txt`, `env-<hash>.txt`, `pip-<hash>.txt`, `PROVENANCE.md`) and updates the analysis doc's `## Outputs` table. To export a Process Run RO-Crate, confirm again and run `<skill-dir>/../../hooks/ll verify crate <hash> --analysis-dir <folder>` (`references/crate.md`).
 
 ## 5. Hand off
 

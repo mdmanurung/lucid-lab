@@ -1,6 +1,6 @@
 # Artifact evaluation page: design reference
 
-Read this before `analysis-report artifact`. The page is a one-off evaluation copy of a filled report, written in one pass. The Quarto `.qmd` and its HTML stay the record. A worked example is `tests/fixtures/artifact/good_page.html`.
+Read this before `report artifact`. The page is a one-off evaluation copy of a filled report, written in one pass. The Quarto `.qmd` and its HTML stay the record. A worked example is `tests/fixtures/artifact/good_page.html`.
 
 Rules taken from impeccable's Read mode (Apache-2.0, `reference/mode-read.md`) are marked (impeccable). The tokens come from the repo's `DESIGN.md`.
 

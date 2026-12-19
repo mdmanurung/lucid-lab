@@ -1,4 +1,6 @@
 interface:
-  display_name: "Mycelium Core"
+  display_name: "Lucid Lab Core"
   short_description: "Initialize and maintain living repositories"
-  default_prompt: "Use $lucid-lab:core to initialize or maintain this repository with Mycelium."
+  default_prompt: "Use $lucid-lab:core to initialize or maintain this repository's living layer."
+policy:
+  allow_implicit_invocation: true

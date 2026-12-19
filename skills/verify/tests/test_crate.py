@@ -217,7 +217,10 @@ class CrateTest(unittest.TestCase):
     def test_confirm_writes_needs_consent_like_write(self):
         digest = self.bundle()
         self.write(".lucid-lab/gate.json", json.dumps({"confirm_writes": True}))
-        self.assertIn("confirmation", self.verify("crate", digest, "--analysis-dir", "analysis/a", fails=True))
+        out = self.verify("crate", digest, "--analysis-dir", "analysis/a", fails=True)
+        self.assertIn("confirmation", out)
+        command = out.split("run `")[1].split(" prepare")[0].split()
+        self.assertTrue(all(os.path.isabs(part) and os.path.isfile(part) for part in command), command)
         self.assertFalse(os.path.exists(self.crate_path(digest)))
 
     def test_official_validator_when_installed(self):

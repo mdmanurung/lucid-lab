@@ -1,5 +1,7 @@
 # Convention Generation Guide
 
+`<skill-dir>` is the folder that holds the core skill's `SKILL.md`.
+
 How the crystallize mode detects patterns in accumulated learnings and generates new convention packs.
 
 ## The Lifecycle
@@ -137,7 +139,7 @@ Every learning entry carries a `mitigation_type` field that directly informs how
 
 1. **Audit ambient-awareness entries first.** These carry the highest recurrence risk. For each one, ask: *"What test or invariant would have caught this?"* (the `structural_mitigation_candidate` field should already answer this). If the answer is concrete, ship the test with `$lucid-lab:harden`, which reclassifies the entry to `structural` once the test fails when the problem is present and passes on current code. If structural mitigation is genuinely impractical, add the `.living/conventions.md` entry and then set `convention`.
 
-2. **Cluster ambient-awareness entries before promoting.** Two ambient-awareness learnings on the same topic should produce *one* convention, not two. Use `detect_recurrence.py` to identify clusters: `python3 skills/core/scripts/detect_recurrence.py --living-dir <path>`. Merge related entries into a single, generalized convention.
+2. **Cluster ambient-awareness entries before promoting.** Two ambient-awareness learnings on the same topic should produce *one* convention, not two. Use `detect_recurrence.py` to identify clusters: `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/detect_recurrence.py --living-dir <path>`. Merge related entries into a single, generalized convention.
 
 3. **Convention entries verify the checklist.** If a learning is `convention`, confirm the corresponding entry exists in `.living/conventions.md`. If it is missing, re-derive its type by the template's rule (`ambient-awareness` unless a shipped check enforces it) rather than re-adding the entry: it may have been removed on purpose, so restoring it is the user's decision. If present, check whether the convention text needs strengthening based on the new learning.
 

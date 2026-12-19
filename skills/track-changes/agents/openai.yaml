@@ -2,3 +2,5 @@ interface:
   display_name: "Lucid Lab Track Changes"
   short_description: "Read-only view of what changed against the approved plan"
   default_prompt: "Use $lucid-lab:track-changes to show what changed in this analysis against its approved plan, and what could not be observed."
+policy:
+  allow_implicit_invocation: true

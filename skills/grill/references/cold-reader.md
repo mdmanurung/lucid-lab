@@ -1,6 +1,6 @@
 # Cold-reader test
 
-Check that a document works for someone who has only the document. It applies to `HANDOFF.md` and to a filled Quarto report (`.qmd`), nothing else. The user starts it (`handoff test`, or the one-line offer at the end of `handoff` and `analysis-report`). No skill runs it unasked.
+Check that a document works for someone who has only the document. It applies to `HANDOFF.md` and to a filled Quarto report (`.qmd`), nothing else. The user starts it (`handoff test`, or the one-line offer at the end of `handoff` and `report`). No skill runs it unasked.
 
 The test is read-only. The reader reports gaps. The agent changes the document only after the user says so.
 
@@ -8,7 +8,7 @@ The test is read-only. The reader reports gaps. The agent changes the document o
 
 The reader gets one folder and nothing else.
 
-1. Make an empty folder in the scratchpad (else `mktemp -d`). Never use the project folder. For a `HANDOFF.md`, `python3 skills/handoff/scripts/stage_cold_reader.py HANDOFF.md <folder>` does steps 2 to 4.
+1. Make an empty folder in the scratchpad (else `mktemp -d`). Never use the project folder. For a `HANDOFF.md`, `<plugin>/hooks/ll handoff test HANDOFF.md <folder>` (`<plugin>` is two folders above the calling skill's `SKILL.md`; it runs `stage_cold_reader.py`) does steps 2 to 4.
 2. Copy the document into it.
 3. Copy each file the document points to, at the same relative path. For `HANDOFF.md`, those are the `path:line` pointers under Read first, the Next action and the Pending plan file, and the figure path in each `Results:` line. For a `.qmd`, they are the PNGs and other files it cites.
 4. A pointer to a file that does not exist is not copied. Write its name to `MISSING.txt` in the folder, one per line. The reader reports each as a missing file.

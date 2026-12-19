@@ -1,5 +1,7 @@
 # Post-Action Hook Protocol, Verification & Troubleshooting
 
+`<skill-dir>` is the folder that holds the core skill's `SKILL.md`.
+
 Execute after **any** significant action (analysis step, data ingestion, algorithm implementation, report generation) in a `.living/` repository.
 
 The session log named by the post-action hook (`.living/log/<date>-<nnn>-<project>.md`) is hook-owned and append-only: append to it; never rewrite it (Stop needs its YAML frontmatter).
@@ -55,6 +57,6 @@ Run `git log --since=<session-start-timestamp>` and `git diff --stat` so the sum
 ## Verification & Troubleshooting
 - **Claude hooks**: `cat .claude/settings.local.json` (SessionStart, PreToolUse, PostToolUse, PostToolUseFailure, Stop).
 - **Codex hooks**: inspect `hooks/codex.json` and check `trustStatus` in Codex app Settings -> Hooks.
-- **Knowledge index**: `grep "BEGIN KNOWLEDGE SUMMARY" .living/INDEX.md` or run `python3 skills/core/scripts/generate_index.py --living-dir .living/ --summary-heuristic --dry-run`.
-- **Recall**: `python3 skills/core/scripts/recall_lessons.py --living-dir .living/ --tag <known-tag>`.
-- **Repair**: run `hooks/ll migrate --repo .` or `python3 skills/core/scripts/migrate_existing_repos.py --repo .`.
+- **Knowledge index**: `grep "BEGIN KNOWLEDGE SUMMARY" .living/INDEX.md` or run `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/generate_index.py --living-dir .living/ --summary-heuristic --dry-run`.
+- **Recall**: `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/recall_lessons.py --living-dir .living/ --tag <known-tag>`.
+- **Repair**: run `<skill-dir>/../../hooks/ll migrate --repo .` or `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/migrate_existing_repos.py --repo .`.

@@ -2911,25 +2911,13 @@ LEFTOVER_SHOWN = 5
 
 
 def lucid_coder_root():
-    """The installed lucid-coder plugin root, or None. `LL_LUCID_CODER_ROOT` is for tests only; otherwise
-    the user-scope (then any) install in Claude Code's `installed_plugins.json`, else the newest cache folder."""
-    forced = os.environ.get("LL_LUCID_CODER_ROOT")
-    if forced:
-        return forced if os.path.isfile(os.path.join(forced, "scripts", "rules.js")) else None
-    base = os.path.expanduser("~/.claude")
-    try:
-        with open(os.path.join(base, "plugins", "installed_plugins.json"), encoding="utf-8") as handle:
-            installs = [i for k, v in (json.load(handle).get("plugins") or {}).items()
-                        if k.split("@")[0] == "lucid-coder" for i in v if isinstance(i, dict)]
-        installs.sort(key=lambda i: i.get("scope") != "user")
-        for item in installs:
-            path = item.get("installPath")
-            if path and os.path.isfile(os.path.join(path, "scripts", "rules.js")):
-                return path
-    except (OSError, ValueError, AttributeError, TypeError):
-        pass
-    found = sorted(glob.glob(os.path.join(base, "plugins", "cache", "lucid-coder", "lucid-coder", "*", "scripts", "rules.js")))
-    return os.path.dirname(os.path.dirname(found[-1])) if found else None
+    """The installed lucid-coder root, or None: the finder report and new-analysis use."""
+    root = PLUGIN_ROOT or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+    here = os.path.join(root, "skills", "report", "scripts")
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import lucid_coder
+    return lucid_coder.root()
 
 
 def active_lucid_rules(root):
@@ -6204,8 +6192,10 @@ def crate_command(root, args):
         sys.exit("verify: `crate` needs --analysis-dir, confirmed by the user.")
     if load_config(root).get("confirm_writes") is True and not any(
             r.get("kind") == "verify-write" for r in gate.pending_writes(root, True)):
-        sys.exit("verify: confirm_writes is on, so `crate` needs the user's confirmation: run `hooks/confirm_write.py "
-                 "prepare --kind verify-write --target <analysis folder>`, show the line it prints, and wait for them.")
+        hooks = os.path.join(PLUGIN_ROOT, "hooks")
+        sys.exit("verify: confirm_writes is on, so `crate` needs the user's confirmation: run `{0}/llpy {0}/confirm_write.py "
+                 "prepare --kind verify-write --target <analysis folder>`, show the line it prints, and wait for them."
+                 .format(hooks))
     sys.path.insert(0, os.path.join(PLUGIN_ROOT, "skills", "verify", "scripts"))
     import crate
     try:

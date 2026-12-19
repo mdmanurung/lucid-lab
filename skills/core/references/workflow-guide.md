@@ -1,7 +1,9 @@
 # Declared Workflows (Snakemake or DVC)
 
+`<skill-dir>` is the folder that holds the core skill's `SKILL.md`.
+
 Each repository records once how it tracks analysis steps, in
-`.living/workflow.json`. `python3 skills/core/scripts/setup_workflow.py status`
+`.living/workflow.json`. `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/setup_workflow.py status`
 exits 2 while undecided: ask the user, and record the answer with
 `setup_workflow.py choose snakemake`, `choose dvc`, or `choose none`. If the
 status output says the repository already has files for one tool, propose

@@ -12,7 +12,7 @@ Creates <dest>/ with numbered step stubs in code/, a Snakefile that runs them in
 order, run.sh, run.sbatch, the analysis doc (Mycelium's analysis-readme template: <NAME>.md in a
 Mycelium repository, README.md elsewhere), and data/ code/ plans/ outputs/ logs/ reports/
 (plans/ holds PLAN.md and TRACKER.md; reports/ holds <name>.qmd, a Quarto report skeleton with a
-mermaid chain of the steps and one Methods and Results tab per step, for analysis-report to fill). data/ holds symlinks, and code/ holds the steps plus any
+mermaid chain of the steps and one Methods and Results tab per step, for the report skill to fill). data/ holds symlinks, and code/ holds the steps plus any
 linked shared code. Refuses a non-empty <dest>, never
 overwrites, and writes nothing outside <dest> except an empty lock file, .<name>.scaffold.lock, that it
 leaves in the parent folder. Stdlib-only; runs on Python 3.12+.
@@ -22,7 +22,7 @@ repository (the gate ignores scripts outside it), with a plan row and a tracker 
 The theme files take a theme_set(...) call from an active lucid-coder fig.theme rule when there is one.
 
 --panels adds a manuscript layer: one code/plot_<panel> stub per panel, config/figure_map.tsv and
-config/manuscript_checks.json for manuscript-audit, with repository-relative paths. On a non-empty
+config/manuscript_checks.json for verify manuscript, with repository-relative paths. On a non-empty
 <dest> it adds only the manuscript files that are missing and never overwrites one that exists.
 
 --migrate moves a run-folder analysis (a Snakefile with RUN/OUT/BASE and outputs/run_*/ folders) to the
@@ -45,6 +45,7 @@ import tempfile
 import sys
 
 ap = None  # hooks/analysis_paths.py, loaded by load_paths from --templates
+lucid_coder_root = None  # report/scripts/lucid_coder.root, loaded by load_paths
 
 
 def load_paths(templates):
@@ -57,6 +58,12 @@ def load_paths(templates):
         sys.path.insert(0, hooks)
     import analysis_paths
     ap = analysis_paths
+    reports = os.path.join(os.path.abspath(templates), "..", "..", "report", "scripts")
+    if reports not in sys.path:
+        sys.path.insert(0, reports)
+    import lucid_coder
+    global lucid_coder_root
+    lucid_coder_root = lucid_coder.root
 
 
 PANEL = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*)\.(R|py)$")
@@ -248,24 +255,6 @@ def safe_theme_call(call, lang):
                 return None
         prev = text
     return packages
-
-
-def lucid_coder_root():
-    """lucid-coder's plugin folder, or None. LL_LUCID_CODER_ROOT (tests only) names it directly, "" for none;
-    otherwise installed_plugins.json lists it: the user-scope entry first, then the newest."""
-    override = os.environ.get("LL_LUCID_CODER_ROOT")
-    if override is not None:
-        return override or None
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
-    try:
-        with open(os.path.join(config, "plugins", "installed_plugins.json"), encoding="utf-8") as handle:
-            plugins = json.load(handle)["plugins"]
-        entries = [e for key, found in plugins.items() if key.split("@")[0] == "lucid-coder" for e in found]
-        entries.sort(key=lambda e: (e.get("scope") == "user", str(e.get("lastUpdated", ""))), reverse=True)
-        return next((e["installPath"] for e in entries if os.path.isfile(
-            os.path.join(e["installPath"], "scripts", "rules.js"))), None)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return None
 
 
 def active_rules():
@@ -470,7 +459,7 @@ def existing_panel_dir(dest):
 
 
 def manuscript_files(panels, panel_dir, name, dest_rel, root, templates):
-    """Plot stubs, the figure map and the manuscript-audit contract, every path repository-relative."""
+    """Plot stubs, the figure map and the manuscript contract, every path repository-relative."""
     current = "{}/{}".format(dest_rel, panel_dir)  # the folder the panels write into
     files, rows, figures = {}, [], []
     for panel in panels:
@@ -766,7 +755,7 @@ def report_rows(name, has_report):
     """reports/README.md rows: what the scaffold wrote there, with no run yet."""
     rows = []
     if has_report:
-        rows += ["| `{}.qmd` | the record | | analysis-report |".format(name),
+        rows += ["| `{}.qmd` | the record | | report |".format(name),
                  "| `{}.html` | its render | | quarto render |".format(name)]
     rows.append("| `report.scss`, `report-dark.scss` | theme, DESIGN.md tokens | — | you |")
     return rows
@@ -1625,12 +1614,12 @@ def scaffold(args):
         print("note: " + note)
     for wrapper in wrappers:
         print("note: {0} calls the {1} skill and is not in the Snakefile; run it with `bash {0}`, or add a rule that "
-              "does. Set CLAUDE_PLUGIN_ROOT to the plugin that ships the skill.".format(wrapper["path"], wrapper["skill"]))
+              "does. Set LUCID_CODER_ROOT if lucid-coder is not found.".format(wrapper["path"], wrapper["skill"]))
     if fmt:
         print("note: default steps are .{} ({}).".format(fmt, fmt_source))
     for step in (s for s in steps if s["kind"] == "marimo"):
         print("note: {0} runs headless as a Python script; `marimo edit {0}` opens it, and `marimo export html {0} "
-              "-o {2}` renders a page analysis-report can link (it executes the notebook: a gated run).".format(step["path"], step["stem"], step["html"] or "outputs/{}/{}.html".format(step["stem"], step["stem"])))
+              "-o {2}` renders a page the report can link (it executes the notebook: a gated run).".format(step["path"], step["stem"], step["html"] or "outputs/{}/{}.html".format(step["stem"], step["stem"])))
     if qmd:
         print("note: qmd steps are rendered by quarto into outputs/<stem>/ ({} engine); the Snakefile needs quarto "
               "on PATH, or --config quarto=/path/to/quarto.".format("knitr" if args.lang == "r" else "jupyter"))
