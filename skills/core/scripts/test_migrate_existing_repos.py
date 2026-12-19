@@ -1149,3 +1149,12 @@ class TestCli:
         # No INDEX.md written
         assert not (fake_repo / ".living" / "INDEX.md").exists()
         assert "applied" in result.stdout
+
+
+def test_unclosed_fence_is_refused_before_any_write(fake_repo: Path) -> None:
+    (fake_repo / ".living" / "learnings.md").write_text("```\nopen\n", encoding="utf-8")
+    before = (fake_repo / "CLAUDE.md").read_text()
+    with pytest.raises(ValueError, match="unclosed code fence"):
+        mig.migrate_one(fake_repo)
+    assert (fake_repo / "CLAUDE.md").read_text() == before
+    assert not (fake_repo / "MYCELIUM.md").exists()

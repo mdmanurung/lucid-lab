@@ -546,14 +546,8 @@ def append_memory_routing(dry_run: bool = False) -> tuple[int, int]:
     return ik.append_routing_to_memory_files(mycelium_root)
 
 
-def migrate_one(repo_path: Path, dry_run: bool = False) -> dict[str, str]:
-    """Run all four upgrade actions on a single repo.
-
-    Returns a dict of action → status string.
-    """
-    repo_path = repo_path.resolve()
-    if not (repo_path / ".living").is_dir():
-        return {"_skip": f"no .living/ at {repo_path}"}
+def preflight(repo_path: Path) -> None:
+    """Raise ValueError for anything that would stop a migration partway. Writes nothing."""
     managed_directories = (".living", ".mycelium", ".claude", ".codex", "todo")
     for relative in managed_directories:
         ir.ensure_safe_project_directory(repo_path, relative, create=False)
@@ -577,6 +571,24 @@ def migrate_one(repo_path: Path, dry_run: bool = False) -> dict[str, str]:
     for relative in managed_files:
         ir.ensure_safe_regular_file(repo_path / relative)
     ir.preflight_hook_config_files(repo_path)
+    for filename in vs.ENTRY_LOG_FILES:
+        path = repo_path / ".living" / filename
+        if path.is_file():
+            opened_at = vs.unclosed_fence_line(path.read_text(encoding="utf-8", errors="replace"))
+            if opened_at is not None:
+                raise ValueError(f"Refusing to migrate: unclosed code fence in {path} at line {opened_at}. "
+                                 "Close the fence, then re-run the migration.")
+
+
+def migrate_one(repo_path: Path, dry_run: bool = False) -> dict[str, str]:
+    """Run all four upgrade actions on a single repo.
+
+    Returns a dict of action → status string.
+    """
+    repo_path = repo_path.resolve()
+    if not (repo_path / ".living").is_dir():
+        return {"_skip": f"no .living/ at {repo_path}"}
+    preflight(repo_path)
 
     claude_md_applied = reanchor_claude_md(repo_path, dry_run=dry_run)
     guidance_applied = ensure_cross_agent_guidance(repo_path, dry_run=dry_run)

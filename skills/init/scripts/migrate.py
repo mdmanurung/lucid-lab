@@ -10,13 +10,22 @@ Idempotent, stdlib-only (Python 3.12+):
                       point `.mycelium/plugin-root` at `<plugin_root>/mycelium`,
                       and rewrite `/mycelium:` / `/mycelium-extra:` skill refs in
                       `CLAUDE.md`, `AGENTS.md`, and `MYCELIUM.md` to `/lucid-lab:<skill>`.
+                      A repository with `.living/` also gets the full backfill of
+                      `migrate_existing_repos.migrate_one` (hooks, guidance, state).
+
+A legacy file that differs from its `.lucid-lab/` namesake, or that the gate would
+trust in an already gated repository, is left in place and listed.
+Exit status: 0 done, 1 something needs you, 2 nothing to migrate at that path.
 """
 
 import argparse
+import contextlib
+import json
 import os
 import re
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 
 _LEGACY_PREFIX = "mycelium-" + "extra"
@@ -49,53 +58,93 @@ SKILL_REMAP = {
     "research-note": "decision-status",
     "setup-wizard": "init",
     "skill-style": "harden",
-    "develop": "harden",
 }
+
+# Skills with no successor: the reference is left as written and listed for the user.
+RETIRED_SKILLS = ("develop", "lifecycle-audit")
+
+# State the gate trusts: it grants approval, records a run or names a program to run. In an
+# already gated repository it is never merged from a legacy folder, which the gate does not protect.
+_GATE_STATE = ("off.json", "goal", "approvals", "approval-instances", "write-consent",
+               "review-consent", "explore-grants", "script-pins", "receipts.jsonl", "approvals.jsonl",
+               "repins", "pending", "write-pending", "launches", "tools.json")
+# Frozen records: their text is hashed or is history, so it is never rewritten.
+_FROZEN = ("approvals", "approval-instances", "write-consent", "review-consent", "review-packets",
+           "script-pins", "receipts.jsonl", "approvals.jsonl")
+_OLD_PLUGINS = ("mycelium", "mycelium-" + "extra")
 
 
 def _default_plugin_root() -> Path:
     return Path(__file__).resolve().parents[3]
 
 
-def _merge_tree(src: Path, dst: Path, dry_run: bool) -> list[str]:
-    actions = []
+def _rewritten(raw: str) -> str:
+    return _LEGACY_SCHEMA_RE.sub(r"lucid-lab.\1", raw).replace(_LEGACY_DOT_STATE + "/", ".lucid-lab/")
+
+
+def _read(path: Path, rel: Path) -> str:
+    """File text as it reads after migration, so a rerun does not see its own rewrite as a clash."""
+    raw = path.read_bytes().decode("utf-8", errors="surrogateescape")
+    if path.suffix not in (".json", ".jsonl") or set(rel.parts) & set(_FROZEN):
+        return raw
+    return _rewritten(raw)
+
+
+def _merge_tree(src: Path, dst: Path, dry_run: bool) -> tuple[list[str], list[str]]:
+    """Return (actions, problems). `src` is removed only when there is no problem."""
+    actions, problems = [], []
     if not src.exists():
-        return actions
+        return actions, problems
     if not dst.exists():
         if not dry_run:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(src), str(dst))
         actions.append(f"moved {src.name} -> {dst.name}")
-        return actions
+        return actions, problems
 
+    gated = (dst / "gate.json").is_file()
     for root, _, files in os.walk(src):
         rel = Path(root).relative_to(src)
         target_dir = dst / rel
-        if not dry_run:
-            target_dir.mkdir(parents=True, exist_ok=True)
-        for fname in files:
+        for fname in sorted(files):
             sfile = Path(root) / fname
             dfile = target_dir / fname
-            if not dfile.exists():
+            name = (rel / fname).as_posix()
+            append = dfile.exists() and sfile.suffix in (".jsonl", ".log")
+            extra = []
+            if append:
+                existing = set(_read(dfile, rel / fname).splitlines())
+                extra = [ln for ln in _read(sfile, rel / fname).splitlines() if ln and ln not in existing]
+                if not extra:
+                    continue
+            elif dfile.exists() and _read(sfile, rel / fname) == _read(dfile, rel / fname):
+                continue
+            if gated and (rel / fname).parts[0] in _GATE_STATE:
+                problems.append(f"{src.name}/{name}: gate state, not merged into a gated repository")
+            elif append:
                 if not dry_run:
-                    shutil.copy2(sfile, dfile)
-                actions.append(f"copied {rel / fname}")
-            elif sfile.suffix in (".jsonl", ".log"):
-                existing = set(dfile.read_text(encoding="utf-8", errors="replace").splitlines())
-                extra = [ln for ln in sfile.read_text(encoding="utf-8", errors="replace").splitlines()
-                         if ln and ln not in existing]
-                if extra and not dry_run:
-                    with open(dfile, "a", encoding="utf-8") as fh:
+                    with open(dfile, "a", encoding="utf-8", errors="surrogateescape") as fh:
                         for ln in extra:
                             fh.write(ln + "\n")
-                    actions.append(f"merged {len(extra)} line(s) into {rel / fname}")
-    if not dry_run:
-        shutil.rmtree(src)
-    actions.append(f"removed {src.name} after merge into {dst.name}")
-    return actions
+                actions.append(f"merged {len(extra)} line(s) into {name}")
+            elif dfile.exists():
+                problems.append(f"{src.name}/{name}: differs from {dst.name}/{name}")
+            else:
+                if not dry_run:
+                    target_dir.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(sfile, dfile)
+                actions.append(f"copied {name}")
+    if problems:
+        actions.append(f"kept {src.name} ({len(problems)} file(s) need you)")
+    else:
+        if not dry_run:
+            shutil.rmtree(src)
+        actions.append(f"removed {src.name} after merge into {dst.name}")
+    return actions, problems
 
 
-def _rewrite_gitignore(repo: Path, dry_run: bool) -> str:
+def _rewrite_gitignore(repo: Path, dry_run: bool, kept: tuple[str, ...] = ()) -> str:
+    """`kept` names legacy folders still on disk: their ignore lines stay."""
     gi = repo / ".gitignore"
     if not gi.is_file():
         return "skipped (no .gitignore)"
@@ -108,10 +157,12 @@ def _rewrite_gitignore(repo: Path, dry_run: bool) -> str:
             .replace(_LEGACY_DOT_STATE, ".lucid-lab")
             .replace("# " + _LEGACY_PREFIX, "# lucid-lab")
         )
-        if updated.strip() and updated in seen:
-            continue
-        seen.add(updated)
-        out_lines.append(updated)
+        keep_old = updated != line and line.strip().strip("/").split("/")[0] in kept
+        for item in (line, updated) if keep_old else (updated,):
+            if item.strip() and item in seen:
+                continue
+            seen.add(item)
+            out_lines.append(item)
     new_text = "\n".join(out_lines) + ("\n" if raw.endswith("\n") else "")
     if new_text == raw:
         return "skipped (already up-to-date)"
@@ -126,7 +177,7 @@ def _rewrite_records(repo: Path, dry_run: bool, include_provenance: bool) -> dic
     state_dir = repo / ".lucid-lab"
     if state_dir.is_dir():
         for p in state_dir.rglob("*"):
-            if p.is_file() and p.suffix in (".json", ".jsonl", ".md") and "review-packets" not in p.parts:
+            if p.is_file() and p.suffix in (".json", ".jsonl") and not set(p.relative_to(state_dir).parts) & set(_FROZEN):
                 candidates.append(p)
     for p in repo.rglob("manuscript_checks.json"):
         if p.is_file() and ".git" not in p.parts:
@@ -142,7 +193,7 @@ def _rewrite_records(repo: Path, dry_run: bool, include_provenance: bool) -> dic
             raw = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        new = _LEGACY_SCHEMA_RE.sub(r"lucid-lab.\1", raw).replace(_LEGACY_DOT_STATE + "/", ".lucid-lab/")
+        new = _rewritten(raw)
         if new != raw:
             if not dry_run:
                 path.write_text(new, encoding="utf-8")
@@ -151,8 +202,8 @@ def _rewrite_records(repo: Path, dry_run: bool, include_provenance: bool) -> dic
     return {"status": "applied" if updated_files else "skipped (already up-to-date)", "files": updated_files}
 
 
-def _rewrite_guidance_docs(repo: Path, dry_run: bool) -> list[str]:
-    changed = []
+def _rewrite_guidance_docs(repo: Path, dry_run: bool) -> tuple[list[str], list[str]]:
+    changed, retired = [], []
     for name in ("CLAUDE.md", "AGENTS.md", "MYCELIUM.md"):
         doc = repo / name
         if not doc.is_file():
@@ -161,6 +212,9 @@ def _rewrite_guidance_docs(repo: Path, dry_run: bool) -> list[str]:
 
         def _repl(match):
             prefix, skill = match.group(1), match.group(2)
+            if skill in RETIRED_SKILLS:
+                retired.append(f"{name}: {match.group(0)} has no successor; edit it by hand")
+                return match.group(0)
             mapped = SKILL_REMAP.get(skill, skill)
             return f"{prefix}lucid-lab:{mapped}"
 
@@ -169,7 +223,59 @@ def _rewrite_guidance_docs(repo: Path, dry_run: bool) -> list[str]:
             if not dry_run:
                 doc.write_text(new, encoding="utf-8")
             changed.append(name)
-    return changed
+    return changed, retired
+
+
+def _stale_hooks(settings: Path, plugin_root: Path) -> list[str]:
+    """Hook commands in a project that still run another Mycelium install."""
+    try:
+        hooks = json.loads(settings.read_text(encoding="utf-8")).get("hooks", {})
+        commands = [h.get("command", "") for groups in hooks.values() for g in groups for h in g.get("hooks", [])]
+    except (OSError, ValueError, AttributeError, TypeError):
+        return []
+    old = re.compile(r"/plugins/(?:cache|marketplaces)/(?:lucid-lab|mycelium(?:-extra)?)/|/mycelium/skills/")
+    return [f"{settings.parent.name}/{settings.name}: hook still runs another install: {cmd}"
+            for cmd in commands
+            if "/hooks/mycelium-" in cmd and old.search(cmd) and str(plugin_root) + "/" not in cmd]
+
+
+def _old_plugin_warnings() -> list[str]:
+    """Name a Mycelium plugin that Claude Code or Codex still has installed. Reads only."""
+    claude = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    codex = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+
+    def _load(path, parse):
+        try:
+            data = parse(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _table(data, key):
+        value = data.get(key)
+        return value if isinstance(value, dict) else {}
+
+    enabled = _table(_load(claude / "settings.json", json.loads), "enabledPlugins")
+    installed = _table(_load(claude / "plugins" / "installed_plugins.json", json.loads), "plugins")
+    found = [("claude plugin uninstall", key) for key in sorted(set(installed) | set(enabled))
+             if key.split("@")[0] in _OLD_PLUGINS and enabled.get(key) is not False]
+    for key, value in sorted(_table(_load(codex / "config.toml", tomllib.loads), "plugins").items()):
+        if key.split("@")[0] in _OLD_PLUGINS and not (isinstance(value, dict) and value.get("enabled") is False):
+            found.append(("codex plugin remove", key))
+    return [f"old plugin {key} is still installed; after migrating every project run: {command} {key}"
+            for command, key in found]
+
+
+def _core_scripts(plugin_root: Path):
+    """Import the Mycelium backfill from the plugin, or None when it is not there."""
+    scripts_dir = plugin_root / "skills" / "core" / "scripts"
+    if not scripts_dir.is_dir():
+        return None
+    if str(scripts_dir) not in sys.path:
+        sys.path.insert(0, str(scripts_dir))
+    import migrate_existing_repos as mer
+
+    return mer
 
 
 def _migrate_mycelium(repo: Path, plugin_root: Path, dry_run: bool) -> dict:
@@ -181,29 +287,31 @@ def _migrate_mycelium(repo: Path, plugin_root: Path, dry_run: bool) -> dict:
     if not has_mycelium:
         return {"status": "skipped (no mycelium repo markers)"}
 
-    scripts_dir = plugin_root / "skills" / "core" / "scripts"
+    mer = _core_scripts(plugin_root)
     actions = {}
-    if scripts_dir.is_dir():
-        if str(scripts_dir) not in sys.path:
-            sys.path.insert(0, str(scripts_dir))
-        import migrate_existing_repos as mer
-
-        actions["reanchor_claude_md"] = mer.reanchor_claude_md(repo, dry_run=dry_run)
+    problems = []
+    pointer = repo / ".mycelium" / "plugin-root"
+    current = pointer.read_text(encoding="utf-8").strip() if pointer.is_file() else ""
+    if mer is not None:
         if (repo / ".living").is_dir():
-            actions["migrate_entry_headings"] = mer.migrate_entry_headings(repo, dry_run=dry_run)
-            actions["repair_active_conventions"] = mer.repair_active_conventions(repo, dry_run=dry_run)
-            actions["regen_index"] = mer.regen_index(repo, dry_run=dry_run)
+            # the installer reports on stdout, which belongs to our --json output
+            with contextlib.redirect_stdout(sys.stderr):
+                backfill = mer.migrate_one(repo, dry_run=dry_run)
+            for name, status in backfill.items():
+                actions[name] = status if status.startswith("applied") else ""
+                if status == mer.UNRECOGNIZED_REGISTRY_STATUS:
+                    problems.append(f"{mer.ACTIVE_CONVENTIONS_RELATIVE}: unrecognized shape; fix by hand")
+        else:
+            actions["reanchor_claude_md"] = mer.reanchor_claude_md(repo, dry_run=dry_run)
 
     pointer = repo / ".mycelium" / "plugin-root"
     desired = str(plugin_root)
-    current = pointer.read_text(encoding="utf-8").strip() if pointer.is_file() else ""
-    if current != desired:
+    on_disk = pointer.read_text(encoding="utf-8").strip() if pointer.is_file() else ""
+    actions["plugin_root_pointer"] = current != desired
+    if on_disk != desired:
         if not dry_run:
             pointer.parent.mkdir(parents=True, exist_ok=True)
             pointer.write_text(desired + "\n", encoding="utf-8")
-        actions["plugin_root_pointer"] = True
-    else:
-        actions["plugin_root_pointer"] = False
 
     settings_local = repo / ".claude" / "settings.local.json"
     hook_rewrote = False
@@ -219,11 +327,14 @@ def _migrate_mycelium(repo: Path, plugin_root: Path, dry_run: bool) -> dict:
             if not dry_run:
                 settings_local.write_text(updated_settings, encoding="utf-8")
     actions["claude_local_hooks"] = hook_rewrote
+    if not dry_run:
+        problems += _stale_hooks(settings_local, plugin_root)
 
-    docs_changed = _rewrite_guidance_docs(repo, dry_run=dry_run)
+    docs_changed, retired = _rewrite_guidance_docs(repo, dry_run=dry_run)
     actions["guidance_docs"] = docs_changed
     applied = any(bool(v) for v in actions.values())
-    return {"status": "applied" if applied else "skipped (already up-to-date)", "details": actions}
+    return {"status": "applied" if applied else "skipped (already up-to-date)", "details": actions,
+            "problems": problems, "retired": retired}
 
 
 def migrate_repo(
@@ -237,23 +348,40 @@ def migrate_repo(
     repo = Path(repo_path).resolve()
     root_plugin = Path(plugin_root).resolve() if plugin_root else _default_plugin_root()
 
-    state_actions = _merge_tree(repo / _LEGACY_DOT_STATE, repo / ".lucid-lab", dry_run=dry_run)
-    art_actions = _merge_tree(repo / _LEGACY_DOT_ARTIFACTS, repo / ".lucid-lab-artifacts", dry_run=dry_run)
-    gi_status = _rewrite_gitignore(repo, dry_run=dry_run)
-    rec_result = _rewrite_records(repo, dry_run=dry_run, include_provenance=include_provenance)
-    myc_result = _migrate_mycelium(repo, root_plugin, dry_run=dry_run)
+    report = {"repo": str(repo), "dry_run": dry_run, "steps": {}, "problems": [], "warnings": []}
 
-    return {
-        "repo": str(repo),
-        "dry_run": dry_run,
-        "steps": {
+    # Check the backfill targets first: the merge below cannot be undone.
+    try:
+        mer = _core_scripts(root_plugin)
+        if mer is not None and (repo / ".living").is_dir():
+            mer.preflight(repo)
+    except (OSError, ValueError) as error:
+        report["problems"].append(f"nothing changed: {error}")
+        return report
+
+    state_actions, state_problems = _merge_tree(repo / _LEGACY_DOT_STATE, repo / ".lucid-lab", dry_run=dry_run)
+    art_actions, art_problems = _merge_tree(
+        repo / _LEGACY_DOT_ARTIFACTS, repo / ".lucid-lab-artifacts", dry_run=dry_run)
+    report["problems"] += state_problems + art_problems
+    kept = tuple(name for name, found in ((_LEGACY_DOT_STATE, state_problems),
+                                          (_LEGACY_DOT_ARTIFACTS, art_problems)) if found)
+    gi_status = _rewrite_gitignore(repo, dry_run=dry_run, kept=kept)
+    rec_result = _rewrite_records(repo, dry_run=dry_run, include_provenance=include_provenance)
+    try:
+        myc_result = _migrate_mycelium(repo, root_plugin, dry_run=dry_run)
+    except (OSError, ValueError) as error:
+        myc_result = {"status": "failed"}
+        report["problems"].append(f"mycelium migration stopped: {error}; fix it and run migrate again")
+    report["problems"] += myc_result.pop("problems", [])
+    report["warnings"] += myc_result.pop("retired", [])
+    report["steps"] = {
             "state_dir": state_actions or ["skipped (not present)"],
             "artifacts_dir": art_actions or ["skipped (not present)"],
             "gitignore": gi_status,
             "records": rec_result,
             "mycelium": myc_result,
-        },
     }
+    return report
 
 
 def _looks_like_target(child: Path) -> bool:
@@ -261,8 +389,19 @@ def _looks_like_target(child: Path) -> bool:
         return False
     return any(
         (child / marker).exists()
-        for marker in (_LEGACY_DOT_STATE, ".lucid-lab", ".living", ".mycelium", "MYCELIUM.md")
+        for marker in (_LEGACY_DOT_STATE, _LEGACY_DOT_ARTIFACTS, ".lucid-lab", ".lucid-lab-artifacts",
+                       ".living", ".mycelium", "MYCELIUM.md")
     )
+
+
+def _has_legacy_traces(repo: Path, include_provenance: bool) -> bool:
+    """A repo with no marker folder can still commit legacy names: a fresh clone, say. Writes nothing."""
+    if not repo.is_dir():
+        return False
+    gi = repo / ".gitignore"
+    if gi.is_file() and _LEGACY_PREFIX in gi.read_text(encoding="utf-8", errors="replace"):
+        return True
+    return bool(_rewrite_records(repo, dry_run=True, include_provenance=include_provenance)["files"])
 
 
 def scan_and_migrate(parent_path, **kwargs) -> list[dict]:
@@ -277,8 +416,6 @@ def scan_and_migrate(parent_path, **kwargs) -> list[dict]:
 
 
 def main(argv=None) -> int:
-    import json as _json
-
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--repo", "--root", dest="repo", default=".", help="repository root (default: .)")
     ap.add_argument("--scan", help="migrate all child repositories under PARENT_DIR")
@@ -296,17 +433,30 @@ def main(argv=None) -> int:
     if args.scan:
         reports = scan_and_migrate(args.scan, **kwargs)
     else:
-        reports = [migrate_repo(args.repo, **kwargs)]
+        repo = Path(args.repo)
+        found = _looks_like_target(repo) or _has_legacy_traces(repo, args.include_provenance)
+        reports = [migrate_repo(repo, **kwargs)] if found else []
+    if not reports:
+        where = args.scan or args.repo
+        print(f"migrate: nothing to migrate at {where} (no legacy names and no Mycelium folders)", file=sys.stderr)
+        return 2
+    old_plugins = _old_plugin_warnings()
+    for report in reports:
+        report["warnings"] += old_plugins
 
     if args.json:
-        print(_json.dumps(reports if args.scan else reports[0], indent=2))
+        print(json.dumps(reports if args.scan else reports[0], indent=2))
     else:
         for rep in reports:
             print(f"migrate: {rep['repo']}" + (" (dry-run)" if rep["dry_run"] else ""))
             for key, val in rep["steps"].items():
                 summary = val["status"] if isinstance(val, dict) else (", ".join(val) if isinstance(val, list) else val)
                 print(f"  - {key}: {summary}")
-    return 0
+            for problem in rep["problems"]:
+                print(f"  NEEDS YOU: {problem}")
+            for warning in rep["warnings"]:
+                print(f"  WARNING: {warning}")
+    return 1 if any(rep["problems"] for rep in reports) else 0
 
 
 if __name__ == "__main__":
