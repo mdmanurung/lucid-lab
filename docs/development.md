@@ -31,7 +31,7 @@ runs a fixed corpus of small tables through the data-contract checker and throug
 `skills/core/scripts/data_contract_check.py`; `MYCELIUM_UPSTREAM` names another copy. A
 missing checker fails the test. Each case must give the same pass, gap, or block outcome in both, and
 the test never writes into the checkout. The other seam tests (`tests/test_mycelium_integration.py`,
-`tests/test_mycelium_detector.py`, `skills/data-contract-check/tests/test_dispatch.py`) use the same
+`tests/test_mycelium_detector.py`) use the same
 bundled copy. `tests/test_eval_score.py` tests the scorer and leakage rules of the evaluation scaffold in
 `tests/eval/`, using synthetic adjudications only; it checks the scorer, not the product.
 `hooks/tests/test_gate_diff.py` checks that the gate-comparison oracle rejects a missing, new, or
