@@ -147,7 +147,7 @@ MYCELIUM_POST_TOOL_EVENT_KIND=lineage
         OBS_ARGS+=(--task-id "$OBS_TASK_ID")
       fi
     fi
-    OBS_SUMMARY=$(python3 "$OBSERVER" "${OBS_ARGS[@]}" 2>/dev/null) \
+    OBS_SUMMARY=$("$MYCELIUM__PYTHON" "$OBSERVER" "${OBS_ARGS[@]}" 2>/dev/null) \
       || OBS_SUMMARY='{"status": "unavailable", "reason": "observer-failed"}'
     [[ -n "$OBS_SUMMARY" ]] \
       || OBS_SUMMARY='{"status": "unavailable", "reason": "observer-silent"}'
@@ -205,7 +205,7 @@ MYCELIUM_POST_TOOL_EVENT_KIND=lineage
       )
     fi
     CHECK_STATUS=0
-    python3 "$HELPER" \
+    "$MYCELIUM__PYTHON" "$HELPER" \
       --cwd "$SESSION_CWD" \
       --ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
       --bash-cmd "$COMMAND" \
@@ -270,7 +270,7 @@ MYCELIUM_POST_TOOL_EVENT_KIND=lineage
   if [[ -n "$OBS_SID" ]] && mycelium_valid_session_id "$OBS_SID"; then
     IDENTITY_FLAGS+=(--host-session-id "$OBS_SID")
   fi
-  EXTRACTOR_OUT=$(python3 "$HELPER" \
+  EXTRACTOR_OUT=$("$MYCELIUM__PYTHON" "$HELPER" \
     --cwd "$SESSION_CWD" \
     --ts "$TS" \
     --bash-cmd "$COMMAND" \
@@ -297,7 +297,7 @@ MYCELIUM_POST_TOOL_EVENT_KIND=lineage
     # unreadable when the hook ran): an unknown execution, recorded as a gap.
     while IFS= read -r UNREADABLE_LINE; do
       [[ -n "$UNREADABLE_LINE" ]] || continue
-      UNREADABLE_PATH=$(python3 -c \
+      UNREADABLE_PATH=$("$MYCELIUM__PYTHON" -c \
         'import json, sys; print(json.loads(sys.argv[1])["unreadable_script"])' \
         "$UNREADABLE_LINE" 2>/dev/null) || continue
       mycelium_record_lineage_skip "$EVENTS_FILE" "$TS" "$COMMAND" \

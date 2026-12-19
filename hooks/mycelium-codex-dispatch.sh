@@ -8,14 +8,9 @@
 
 set -euo pipefail
 
-# Claude Code discovers the same conventional hooks/hooks.json path as Codex.
-# Initialized Mycelium projects already register the native Claude hooks in
-# .claude/settings.local.json, so decline this Codex adapter when Claude
-# cross-loads it. Claude Code documents and exports CLAUDE_PROJECT_DIR to every
-# hook process; Codex does not.
-if [[ -n "${CLAUDE_PROJECT_DIR:-}" ]]; then
-  exit 0
-fi
+# Only hooks/codex.json runs this adapter: Claude Code's hooks/hooks.json holds
+# the gate alone. So it must not test CLAUDE_PROJECT_DIR, which a Codex started
+# under Claude Code inherits.
 
 HOOK_NAME="${1:-}"
 case "$HOOK_NAME" in
@@ -38,14 +33,35 @@ if [[ ! -x "$SCRIPT" ]]; then
 fi
 
 INPUT=$(cat)
-SESSION_CWD=$(printf '%s' "$INPUT" | python3 -c '
-import json, sys
+# Line 1 is the session cwd. The rest is the payload with any Codex shell tool
+# renamed to Bash, the only name the shared hooks know; empty when unchanged.
+PARSED=$(printf '%s' "$INPUT" | sh "$ROOT/hooks/llpy" --hook -c '
+import json, os, shlex, sys
 try:
     value = json.load(sys.stdin)
+    print(value.get("cwd") or "")
+    if value.get("tool_name") in ("exec_command", "shell_command", "shell"):
+        value["tool_name"] = "Bash"
+        # The shared hooks read tool_input.command, a string: map `cmd` and argv lists, as runtime.py does.
+        data = value.get("tool_input")
+        if isinstance(data, dict):
+            command = data.get("cmd", data.get("command", ""))
+            if isinstance(command, list):
+                words = [str(word) for word in command]
+                # `bash -lc SCRIPT`: the lifecycle detectors read the script, not the wrapper.
+                if len(words) == 3 and os.path.basename(words[0]) in ("bash", "sh", "zsh") and words[1] in ("-c", "-lc"):
+                    command = words[2]
+                else:
+                    command = " ".join(shlex.quote(word) for word in words)
+            value["tool_input"] = dict(data, command=command)
+        print(json.dumps(value))
 except Exception:
-    value = {}
-print(value.get("cwd") or "")
+    pass
 ' 2>/dev/null || true)
+SESSION_CWD=${PARSED%%$'\n'*}
+if [[ "$PARSED" == *$'\n'* ]]; then
+  INPUT=${PARSED#*$'\n'}
+fi
 if [[ -z "$SESSION_CWD" || ! -d "$SESSION_CWD" ]]; then
   SESSION_CWD=$(pwd)
 fi

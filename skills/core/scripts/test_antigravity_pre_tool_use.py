@@ -216,23 +216,6 @@ def test_pre_snapshot_budget_is_bounded(project, monkeypatch):
 
 # ---- Registration ------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("profile,tools", [
-    ("ide", {"run_command", "write_to_file", "replace_file_content", "multi_replace_file_content"}),
-    ("app", {"run_command", "write_file", "edit_file"}),
-])
-def test_package_registers_pre_tool_use_for_commands_and_edits_only(tmp_path, profile, tools):
-    sys.path.insert(0, str(ag.PLUGIN / "tools"))
-    import antigravity as installer
-    files = installer.candidate_files(ag.PLUGIN, Path(sys.executable), profile)
-    hooks = json.loads(files["hooks.json"][0])["mycelium"]
-    (entry,) = hooks["PreToolUse"]
-    assert set(entry["matcher"].split("|")) == tools
-    (handler,) = entry["hooks"]
-    assert "mycelium-antigravity-pre.sh" in handler["command"]
-    assert handler["timeout"] <= 10
-    assert files["skills/core/hooks/mycelium-antigravity-pre.sh"][1] & 0o111
-
-
 # ---- Correlation: Pre + Post produce a positive-proof observation ------------------------------
 
 def run_analysis(repo):
@@ -392,27 +375,6 @@ def test_app_edit_pre_and_post_record_a_successful_edit(app_project):
     assert (obs["status"], obs["outcome"]) == ("edit", "success")
     assert obs["observation_id"] == f"{ag.APP_HOST}:{ag.observer_call_id(7)}"
     assert not [p for p in (repo / ".mycelium/io/open").rglob("*") if p.is_file()]
-
-
-@pytest.mark.parametrize("profile", ["ide", "app"])
-def test_installed_package_doctors_and_its_pre_command_answers_allow(tmp_path, profile):
-    sys.path.insert(0, str(ag.PLUGIN / "tools"))
-    import antigravity as installer
-    workspace = tmp_path / "ws"
-    subprocess.run(["git", "init", "-q", str(workspace)], check=True)
-    target = workspace / ".agents/plugins/mycelium"
-    installer.install(target, python=Path(sys.executable), profile=profile)
-    assert installer.doctor(target, profile=profile)["ok"]
-    (entry,) = json.loads((target / "hooks.json").read_text())["mycelium"]["PreToolUse"]
-    command = entry["hooks"][0]["command"]
-    for stdin in ("", "{}", "garbage"):
-        started = time.monotonic()
-        result = subprocess.run(command, shell=True, cwd=target, input=stdin, text=True,
-                                capture_output=True, timeout=30)
-        assert (result.returncode, result.stdout) == (0, ALLOW)
-        assert time.monotonic() - started < HARD_BOUND
-    # Running the hook leaves the package byte-identical (no __pycache__ drift breaks doctor).
-    assert installer.doctor(target, profile=profile)["ok"]
 
 
 # ---- A call the Pre does not snapshot but that can still run stays visible ---------------------

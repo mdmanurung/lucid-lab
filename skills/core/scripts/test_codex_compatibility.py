@@ -360,7 +360,7 @@ def test_generated_guidance_tells_agents_to_report_skipped_hooks(tmp_path):
     assert f"`{HOOK_SENTINEL}:`" in section
     assert "lifecycle hooks are not running" in section
     assert "Tell the user before starting work" in section
-    assert "trust the `mycelium-extra@mycelium-extra` hooks" in section
+    assert "trust the `lucid-lab@lucid-lab` hooks" in section
     assert "every Mycelium install, upgrade, or reinstall" in section
     assert "Subagents" in section
     # The line is also missing for legacy flat layouts whose hooks do run,
@@ -547,7 +547,7 @@ def test_init_uses_plugin_bundled_codex_hooks_and_agent_guidance(tmp_path, capsy
     assert not (repo / ".codex" / "hooks.json").exists()
     assert "bundled with the Mycelium plugin via PLUGIN_ROOT" in install_output
     assert "open /hooks" in install_output
-    assert "trust every mycelium-extra hook" in install_output
+    assert "trust every lucid-lab hook" in install_output
     assert "every plugin upgrade or reinstall needs this review again" in (
         " ".join(install_output.split())
     )
@@ -930,7 +930,7 @@ def test_plugin_dispatcher_refuses_symlinked_state_before_pointer_refresh(tmp_pa
     assert sorted(path.name for path in victim.iterdir()) == ["plugin-root"]
 
 
-def test_plugin_dispatcher_declines_hooks_cross_loaded_by_claude(tmp_path):
+def test_plugin_dispatcher_runs_with_an_inherited_claude_project_dir(tmp_path):
     repo = _repo(tmp_path)
 
     result = _run_plugin_hook(
@@ -941,9 +941,8 @@ def test_plugin_dispatcher_declines_hooks_cross_loaded_by_claude(tmp_path):
     )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout == ""
-    assert not (repo / ".mycelium").exists()
-    assert not list((repo / ".living" / "log").glob("20*.md"))
+    assert "SessionStart" in result.stdout
+    assert (repo / ".mycelium").is_dir()
 
 
 def test_plugin_dispatcher_refuses_symlinked_pointer_without_clobbering_target(

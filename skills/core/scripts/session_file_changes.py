@@ -15,6 +15,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import stat as stat_module
 import subprocess
 import tempfile
@@ -860,13 +861,22 @@ def _committed_paths(
     return _decode_paths(payload)
 
 
+# Hook state.
+DEFAULT_EXCLUDE_PREFIXES = (".mycelium/",)
+# The files the task tracker writes itself (hooks/task_track.py): bookkeeping, not
+# work the agent has to reflect into .living/. Anything else in todo/ or labbook/ counts.
+TRACKER_OUTPUT = re.compile(
+    r"^(todo/([0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+|TODO_REGISTRY)\.md|labbook/[0-9]{4}-[0-9]{2}-[0-9]{2}\.md)$"
+)
+
+
 def collect_changes(
     repo_root: Path,
     baseline: dict[str, Any] | None,
     activity_file: Path | None = None,
     start_ts: int | None = None,
     excludes: set[str] | None = None,
-    exclude_prefixes: tuple[str, ...] = (".mycelium/",),
+    exclude_prefixes: tuple[str, ...] = DEFAULT_EXCLUDE_PREFIXES,
     legacy_reference_ns: int | None = None,
 ) -> list[str]:
     """Return a sorted, de-duplicated list of session-local paths."""
@@ -921,6 +931,7 @@ def collect_changes(
         if path
         and path not in excludes
         and not any(path.startswith(prefix) for prefix in exclude_prefixes)
+        and not TRACKER_OUTPUT.match(path)
     )
 
 
@@ -1001,7 +1012,7 @@ def main() -> int:
         activity_file=args.activity_file,
         start_ts=args.start_ts,
         excludes=set(args.exclude),
-        exclude_prefixes=(".mycelium/", *args.exclude_prefix),
+        exclude_prefixes=(*DEFAULT_EXCLUDE_PREFIXES, *args.exclude_prefix),
         legacy_reference_ns=legacy_reference_ns,
     )
     for path in changes:

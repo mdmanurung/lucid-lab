@@ -15,7 +15,7 @@
 # pre-snapshot for run_command and opens the journal interval for the edit
 # tools, under its own soft deadline (antigravity_hooks.PRE_TOOL_SECONDS).
 #
-# Usage (generated in hooks.json by tools/antigravity.py):
+# Usage (no shipped hooks.json registers it; hooks/antigravity.py is the entry):
 #   bash skills/core/hooks/mycelium-antigravity-pre.sh <python> [--host HOST]
 # Input: the native PreToolUse payload on stdin.
 

@@ -13,6 +13,16 @@ source "$HERE/mycelium-hook-lib.sh"
 
 # Read stdin JSON
 INPUT=$(cat)
+
+# With no usable interpreter every later step fails silently, so say it once
+# here. Printed by hand: the usual JSON encoder is the thing that is missing.
+if [[ -n "$MYCELIUM__PYTHON_MISSING" ]]; then
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || root=""
+  if [[ -n "$root" && -d "$root/.living" ]]; then
+    printf '{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "MYCELIUM WARNING: Session lifecycle tracking is off: no Python 3.10 or later was found. Set LUCID_LAB_PYTHON to one and tell the user."}}\n'
+  fi
+  exit 0
+fi
 mycelium_payload_preload INPUT 'opt:session_id' 'get:source' 'cwd0:'
 HOST_SESSION_ID=$(mycelium_json_get_optional_string 'session_id' INPUT) || exit 0
 if [[ -n "$HOST_SESSION_ID" ]] \
@@ -50,12 +60,12 @@ fi
 # Generated guidance runs `$(cat .mycelium/plugin-root)`. Initialization writes
 # that machine-local pointer in the checkout it ran in, so a linked worktree
 # (issue #144) or a fresh clone has none. Seed a missing pointer with this hook
-# bundle's own root, the same path init derives from its script location. The
-# state call's shared-write step writes it atomically and refuses a linked or
-# special file. A Codex dispatcher's live PLUGIN_ROOT, and an existing pointer,
-# are left alone.
+# bundle's own root, the same path init derives from its script location. An
+# existing pointer is refreshed too: after a plugin upgrade it names the old
+# bundle. The state call's shared-write step writes it atomically, only when it
+# differs, and refuses a linked or special file. A Codex dispatcher's live
+# PLUGIN_ROOT is left alone.
 if [[ -z "${MYCELIUM_PLUGIN_ROOT:-}" && -d "$REPO_ROOT/.living" \
-  && ! -e "$REPO_ROOT/.mycelium/plugin-root" \
   && ! -L "$REPO_ROOT/.mycelium/plugin-root" ]]; then
   MYCELIUM_PLUGIN_ROOT=$(cd "$HERE/../../.." 2>/dev/null && pwd -P) \
     || MYCELIUM_PLUGIN_ROOT=""
@@ -454,7 +464,7 @@ if [ -n "$META_PROJECT" ]; then
   fi
 
   if [ "$TRANSFER_STALE" = true ]; then
-    MESSAGES="${MESSAGES}KNOWLEDGE TRANSFER DUE (${TRANSFER_AGE_MSG}): Dispatch a background capable subagent to run the mycelium transfer protocol. The subagent should: read recent learnings from all subprojects under ${META_PROJECT}, identify cross-project transfer opportunities, and write a report to ${META_PROJECT}/.living/outputs/knowledge-transfers/$(date +%Y-%m-%d).md. Do not block on results.\n\n"
+    MESSAGES="${MESSAGES}KNOWLEDGE TRANSFER DUE (${TRANSFER_AGE_MSG}): Ask the user before running the transfer protocol. If they agree, run it propose-only: read recent learnings from all subprojects under ${META_PROJECT} and write a report of cross-project transfer opportunities to ${META_PROJECT}/.living/outputs/knowledge-transfers/$(date +%Y-%m-%d).md. Do not write to any other repository until the user confirms each transfer.\n\n"
   fi
 fi
 
@@ -609,8 +619,8 @@ LOG_EOF
     # --counts-only if the script is too old to know the new flag.
     GENERATE_INDEX_SCRIPT="$HERE/../scripts/generate_index.py"
     if [[ "$REOPEN" != true ]] && [ -f "$GENERATE_INDEX_SCRIPT" ]; then
-      python3 "$GENERATE_INDEX_SCRIPT" --living-dir "$LIVING_DIR" --summary-heuristic >/dev/null 2>&1 \
-        || python3 "$GENERATE_INDEX_SCRIPT" --living-dir "$LIVING_DIR" --counts-only >/dev/null 2>&1 \
+      "$MYCELIUM__PYTHON" "$GENERATE_INDEX_SCRIPT" --living-dir "$LIVING_DIR" --summary-heuristic >/dev/null 2>&1 \
+        || "$MYCELIUM__PYTHON" "$GENERATE_INDEX_SCRIPT" --living-dir "$LIVING_DIR" --counts-only >/dev/null 2>&1 \
         || true
     fi
 
@@ -630,7 +640,7 @@ LOG_EOF
       && mv -f "$CARRIED_BASELINE_FILE" "$SESSION_BASELINE_FILE" 2>/dev/null; then
       :
     elif [ -f "$SESSION_CHANGES_SCRIPT" ]; then
-      python3 "$SESSION_CHANGES_SCRIPT" snapshot \
+      "$MYCELIUM__PYTHON" "$SESSION_CHANGES_SCRIPT" snapshot \
         --repo-root "$REPO_ROOT" \
         --session-dir "$CWD" \
         --output "$SESSION_BASELINE_FILE" >/dev/null 2>&1 \
@@ -765,7 +775,7 @@ if [ -d "$LIVING_DIR" ]; then
   # Count with generate_index's parser so headings inside code fences
   # (illustrative examples) are skipped, exactly as INDEX.md counts them.
   # -I keeps the project directory off sys.path. A bare grep is the fallback.
-  _ENTRY_COUNTS=$(python3 -I - "$HERE/../scripts" "$LIVING_DIR" 2>/dev/null <<'PY'
+  _ENTRY_COUNTS=$("$MYCELIUM__PYTHON" -I - "$HERE/../scripts" "$LIVING_DIR" 2>/dev/null <<'PY'
 import sys
 from pathlib import Path
 

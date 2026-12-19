@@ -242,8 +242,8 @@ def test_cli_edit_shape_warning_names_the_cli_profile(native):
     db.put(7, edit_payload(target, type_url="type.googleapis.com/x.FileWrite"))
     cli_host("PostToolUse", post(payload, 7, "write_file", edit_args(target)))
     (warning,) = [c for c in cli_state(repo)["context"] if "not tracked" in c]
-    assert "Antigravity CLI" in warning and "--profile cli" in warning
-    assert "--profile app" not in warning
+    assert "Antigravity CLI" in warning and "package profile cli" in warning
+    assert "package profile app" not in warning
 
 
 def test_store_reader_takes_an_explicit_root(home):

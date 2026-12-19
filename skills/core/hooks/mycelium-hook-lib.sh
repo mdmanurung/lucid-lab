@@ -8,6 +8,38 @@
 # replaced, including the variables that helper assigned.
 MYCELIUM__HOOKS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
 MYCELIUM__STATE_PY="$MYCELIUM__HOOKS_DIR/mycelium_hook_state.py"
+
+# The interpreter every hook runs. A python3 of 3.10 or later is used as is (an
+# activated env keeps its packages); otherwise, or with LUCID_LAB_PYTHON set,
+# hooks/llpy picks one, as it does for the gate. RHEL 8's python3 is 3.6, which
+# cannot compile the state runner. The `python3 -V` probe skips site setup.
+# MYCELIUM__PYTHON_MISSING names the old version when nothing usable was found.
+MYCELIUM__PYTHON=python3
+MYCELIUM__PYTHON_MISSING=""
+mycelium__resolve_python() {
+  local version found new_enough=0
+  version=$(python3 -V 2>&1 </dev/null) || version=""
+  [[ "$version" =~ ^Python\ 3\.([0-9]+) ]] && (( BASH_REMATCH[1] >= 10 )) && new_enough=1
+  [[ "$new_enough" == 1 && -z "${LUCID_LAB_PYTHON:-}" ]] && return 0
+  # llpy uses an override as is, so the 3.10 floor is checked here; it also
+  # looks only for 3.12 or later, so 3.10 and 3.11 are tried after it.
+  local probe='import sys; sys.version_info >= (3, 10) and print(sys.executable)' name
+  found=$(sh "$MYCELIUM__HOOKS_DIR/../../../hooks/llpy" -c "$probe" 2>/dev/null </dev/null) || found=""
+  if [[ -z "$found" && "$new_enough" == 0 ]]; then
+    for name in python3.14 python3.13 python3.12 python3.11 python3.10; do
+      found=$("$name" -c "$probe" 2>/dev/null </dev/null) || found=""
+      [[ -n "$found" ]] && break
+    done
+  fi
+  if [[ -n "$found" ]]; then
+    MYCELIUM__PYTHON=$found
+  elif [[ "$new_enough" == 0 ]]; then
+    MYCELIUM__PYTHON_MISSING=${version:-none}
+  fi
+}
+mycelium__resolve_python
+# The same interpreter, quoted for a command the agent is asked to run.
+printf -v MYCELIUM__PYTHON_WORD '%q' "$MYCELIUM__PYTHON"
 # Results of the marker and owner ops (states: absent, invalid, valid).
 MYCELIUM_MARKER_STATE=""
 MYCELIUM_MARKER_LOG=""
@@ -135,7 +167,7 @@ mycelium__state() {
           ended=true
           ;;
       esac
-    done < <(python3 -I -S "$MYCELIUM__STATE_PY" \
+    done < <("$MYCELIUM__PYTHON" -I -S "$MYCELIUM__STATE_PY" \
       "$$" "$host" "$sid_status" "$sid" "$repo_root" \
       "${STATE_DIR:-}" "${MYCELIUM_SHARED_STATE_DIR:-}" \
       "${MYCELIUM_STATE_DIR:-}" "${MYCELIUM_PLUGIN_ROOT:-}" \
@@ -508,7 +540,7 @@ finally:
 '
 
 mycelium_unrecorded_events() {
-  python3 -c "$MYCELIUM__PY_UNRECORDED_EVENTS" "$@"
+  "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_UNRECORDED_EVENTS" "$@"
 }
 
 # mycelium__record_unrecorded_event REPO_ROOT PAYLOAD: called only after a
@@ -695,7 +727,7 @@ finally:
 # mycelium_record_lineage_skip EVENTS_FILE TS COMMAND REASON DETAIL [FLAGS...]
 # Caller holds the session lock and owns the transaction.
 mycelium_record_lineage_skip() {
-  python3 -c "$MYCELIUM__PY_LINEAGE_SKIP" "$@" >/dev/null 2>&1 || true
+  "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_LINEAGE_SKIP" "$@" >/dev/null 2>&1 || true
 }
 
 # mycelium_archive_lineage_stream STREAM ARCHIVE: an abandoned session's raw
@@ -703,7 +735,7 @@ mycelium_record_lineage_skip() {
 # (an accepted Stop keeps the copy consolidation wrote). The raw stream is
 # removed either way.
 mycelium_archive_lineage_stream() {
-  python3 -c '
+  "$MYCELIUM__PYTHON" -c '
 import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[3])
@@ -887,7 +919,7 @@ mycelium_take_unowned_lineage_skips() {
   # must not accept until a retry completes the move.
   MYCELIUM__LINEAGE_DIR="$repo_root/.living/log/data-lineage" \
   MYCELIUM__LINEAGE_EXTRACTOR="${MYCELIUM_DATA_EXTRACTOR:-$MYCELIUM__HOOKS_DIR/../scripts/extract_data_lineage.py}" \
-    python3 -c "$MYCELIUM__PY_TAKE_UNOWNED_SKIPS" "$shared" "$@" 2>/dev/null
+    "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_TAKE_UNOWNED_SKIPS" "$shared" "$@" 2>/dev/null
 }
 
 # mycelium_reopen_post_tool_transaction REPO_ROOT PAYLOAD: open a transaction
@@ -1114,7 +1146,7 @@ mycelium__take_moved_from() {
     if git -C "$other" ls-files --error-unmatch -- "$log" >/dev/null 2>&1; then
       break
     fi
-    python3 -I -S -c "$MYCELIUM__PY_STUB_LOG" "$log" 2>/dev/null || break
+    "$MYCELIUM__PYTHON" -I -S -c "$MYCELIUM__PY_STUB_LOG" "$log" 2>/dev/null || break
 
     if [[ "$mode" == adopt ]]; then
       [[ -n "${STATE_DIR:-}" && -d "$STATE_DIR" && ! -L "$STATE_DIR" ]] || break
@@ -1136,7 +1168,7 @@ mycelium__take_moved_from() {
       [[ "$start_ts" =~ ^[0-9]{1,18}$ ]] && collect_args+=(--start-ts "$start_ts")
       if [[ ! -f "$run/session-file-baseline.json" \
         || -L "$run/session-file-baseline.json" || ! -f "$helper" ]] \
-        || ! changes=$(python3 "$helper" "${collect_args[@]}" 2>/dev/null); then
+        || ! changes=$("$MYCELIUM__PYTHON" "$helper" "${collect_args[@]}" 2>/dev/null); then
         carried="$other (could not compare with this session's baseline)"$'\n'
       else
         while IFS= read -r entry; do
@@ -1213,9 +1245,9 @@ mycelium__take_moved_from() {
     index_script="$MYCELIUM__HOOKS_DIR/../scripts/generate_index.py"
     if [[ -f "$other/.living/INDEX.md" && ! -L "$other/.living/INDEX.md" \
       && -f "$index_script" ]]; then
-      python3 "$index_script" --living-dir "$other/.living" --summary-heuristic \
+      "$MYCELIUM__PYTHON" "$index_script" --living-dir "$other/.living" --summary-heuristic \
         >/dev/null 2>&1 \
-        || python3 "$index_script" --living-dir "$other/.living" --counts-only \
+        || "$MYCELIUM__PYTHON" "$index_script" --living-dir "$other/.living" --counts-only \
           >/dev/null 2>&1 \
         || true
     fi
@@ -1255,7 +1287,7 @@ mycelium_first_names() {
   ') || return
   names="${names%.}"
   if [[ "$names" == *[$'\200'-$'\377']* ]]; then
-    printf '%s' "$names" | python3 -c '
+    printf '%s' "$names" | "$MYCELIUM__PYTHON" -c '
 import sys
 
 text = sys.stdin.buffer.read().decode("utf-8", "backslashreplace")
@@ -1269,13 +1301,13 @@ sys.stdout.buffer.write(text.encode("utf-8"))
 mycelium_registry_cell() {
   local value=""
   if IFS= read -r -d '' value; then
-    { printf '%s\0' "$value"; cat; } | python3 -c "$MYCELIUM__PY_REGISTRY_CELL"
+    { printf '%s\0' "$value"; cat; } | "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_REGISTRY_CELL"
     return
   fi
   if mycelium__plain_cell "$value"; then
     mycelium__fast_write "$MYCELIUM__CELL"$'\n' && return 0
   fi
-  printf '%s' "$value" | python3 -c "$MYCELIUM__PY_REGISTRY_CELL"
+  printf '%s' "$value" | "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_REGISTRY_CELL"
 }
 
 # Sets MYCELIUM__CELL when VALUE without its trailing newlines is plain.
@@ -1303,7 +1335,7 @@ mycelium_json_dumps_stdin() {
   if mycelium__json_literal stdin "$1"; then
     mycelium__fast_write "$MYCELIUM__JSON"$'\n' && return 0
   fi
-  printf '%s' "$1" | python3 -c 'import json, sys; print(json.dumps(sys.stdin.read()))'
+  printf '%s' "$1" | "$MYCELIUM__PYTHON" -c 'import json, sys; print(json.dumps(sys.stdin.read()))'
 }
 
 mycelium_emit_stop_block() {
@@ -1322,7 +1354,7 @@ mycelium_living_changed() {
   local helper_status=2
 
   if [[ -f "$helper" && -f "$baseline_file" ]]; then
-    if python3 "$helper" living-changed \
+    if "$MYCELIUM__PYTHON" "$helper" living-changed \
       --repo-root "$repo_root" \
       --baseline "$baseline_file" >/dev/null 2>&1; then
       return 0
@@ -1337,7 +1369,7 @@ mycelium_living_changed() {
   # Rolling-upgrade fallback for sessions whose baseline predates content
   # fingerprints. Nanosecond mtimes avoid the old same-second false negative,
   # and every finding file is checked rather than only the directory mtime.
-  python3 - "$repo_root" "$reminder_ts" <<'PY' >/dev/null 2>&1
+  "$MYCELIUM__PYTHON" - "$repo_root" "$reminder_ts" <<'PY' >/dev/null 2>&1
 import os
 import sys
 from pathlib import Path
@@ -1401,7 +1433,7 @@ mycelium_start_work_cycle() {
   local baseline_file="$STATE_DIR/living-reminder-baseline.json"
   local status=0
   if [[ -f "$helper" ]]; then
-    python3 "$helper" living-snapshot \
+    "$MYCELIUM__PYTHON" "$helper" living-snapshot \
       --repo-root "$repo_root" \
       ${session_dir:+--session-dir "$session_dir"} \
       --output "$baseline_file" >/dev/null 2>&1 \
@@ -1443,7 +1475,7 @@ MYCELIUM_LOCK_REAP_CLAIM=".mycelium-reap.claim"
 # remains the sole arbiter of who created the directory.
 mycelium_mkdir_exclusive() {
   [[ ! -e "$1" && ! -L "$1" ]] || return 1
-  python3 -I -S -c 'import os, sys; os.mkdir(sys.argv[1])' "$1" 2>/dev/null
+  "$MYCELIUM__PYTHON" -I -S -c 'import os, sys; os.mkdir(sys.argv[1])' "$1" 2>/dev/null
 }
 
 # Test seam for the reap interleavings: a no-op unless the test sets
@@ -1569,7 +1601,7 @@ mycelium_acquire_directory_lock() {
         # still counts. If it did not happen, withdraw the claim and retry.
         if [[ "$reap_allowed" == true ]] \
           && tombstone=$(mktemp -d "$state_dir/.$lock_name.reaped.XXXXXX" 2>/dev/null); then
-          python3 -I -S -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' \
+          "$MYCELIUM__PYTHON" -I -S -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' \
             "$lock_dir" "$tombstone/lock" 2>/dev/null || true
           if [[ -d "$tombstone/lock" && ! -L "$tombstone/lock" ]]; then
             mycelium_lock_test_pause reap-committed
@@ -2180,7 +2212,7 @@ mycelium_payload_preload() {
     printf -v "${var}_O" '%s' "$output"
     printf -v "${var}_S" '%s' "$status"
   done < <(printf '%s' "${!__mycelium_name}" \
-    | python3 -c "$MYCELIUM__PY_PRELOAD" "${argv[@]}" 2>/dev/null)
+    | "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_PRELOAD" "${argv[@]}" 2>/dev/null)
 
   MYCELIUM__PC_RAW="${!__mycelium_name}"
   MYCELIUM__PC_READY=true
@@ -2267,10 +2299,10 @@ mycelium_json_get() {
       # stdout and report whatever it would.
       mycelium__payload_write && return "$MYCELIUM__PC_STATUS"
     fi
-    printf '%s' "${!2}" | python3 -c "$MYCELIUM__PY_JSON_GET" "$__mycelium_path"
+    printf '%s' "${!2}" | "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_JSON_GET" "$__mycelium_path"
     return
   fi
-  python3 -c "$MYCELIUM__PY_JSON_GET" "$__mycelium_path"
+  "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_JSON_GET" "$__mycelium_path"
 }
 
 # mycelium_json_get_optional_string PATH [VAR]: print a string field, or
@@ -2283,10 +2315,10 @@ mycelium_json_get_optional_string() {
       mycelium__payload_write && return "$MYCELIUM__PC_STATUS"
     fi
     printf '%s' "${!2}" \
-      | python3 -c "$MYCELIUM__PY_JSON_OPTIONAL_STRING" "$__mycelium_path"
+      | "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_JSON_OPTIONAL_STRING" "$__mycelium_path"
     return
   fi
-  python3 -c "$MYCELIUM__PY_JSON_OPTIONAL_STRING" "$__mycelium_path"
+  "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_JSON_OPTIONAL_STRING" "$__mycelium_path"
 }
 
 # mycelium_bash_exit [VAR]: print the tool exit status of the payload held in
@@ -2297,10 +2329,10 @@ mycelium_bash_exit() {
     if mycelium__payload_cached "exit:" "$1"; then
       mycelium__payload_write && return "$MYCELIUM__PC_STATUS"
     fi
-    printf '%s' "${!1}" | python3 -c "$MYCELIUM__PY_BASH_EXIT"
+    printf '%s' "${!1}" | "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_BASH_EXIT"
     return
   fi
-  python3 -c "$MYCELIUM__PY_BASH_EXIT"
+  "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_BASH_EXIT"
 }
 
 # mycelium_edit_status VAR: print true, false, or unknown for the edit whose
@@ -2310,7 +2342,7 @@ mycelium_edit_status() {
   if mycelium__payload_cached "edit:" "$1"; then
     mycelium__payload_write && return "$MYCELIUM__PC_STATUS"
   fi
-  printf '%s' "${!1}" | python3 -c "$MYCELIUM__PY_EDIT_STATUS"
+  printf '%s' "${!1}" | "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_EDIT_STATUS"
 }
 
 # mycelium_session_start_cwd VAR: SessionStart's cwd field of the payload
@@ -2328,7 +2360,7 @@ mycelium_session_start_cwd() {
       return 0
     fi
   fi
-  echo "${!1}" | python3 -c "$MYCELIUM__PY_START_CWD" 2>/dev/null || echo ""
+  echo "${!1}" | "$MYCELIUM__PYTHON" -c "$MYCELIUM__PY_START_CWD" 2>/dev/null || echo ""
 }
 
 # mycelium__json_literal MODE VALUE: set MYCELIUM__JSON to what
@@ -2449,7 +2481,7 @@ mycelium_emit_context() {
     fi
   fi
 
-  python3 - "$host" "$event" "$context" "$system_message" <<'PY'
+  "$MYCELIUM__PYTHON" - "$host" "$event" "$context" "$system_message" <<'PY'
 import json
 import sys
 

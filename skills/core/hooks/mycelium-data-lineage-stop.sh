@@ -100,7 +100,7 @@ if [[ -n "$FIRST_EVENT_ID" ]]; then
   # unowned-record flush in mycelium-hook-lib.sh applies the same rule.
   SID_PART="${HOST_SESSION_ID:-unknown}"
   if [[ ! "$SID_PART" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
-    SID_PART="h$(python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:16])' "$SID_PART")"
+    SID_PART="h$("$MYCELIUM__PYTHON" -c 'import hashlib, sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:16])' "$SID_PART")"
   fi
   DATA_ONLY_ID="data-commands-$(mycelium_hook_host)-${SID_PART}-${FIRST_EVENT_ID}"
 fi
@@ -136,7 +136,7 @@ fi
 
 START=$(date +%s)
 set +e
-python3 "$EXTRACTOR" \
+"$MYCELIUM__PYTHON" "$EXTRACTOR" \
   --events-file "$EVENTS_FILE" \
   --output "$OUT_FILE" \
   --session-id "$SESSION_ID" \
@@ -164,7 +164,7 @@ mycelium__write_access_note() {
   if [[ -n "${MYCELIUM_SHARED_STATE_DIR:-}" && -d "$MYCELIUM_SHARED_STATE_DIR" ]]; then
     seen=(--seen "$MYCELIUM_SHARED_STATE_DIR/access-note-seen.tsv")
   fi
-  python3 "${MYCELIUM_ACCESS_NOTE_HELPER:-$HERE/../scripts/access_note.py}" \
+  "$MYCELIUM__PYTHON" "${MYCELIUM_ACCESS_NOTE_HELPER:-$HERE/../scripts/access_note.py}" \
     --manifest "$OUT_FILE" --repo-root "$REPO_ROOT" ${since:+--since "$since"} \
     ${seen[@]+"${seen[@]}"} > "$note_file" 2>/dev/null \
     || rm -f "$note_file" 2>/dev/null
@@ -175,7 +175,7 @@ mycelium__write_access_note || true
 # Write structured status sentinel via Python (handles quoting safely).
 EVENTS_SIZE=$(mycelium_file_size "$EVENTS_FILE")
 WALL=$((END - START))
-python3 - "$STATUS_FILE" "$SESSION_ID" "$EXIT_CODE" "$WALL" "$EVENTS_SIZE" "$OUT_FILE" "$LOG_TMP" <<'PYINNER'
+"$MYCELIUM__PYTHON" - "$STATUS_FILE" "$SESSION_ID" "$EXIT_CODE" "$WALL" "$EVENTS_SIZE" "$OUT_FILE" "$LOG_TMP" <<'PYINNER'
 import datetime
 import json
 import os

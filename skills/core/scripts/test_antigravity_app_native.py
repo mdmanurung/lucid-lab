@@ -612,7 +612,7 @@ def test_unrecognised_edit_record_shape_is_reported_not_silent(native, case):
     app("PostToolUse", edit_event(payload, target))
     assert calls == []  # still never guessed as tracked
     warnings = [c for c in state_of(repo)["context"] if "does not recognise" in c]
-    assert len(warnings) == 1 and "step 7" in warnings[0] and "doctor" in warnings[0]
+    assert len(warnings) == 1 and "step 7" in warnings[0] and "not tracked" in warnings[0] and "tools/antigravity" not in warnings[0]
     app("PostToolUse", edit_event(payload, target))  # a repeat callback does not duplicate it
     assert len([c for c in state_of(repo)["context"] if "does not recognise" in c]) == 1
     assert state_of(repo).get("unresolved_commands", {}) == {}  # edits never block Stop

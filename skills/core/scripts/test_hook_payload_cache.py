@@ -158,6 +158,10 @@ def _pythons() -> list[str]:
         if not candidate or not Path(candidate).exists():
             continue
         real = str(Path(candidate).resolve())
+        # Hooks pass an older python3 over for one hooks/llpy picks.
+        probe = "import sys; sys.exit(sys.version_info < (3, 10))"
+        if subprocess.run([real, "-c", probe], capture_output=True).returncode:
+            continue
         if real not in found:
             found.append(real)
     return found
@@ -412,7 +416,7 @@ def _python_shim(tmp_path: Path) -> tuple[dict[str, str], Path]:
     shim = bin_dir / "python3"
     shim.write_text(
         "#!/bin/sh\n"
-        f'printf "launch\\n" >> "{log}"\n'
+        f'[ "$1" = -V ] || printf "launch\\n" >> "{log}"\n'
         f'exec "{real}" "$@"\n'
     )
     shim.chmod(0o755)

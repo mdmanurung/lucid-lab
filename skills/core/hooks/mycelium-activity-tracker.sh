@@ -7,8 +7,8 @@
 # Python/R/Jupyter patterns. This hook closes the gap for Edit/Write operations.
 #
 # Install: Add to .claude/settings.local.json under "PostToolUse" hooks
-#   with matcher "Edit|Write"
-# Input: Claude provides tool_input.file_path. Codex apply_patch provides
+#   with matcher "Edit|Write|MultiEdit|NotebookEdit"
+# Input: Claude provides tool_input.file_path, or notebook_path. Codex apply_patch provides
 # tool_input.command with one or more "*** <Action> File:" headers.
 # Output: Silent (no additionalContext) — enforcement happens at Stop hook
 
@@ -16,6 +16,9 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/mycelium-hook-lib.sh"
+
+# The files the task tracker writes itself; same pattern as session_file_changes.TRACKER_OUTPUT.
+TRACKER_OUTPUT='^(todo/([0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+|TODO_REGISTRY)\.md|labbook/[0-9]{4}-[0-9]{2}-[0-9]{2}\.md)$'
 
 INPUT=$(cat)
 
@@ -71,8 +74,8 @@ fi
 
 if [[ "$BATCH" == 1 ]]; then
   # Validate and bind the whole batch before any activity or lifecycle write.
-  BATCH_RESULT=$(printf '%s' "$INPUT" | python3 -c '
-import hashlib, json, os, sys
+  BATCH_RESULT=$(printf '%s' "$INPUT" | "$MYCELIUM__PYTHON" -c '
+import hashlib, json, os, re, sys
 repo_root = os.path.realpath(sys.argv[1])
 def bad(reason):
     print(reason)
@@ -106,6 +109,8 @@ def ignored(rel):
     for name in (".living", ".mycelium", ".lucid-lab", ".lucid-lab-artifacts", ".claude", ".codex"):
         if rel.startswith(name + "/") or "/" + name + "/" in rel:
             return True
+    if re.match(sys.argv[2], rel):  # written by the task tracker
+        return True
     return ("/node_modules/" in rel or "/__pycache__/" in rel or rel.endswith(".pyc") or rel.endswith(".lock"))
 for path in paths:
     if not path or len(path) > 4096 or any(c in path for c in "\0\r\n") or not os.path.isabs(path):
@@ -123,7 +128,7 @@ if count != len(paths) or digest_in != digest:
 print(len(paths))
 print(json.dumps({"mycelium_activity_batch": {"id": ident, "count": len(paths), "sha256": digest,
                                               "status": "recorded"}}, sort_keys=True))
-' "$REPO_ROOT") || batch_fail "${BATCH_RESULT:-invalid batch}"
+' "$REPO_ROOT" "$TRACKER_OUTPUT") || batch_fail "${BATCH_RESULT:-invalid batch}"
   BATCH_COUNT=$(printf '%s\n' "$BATCH_RESULT" | sed -n 1p)
   BATCH_ACK=$(printf '%s\n' "$BATCH_RESULT" | sed -n 2p)
 fi
@@ -142,7 +147,8 @@ while IFS= read -r FILE_PATH; do
         "$FILE_PATH" == .lucid-lab/* || "$FILE_PATH" == *"/.lucid-lab/"* ||
         "$FILE_PATH" == .lucid-lab-artifacts/* || "$FILE_PATH" == *"/.lucid-lab-artifacts/"* ||
         "$FILE_PATH" == .claude/* || "$FILE_PATH" == *"/.claude/"* ||
-        "$FILE_PATH" == .codex/* || "$FILE_PATH" == *"/.codex/"* ]]; then
+        "$FILE_PATH" == .codex/* || "$FILE_PATH" == *"/.codex/"* ||
+        "$FILE_PATH" =~ $TRACKER_OUTPUT ]]; then
     continue
   fi
 
@@ -154,7 +160,7 @@ while IFS= read -r FILE_PATH; do
   fi
 
   ELIGIBLE_PATHS+=("$FILE_PATH")
-done < <(printf '%s' "$INPUT" | python3 -c '
+done < <(printf '%s' "$INPUT" | "$MYCELIUM__PYTHON" -c '
 import json, os, re, sys
 try:
     payload = json.load(sys.stdin)
@@ -176,8 +182,8 @@ def emit(raw_path):
     print(relative)
 
 tool_input = payload.get("tool_input") or {}
-path = tool_input.get("file_path")
-emit(path)
+emit(tool_input.get("file_path"))
+emit(tool_input.get("notebook_path"))
 if sys.argv[3] == "1":  # batch mode: file_paths were already validated as eligible
     for batch_path in tool_input.get("file_paths") or []:
         emit(batch_path)

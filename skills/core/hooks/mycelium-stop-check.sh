@@ -59,7 +59,7 @@ if [[ "$(mycelium_hook_host)" == "claude" && -n "$HOST_SESSION_ID" \
   && [[ -d "$IO_SHARED/io" && ! -L "$IO_SHARED/io" ]]; then
   # The Stop payload's background_tasks snapshot ends background jobs the
   # host shows are over (a job absent from it, or listed as finished).
-  printf '%s' "$INPUT" | python3 "${MYCELIUM_IO_OBSERVER:-$HERE/../scripts/io_observer.py}" \
+  printf '%s' "$INPUT" | "$MYCELIUM__PYTHON" "${MYCELIUM_IO_OBSERVER:-$HERE/../scripts/io_observer.py}" \
     turn-end --state-dir "$IO_SHARED" --host claude --session "$HOST_SESSION_ID" \
     --stop-payload-stdin >/dev/null 2>&1 || true
 fi
@@ -119,11 +119,11 @@ mycelium_stop_reopen_for_shell_changes() {
   if [[ "$start_ts" =~ ^[0-9]{1,18}$ ]]; then
     collect_args+=(--start-ts "$start_ts")
   fi
-  changed=$(python3 "$helper" "${collect_args[@]}" 2>/dev/null) || return 1
+  changed=$("$MYCELIUM__PYTHON" "$helper" "${collect_args[@]}" 2>/dev/null) || return 1
   [[ -n "$changed" ]] || return 1
   # A subproject's own .living/ on the session's path (recorded in the
   # carried baseline) holds notes too, not project work. Unreadable: none.
-  nested_roots=$(python3 "$helper" nested-living-roots --repo-root "$REPO_ROOT" \
+  nested_roots=$("$MYCELIUM__PYTHON" "$helper" nested-living-roots --repo-root "$REPO_ROOT" \
     --baseline "$carried" 2>/dev/null) || nested_roots=""
   while IFS= read -r changed_path; do
     case "$changed_path" in
@@ -142,7 +142,7 @@ mycelium_stop_reopen_for_shell_changes() {
     mycelium_reopen_post_tool_transaction "$REPO_ROOT" "$INPUT"
     return $?
   fi
-  python3 "$helper" snapshot --repo-root "$REPO_ROOT" \
+  "$MYCELIUM__PYTHON" "$helper" snapshot --repo-root "$REPO_ROOT" \
     ${SESSION_CWD:+--session-dir "$SESSION_CWD"} --output "$carried.tmp" \
     >/dev/null 2>&1 && mv -f "$carried.tmp" "$carried" \
     && printf '%s\n' "$(date +%s)" > "$state_dir/next-turn-start-ts.tmp"
@@ -358,7 +358,7 @@ fi
 LINEAGE_GAP_MSG=""
 if [[ -s "$STATE_DIR/mycelium-data-events.tmp" ]] \
   && grep -q '"kind": "skip"' "$STATE_DIR/mycelium-data-events.tmp" 2>/dev/null; then
-  LINEAGE_GAP_MSG=$(python3 - "$STATE_DIR/mycelium-data-events.tmp" <<'PY' 2>/dev/null || true
+  LINEAGE_GAP_MSG=$("$MYCELIUM__PYTHON" - "$STATE_DIR/mycelium-data-events.tmp" <<'PY' 2>/dev/null || true
 import collections, json, sys
 reasons = collections.Counter()
 seen = set()
@@ -444,7 +444,7 @@ mycelium_emit_accepted_stop() {
     while IFS= read -r seen; do
       [[ -z "$seen" ]] || keys+=("$seen")
     done <<< "$ACCESS_NOTE_KEYS"
-    python3 "${MYCELIUM_ACCESS_NOTE_HELPER:-$HERE/../scripts/access_note.py}" \
+    "$MYCELIUM__PYTHON" "${MYCELIUM_ACCESS_NOTE_HELPER:-$HERE/../scripts/access_note.py}" \
       --remember "$MYCELIUM_SHARED_STATE_DIR/access-note-seen.tsv" \
       ${keys[@]+"${keys[@]}"} >/dev/null 2>&1 || true
   fi
@@ -621,7 +621,7 @@ mycelium_prepare_carried_baseline() {
   mycelium__carry_is_scoped || return 0
   [[ "$TURN_HAD_WORK" == 0 ]] && return 0
   [[ -f "$helper" ]] || return 1
-  python3 "$helper" snapshot --repo-root "$REPO_ROOT" \
+  "$MYCELIUM__PYTHON" "$helper" snapshot --repo-root "$REPO_ROOT" \
     ${SESSION_CWD:+--session-dir "$SESSION_CWD"} --output "$next" \
     >/dev/null 2>&1 && [[ -f "$next" && ! -L "$next" ]] || {
     rm -f "$next"
@@ -723,7 +723,7 @@ mycelium_cleanup_accepted_scoped_state() {
   antigravity_host=$(mycelium_hook_host)
   if [[ "$antigravity_host" == antigravity-ide || "$antigravity_host" == antigravity-app \
         || "$antigravity_host" == antigravity-cli ]]; then
-    python3 "$HERE/../scripts/antigravity_hooks.py" --record-accepted-stop \
+    "$MYCELIUM__PYTHON" "$HERE/../scripts/antigravity_hooks.py" --record-accepted-stop \
       "$REPO_ROOT" "$HOST_SESSION_ID" "$antigravity_host"
   fi
   mycelium_release_session_lock
@@ -762,7 +762,7 @@ mycelium_block_once_for_incomplete_handoff() {
       "$transaction" | carried) return 1 ;;
     esac
   fi
-  diagnosis=$(python3 "$FINALIZE_HANDOFF_SCRIPT" \
+  diagnosis=$("$MYCELIUM__PYTHON" "$FINALIZE_HANDOFF_SCRIPT" \
     --handoff "$handoff" --diagnose 2>/dev/null) || status=$?
   if [[ "$status" -ne 3 || -z "$diagnosis" || "$diagnosis" == *$'\n'* ]]; then
     return 1
@@ -880,7 +880,7 @@ if [[ "$ACTIVE_MARKER_VALID" == true ]]; then
       # SessionStart regenerates this shared derived index. A second root's
       # startup must not make an otherwise idle transaction look like user work.
       _CHANGE_ARGS+=(--exclude ".living/INDEX.md")
-      SESSION_CHANGED_FILES=$(python3 "$SESSION_CHANGES_SCRIPT" "${_CHANGE_ARGS[@]}" 2>/dev/null || true)
+      SESSION_CHANGED_FILES=$("$MYCELIUM__PYTHON" "$SESSION_CHANGES_SCRIPT" "${_CHANGE_ARGS[@]}" 2>/dev/null || true)
     else
       # Compatibility fallback for an incomplete/older installation.
       SESSION_CHANGED_FILES=$(
@@ -979,7 +979,7 @@ if [[ "$ACTIVE_MARKER_VALID" == true ]]; then
       SESSION_ID=$({ grep '^session_id:' "$LOG_PATH" || echo "session_id: unknown"; } | sed 's/^session_id: *//')
       BRANCH=$({ grep '^branch:' "$LOG_PATH" || echo "branch: unknown"; } \
         | sed 's/^branch: *//' \
-        | python3 -c '
+        | "$MYCELIUM__PYTHON" -c '
 import json
 import sys
 
@@ -1008,7 +1008,7 @@ print(value if isinstance(value, str) and "\n" not in value else "unknown")
         # removing obsolete lifecycle prose. A pre-cleanup check can accept a
         # section whose only content is then deleted during finalization.
         if [ -f "$FINALIZE_HANDOFF_SCRIPT" ] \
-          && python3 "$FINALIZE_HANDOFF_SCRIPT" \
+          && "$MYCELIUM__PYTHON" "$FINALIZE_HANDOFF_SCRIPT" \
             --handoff "$_SESSION_FILE" \
             --check-complete \
             >/dev/null 2>/dev/null; then
@@ -1076,7 +1076,7 @@ print(value if isinstance(value, str) and "\n" not in value else "unknown")
           # exists to perform.
           # --log-link folds a row the agent keyed by a guessed session ID
           # but linked to this session's log, so one session keeps one row.
-          python3 "$UPSERT_SCRIPT" --preserve-authored --log-link "$LOG_BASENAME" \
+          "$MYCELIUM__PYTHON" "$UPSERT_SCRIPT" --preserve-authored --log-link "$LOG_BASENAME" \
             "$LOG_DIR/LOG_REGISTRY.md" "$SESSION_ID" "$NEW_ROW" \
             >/dev/null 2>"$LOG_DIR/.upsert_registry_row.err" \
             && { rm -f "$LOG_DIR/.upsert_registry_row.err"; REGISTRY_OK=true; }
@@ -1099,7 +1099,7 @@ print(value if isinstance(value, str) and "\n" not in value else "unknown")
       _SESSION_FRESH=false
       if [[ "$_HANDOFF_SNAPSHOT_STATE" == regular ]]; then
         if [ -f "$FINALIZE_HANDOFF_SCRIPT" ] \
-          && python3 "$FINALIZE_HANDOFF_SCRIPT" \
+          && "$MYCELIUM__PYTHON" "$FINALIZE_HANDOFF_SCRIPT" \
             --handoff "$_HANDOFF_SNAPSHOT" \
             --check-complete \
             >/dev/null 2>/dev/null; then
@@ -1229,7 +1229,7 @@ LAST_SESSION_EOF
         _FINALIZE_LOG_STATUS=127
       else
         printf '%s' "$SESSION_CHANGED_FILES" \
-          | python3 "$FINALIZE_LOG_SCRIPT" \
+          | "$MYCELIUM__PYTHON" "$FINALIZE_LOG_SCRIPT" \
             --log-path "$LOG_PATH" \
             --ended "$ENDED" \
             --duration-minutes "$DURATION_MIN" \
@@ -1264,7 +1264,7 @@ LAST_SESSION_EOF
         --accepted-at "$ENDED"
         --publish-to "$MYCELIUM_SHARED_STATE_DIR/last-session.md"
       )
-      if ! python3 "$FINALIZE_HANDOFF_SCRIPT" \
+      if ! "$MYCELIUM__PYTHON" "$FINALIZE_HANDOFF_SCRIPT" \
         "${_FINALIZE_HANDOFF_ARGS[@]}" \
         >/dev/null 2>"$LOG_DIR/.finalize_handoff.err"; then
         mycelium_emit_stop_block \

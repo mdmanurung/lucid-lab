@@ -6,7 +6,7 @@ encoding. A python3 shim on PATH logs each start through one ordinary
 session: SessionStart, an edit, an analysis command, the data and read
 trackers, a command that is not analysis, a blocked Stop, then an accepted
 Stop. The pins are exact so that a new interpreter in a hook is a deliberate
-change to this file.
+change to this file. The `python3 -V` version probe is not counted.
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ def _shim(tmp_path: Path) -> tuple[dict[str, str], Path]:
     shim = bin_dir / "python3"
     shim.write_text(
         "#!/bin/sh\n"
-        f'{{ printf "launch"; for arg in "$@"; do case "$arg" in '
+        f'[ "$1" = -V ] || {{ printf "launch"; for arg in "$@"; do case "$arg" in '
         f'*{STATE_MODULE}) printf " state";; esac; done; printf "\\n"; }} >> "{log}"\n'
         f'exec "{real}" "$@"\n'
     )

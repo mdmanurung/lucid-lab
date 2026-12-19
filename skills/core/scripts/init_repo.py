@@ -780,7 +780,7 @@ ALL_MYCELIUM_HOOK_BASENAMES = (
 CLAUDE_HOOK_SPECS = (
     ("SessionStart", "", "mycelium-health.sh"),
     ("PostToolUse", "Bash", "mycelium-post-action.sh"),
-    ("PostToolUse", "Edit|Write", "mycelium-activity-tracker.sh"),
+    ("PostToolUse", CLAUDE_EDIT_TOOLS_MATCHER, "mycelium-activity-tracker.sh"),
     ("PostToolUse", "Read", "mycelium-read-tracker.sh"),
     ("PostToolUse", "Bash", "mycelium-data-tracker.sh"),
     # Claude delivers a failed Bash call only to PostToolUseFailure; the
@@ -1321,8 +1321,8 @@ def install_codex_hooks(target_dir: Path):
     print(
         "  Codex action required after plugin install or upgrade: fully quit "
         "the Codex desktop app if it is running and open it again, then trust "
-        "every mycelium-extra hook (only "
-        "the mycelium-extra@mycelium-extra ones), then exit Codex and restart it. On "
+        "every lucid-lab hook (only "
+        "the lucid-lab@lucid-lab ones), then exit Codex and restart it. On "
         "Codex 0.169.0 the first desktop-app start after an install changed "
         "the installed plugin and voided earlier approval, and the CLI's "
         "/hooks was observed to save an incomplete approval that still skips "

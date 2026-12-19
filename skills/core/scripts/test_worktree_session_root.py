@@ -286,7 +286,7 @@ def test_session_start_seeds_a_missing_plugin_root_pointer(tmp_path):
     assert (Path(pointer.read_text().strip()) / "skills/core/scripts").is_dir()
 
 
-def test_session_start_keeps_an_existing_plugin_root_pointer(tmp_path):
+def test_session_start_refreshes_a_stale_plugin_root_pointer(tmp_path):
     main, _ = _checkouts(tmp_path)
     (main / ".mycelium").mkdir()
     pointer = main / ".mycelium" / "plugin-root"
@@ -295,7 +295,7 @@ def test_session_start_keeps_an_existing_plugin_root_pointer(tmp_path):
                  {"cwd": str(main), "session_id": SID, "source": "startup",
                   "hook_event_name": "SessionStart"})
     assert start.returncode == 0, start.stderr
-    assert pointer.read_text() == "/opt/elsewhere/mycelium\n"
+    assert pointer.read_text() == f"{HOOKS_DIR.parents[2]}\n"
 
 
 def test_session_start_refuses_a_linked_plugin_root_pointer(tmp_path):

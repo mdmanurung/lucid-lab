@@ -35,7 +35,7 @@ source "$HERE/mycelium-hook-lib.sh" 2>/dev/null || exit 0
   SHARED=$(mycelium__checked_shared_state_dir "$REPO_ROOT") || exit 0
   OBSERVER="${MYCELIUM_IO_OBSERVER:-$HERE/../scripts/io_observer.py}"
   [[ -f "$OBSERVER" ]] || exit 0
-  printf '%s' "$INPUT" | python3 "$OBSERVER" hook \
+  printf '%s' "$INPUT" | "$MYCELIUM__PYTHON" "$OBSERVER" hook \
     --state-dir "$SHARED" --repo-root "$REPO_ROOT" --host "$(mycelium_hook_host)"
 } >/dev/null 2>&1
 

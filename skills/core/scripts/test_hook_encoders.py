@@ -164,7 +164,7 @@ def test_ordinary_messages_need_no_interpreter(tmp_path):
     log = tmp_path / "launches.log"
     real = shutil.which("python3")
     shim = bin_dir / "python3"
-    shim.write_text(f'#!/bin/sh\nprintf "x\\n" >> "{log}"\nexec "{real}" "$@"\n')
+    shim.write_text(f'#!/bin/sh\n[ "$1" = -V ] || printf "x\\n" >> "{log}"\nexec "{real}" "$@"\n')
     shim.chmod(0o755)
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"

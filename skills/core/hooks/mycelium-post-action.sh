@@ -51,7 +51,7 @@ DETECT_ARGS=(
 if [[ "$BASH_EXIT" =~ ^-?[0-9]+$ ]]; then
   DETECT_ARGS+=(--bash-exit "$BASH_EXIT")
 fi
-if ! python3 "$DETECTOR" "${DETECT_ARGS[@]}" >/dev/null 2>&1; then
+if ! "$MYCELIUM__PYTHON" "$DETECTOR" "${DETECT_ARGS[@]}" >/dev/null 2>&1; then
   exit 0
 fi
 
@@ -110,7 +110,7 @@ if [[ -n "${LOG_PATH:-}" && -f "$LOG_PATH" ]]; then
     _REGISTRY_DATE=$(date +%Y-%m-%d)
     _REGISTRY_FILE="$(dirname "$LOG_PATH")/LOG_REGISTRY.md"
     _REGISTRY_ROW=$(mycelium_single_quoted "| ${_REGISTRY_DATE} | ${_REGISTRY_SESSION_ID} | ${_REGISTRY_PROJECT} |  |  |  | <summary> | <key outputs> | active | <tags> | [log](${_REGISTRY_LOG}) |")
-    _REGISTRY_COMMAND="python3 $(mycelium_shell_word "${HERE}/../scripts/upsert_registry_row.py") $(mycelium_shell_word "$_REGISTRY_FILE") ${_REGISTRY_SESSION_ID} ${_REGISTRY_ROW}"
+    _REGISTRY_COMMAND="${MYCELIUM__PYTHON_WORD} $(mycelium_shell_word "${HERE}/../scripts/upsert_registry_row.py") $(mycelium_shell_word "$_REGISTRY_FILE") ${_REGISTRY_SESSION_ID} ${_REGISTRY_ROW}"
     REGISTRY_STEP="8. LOG REGISTRY: This session's row is Session ID \`${_REGISTRY_SESSION_ID}\`, Log [log](${_REGISTRY_LOG}); never use another ID. Record a 1-sentence past-tense Summary, semicolon-separated Key Outputs, and Tags with exactly: ${_REGISTRY_COMMAND}. Stop fills the factual columns. Cells are single-quoted: write no | and no apostrophe in them (rephrase, e.g. did not)."
   fi
 fi
@@ -133,7 +133,7 @@ fi
 # complete file to the shared resume pointer under the global lifecycle lock.
 LIVING_DIRECTIVE="${LIVING_DIRECTIVE//.mycelium\/last-session.md/${STATE_DIR}\/last-session.md}"
 if [[ -n "$LIVING_DIRECTIVE" ]]; then
-  LIVING_DIRECTIVE="${LIVING_DIRECTIVE}\n\nCONCURRENT WRITER SAFETY: Mutate LOG_REGISTRY.md only with python3 $(mycelium_shell_word "${HERE}/../scripts/upsert_registry_row.py"). Mutate FINDINGS_REGISTRY.md and TODO_REGISTRY.md only with python3 $(mycelium_shell_word "${HERE}/../scripts/upsert_table_row.py"). Do not use an unlocked read/edit/write sequence for a shared table."
+  LIVING_DIRECTIVE="${LIVING_DIRECTIVE}\n\nCONCURRENT WRITER SAFETY: Mutate LOG_REGISTRY.md only with ${MYCELIUM__PYTHON_WORD} $(mycelium_shell_word "${HERE}/../scripts/upsert_registry_row.py"). Mutate FINDINGS_REGISTRY.md and TODO_REGISTRY.md only with ${MYCELIUM__PYTHON_WORD} $(mycelium_shell_word "${HERE}/../scripts/upsert_table_row.py"). Do not use an unlocked read/edit/write sequence for a shared table."
 fi
 
 # Part 3: workflow-tool choice (no debounce). The choice otherwise lives only
@@ -164,7 +164,7 @@ else
   fi
 fi
 if [[ -f "$WORKFLOW_HELPER" ]]; then
-  WORKFLOW_STATUS_CMD="python3 $(mycelium_shell_word "$WORKFLOW_HELPER") --target-dir $(mycelium_shell_word "$REPO_ROOT") status"
+  WORKFLOW_STATUS_CMD="${MYCELIUM__PYTHON_WORD} $(mycelium_shell_word "$WORKFLOW_HELPER") --target-dir $(mycelium_shell_word "$REPO_ROOT") status"
   if [[ "$WORKFLOW_RC" == 2 ]]; then
     WORKFLOW_DIRECTIVE="WORKFLOW TOOL (read before the steps below): This repository has not chosen how to track analysis steps. Run ${WORKFLOW_STATUS_CMD} and ask the user what it says to ask (Snakemake, DVC, or neither) before keeping any result. Until they answer, treat what this command wrote as provisional: do not cite it in findings, registered values, or reports. If they choose Snakemake or DVC, rerun the analysis through a declared step before keeping its outputs. A quick look that keeps nothing needs no choice. A subagent does not ask the user: it reports this to the agent that started it."
   elif [[ "$WORKFLOW_RC" == 3 ]]; then
