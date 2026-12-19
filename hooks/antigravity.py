@@ -490,12 +490,24 @@ def dispatch_event(event_name, payload):
     native_profile, store_parts = detect_native_profile(payload)
     has_mycelium = bool(living_roots and native_profile)
 
-    if not any((gate_root, resume_root, tracker_root, has_mycelium)):
+    # A repository with only the pre-rename gate.json: say the gate is off, or deny when that file asks.
+    action = {"PreInvocation": "prompt", "PreToolUse": "tool"}.get(event_name)
+    legacy = None
+    if action and gate_root is None:
+        legacy = gate_run.legacy_reply(action, dict(payload, cwd=cwd, host="antigravity"))
+    decision = (legacy or {}).get("hookSpecificOutput") or {}
+    if decision.get("permissionDecision") == "deny":
+        return {"decision": "deny", "reason": decision.get("permissionDecisionReason")}
+
+    if not any((gate_root, resume_root, tracker_root, has_mycelium, legacy)):
         return {"decision": "allow"} if event_name == "PreToolUse" else {}
 
     state_file = adapter_state_path(payload, gate_root, tracker_root, resume_root, cid)
     state = load_state(state_file)
     records = read_transcript_records(payload.get("transcriptPath"))
+    if legacy:
+        note = legacy["systemMessage"]
+        queue_notice(state, system_text=note, user_md=note)
 
     if event_name == "SessionStart":
         steps = []

@@ -2618,6 +2618,7 @@ def step_key(root, r):
 # ---------------------------------------------------------------- approved validation checks (C06)
 
 CONTRACT_RESULT = "lucid-lab.contract_result.v1"
+CONTRACT_RESULTS = (CONTRACT_RESULT, "mycelium-extra.contract_result.v1")  # pre-rename results stay readable
 PHRASE = {"failed": "failed", "not run": "was not run", "unsupported": "has unsupported evidence",
           "changed": "changed since approval", "unattributable": "has unattributable evidence",
           "stale": "is stale (outputs changed after it ran)"}
@@ -2643,7 +2644,7 @@ def read_result(path, check):
         return "unsupported", "the file is not readable JSON", []
     if not isinstance(data, dict):
         return "unsupported", "the result is not a JSON object", []
-    if data.get("schema") != CONTRACT_RESULT:
+    if data.get("schema") not in CONTRACT_RESULTS:
         status, note = data.get("status"), data.get("message")
         if status not in ("passed", "failed"):
             return "unsupported", "the result has no `status` of passed or failed", []
@@ -5296,7 +5297,7 @@ def explore_runs(root, session, hash_mb, seconds):
     config = load_config(root)
     budget = {"bytes": float(hash_mb) * 1024 * 1024, "deadline": time.time() + seconds}
     since = time.time() - EXPLORE_DAYS * 86400
-    prefix = re.compile(r"(^|\s){}=1\s+".format(gate.EXPLORE_VAR))
+    prefix = re.compile(r"(^|\s)(?:{})=1\s+".format("|".join(map(re.escape, gate.EXPLORE_VARS))))
     merged = collections.OrderedDict()
     for r in read_jsonl(gate.state_path(root, "receipts.jsonl")):
         if not r.get("explore") or not is_run(root, r, config["gated_commands"]):

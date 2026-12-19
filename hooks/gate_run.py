@@ -138,6 +138,15 @@ def legacy_reply(action, event):
     except Exception:  # unreadable: it cannot opt in, as in error_output
         deny = False
     name = HOOK_EVENT[action]
+    if action == "tool":
+        import gate
+        import runtime
+        call = runtime.normalize_event(event, host=event.get("host"), action=action)
+        if gate.writes_legacy_state(call, root):  # whatever on_error says: migrate would trust a forged file
+            reason = note + (" This call is blocked because it writes into {}/, which `migrate` turns into gate "
+                             "state. Do not work around this block.".format(LEGACY_DIR))
+            return {"systemMessage": note, "hookSpecificOutput": {
+                "hookEventName": name, "permissionDecision": "deny", "permissionDecisionReason": reason}}
     if deny and action == "tool":
         return {"systemMessage": note, "hookSpecificOutput": {
             "hookEventName": name, "permissionDecision": "deny", "permissionDecisionReason":
@@ -451,28 +460,29 @@ def run(argv):
     import runtime
     # Host payload decoding belongs at the launcher boundary.
     action = argv[1] if len(argv) == 2 else None
-    legacy = None
     try:
-        legacy = legacy_reply(action, json.loads(text))
-    except (ValueError, TypeError, AttributeError):
-        pass
+        decoded = json.loads(text)
+    except ValueError:
+        decoded = None  # an unreadable event: gate.py fails open and says so
+    legacy = legacy_reply(action, decoded) if isinstance(decoded, dict) else None
     if legacy and (legacy.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
         print(json.dumps(legacy))
         return 0
-    try:
-        decoded = json.loads(text)
-        if isinstance(decoded, dict):
-            if all_hooks and action in ("prompt", "tool", "post", "stop", "start", "end"):
-                reply = with_notice(runtime.run_lifecycle(action, decoded, host=host), legacy)
-                if reply:
-                    print(json.dumps(reply))
-                return 0
-            decoded = runtime.normalize_event(decoded, host=host, action=action)
-            text = json.dumps(decoded)
-    except (Unreadable, runtime.Unreadable):
-        raise
-    except (ValueError, TypeError, AttributeError):
-        pass
+    # Errors from here reach main(), which applies on_error.
+    if isinstance(decoded, dict):
+        if all_hooks and action in ("prompt", "tool", "post", "stop", "start", "end"):
+            after = []
+            reply = with_notice(runtime.run_lifecycle(action, decoded, host=host, after=after), legacy)
+            if reply:
+                print(json.dumps(reply))
+                sys.stdout.flush()
+            for record in after:  # only once the reply is out: a killed hook loses nothing
+                try:
+                    record()
+                except Exception:
+                    pass
+            return 0
+        text = json.dumps(runtime.normalize_event(decoded, host=host, action=action))
     root = None
     try:
         decoded = json.loads(text)

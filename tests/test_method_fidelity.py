@@ -46,6 +46,11 @@ class MethodFidelity(unittest.TestCase):
             expected[field] = observed[field] = []
         self.assertEqual(self.run_check(expected, observed)['status'], 'pass')
 
+    def test_records_written_before_the_rename_are_read(self):
+        old = [dict(record, schema=record['schema'].replace('lucid-lab.', 'mycelium-extra.', 1))
+               for record in (EXPECTED, OBSERVED)]
+        self.assertEqual(self.run_check(*old)['status'], 'pass')
+
     def test_each_field_drift_blocks(self):
         changes = {'formula': '~ condition', 'contrast': dict(OBSERVED['contrast'], sign=-1),
                    'random_effects': [], 'covariates': ['condition'], 'assay': 'X', 'exclusions': []}

@@ -447,6 +447,20 @@ def diagnose_hooks(plugin, out):
                 len(parsed), ", ".join(sorted(parsed)) or "none"))
 
 
+def old_plugin_lines(plugin_root):
+    """`ll migrate`'s warning for each pre-rename plugin still enabled; [] when it cannot be told."""
+    if not plugin_root:
+        return []
+    try:
+        sys.path.append(os.path.join(plugin_root, "skills", "init", "scripts"))
+        sys.dont_write_bytecode = True  # --diagnose writes nothing
+        import migrate
+
+        return ["PROBLEM " + note for note in migrate._old_plugin_warnings()]
+    except Exception:
+        return []
+
+
 def diagnose(root, plugin_root):
     """The read-only report, as a list of lines. Nothing here writes a file or creates a folder."""
     out = ["lucid-lab diagnose (read-only; nothing was written)", "repository: " + root]
@@ -486,6 +500,7 @@ def diagnose(root, plugin_root):
             out.append("  PROBLEM {}: {} is invalid; the gate wants {}, and uses {}.".format(
                 key, json.dumps(saved[key]), rule[0], effect))
     diagnose_hooks(plugin_root, out)
+    out += old_plugin_lines(plugin_root)
     plugin, version, pkg_name = mycelium_version(gated or root)
     if plugin is None:
         out.append("mycelium: none found here (no .mycelium/plugin-root); lucid-lab works without it.")

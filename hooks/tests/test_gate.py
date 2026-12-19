@@ -1956,6 +1956,8 @@ class GateTest(unittest.TestCase):
         self.assertIn("/lucid-lab:report", ask("write the report")["systemMessage"])
         os.makedirs(os.path.join(self.root, ".living"))
         self.assertIn("/lucid-lab:report", ask("write the report")["systemMessage"])
+        # a path or folder name is not a Mycelium command
+        self.assertIn("/lucid-lab:report", ask("write the report from mycelium-extra/.mycelium/x")["systemMessage"])
         for skipped in ("/lucid-lab:grill analyze it", "run mycelium analyze", "fix the typo"):
             self.assertIsNone(ask(skipped), skipped)
         self.approve()

@@ -868,7 +868,7 @@ def unparsed_reply(event, root):
     return respond(["could not parse this command."], "block")
 
 
-def handle_event(action, event, root=None):
+def handle_event(action, event, root=None, after=None):
     """Run one loop_guard action in-process and return its reply dict (or {})."""
     if not isinstance(event, dict) or action not in ("tool", "stop"):
         return {}
@@ -893,10 +893,13 @@ def handle_event(action, event, root=None):
                      "guard.".format(type(err).__name__, str(err)[:120], "call" if action == "tool" else "stop")}
         if reply is None:
             return {}
-    try:
-        record_seen(root, pending)
-    except Exception:
-        pass
+    if after is not None:  # the caller records once it has printed the reply
+        after.append(lambda: record_seen(root, pending))
+    else:
+        try:
+            record_seen(root, pending)
+        except Exception:
+            pass
     return reply or {}
 
 
@@ -911,10 +914,16 @@ def main(argv):
     except Exception as err:
         print("loop guard: {}: {}".format(type(err).__name__, err), file=sys.stderr)
         return 0
-    reply = handle_event(action, event)
+    after = []
+    reply = handle_event(action, event, after=after)
     if reply:
         print(json.dumps(reply))
         sys.stdout.flush()
+    for record in after:
+        try:
+            record()
+        except Exception:
+            pass
     return 0
 
 

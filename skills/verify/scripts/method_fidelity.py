@@ -31,7 +31,8 @@ def unique_object(pairs):
 
 
 def validate(record, schema):
-    if not isinstance(record, dict) or record.get('schema') != schema:
+    legacy = schema.replace('lucid-lab.', 'mycelium-extra.', 1)  # records written before the rename
+    if not isinstance(record, dict) or record.get('schema') not in (schema, legacy):
         raise ValueError('unsupported or missing schema: expected ' + schema)
     if set(record) != set(FIELDS) | {'schema'}:
         raise ValueError('missing or unknown fields: expected ' + ', '.join(FIELDS))

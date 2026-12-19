@@ -162,6 +162,18 @@ class AntigravityPluginTest(unittest.TestCase):
         with open(path, encoding="utf-8") as handle:
             return [json.loads(line) for line in handle if line.strip()]
 
+    def test_a_repository_with_only_the_pre_rename_gate_json_is_reported(self):
+        os.rename(os.path.join(self.root, ".lucid-lab"), os.path.join(self.root, ".mycelium-extra"))
+        call = {"toolCall": {"name": "run_command", "args": {"CommandLine": "ls", "Cwd": self.root}}}
+        self.assertEqual(self.run_hook("PreToolUse", call)["decision"], "allow")
+        note = json.dumps(self.run_hook("PreInvocation", {"invocationNum": 0}))
+        self.assertIn("approval gate is OFF", note)
+        call["toolCall"]["args"]["CommandLine"] = "echo x > .mycelium-extra/off.json"
+        self.assertEqual(self.run_hook("PreToolUse", call)["decision"], "deny")
+        self.write(".mycelium-extra/gate.json", json.dumps({"on_error": "deny"}))
+        call["toolCall"]["args"]["CommandLine"] = "ls"
+        self.assertEqual(self.run_hook("PreToolUse", call)["decision"], "deny")
+
     def test_manifests_and_agy_plugin_validate(self):
         with open(os.path.join(REPO, "plugin.json"), encoding="utf-8") as handle:
             manifest = json.load(handle)

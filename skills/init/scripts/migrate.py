@@ -7,7 +7,7 @@ Idempotent, stdlib-only (Python 3.12+):
   3. gitignore     -- update `.gitignore` entries and deduplicate lines
   4. records       -- update schema IDs and `.mycelium-extra/` paths in state/config JSON
   5. mycelium      -- run bundled Mycelium migration (without global ~/.claude edits),
-                      point `.mycelium/plugin-root` at `<plugin_root>/mycelium`,
+                      point `.mycelium/plugin-root` at the plugin root,
                       and rewrite `/mycelium:` / `/mycelium-extra:` skill refs in
                       `CLAUDE.md`, `AGENTS.md`, and `MYCELIUM.md` to `/lucid-lab:<skill>`.
                       A repository with `.living/` also gets the full backfill of

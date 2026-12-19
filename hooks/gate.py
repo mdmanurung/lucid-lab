@@ -3804,6 +3804,9 @@ def on_tool(event, root, config):
     denial = confirm_denial(root, event, config)
     if denial:
         return denial
+    if writes_legacy_state(event, root):
+        return deny("lucid-lab: .mycelium-extra/ is gate state from before the rename, and `ll migrate` moves it "
+                    "into {}/. Reading it is fine; changing it is the user's call.".format(STATE_DIR))
     if tool == "apply_patch":
         for _, target in PATCH_TARGET.findall(tool_input.get("command", "")):
             target = os.path.realpath(os.path.join(event.get("cwd") or root, target.strip()))
@@ -4267,8 +4270,12 @@ def hints_on(root):
     return os.path.isfile(state_path(root, "hints.json"))
 
 
+# A request that names Mycelium or its command gets no hint; a path or a name such as `mycelium-extra` does not.
+NAMES_MYCELIUM = re.compile(r"[/$]mycelium:|(?<![./\w-])mycelium(?![\w/-])", re.IGNORECASE)
+
+
 def prompt_hint(prompt, root, config):
-    if not hints_on(root) or prompt.lstrip().startswith("/") or "mycelium" in prompt.lower():
+    if not hints_on(root) or prompt.lstrip().startswith(("/", "$")) or NAMES_MYCELIUM.search(prompt):
         return None
     for pattern, command, condition in PROMPT_HINTS:
         if not pattern.search(prompt):
@@ -5038,6 +5045,35 @@ def shell_patch_writes_state(command, root, cwd):
             path = os.path.realpath(os.path.join(base, os.path.expanduser(target.strip())))
             if path == state or path.startswith(state + os.sep):
                 return True
+    return False
+
+
+LEGACY_STATE_WORD = re.compile(re.escape(".mycelium-extra") + r"(?![\w-])")
+
+
+def writes_legacy_state(event, root):
+    """True if a tool call writes into the pre-rename state folder. `migrate` moves that folder into the gate's,
+    so a file forged there would become gate state. A shell command is checked with the old name read as the new."""
+    tool = event.get("tool_name", "")
+    data = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    cwd = event.get("cwd") or root
+    if tool == "Bash":
+        command = str(data.get("command", ""))
+        if not (LEGACY_STATE_WORD.search(command) or LEGACY_STATE_WORD.search(cwd)):
+            return False
+        command, cwd = (LEGACY_STATE_WORD.sub(STATE_DIR, text) for text in (command, cwd))
+        return writes_state(command, root, cwd) or shell_patch_writes_state(command, root, cwd)
+    if tool == "apply_patch":
+        targets = [target.strip() for _, target in PATCH_TARGET.findall(str(data.get("command", "")))]
+    elif tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+        targets = [str(data.get("file_path") or data.get("notebook_path") or "")]
+    else:
+        return False
+    legacy = os.path.realpath(os.path.join(root, ".mycelium-extra"))
+    for target in targets:
+        path = os.path.realpath(os.path.join(cwd, target))
+        if path == legacy or path.startswith(legacy + os.sep):
+            return True
     return False
 
 

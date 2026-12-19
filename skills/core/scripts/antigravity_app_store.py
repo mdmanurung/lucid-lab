@@ -43,8 +43,8 @@ RUN_COMMAND_TYPE = "type.googleapis.com/exa.cortex.core.tools.RunCommand"
 # analogy with RunCommand; it was never observed in a captured App row, and the
 # tests use hand-built rows. A completed built-in edit whose record has another
 # type, or another kind/argument shape, raises UnrecognizedShape: the adapter
-# tells the model the edit was not tracked, and `tools/antigravity.py doctor
-# --profile app` reports what the App's own stores contain (edit_shape_report).
+# tells the model the edit was not tracked, and edit_shape_report() reports
+# what the App's own stores contain.
 FILE_EDIT_TYPE = "type.googleapis.com/exa.cortex.core.tools.FileEdit"
 # Observed App run_command arguments. BypassSandbox is accepted only as false; the
 # typed result must still prove the command ran in the sandbox.

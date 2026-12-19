@@ -862,7 +862,7 @@ def _committed_paths(
 
 
 # Hook state.
-DEFAULT_EXCLUDE_PREFIXES = (".mycelium/",)
+DEFAULT_EXCLUDE_PREFIXES = (".mycelium/", ".lucid-lab/")
 # The files the task tracker writes itself (hooks/task_track.py): bookkeeping, not
 # work the agent has to reflect into .living/. Anything else in todo/ or labbook/ counts.
 TRACKER_OUTPUT = re.compile(

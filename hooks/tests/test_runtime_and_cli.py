@@ -102,6 +102,22 @@ class DispatchTests(unittest.TestCase):
         with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w", encoding="utf-8") as fh:
             json.dump({}, fh)
 
+    def test_writes_into_the_pre_rename_state_folder_are_denied(self):
+        self.gated()
+        for name, tool_input in (("Write", {"file_path": ".mycelium-extra/approvals/x.json"}),
+                                 ("Bash", {"command": "echo {} > .mycelium-extra/receipts.jsonl"})):
+            reply = runtime.run_lifecycle("tool", {"cwd": self.root, "tool_name": name, "tool_input": tool_input})
+            self.assertEqual(reply["hookSpecificOutput"]["permissionDecision"], "deny", name)
+
+    def test_a_legacy_only_repository_denies_a_forging_write_only(self):
+        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
+        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w", encoding="utf-8") as fh:
+            json.dump({}, fh)
+        event = {"cwd": self.root, "tool_name": "Write", "tool_input": {"file_path": ".mycelium-extra/off.json"}}
+        self.assertEqual(gate_run.legacy_reply("tool", event)["hookSpecificOutput"]["permissionDecision"], "deny")
+        event["tool_input"] = {"file_path": "notes.md"}
+        self.assertNotIn("hookSpecificOutput", gate_run.legacy_reply("tool", event))
+
     def test_overrun_after_a_silent_gate_still_reaches_on_error(self):
         self.gated()
         for action, slow in (("tool", loop_guard), ("tool", task_track), ("stop", task_track)):
@@ -260,8 +276,8 @@ class MxCliTests(unittest.TestCase):
             self.assertEqual(init_res.returncode, 0, init_res.stderr)
             with open(os.path.join(root, ".lucid-lab", "gate.json"), encoding="utf-8") as fh:
                 saved = json.load(fh)
-            # the preset's keys are written too, for the readers that cannot run gate.py
-            self.assertEqual((saved["preset"], saved["on_error"], saved["confirm_writes"]), ("strict", "deny", True))
+            # only the name: a written key would override the preset after a hand edit
+            self.assertEqual(saved, {"preset": "strict"})
 
             vlist = self.run_mx("verify", "list", "--repo", root)
             self.assertEqual(vlist.returncode, 0, vlist.stderr)

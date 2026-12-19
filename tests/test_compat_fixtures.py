@@ -93,6 +93,16 @@ class CompatFixtures(unittest.TestCase):
         subprocess.run(["git", "-C", self.root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"],
                        check=True, stdout=subprocess.PIPE)
 
+    def test_a_contract_result_from_before_the_rename_is_read(self):
+        path = os.path.join(self.tmp, "result.json")
+        write_json(path, {"schema": "mycelium-" + "extra.contract_result.v1", "status": "pass", "exit_code": 0,
+                          "checks": [{"id": "columns", "status": "pass"}], "contract": {}})
+        spec = importlib.util.spec_from_file_location("ll_verify", VERIFY)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        outcome = module.read_result(path, {"files": {}})
+        self.assertEqual(outcome[0], "passed", outcome)
+
     # ------------------------------------------------------------ the copy
 
     def receipts(self):

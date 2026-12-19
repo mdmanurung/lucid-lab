@@ -373,19 +373,33 @@ def _pre_init_where(project_root, norm):
     return {"decision": "block", "reason": card}
 
 
-def run_lifecycle(action, raw_event, host=None):
-    """Run all Lucid Lab hook subsystems in-process for one event."""
+def _old_plugin_notes():
+    """A line for each pre-rename plugin still enabled, as `ll migrate` words it; [] when it cannot be told."""
+    try:
+        scripts = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "init", "scripts")
+        if scripts not in sys.path:
+            sys.path.append(scripts)
+        import migrate
+
+        return ["lucid-lab: " + note for note in migrate._old_plugin_warnings()]
+    except Exception:  # advisory only: it must never fail a session start
+        return []
+
+
+def run_lifecycle(action, raw_event, host=None, after=None):
+    """Run all Lucid Lab hook subsystems in-process for one event. A caller that passes `after` gets the
+    writes to make once it has printed the reply (the loop guard's record of what it reported)."""
     if action not in ("start", "prompt", "tool", "post", "stop", "end"):
         return {}
     try:
-        return _dispatch(action, raw_event, host)
+        return _dispatch(action, raw_event, host, after)
     except (ValueError, TypeError, AttributeError) as error:
         # gate_run retries these three on the raw payload, which skips on_error; Unreadable reaches on_error.
         raise Unreadable("the {} event could not be handled ({}: {})".format(
             action, type(error).__name__, error)) from error
 
 
-def _dispatch(action, raw_event, host):
+def _dispatch(action, raw_event, host, after=None):
     norm = normalize_event(raw_event, host=host, action=action)
     cwd = norm.get("cwd") or safe_cwd()
     gate_root = find_gate_root(cwd, norm)
@@ -410,7 +424,7 @@ def _dispatch(action, raw_event, host):
     if gate_root and action in ("prompt", "tool", "post", "stop"):
         steps.append(("gate", lambda: gate.handle_event(action, norm, gate_root)))
         if action in ("tool", "stop"):
-            steps.append(("loop guard", lambda: loop_guard.handle_event(action, norm, gate_root)))
+            steps.append(("loop guard", lambda: loop_guard.handle_event(action, norm, gate_root, after)))
     elif project_root and action == "prompt":
         steps.append(("where", lambda: _pre_init_where(project_root, norm)))
     if resume_root and action in ("prompt", "post", "stop"):
@@ -441,6 +455,12 @@ def _dispatch(action, raw_event, host):
         if action == "tool" and (reply.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
             return reply
         replies.append(reply)
-    if action in ("start", "end"):
+    if action == "start":
+        reply = dict(replies[0]) if replies else {}
+        notes = _old_plugin_notes() if gate_root or os.path.isdir(os.path.join(project_root or "", ".living")) else []
+        if notes:
+            reply["systemMessage"] = "\n".join(filter(None, [reply.get("systemMessage"), *notes]))
+        return reply
+    if action == "end":
         return replies[0] if replies else {}
     return merge_replies(*replies)
