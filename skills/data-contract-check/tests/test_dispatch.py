@@ -1,6 +1,7 @@
 """Run: python3.12 skills/data-contract-check/tests/test_dispatch.py
 
-Which checker runs: the one in the plugin .mycelium/plugin-root names (lucid-lab, or Mycelium 0.11 or later) or the bundled one.
+One checker, two paths. A project's `.mycelium/plugin-root` no longer picks a checker, and the
+core path is a shim that runs the implementation by path or from stdin.
 """
 
 import json
@@ -12,121 +13,55 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "..", "scripts", "data_contract_check.py")
+SHIM = os.path.join(HERE, "..", "..", "core", "scripts", "data_contract_check.py")
 FIXTURES = os.path.join(HERE, "fixtures")
-# the bundled copy; MYCELIUM_UPSTREAM names another one
-MYCELIUM = os.environ.get("MYCELIUM_UPSTREAM") or os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-with open(os.path.join(MYCELIUM, ".claude-plugin", "plugin.json"), encoding="utf-8") as _manifest:
-    MYCELIUM_VERSION = json.load(_manifest)["version"]
-UNIQUE = {"schema": "lucid-lab.data_contract.v1", "table": "samples.tsv",
-          "checks": [{"kind": "unique", "columns": ["sample"]}]}
-SCHEMA_ONLY = {"schema": "lucid-lab.data_contract.v1", "table": "samples.tsv",
-               "checks": [{"kind": "schema", "columns": ["sample"]}]}
+CONTRACT = {"schema": "lucid-lab.data_contract.v1", "table": "samples.tsv",
+            "checks": [{"kind": "schema", "columns": ["sample"]}]}
 
 
-def fake_plugin(parent, version="0.11.0"):
-    """A Mycelium folder whose checker only says it ran, to test dispatch without the real plugin."""
-    plugin = os.path.join(parent, "plugin")
-    os.makedirs(os.path.join(plugin, ".claude-plugin"))
-    os.makedirs(os.path.join(plugin, "skills", "core", "scripts"))
-    with open(os.path.join(plugin, ".claude-plugin", "plugin.json"), "w") as handle:
-        json.dump({"version": version}, handle)
-    with open(os.path.join(plugin, "skills", "core", "scripts", "data_contract_check.py"), "w") as handle:
-        handle.write("import sys\nprint('STUB-MYCELIUM-CHECKER ' + ' '.join(sys.argv[1:2]))\nsys.exit(0)\n")
-    return plugin
-
-
-class DispatchTest(unittest.TestCase):
+class OnePathTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.project = os.path.join(self.tmp.name, "project")
-        os.makedirs(os.path.join(self.project, ".mycelium"))
+        self.contract = os.path.join(self.tmp.name, "contract.json")
+        with open(self.contract, "w") as handle:
+            json.dump(CONTRACT, handle)
 
-    def point_at(self, folder):
-        with open(os.path.join(self.project, ".mycelium", "plugin-root"), "w") as handle:
-            handle.write(folder + "\n")
+    def run_checker(self, script, stdin):
+        args = ["--contract", self.contract, "--root", FIXTURES]
+        source = open(script) if stdin else None
+        try:
+            return subprocess.run([sys.executable, "-" if stdin else script] + args, stdin=source,
+                                  cwd=self.tmp.name, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  universal_newlines=True)
+        finally:
+            if source:
+                source.close()
 
-    def run_checker(self, contract, *extra):
-        path = os.path.join(self.tmp.name, "contract.json")
-        with open(path, "w") as handle:
-            json.dump(contract, handle)
-        with open(SCRIPT) as source:
-            return subprocess.run([sys.executable, "-", "--contract", path, "--root", FIXTURES, *extra],
-                                  stdin=source, cwd=self.project, stdout=subprocess.PIPE,
-                                  stderr=subprocess.PIPE, universal_newlines=True)
-
-    def test_unique_check_runs_through_mycelium(self):
-        self.point_at(MYCELIUM)
-        proc = self.run_checker(UNIQUE)
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("Mycelium", proc.stderr)
-        self.assertIn(MYCELIUM_VERSION, proc.stderr)
+    def test_a_plugin_pointer_no_longer_picks_another_checker(self):
+        plugin = os.path.join(self.tmp.name, "plugin")
+        os.makedirs(os.path.join(plugin, ".claude-plugin"))
+        os.makedirs(os.path.join(plugin, "skills", "core", "scripts"))
+        with open(os.path.join(plugin, ".claude-plugin", "plugin.json"), "w") as handle:
+            json.dump({"name": "lucid-lab", "version": "1.0.0"}, handle)
+        with open(os.path.join(plugin, "skills", "core", "scripts", "data_contract_check.py"), "w") as handle:
+            handle.write("print('STUB')\n")
+        os.makedirs(os.path.join(self.tmp.name, ".mycelium"))
+        with open(os.path.join(self.tmp.name, ".mycelium", "plugin-root"), "w") as handle:
+            handle.write(plugin + "\n")
+        proc = self.run_checker(SCRIPT, True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("STUB", proc.stdout)
         self.assertIn("PASS", proc.stdout)
 
-    def test_dispatch_hands_the_contract_to_mycelium_checker(self):
-        self.point_at(fake_plugin(self.tmp.name))
-        proc = self.run_checker(SCHEMA_ONLY)
-        self.assertIn("STUB-MYCELIUM-CHECKER", proc.stdout)
-        self.assertEqual(len(proc.stderr.strip().splitlines()), 1)
-
-    def test_no_mycelium_uses_bundled_checker_and_says_so(self):
-        os.rmdir(os.path.join(self.project, ".mycelium"))
-        proc = self.run_checker(SCHEMA_ONLY)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("bundled", proc.stderr)
-        self.assertIn("no Mycelium", proc.stderr)
-        self.assertEqual(len(proc.stderr.strip().splitlines()), 1)
-
-    def test_missing_plugin_folder_falls_back_with_reason(self):
-        self.point_at(os.path.join(self.tmp.name, "gone"))
-        proc = self.run_checker(SCHEMA_ONLY)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("bundled", proc.stderr)
-        self.assertIn("no longer exists", proc.stderr)
-
-    def test_older_mycelium_falls_back_with_reason(self):
-        self.point_at(fake_plugin(self.tmp.name, "0.9.3"))
-        proc = self.run_checker(SCHEMA_ONLY)
-        self.assertIn("bundled", proc.stderr)
-        self.assertIn("0.9.3", proc.stderr)
-        self.assertNotIn("STUB", proc.stdout)
-
-    def test_extra_only_kind_stays_on_bundled_checker(self):
-        self.point_at(fake_plugin(self.tmp.name))
-        contract = dict(SCHEMA_ONLY, checks=[{"kind": "unique_key", "columns": ["sample"]}])
-        proc = self.run_checker(contract)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("unique_key", proc.stderr)
-        self.assertNotIn("STUB", proc.stdout)
-
-    def test_result_json_stays_on_bundled_checker(self):
-        self.point_at(fake_plugin(self.tmp.name))
-        result = os.path.join(self.tmp.name, "result.json")
-        proc = self.run_checker(SCHEMA_ONLY, "--result-json", result)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("--result-json", proc.stderr)
-        self.assertTrue(os.path.isfile(result))
-
-    def test_fallback_after_mycelium_found_still_reads_a_one_shot_contract(self):
-        self.point_at(fake_plugin(self.tmp.name))
-        path = os.path.join(self.tmp.name, "pipe")
-        os.mkfifo(path)
-        with open(SCRIPT) as source:
-            proc = subprocess.Popen([sys.executable, "-", "--contract", path, "--root", FIXTURES,
-                                     "--result-json", os.path.join(self.tmp.name, "r.json")],
-                                    stdin=source, cwd=self.project, stdout=subprocess.PIPE,
-                                    stderr=subprocess.PIPE, universal_newlines=True)
-            with open(path, "w") as writer:
-                json.dump(SCHEMA_ONLY, writer)
-            out, err = proc.communicate(timeout=30)
-        self.assertEqual(proc.returncode, 0, err)
-        self.assertIn("bundled", err)
-
-    def test_ledger_without_mycelium_is_a_usage_error(self):
-        os.rmdir(os.path.join(self.project, ".mycelium"))
-        proc = self.run_checker(SCHEMA_ONLY, "--ledger", "samples.ledger.json")
-        self.assertEqual(proc.returncode, 1)
-        self.assertIn("Mycelium 0.11", proc.stderr)
+    def test_both_paths_give_the_same_report(self):
+        expected = self.run_checker(SCRIPT, False)
+        self.assertEqual(expected.returncode, 0, expected.stderr)
+        for script, stdin in ((SCRIPT, True), (SHIM, False), (SHIM, True)):
+            proc = self.run_checker(script, stdin)
+            if stdin and script == SHIM and not os.path.exists("/proc/self/fd/0"):
+                continue  # without /proc the shim needs a plugin-root variable
+            self.assertEqual((proc.returncode, proc.stdout), (0, expected.stdout), proc.stderr)
 
 
 if __name__ == "__main__":

@@ -42,21 +42,16 @@ tables that hold no samples (expression matrices, layers, Seurat objects).
   `analysis/<name>/data_contract.json` so it is recorded with the analysis and
   can be re-run when the data changes. Before approval (in grill), use the
   `data-contract-check` skill, which writes nothing to the repository.
-- Accepted schema ids: `mycelium.data_contract.v1`,
-  `lucid-lab.data_contract.v1` and `mycelium-extra.data_contract.v1`.
-- The check kinds `unique_key`, `sample_alignment`, `identifiers` and
-  `h5ad_layer`, a check `id`, and `--result-json`, exist only in the
-  `data-contract-check` skill's checker. A contract that uses one of them
-  exits 1 in this checker. Run it with that skill, on the same file, and never
-  drop the check to get a run. That checker does not read
-  `mycelium.data_contract.v1`, `unique`, `nesting`, `batch_estimability`,
-  `unit_scope` or `rows: samples`. A contract that mixes them with the kinds
-  above runs in neither checker, so tell the user. Give a contract meant for
-  that checker the `lucid-lab.` id.
+- Accepted schema ids: `lucid-lab.data_contract.v1` (write this one),
+  `mycelium.data_contract.v1` and `mycelium-extra.data_contract.v1`.
+- There is one checker. This script and the `data-contract-check` skill run the
+  same code, so every check kind, a check `id` and `--result-json` work in both.
+  The skill documents `unique_key`, `sample_alignment`, `identifiers` and
+  `h5ad_layer`.
 
 ```json
 {
-  "schema": "mycelium.data_contract.v1",
+  "schema": "lucid-lab.data_contract.v1",
   "table": "data/processed/<dataset>/sample_metadata.tsv",
   "filters": [{"column": "preferred_acquisition", "equals": "TRUE"}],
   "checks": [
@@ -67,7 +62,11 @@ tables that hold no samples (expression matrices, layers, Seurat objects).
     {"kind": "unit_of_replication", "unit": "participant", "group": "cohort", "within": ["visit"], "min_units_per_group": 3},
     {"kind": "pairing", "unit": "participant", "within": "visit", "levels": ["0", "28"]},
     {"kind": "batch_confounding", "batch": "batch", "contrast": "cohort", "max_share": 0.7},
-    {"kind": "batch_estimability", "batch": ["batch", "site"], "contrast": "cohort"}
+    {"kind": "batch_estimability", "batch": ["batch", "site"], "contrast": "cohort"},
+    {"kind": "unique_key", "columns": ["sample"]},
+    {"kind": "sample_alignment", "key": "sample", "reference": {"path": "data/raw/<dataset>/sample_sheet.tsv", "column": "sample"}},
+    {"kind": "identifiers", "column": "participant", "namespace": {"path": "data/raw/<dataset>/participants.txt", "lines": true}},
+    {"kind": "h5ad_layer", "table": "data/processed/<dataset>/cells.h5ad", "h5_path": "layers/counts", "properties": {"non_negative": true, "integer_valued": true}}
   ]
 }
 ```

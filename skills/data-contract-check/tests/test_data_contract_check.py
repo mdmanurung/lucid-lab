@@ -74,7 +74,7 @@ class DataContractCheckTest(unittest.TestCase):
                                       stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             self.assertEqual(proc.returncode, 0, prefix + proc.stderr.decode())
 
-    def test_a_mycelium_contract_is_refused_and_named_the_core_checker(self):
+    def test_a_mycelium_contract_runs_here_too(self):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
             json.dump({"schema": "mycelium.data_contract.v1", "table": "samples.tsv",
                        "checks": [{"kind": "schema", "columns": ["sample"]}]}, handle)
@@ -82,8 +82,7 @@ class DataContractCheckTest(unittest.TestCase):
         with open(SCRIPT) as source:
             proc = subprocess.run([sys.executable, "-", "--contract", handle.name, "--root", FIXTURES],
                                   stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.assertEqual(proc.returncode, 1)
-        self.assertIn("skills/core/scripts/data_contract_check.py", proc.stderr.decode())
+        self.assertEqual(proc.returncode, 0, proc.stderr.decode())
 
     def test_missing_column_blocks(self):
         code, alerts = run([{"kind": "schema", "columns": ["sample", "participant", "donor"]}])
@@ -162,7 +161,8 @@ class DataContractCheckTest(unittest.TestCase):
                 handle.write("id,g\ns1,A\ns2,None\ns3,B\n,\n,\n")
             code, alerts = run([{"kind": "cohort", "column": "g", "min_rows": 4}], table="t.csv", root=root)
             self.assertEqual(code, 2)
-            self.assertEqual(alerts[0]["observed"], "3")
+            # s2's cohort value "None" is missing, so it counts toward no row count
+            self.assertEqual([a["observed"] for a in alerts if a["blocking"]], ["2"])
 
     def test_zero_rows_after_filter_blocks(self):
         code, alerts = run([{"kind": "unit_of_replication", "unit": "participant", "group": "cohort"}],
@@ -184,7 +184,7 @@ class DataContractCheckTest(unittest.TestCase):
         code, alerts = run([{"kind": "batch_confounding", "batch": "batch", "contrast": "visit",
                              "table": "isolated.tsv"}])
         self.assertEqual(code, 2)
-        self.assertEqual([a["observed"] for a in alerts if a["blocking"]], ["56"])
+        self.assertEqual([a["observed"] for a in alerts if a["blocking"]], ["0, 28 | 56"])
 
     def test_bad_contract_is_usage_error(self):
         code, _ = run([{"kind": "nonsense"}])
@@ -246,8 +246,8 @@ class DataContractCheckTest(unittest.TestCase):
             handle.write("cohort\tcohort\nA\tB\n")
         code, out = invoke([{"kind": "cohort", "column": "cohort", "levels": ["B"]}],
                            root=folder, table="duplicate.tsv")
-        self.assertEqual(code, 3)
-        self.assertIn("duplicate", json.loads(out)["alerts"][0]["observed"])
+        self.assertEqual(code, 2)
+        self.assertIn("appears more than once", json.loads(out)["alerts"][0]["observed"])
 
 
 IMBALANCE = {"kind": "batch_confounding", "batch": "batch", "contrast": "condition", "table": "imbalance.tsv"}
@@ -638,9 +638,8 @@ class ProfileOnlyTest(unittest.TestCase):
             proc = subprocess.run([sys.executable, "-", "--root", self.dir], stdin=source,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
         self.assertEqual(proc.returncode, 2)
-        self.assertEqual(proc.stderr.splitlines()[0], "usage: - [-h] --contract CONTRACT [--root ROOT] [--json]"
-                         " [--result-json PATH]")
-        self.assertIn("the following arguments are required: --contract", proc.stderr)
+        self.assertTrue(proc.stderr.startswith("usage: data_contract_check.py [-h] (--contract CONTRACT | --ledger"))
+        self.assertIn("one of the arguments --contract --ledger is required", proc.stderr)
         code, out = invoke([{"kind": "cohort", "column": "cohort", "levels": ["A", "B"]}])
         self.assertIn(code, (0, 2, 3))
         self.assertEqual(set(json.loads(out)), {"checks", "alerts"})
@@ -1367,7 +1366,7 @@ class ContractInputFixesTest(unittest.TestCase):
     def test_duplicate_key_is_a_contract_error(self):
         proc, _ = self.cli(self.GOOD.replace('"min_rows": 1', '"min_rows": 100, "min_rows": 1') % "samples.tsv")
         self.assertEqual(proc.returncode, 1)
-        self.assertIn("duplicate JSON key: min_rows", proc.stderr)
+        self.assertIn("duplicate key 'min_rows'", proc.stderr)
 
     def test_deep_nesting_is_malformed_not_a_traceback(self):
         proc, _ = self.cli("[" * 200000)

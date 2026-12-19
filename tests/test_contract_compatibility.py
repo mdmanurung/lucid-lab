@@ -1,23 +1,9 @@
 """Run: python3 tests/test_contract_compatibility.py
 
-A fixed corpus of small tables run through the data-contract-check skill's checker
-and through the bundled skills/core/scripts/data_contract_check.py
-($MYCELIUM_UPSTREAM names another copy's root). Each case must give the same
-pass / gap / block outcome in both. A missing checker fails the test.
-
-Upstream is only ever loaded from that path, read-only, and only by this test:
-the shipped checker never imports an installed Mycelium.
-
-Intentional differences, none of which is an outcome difference on this corpus
-except the one in DIFFERENCES:
-  - contract schema: Extra's "lucid-lab.data_contract.v1" is accepted by
-    upstream, which also accepts its own "mycelium.data_contract.v1";
-  - alert schema: "lucid-lab.contract_alert.v1" here, "mycelium.contract_alert.v1" there;
-  - upstream also rejects unknown contract keys and treats "n/a" and "#n/a" as
-    missing; this corpus uses neither;
-  - the checks themselves have diverged (upstream is stricter on missing
-    values and whitespace variants), so the corpus exercises table reading
-    with schema and row-count checks, not the statistical checks.
+A fixed corpus of small tables run through both paths of the data-contract checker:
+the implementation in skills/data-contract-check/scripts and the shim at
+skills/core/scripts ($MYCELIUM_UPSTREAM names another copy's root). Each case must
+give the same pass / gap / block outcome in both. A missing checker fails the test.
 """
 
 import importlib.util
@@ -67,12 +53,9 @@ CORPUS = [
     ("invalid utf-8", "t.tsv", b"sample_id\tgroup\np\xff\tA\np\xfe\tB\n", SCHEMA, "gap"),
     ("unsupported extension", "t.xlsx", TSV, SCHEMA, "gap"),
     ("no extension", "table", TSV, SCHEMA, "gap"),
+    ("duplicate header", "d.tsv", "cohort\tcohort\nA\tB\n",
+     [{"kind": "cohort", "column": "cohort", "levels": ["B"]}], "block"),
 ]
-# Extra keeps its documented gap for a repeated header; Mycelium blocks it.
-DIFFERENCES = [("duplicate header", "d.tsv", "cohort\tcohort\nA\tB\n",
-                [{"kind": "cohort", "column": "cohort", "levels": ["B"]}], "gap", "block")]
-
-
 def outcomes(module, name, content, checks, table):
     folder = tempfile.mkdtemp()
     try:
@@ -94,21 +77,18 @@ class CompatibilityTest(unittest.TestCase):
     def test_local_expectations(self):
         for name, table, content, checks, expected in CORPUS:
             self.assertEqual(outcomes(self.local, name, content, checks, table), [expected], name)
-        for name, table, content, checks, local, _ in DIFFERENCES:
-            self.assertEqual(outcomes(self.local, name, content, checks, table), [local], name)
 
     def test_upstream_agrees(self):
         for name, table, content, checks, expected in CORPUS:
             self.assertEqual(outcomes(self.upstream, name, content, checks, table), [expected],
                              "upstream differs on " + name)
-        for name, table, content, checks, _, upstream in DIFFERENCES:
-            self.assertEqual(outcomes(self.upstream, name, content, checks, table), [upstream], name)
 
-    def test_alert_namespaces_differ_on_purpose(self):
-        self.assertEqual(self.local.SCHEMA, "lucid-lab.data_contract.v1")
-        self.assertEqual(self.local.ALERT_SCHEMA, "lucid-lab.contract_alert.v1")
-        self.assertEqual(self.upstream.ALERT_SCHEMA, "mycelium.contract_alert.v1")
-        self.assertIn(self.local.SCHEMA, self.upstream.ACCEPTED_SCHEMAS)
+    def test_one_namespace(self):
+        for module in (self.local, self.upstream):
+            self.assertEqual(module.SCHEMA, "lucid-lab.data_contract.v1")
+            self.assertEqual(module.ALERT_SCHEMA, "lucid-lab.contract_alert.v1")
+            self.assertEqual(set(module.ACCEPTED_SCHEMAS), {
+                "lucid-lab.data_contract.v1", "mycelium.data_contract.v1", "mycelium-extra.data_contract.v1"})
 
 
 if __name__ == "__main__":

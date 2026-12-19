@@ -521,13 +521,26 @@ class ContractValidationTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
 
-class SkillOnlyContractTest(unittest.TestCase):
-    def test_a_skill_only_contract_says_where_to_run_it(self):
+class OneCheckerTest(unittest.TestCase):
+    def test_the_declared_kinds_and_check_ids_run_here(self):
         for check in ({"kind": "unique_key", "columns": ["sample"]},
                       {"kind": "schema", "columns": ["sample"], "id": "a"}):
             code, out, err = invoke_raw(contract([check]))
-            self.assertEqual(code, 1, out + err)
-            self.assertIn("data-contract-check skill", err)
+            self.assertEqual(code, 0, out + err)
+
+    def test_one_contract_mixes_both_former_kind_sets_and_writes_a_result(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path, result = os.path.join(folder, "c.json"), os.path.join(folder, "r.json")
+            with open(path, "w") as handle:
+                json.dump(contract([{"kind": "unique", "columns": ["sample"]},
+                                    {"kind": "unique_key", "columns": ["sample"], "id": "key"}]), handle)
+            for script in (SCRIPT, os.path.join(HERE, "..", "..", "data-contract-check", "scripts",
+                                                "data_contract_check.py")):
+                proc = subprocess.run([sys.executable, script, "--contract", path, "--root", FIXTURES,
+                                       "--result-json", result], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                with open(result) as handle:
+                    self.assertEqual([c["id"] for c in json.load(handle)["checks"]], ["checks[0]", "key"])
 
 
 class TableShapeTest(unittest.TestCase):

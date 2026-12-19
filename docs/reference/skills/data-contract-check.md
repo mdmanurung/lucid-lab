@@ -24,9 +24,9 @@ Invoke with `/lucid-lab:data-contract-check`. Run from the project root, stdin f
 
 ## Which checker runs
 
-With a Mycelium 0.11 or later named in `.mycelium/plugin-root`, the skill runs Mycelium's checker and passes its output and exit code through. Without one (none, older, or a plugin-root that points at a missing folder), it runs the bundled checker. Contracts that use `unique_key`, `sample_alignment`, `identifiers` or `h5ad_layer`, and runs with `--result-json` or `--profile-only`, stay on the bundled checker. `LUCID_LAB_CHECKER=bundled` forces it. `--ledger`, `--emit-contract` and `--overwrite` go to Mycelium and need 0.11. One stderr line names the checker that ran and why.
+There is one checker, `skills/data-contract-check/scripts/data_contract_check.py`. `skills/core/scripts/data_contract_check.py` is a shim for it, which `analyze` and `ingest` run by path. `.mycelium/plugin-root` and `LUCID_LAB_CHECKER` no longer choose anything. It accepts `lucid-lab.`, `mycelium.` and `mycelium-extra.data_contract.v1`.
 
-## The nine check kinds
+## The check kinds
 
 | Kind | What it checks |
 |---|---|
@@ -39,8 +39,13 @@ With a Mycelium 0.11 or later named in `.mycelium/plugin-root`, the skill runs M
 | `sample_alignment` | the table's sample keys match a declared sample sheet or matrix header (`reference`; optional `agree_on`) |
 | `identifiers` | identifiers are unique and found in a declared `namespace` file; without one, date-like strings warn and the check is a gap |
 | `h5ad_layer` | properties of an `.h5ad` matrix path: `non_negative`, `integer_valued`, `max_at_most` (a finite number; `0` is a limit too), on a bounded sample (`sample_values`, default 100000) |
+| `unique` | as `unique_key` |
+| `nesting` | each finer level sits under one value of the coarser level |
+| `batch_estimability` | the contrast stays estimable with all batch columns adjusted |
 
-Common fields: `filters` (`equals`, `in`, `not_in`) at contract or check level, `table`, `label`, `id`. The last three kinds compare the table with a file from outside the table and outside the analysis code; a list copied from the table passes whatever is wrong with it. `h5ad_layer` ignores contract-level filters.
+`--ledger`, `--emit-contract` and `--overwrite` check a sample ledger; see `skills/core/references/data-contract-check.md`.
+
+Common fields: `filters` (`equals`, `in`, `not_in`) at contract or check level, `table`, `label`, `id`. `sample_alignment`, `identifiers` and `h5ad_layer` compare the table with a file from outside the table and outside the analysis code; a list copied from the table passes whatever is wrong with it. `h5ad_layer` ignores contract-level filters.
 
 Tables: `.csv` (comma), `.tsv`, `.tab`, `.txt` (tab) or `.h5ad` (its `obs`, through h5py). Strict UTF-8 and quoting. Any other extension is an unreadable-table gap.
 

@@ -27,7 +27,7 @@ minutes) and `python3 tests/test_fixture_data.py`. The 17 ablations in
 cases actually depend on them; each ablation must turn its named test red, and a new guard gets one. See the [fixture design](archive/design/c1-fixture-project.md).
 
 Two more files under `tests/` cover the edges of the checks. `tests/test_contract_compatibility.py`
-runs a fixed corpus of small tables through the `data-contract-check` skill's checker and through the bundled
+runs a fixed corpus of small tables through the data-contract checker and through its shim
 `skills/core/scripts/data_contract_check.py`; `MYCELIUM_UPSTREAM` names another copy. A
 missing checker fails the test. Each case must give the same pass, gap, or block outcome in both, and
 the test never writes into the checkout. The other seam tests (`tests/test_mycelium_integration.py`,
