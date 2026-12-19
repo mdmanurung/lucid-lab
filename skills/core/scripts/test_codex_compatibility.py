@@ -113,15 +113,27 @@ def test_all_skills_have_codex_metadata():
     skill_dirs = sorted(path.parent for path in (PLUGIN_ROOT / "skills").glob("*/SKILL.md"))
     assert {path.name for path in skill_dirs} == {
         "analyze",
+        "check-first",
         "codex-review",
         "core",
-        "develop",
+        "data-contract-check",
+        "decision-status",
+        "diagnose-result",
+        "grill",
+        "handoff",
+        "harden",
         "ideas",
         "ingest",
-        "lifecycle-audit",
+        "init",
+        "iterate",
+        "new-analysis",
+        "plan-review",
         "report",
         "review",
+        "track-changes",
         "transfer",
+        "verify",
+        "where",
     }
     for skill_dir in skill_dirs:
         text = (skill_dir / "SKILL.md").read_text()
@@ -133,91 +145,6 @@ def test_all_skills_have_codex_metadata():
             "default_prompt"
         ]
         assert f"$lucid-lab:{skill_dir.name}" in default_prompt
-
-
-def test_development_skills_encode_cross_host_regression_workflow():
-    develop = " ".join(
-        (PLUGIN_ROOT / "skills" / "develop" / "SKILL.md").read_text().split()
-    )
-    patterns_path = (
-        PLUGIN_ROOT
-        / "skills"
-        / "develop"
-        / "references"
-        / "regression-patterns.md"
-    )
-    patterns = " ".join(patterns_path.read_text().split())
-    audit = " ".join(
-        (PLUGIN_ROOT / "skills" / "lifecycle-audit" / "SKILL.md")
-        .read_text()
-        .split()
-    )
-    protocol_path = (
-        PLUGIN_ROOT
-        / "skills"
-        / "lifecycle-audit"
-        / "references"
-        / "audit-protocol.md"
-    )
-    protocol = " ".join(protocol_path.read_text().split())
-
-    for required in (
-        "base...head",
-        "Reproduce with a red test",
-        "Generalize the defect pattern",
-        "Preflight every source and destination",
-        "$lucid-lab:lifecycle-audit",
-    ):
-        assert required in develop
-    for required in (
-        "Source checkout is not the installed artifact",
-        "Host process observes a changing artifact",
-        "Validation occurs after mutation begins",
-        "Cross-host hook discovery invokes the wrong adapter",
-        "Host payload omits result metadata",
-        "Lock recovery waits longer than acquisition",
-        "Repository state is mistaken for invocation identity",
-        "manual hook test",
-        "Option values are mistaken for positional inputs",
-        "Terminal-only mode is treated as execution",
-        "A fallback is appended to partial stdout",
-        "Compatibility cleanup deletes user state",
-        "Unrelated literals are fabricated as data lineage",
-        "Resolved I/O triggers repository traversal",
-        "Handoff headings are mistaken for complete handoff sections",
-        "exact normalized body that finalization will publish",
-    ):
-        assert required in patterns
-    for required in (
-        "Do not invoke any Mycelium hook script",
-        "Artifact identity",
-        "Host dispatch",
-        "Agent compliance",
-        "$lucid-lab:develop",
-    ):
-        assert required in audit
-    for required in (
-        "env -C analysis/example python3 run.py --help",
-        "env -S 'echo prefix' python3 run.py --help",
-        "MYCELIUM_HOOK_AUDIT_DISPOSABLE.tmp",
-        "never use Bash to create it",
-        "rm -- MYCELIUM_HOOK_AUDIT_DISPOSABLE.tmp",
-        "Do not invoke or read any skill",
-        "Do not inspect plugin identity",
-        "Do not change the source or installed artifact while the host task is running",
-        "Keep ordinary file-reading and editing tools available",
-        "first Stop",
-        "Nested-session isolation",
-        "## What was worked on",
-        "## Key decisions made",
-        "## Blockers & surprises",
-        "## Current state",
-        "## Next steps",
-        "observable host stream and filesystem state outrank",
-        "empty `tool_response`",
-        "Scientific isolation",
-    ):
-        assert required in protocol
 
 
 def test_review_skill_respects_host_subagent_capacity_and_retries():
@@ -282,8 +209,8 @@ def test_codex_plugin_manifest_points_to_shared_skills():
     claude_manifest = json.loads(
         (PLUGIN_ROOT / ".claude-plugin" / "plugin.json").read_text()
     )
-    assert manifest["name"] == "mycelium"
-    assert manifest["skills"] == "./skills/"
+    assert manifest["name"] == "lucid-lab"
+    assert manifest["skills"] == ["./skills/"]
     base_version, separator, cachebuster = manifest["version"].partition("+")
     assert base_version == claude_manifest["version"]
     if separator:
@@ -320,7 +247,7 @@ def test_codex_plugin_serializes_stop_lineage_and_enforcement():
 def test_readme_documents_codex_install_update_and_migration():
     readme = (PLUGIN_ROOT / "README.md").read_text()
     normalized = " ".join(readme.split())
-    assert "codex plugin marketplace add arjunrajlaboratory/mycelium" in readme
+    assert "codex plugin marketplace add mdmanurung/lucid-lab" in readme
     assert "codex plugin add mycelium@mycelium" in readme
     assert "codex plugin marketplace upgrade mycelium" in readme
     assert "codex plugin list --json" in readme
@@ -381,7 +308,6 @@ def test_generated_guidance_tells_agents_to_report_skipped_hooks(tmp_path):
 TRUST_DOCS = [
     "README.md",
     "skills/core/SKILL.md",
-    "skills/develop/SKILL.md",
     "skills/core/templates/MYCELIUM.md.template",
     "skills/core/scripts/init_repo.py",
 ]
@@ -404,14 +330,6 @@ def test_readme_documents_observed_partial_trust_from_terminal_hooks():
     assert "`trustStatus`" in readme
     assert "marketplace source" in readme
     assert "needing review" not in readme
-
-
-def test_develop_skill_makes_hooks_list_the_trust_check():
-    skill = " ".join((PLUGIN_ROOT / "skills/develop/SKILL.md").read_text().split())
-    assert "`hooks/list`" in skill
-    assert "`trustStatus` must be `trusted`" in skill
-    assert "Codex 0.169.0" in skill
-    assert "marketplace source" in skill
 
 
 def test_readme_documents_hook_re_review_after_every_upgrade():
@@ -4512,7 +4430,7 @@ def test_stop_fails_closed_when_live_lock_outlasts_retry_budget(tmp_path):
 
 
 def test_ci_runs_integration_stress_suite():
-    workflow = (PLUGIN_ROOT / ".github" / "workflows" / "validate-skill.yml").read_text()
+    workflow = (PLUGIN_ROOT / ".github" / "workflows" / "ci.yml").read_text()
     assert "bash skills/core/tests/test_integration_stress.sh" in workflow
 
 

@@ -13,7 +13,7 @@ import detect_recurrence
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 # harden is merged into mycelium-extra's skill, one level above this subtree.
-HARDEN = PLUGIN_ROOT.parent / "skills" / "harden" / "SKILL.md"
+HARDEN = PLUGIN_ROOT / "skills" / "harden" / "SKILL.md"
 TEMPLATE = PLUGIN_ROOT / "skills" / "core" / "templates" / "learning-entry.md"
 CORE = PLUGIN_ROOT / "skills" / "core" / "SKILL.md"
 GUIDE = PLUGIN_ROOT / "skills" / "core" / "references" / "skill-generation-guide.md"

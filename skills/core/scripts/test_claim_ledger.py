@@ -1286,7 +1286,7 @@ def test_skills_and_docs_strongly_recommend_claim_ledger() -> None:
     targets = [
         plugin_root / "skills" / "core" / "SKILL.md",
         plugin_root / "skills" / "analyze" / "SKILL.md",
-        plugin_root.parent / "skills" / "report" / "SKILL.md",
+        plugin_root / "skills" / "report" / "SKILL.md",
         plugin_root / "skills" / "core" / "templates" / "MYCELIUM.md.template",
         plugin_root / "skills" / "core" / "references" / "claim-ledger.md",
         plugin_root / "README.md",
