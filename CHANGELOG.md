@@ -19,7 +19,9 @@ The review ids refer to the harmonization review of that date.
 - `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are read again.
 - Data contracts with `mycelium-extra.data_contract.v1` are accepted.
 - `ll` prints the message of a failed subcommand. Skill texts call scripts through a path that resolves from a user project.
-- Gate: `ll` with `--helper`, `--python`, `--rscript`, `--scilintr`, `--sacct` or `--plugin-root` naming a gated file needs an approved plan, because the subcommand runs it.
+- Gate: every operand and option value of an `ll` call that names a gated file now counts as a run. Documents and tables (`.md`, `.qmd`, `.tsv`, `.json` and the like), folders and output redirects do not. The values the call executes (`--helper`, `--python`, `--rscript`, `--scilintr`, `--sacct`, `--plugin-root`, and inline `LL_RSCRIPT`, `LL_SCILINTR`, `LUCID_LAB_PYTHON`, `*PLUGIN_ROOT` and `LL_LUCID_CODER_ROOT`) count whatever their name. So `ll verify knobs` on a gated script now needs an approved plan.
+- `migrate` deletes nothing when a symlink joins `.lucid-lab/` and the legacy folder, or when `.lucid-lab` is a dead link; it says so and exits 1.
+- Restored text that the absorption dropped: the review context-pack and dispatch steps, the `mitigation_type` rule at each step that writes a learning, and the README notes on Codex hook approval and the claim ledger. The installation page now says to approve Codex hooks from the desktop app.
 - `migrate` unlinks a symlinked legacy folder after the merge and keeps the folder it points at.
 - The task tracker is off on Codex, as documented, except that writes into its log are still refused; it was already absent on OpenCode.
 - Session start and `init --diagnose` name an old `mycelium` or `mycelium-extra` plugin that is still enabled.

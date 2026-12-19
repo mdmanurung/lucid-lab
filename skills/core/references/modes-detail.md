@@ -78,7 +78,7 @@ Detailed step-by-step protocols for `/lucid-lab:core` modes. Resolve `skills/` a
 
 > Dormant unless nested in or acting as a meta-project with >=2 `.living/` sibling projects.
 
-Follow `../transfer/SKILL.md` (designed for a background subagent). Propose each transfer first and write only what the user confirms. Confirmed transfers go to target `.living/learnings.md` with `source: {project} (auto-transferred)` and audit reports to `{meta-project}/.living/outputs/knowledge-transfers/YYYY-MM-DD.md`.
+Follow `../transfer/SKILL.md` (designed for a background subagent). Propose each transfer first and write only what the user confirms. Confirmed transfers go to target `.living/learnings.md` with `source: {project} (auto-transferred)` and audit reports to `{meta-project}/.living/outputs/knowledge-transfers/YYYY-MM-DD.md`. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.
 
 ---
 

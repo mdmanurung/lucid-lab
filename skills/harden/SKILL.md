@@ -72,4 +72,4 @@ Change no other field or entry. Do not commit. This confirmation is the agent's 
 
 ## Reflect mode (harvest learnings)
 
-Before hardening, use reflect mode after a long stretch or loop: read conversation corrections, `logs/decisions.tsv`, `tree.py summary`, and `.living/learnings.md` read-only; filter for durable, actionable findings (never data results or impactful-choice defaults); present proposed `.living/learnings.md` entries or skill edits and wait for confirmation before writing.
+Before hardening, use reflect mode after a long stretch or loop: read conversation corrections, `logs/decisions.tsv`, `tree.py summary`, and `.living/learnings.md` read-only; filter for durable, actionable findings (never data results or impactful-choice defaults); present proposed `.living/learnings.md` entries or skill edits and wait for confirmation before writing. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.

@@ -254,14 +254,14 @@ def _codex_session_start(config):
 def test_readme_documents_codex_install_update_and_migration():
     readme = (PLUGIN_ROOT / "README.md").read_text()
     normalized = " ".join(readme.split())
-    assert "codex plugin marketplace add arjunrajlaboratory/mycelium" in readme
-    assert "codex plugin add mycelium@mycelium" in readme
-    assert "codex plugin marketplace upgrade mycelium" in readme
+    assert "codex plugin marketplace add mdmanurung/lucid-lab" in readme
+    assert "codex plugin add lucid-lab@lucid-lab" in readme
+    assert "codex plugin marketplace upgrade lucid-lab" in readme
     assert "codex plugin list --json" in readme
     assert "Use `$lucid-lab:core` to migrate" in readme
     assert "Migration is idempotent" in readme
     assert "open `/hooks`" in readme
-    assert "trust all eight Mycelium command hooks" in normalized
+    assert "trust the fourteen Lucid Lab command hooks" in normalized
     assert "codex update" in readme
 
 
@@ -342,7 +342,7 @@ def test_readme_documents_observed_partial_trust_from_terminal_hooks():
 def test_readme_documents_hook_re_review_after_every_upgrade():
     readme = " ".join((PLUGIN_ROOT / "README.md").read_text().split())
     assert "binds each hook approval to the installed plugin's contents" in readme
-    assert "every Mycelium upgrade or reinstall" in readme
+    assert "every Lucid Lab upgrade or reinstall" in readme
     assert f"`{HOOK_SENTINEL}`" in readme
 
 

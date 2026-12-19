@@ -29,7 +29,7 @@ codex plugin marketplace add mdmanurung/lucid-lab
 codex plugin add lucid-lab@lucid-lab
 ```
 
-Then open `/hooks`, trust every Lucid Lab hook (fourteen entries on five events), fully exit Codex and start a new task. Run `$lucid-lab:grill <task>`. `/hooks` is a CLI command; the desktop app has no such trust step.
+Then fully quit the Codex desktop app if it is running and open it again. Trust every Lucid Lab hook (fourteen entries on five events) from the desktop app, fully exit Codex and start a new task. Run `$lucid-lab:grill <task>`. You can inspect the hooks with `/hooks` in the CLI, but on Codex 0.169.0 approving there saved an incomplete approval that still skipped them.
 
 Update with `codex plugin marketplace upgrade lucid-lab` and `codex plugin add lucid-lab@lucid-lab`, then trust the hooks again: the plugin path and its trust record can change.
 

@@ -594,25 +594,29 @@ def _classify(tokens, root, cwd, config, info=None):
         # in an unknown folder any script counts, not only one under a gated path: the folder may be one
         return repo_relative(root, cwd, token) if direct or SCRIPT_EXT.search(token) else None
     # the plugin's launcher (`sh <plugin>/hooks/py.sh|llpy [--hook] ARGS`) runs `python3 ARGS`; a gated py.sh stays a script.
-    # This plugin's own hooks/ll runs only its subcommands. Their operands are documents and folders they read,
-    # except the EXEC_OPTIONS values, which a subcommand runs or imports.
+    # This plugin's own hooks/ll runs only its subcommands, so only what ll_runs finds in the call is a run.
     # Any other file can be named hooks/ll: `[sh] <dir>/hooks/ll ARGS` is read as `python3 cli.py ARGS`.
-    launcher = rest[0] if word in SHELLS and rest else head
-    if own_launcher(cwd, launcher):
-        ran = []
-        for value in executed_operands(rest):
-            value = re.sub(r"\$(?:\{(PWD|HOME)\}|(PWD|HOME)(?![A-Za-z0-9_]))",
-                           lambda m: cwd if "PWD" in m.group(0) else os.path.expanduser("~"), value)
-            if re.search(r"[$`]", value):  # unresolved, so read as written; a plugin root variable is no script
-                ran += [] if PLUGIN_ROOT_VAR.match(value + "/") else [value]
-            elif "/" in value or SCRIPT_EXT.search(value) or operand_exists(cwd, value):  # else a PATH lookup
-                ran += [rel for rel in [script_rel(value, True)] if rel]
-        return explore, ("ll" if ran else None), ran, cwd
+    operands = rest
+    while word in SHELLS and operands and SHELL_OPTIONS.match(operands[0]):
+        operands = operands[1:]  # `sh -e <dir>/hooks/ll ARGS`
+    launcher = operands[0] if word in SHELLS and operands else head
+    cli = next((k for k, t in enumerate(rest) if os.path.basename(t) == "cli.py" and own_launcher(cwd, t, "cli.py")),
+               None) if RUNNERS.match(word) or word == "llpy" else None  # `llpy <plugin>/hooks/cli.py ARGS`
+    args = None
+    if own_launcher(cwd, launcher) or (os.path.basename(launcher) == "ll"
+            and os.path.basename(os.path.dirname(launcher)) == "hooks" and not script_rel(launcher)):
+        args = operands[1:] if word in SHELLS else rest
+    elif cli is not None:
+        args = rest[cli + 1:]
+    if args is not None:
+        paths = ll_runs(tokens[:i], args, cwd, script_rel)
+    if own_launcher(cwd, launcher) and operands is rest:
+        return explore, ("ll" if paths else None), paths, cwd
     if word in SHELLS and rest and os.path.basename(rest[0]) in LAUNCHERS and not script_rel(rest[0], True):
         word, rest = "python3", rest[2:] if rest[1:2] == ["--hook"] else rest[1:]
     elif (os.path.basename(launcher) == "ll" and os.path.basename(os.path.dirname(launcher)) == "hooks"
             and not script_rel(launcher)):
-        word, rest = "python3", [os.path.join(_HERE, "cli.py")] + (rest[1:] if word in SHELLS else rest)
+        word, rest = "python3", [os.path.join(_HERE, "cli.py")] + (operands[1:] if word in SHELLS else rest)
     # the same launcher called directly (`<plugin>/hooks/llpy ARGS`, no `sh`: the form Mycelium's detector ignores)
     elif word == "llpy" and not script_rel(head, True):
         word, rest = "python3", rest[1:] if rest[:1] == ["--hook"] else rest
@@ -823,28 +827,64 @@ def read_only_checker(root, cwd, token):
     return False
 
 
-def own_launcher(cwd, token):
-    """True when the token is this plugin's hooks/ll itself, by resolved path."""
+def own_launcher(cwd, token, name="ll"):
+    """True when the token is this plugin's hooks/ll (or hooks/<name>) itself, by resolved path."""
     path = expand_user(cwd, token)
     if not os.path.isabs(path):
         if isinstance(cwd, UnknownFolder):
             return False
         path = os.path.join(cwd, path)
-    return os.path.realpath(path) == os.path.realpath(os.path.join(_HERE, "ll"))
+    return os.path.realpath(path) == os.path.realpath(os.path.join(_HERE, name))
 
 
-# `ll` options whose value a subcommand executes (capture.py, gate_init.py, verify.py) or imports code from
+# `ll` options whose value a subcommand executes (capture.py, gate_init.py, verify.py) or imports code from, and
+# the variables it reads for the same. Their values count whatever the file is called.
 EXEC_OPTIONS = ("--helper", "--python", "--rscript", "--scilintr", "--sacct", "--plugin-root")
+EXEC_ENV = re.compile(r"^\w*(RSCRIPT|SCILINTR|PYTHON|HELPER|PLUGIN_ROOT|LUCID_CODER_ROOT)=")
+# what `ll` subcommands read as documents and tables
+DATA_EXT = PROSE_EXT + (".tsv", ".csv", ".json", ".jsonl", ".yaml", ".yml", ".parquet", ".h5", ".h5ad", ".xlsx",
+                        ".html", ".pdf", ".png", ".svg", ".log")
 
 
-def executed_operands(args):
-    """The values given to EXEC_OPTIONS, as `--opt V` or `--opt=V`; argparse also takes any prefix of a name."""
-    values = []
-    for i, token in enumerate(args):
+def ll_runs(prefix, args, cwd, script_rel):
+    """The gated files an `ll` call names, each read as a run. Every operand and option value that names a gated
+    file counts, unless it is a document or table (DATA_EXT) or an output redirect. A value the call executes
+    (EXEC_OPTIONS, EXEC_ENV) counts whatever it is, also when it is unresolved or a folder."""
+    values = [(t.split("=", 1)[1], True) for t in prefix if EXEC_ENV.match(t)]
+    for k, token in enumerate(args):
+        before = args[k - 1] if k else ""
         name, equals, value = token.partition("=")
-        if len(name) > 2 and name.startswith("--") and any(o.startswith(name) for o in EXEC_OPTIONS):
-            values += [value] if equals else args[i + 1:i + 2]
-    return values
+        if re.match(r"^(\d*|&)>>?\|?$", before):
+            continue
+        if token.startswith("-"):
+            if equals:
+                values.append((value, is_exec_option(name)))
+        else:
+            values.append((token, is_exec_option(before)))
+    found = []
+    for value, executed in values:
+        value = re.sub(r"\$(?:\{(PWD|HOME)\}|(PWD|HOME)(?![A-Za-z0-9_]))",
+                       lambda m: cwd if "PWD" in m.group(0) else os.path.expanduser("~"), value)
+        if executed and re.search(r"[$`]", value):  # read as written; a plugin root variable is no script
+            found += [] if PLUGIN_ROOT_VAR.match(value + "/") else [value]
+            continue
+        rel = script_rel(value, executed) if value else None
+        if not rel:
+            continue
+        if executed:  # a bare word that names nothing here is a PATH lookup
+            named = "/" in value or SCRIPT_EXT.search(value) or operand_exists(cwd, value)
+        else:
+            named = not value.lower().endswith(DATA_EXT) and (
+                operand_exists(cwd, value) and not os.path.isdir(physical_join(cwd, expand_user(cwd, value)))
+                or SCRIPT_EXT.search(value) and ("/" in value or isinstance(cwd, UnknownFolder)))
+        if named:
+            found.append(rel)
+    return found
+
+
+def is_exec_option(token):
+    """`--helper`, or a prefix of it, which argparse also takes."""
+    return len(token) > 2 and token.startswith("--") and any(o.startswith(token) for o in EXEC_OPTIONS)
 
 
 def prose_or_ungated(root, cwd, token, config):

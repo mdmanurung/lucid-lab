@@ -133,6 +133,42 @@ class MigrateTests(unittest.TestCase):
             self.assertTrue((shared / "x.json").is_file())
             self.assertIn(".lucid-lab", (repo / ".gitignore").read_text(encoding="utf-8"))
 
+    def test_links_into_the_legacy_folder_never_delete_the_only_copy(self):
+        def whole(old, new):  # .lucid-lab is a link to the legacy folder
+            old.mkdir()
+            new.symlink_to(old.name)
+
+        def inside(old, new):  # .lucid-lab is a folder of the legacy folder
+            (old / "new").mkdir(parents=True)
+            new.symlink_to(old / "new")
+
+        def around(old, new):  # .lucid-lab holds the legacy folder
+            (new / "old").mkdir(parents=True)
+            old.symlink_to(new / "old")
+
+        def entry(old, new):  # one entry of .lucid-lab links into the legacy folder
+            (old / "sub").mkdir(parents=True)
+            (old / "sub" / "x.json").write_text("{}\n", encoding="utf-8")
+            new.mkdir()
+            (new / "sub").symlink_to(old / "sub")
+
+        def dead(old, new):
+            old.mkdir()
+            new.symlink_to("nowhere")
+
+        for layout in (whole, inside, around, entry, dead):
+            with self.subTest(layout.__name__), tempfile.TemporaryDirectory() as tmp:
+                repo = Path(tmp)
+                old, new = repo / LEGACY_STATE, repo / ".lucid-lab"
+                layout(old, new)
+                (old / "keep.txt").write_text("only copy\n", encoding="utf-8")
+
+                proc = self.run_cli("--repo", str(repo))
+
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                self.assertIn("symlink", json.loads(proc.stdout)["problems"][0])
+                self.assertEqual((old / "keep.txt").read_text(encoding="utf-8"), "only copy\n")
+
     def test_clashing_file_keeps_the_legacy_tree_and_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

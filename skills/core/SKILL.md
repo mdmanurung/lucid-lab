@@ -48,7 +48,7 @@ Execute after **any** significant action (analysis step, data ingestion, algorit
 
 1. Update manifests (`ANALYSIS_MANIFEST.md`, `DATA_MANIFEST.md`, etc.) and the subfolder's `UPPER_SNAKE_CASE.md`.
 2. Append non-obvious choices to `.living/decisions.md` (with `**Status**:` and `**Supersedes**:` by date + exact heading; never edit prior entries).
-3. Append unexpected gotchas/failures to `.living/learnings.md` using `skills/core/templates/learning-entry.md` (`mitigation_type`: `structural | convention | ambient-awareness`, plus `structural_mitigation_candidate`). Promote transferable entries to `~/.mycelium/knowledge/{domain}.md`.
+3. Append unexpected gotchas/failures to `.living/learnings.md` using `skills/core/templates/learning-entry.md` (`mitigation_type`: `structural | convention | ambient-awareness`, plus `structural_mitigation_candidate`). Promote transferable entries to `~/.mycelium/knowledge/{domain}.md`. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`. A candidate that has not shipped does not count; `$lucid-lab:harden` ships the test and then marks the entry `structural`.
 4. Add `todo/` items via `upsert_table_row.py` and validate repo structure with `skills/core/scripts/validate_structure.py`.
 5. Crystallize recurring patterns (3+ learnings) into `.living/conventions.md` with `Source:` citations.
 6. Update `LOG_REGISTRY.md` via `skills/core/scripts/upsert_registry_row.py` using the active session log's exact `session_id:`.

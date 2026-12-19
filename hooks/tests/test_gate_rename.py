@@ -207,6 +207,38 @@ class LauncherExecOptionTest(Base):
             self.assertIsNone(self.decision(self.bash(command)), command)
 
 
+class LauncherAnyOperandTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.config({})
+        for name in ("run.sh", "tool", "a.tsv", "r.qmd"):
+            self.write(os.path.join(self.repo, "analysis", name), "x\n")
+
+    def test_any_operand_or_option_value_naming_a_gated_file_is_a_run(self):
+        ll = os.path.join(HOOKS, "ll")
+        for launcher in (ll, "sh " + ll, "sh -e " + ll, "llpy " + os.path.join(HOOKS, "cli.py")):
+            launcher = launcher.replace("llpy ", os.path.join(HOOKS, "llpy") + " ")
+            for tail in (" diagnose analysis/run.sh", " where --new-option analysis/tool",
+                         " where --new-option=analysis/tool"):
+                self.assertEqual(self.decision(self.bash(launcher + tail)), "deny", launcher + tail)
+
+    def test_an_inline_variable_the_call_executes_is_a_run(self):
+        ll = os.path.join(HOOKS, "ll")
+        for name in ("LL_RSCRIPT", "LL_SCILINTR", "LUCID_LAB_PYTHON", "MYCELIUM_EXTRA_PYTHON", "CLAUDE_PLUGIN_ROOT",
+                     "LL_LUCID_CODER_ROOT"):
+            for command in (name + "=analysis/tool " + ll + " init --tools",
+                            "env " + name + "=analysis/tool sh " + ll + " init --tools"):
+                self.assertEqual(self.decision(self.bash(command)), "deny", command)
+
+    def test_documents_tables_folders_redirects_and_other_variables_pass(self):
+        ll = os.path.join(HOOKS, "ll")
+        os.makedirs(os.path.join(self.repo, "analysis", "x"))
+        for command in (ll + " diagnose analysis/a.tsv analysis/a.tsv", ll + " verify report analysis/x",
+                        ll + " verify report abc --claims analysis/r.qmd", ll + " where > analysis/tool",
+                        "OUT=analysis/tool LL_RSCRIPT=/usr/bin/Rscript " + ll + " init --tools"):
+            self.assertIsNone(self.decision(self.bash(command)), command)
+
+
 class CheckerTest(Base):
     def setUp(self):
         super().setUp()

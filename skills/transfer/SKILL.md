@@ -9,7 +9,7 @@ Resolve bundled `skills/` paths relative to the Mycelium plugin root (two
 directories above this `SKILL.md`). Resolve project and `.living/` paths
 relative to the repositories being scanned.
 
-Scan recent learnings across all subprojects, identify actionable cross-pollination opportunities, and **propose** them in a report. Write to another project's `.living/learnings.md` only after the user confirms. The scan is designed to run AS a subagent (background task), not in the main context.
+Scan recent learnings across all subprojects, identify actionable cross-pollination opportunities, and **propose** them in a report. Write to another project's `.living/learnings.md` only after the user confirms. The scan is designed to run AS a subagent (background task), not in the main context. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.
 
 **Total runtime target: <2 minutes.**
 
@@ -128,7 +128,7 @@ date -u +"%Y-%m-%dT%H:%M:%SZ" > {meta-project}/.living/outputs/knowledge-transfe
 
 - Total runtime target: <2 minutes
 - NEVER read full learnings files — always use `tail -80`
-- Never append to a `learnings.md` without the user's confirmation
+- Never append to a `learnings.md` without the user's confirmation. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.
 - Use `printf >> file` to append confirmed entries — never read the target's learnings file before writing (reading its `.living/conventions.md` and grepping its tests to derive `mitigation_type` is expected)
 - Keep transferred entries concise: one or two sentences per field, with every field of the entry format above
 - The `(auto-transferred by mycelium)` tag in the source field makes transfers auditable

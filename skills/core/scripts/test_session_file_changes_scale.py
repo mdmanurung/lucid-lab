@@ -481,7 +481,11 @@ def test_collect_budget_verifies_moved_metadata_before_unchanged_metadata(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, files: int, expected: list[str]
 ) -> None:
     repo = _repo(tmp_path)
-    first, _, newest = _untracked_tree(repo, 3)
+    first, middle, newest = _untracked_tree(repo, 3)
+    # Files written within one kernel tick share an mtime, and a tie orders by path: make `newest` newest.
+    for age, path in ((20, first), (10, middle)):
+        mtime = newest.stat().st_mtime_ns - age * 10**9
+        os.utime(path, ns=(mtime, mtime))
     _no_racy_margin(monkeypatch)
     baseline = build_snapshot(repo)
 
