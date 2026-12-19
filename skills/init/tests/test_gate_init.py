@@ -70,6 +70,10 @@ class GateInitTest(unittest.TestCase):
                                    "0.9.3, 0.11.0."), 1, out)
         self.assertIn("note: Mycelium 0.8.1", run(self.root), "also when the gate is already on")
 
+    def test_a_preset_writes_only_its_name_so_a_hand_edit_takes_full_effect(self):
+        run(self.root, "--preset", "minimal")
+        self.assertEqual(json.loads(read(self.gate_json)), {"preset": "minimal"})
+
     def test_no_mycelium_says_nothing(self):
         self.assertNotIn("Mycelium", run(self.root))
 
@@ -309,6 +313,7 @@ class DiagnoseTest(unittest.TestCase):
         for key, value in {"card_lint": True, "lint_on_write": True, "focus_notices": False,
                            "on_error": "allow"}.items():
             self.assertEqual(init.DEFAULTS[key], value, key)
+        self.assertEqual(init.PRESETS, gate.PRESETS)
 
     def test_docs_list_every_key_the_gate_reads_and_state_the_count(self):
         import importlib.util

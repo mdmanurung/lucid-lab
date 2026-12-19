@@ -23,6 +23,7 @@ def safe_cwd():
 
 sys.dont_write_bytecode = True  # leave no __pycache__ in the plugin folder
 STATE_DIR = ".lucid-lab"
+LEGACY_DIR = ".mycelium-extra"  # the pre-rename state folder: never read, only reported
 EVENT = {}
 HOOK_EVENT = {"prompt": "UserPromptSubmit", "tool": "PreToolUse", "post": "PostToolUse", "stop": "Stop"}
 
@@ -31,10 +32,10 @@ class Unreadable(Exception):
     """The event cannot be decoded, so the gate did not run; error_output decides what that means."""
 
 
-def find_root(cwd):  # gate.find_root, copied so the gate need not load; a test checks they agree
+def find_root(cwd, state=STATE_DIR):  # gate.find_root, copied so the gate need not load; a test checks they agree
     path = os.path.abspath(cwd or ".")
     while True:
-        if os.path.isfile(os.path.join(path, STATE_DIR, "gate.json")):
+        if os.path.isfile(os.path.join(path, state, "gate.json")):
             return path
         parent = os.path.dirname(path)
         if parent == path:
@@ -88,7 +89,7 @@ def leading_cd_folder(event, cwd):
         return None
 
 
-def event_root(event):
+def event_root(event, state=STATE_DIR):
     """The gate root for this event: the event cwd's, else the root of a path the call names.
 
     An agent whose shell sits outside the repository but runs `/repo/analysis/a.R` is still
@@ -96,26 +97,70 @@ def event_root(event):
     resolving against the event's own cwd.
     """
     cwd = event.get("cwd") or safe_cwd()
-    root = find_root(cwd)
+    root = find_root(cwd, state)
     if root is not None:
         return root
     moved = leading_cd_folder(event, cwd)
     if moved:
-        root = find_root(moved)
+        root = find_root(moved, state)
         if root is not None:
             return root
     for target in targets(event):
         target = os.path.expanduser(target)
         path = target if os.path.isabs(target) else os.path.join(cwd, target)
-        root = find_root(path if os.path.isdir(path) else os.path.dirname(path))
+        root = find_root(path if os.path.isdir(path) else os.path.dirname(path), state)
         if root is not None:
             return root
     for workspace in event.get("workspacePaths") if isinstance(event.get("workspacePaths"), list) else []:
         if isinstance(workspace, str) and workspace:
-            root = find_root(workspace)
+            root = find_root(workspace, state)
             if root is not None:
                 return root
     return None
+
+
+def legacy_reply(action, event):
+    """For a repository that holds only `.mycelium-extra/gate.json`, the prompt or tool reply that says the gate is
+    off; None anywhere else. A tool call is denied when that old file asks for it (on_error deny, or preset strict
+    with no on_error)."""
+    if action not in ("prompt", "tool") or event_root(event) is not None:
+        return None
+    root = event_root(event, LEGACY_DIR)
+    if root is None:
+        return None
+    launcher = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ll")
+    note = ("lucid-lab: {} has {}/gate.json and no {}/gate.json, so the approval gate is OFF here. Migrate with "
+            "`{} migrate --repo {}`.".format(root, LEGACY_DIR, STATE_DIR, launcher, root))
+    try:
+        with open(os.path.join(root, LEGACY_DIR, "gate.json"), encoding="utf-8") as handle:
+            config = json.load(handle)
+        deny = config.get("on_error", "deny" if config.get("preset") == "strict" else "allow") == "deny"
+    except Exception:  # unreadable: it cannot opt in, as in error_output
+        deny = False
+    name = HOOK_EVENT[action]
+    if deny and action == "tool":
+        return {"systemMessage": note, "hookSpecificOutput": {
+            "hookEventName": name, "permissionDecision": "deny", "permissionDecisionReason":
+            note + " This call is blocked because that file sets on_error to deny. Do not work around this block; "
+            "ask the user to run the migration in their own terminal."}}
+    reply = {"systemMessage": note}
+    if action == "prompt":
+        reply["hookSpecificOutput"] = {"hookEventName": name, "additionalContext": note}
+    return reply
+
+
+def with_notice(reply, notice):
+    """`reply` with the legacy notice in front of its own messages."""
+    if not notice:
+        return reply
+    merged = dict(reply or {})
+    merged["systemMessage"] = "\n\n".join(m for m in (notice["systemMessage"], merged.get("systemMessage")) if m)
+    output = notice.get("hookSpecificOutput") or {}
+    if output.get("additionalContext"):
+        own = merged.get("hookSpecificOutput") or {}
+        merged["hookSpecificOutput"] = dict(own, hookEventName=output["hookEventName"], additionalContext="\n\n".join(
+            m for m in (output["additionalContext"], own.get("additionalContext")) if m))
+    return merged
 
 
 def identity(event, host=None):
@@ -406,11 +451,19 @@ def run(argv):
     import runtime
     # Host payload decoding belongs at the launcher boundary.
     action = argv[1] if len(argv) == 2 else None
+    legacy = None
+    try:
+        legacy = legacy_reply(action, json.loads(text))
+    except (ValueError, TypeError, AttributeError):
+        pass
+    if legacy and (legacy.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
+        print(json.dumps(legacy))
+        return 0
     try:
         decoded = json.loads(text)
         if isinstance(decoded, dict):
             if all_hooks and action in ("prompt", "tool", "post", "stop", "start", "end"):
-                reply = runtime.run_lifecycle(action, decoded, host=host)
+                reply = with_notice(runtime.run_lifecycle(action, decoded, host=host), legacy)
                 if reply:
                     print(json.dumps(reply))
                 return 0
@@ -426,6 +479,8 @@ def run(argv):
         if isinstance(decoded, dict):
             root = event_root(decoded)
             if len(argv) == 2 and root is None:
+                if legacy:
+                    print(json.dumps(legacy))
                 return 0
     except (ValueError, TypeError):
         pass
@@ -482,7 +537,11 @@ def main(argv):
             signal.alarm(0)
         except Exception:
             pass
-        print(json.dumps(error_output(argv[-1], error, cwd or safe_cwd(), event, EVENT.get("host"))))
+        try:  # the repository the call names, which the event's cwd may lie outside
+            root = event_root(event)
+        except Exception:
+            root = None
+        print(json.dumps(error_output(argv[-1], error, cwd or safe_cwd(), event, EVENT.get("host"), root)))
         return 0
 
 

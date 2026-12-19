@@ -57,6 +57,14 @@ DEFAULTS = {
     "dev_packages": [],
     "preset": "standard",
 }
+# gate.PRESETS, mirrored like DEFAULTS, for --diagnose. init writes only the preset's name: a written key would
+# override the preset after the user edits "preset" by hand.
+PRESETS = {
+    "standard": {},
+    "strict": {"on_error": "deny", "lint_before_run": "block", "lint_before_stop": True,
+               "confirm_writes": True, "loops": "block"},
+    "minimal": {"pin_scripts": False, "card_lint": False, "card_coverage": False, "lint_on_write": False},
+}
 
 
 def git(root, *args):
@@ -456,6 +464,8 @@ def diagnose(root, plugin_root):
                 error or "expected a JSON object"))
             saved = {}
     config = dict(DEFAULTS)
+    preset = saved.get("preset")
+    config.update(PRESETS.get(preset, {}) if isinstance(preset, str) else {})
     config.update(saved)
     out.append("effective config (defaults merged with gate.json):")
     for key in sorted(config):

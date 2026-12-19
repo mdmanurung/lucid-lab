@@ -596,3 +596,21 @@ test("two turns that end with the same text each run the stop gate", async (t) =
   await new Promise((resolve) => setTimeout(resolve, 1500))
   assert.equal(calls.synthetic.length, before)
 })
+
+test("on_error deny is read from preset strict, a named repository, and a pre-rename gate.json", () => {
+  const { onErrorDeny } = __test__
+  const outside = mkdtempSync(join(tmpdir(), "mx-outside-"))
+  const config = (repo, value, state = ".lucid-lab") => {
+    mkdirSync(join(repo, state), { recursive: true })
+    writeFileSync(join(repo, state, "gate.json"), JSON.stringify(value))
+    return repo
+  }
+  const strict = config(mkdtempSync(join(tmpdir(), "mx-strict-")), { preset: "strict" })
+  assert.equal(onErrorDeny(strict), true)
+  assert.equal(onErrorDeny(config(mkdtempSync(join(tmpdir(), "mx-soft-")), { preset: "strict", on_error: "allow" })), false)
+  assert.equal(onErrorDeny(outside, { command: "python3 " + strict + "/analysis/a.py" }), true)
+  assert.equal(onErrorDeny(outside, { command: "cd " + strict + " && python3 a.py" }), true)
+  assert.equal(onErrorDeny(outside, { filePath: join(strict, "analysis", "a.py") }), true)
+  assert.equal(onErrorDeny(outside, { command: "ls" }), false)
+  assert.equal(onErrorDeny(config(mkdtempSync(join(tmpdir(), "mx-old-")), { on_error: "deny" }, ".mycelium-extra")), true)
+})

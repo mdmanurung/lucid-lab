@@ -90,12 +90,16 @@ SCAN_MEMO = {}  # one approvals scan per process and folder state; every approva
 SCAN_NOTE = {}  # what the last timed-out scan saw, for the SCAN_TIMEOUT message
 LAUNCH_SECONDS = 24 * 3600  # a launch record older than this belongs to a call that never reported back
 EXPLORE_VAR = "LUCID_LAB_EXPLORE"
+EXPLORE_VARS = (EXPLORE_VAR, "MYCELIUM_EXTRA_EXPLORE")  # the pre-rename name still marks an explore run
 APPROVE = re.compile(r"^\s*approve(?:\s+(?:plan|amendment|freeze))?(?:\s+([0-9a-f]{8}))?(?:\s+(\d{1,4}))?\s*[.!]?\s*$", re.IGNORECASE)
 EXPLORE_GRANT = re.compile(r"^\s*(?:(allow|stop)\s+explore|explore\s+(on|off))(?:\s+([0-9a-f]{8}))?\s*[.!]?\s*$", re.IGNORECASE)
 SEND_PACKET = re.compile(r"send packet ([0-9a-f]{12,64})")  # no looser than review_packet.py's consent check
 CONFIRM_WRITE = re.compile(r"confirm write ([0-9a-f]{8})")
 WRITE_CONSENT_HOURS = 1
-VERIFY_WRITE = re.compile(r"scripts/verify\.py")
+# the script, or `ll verify` / `cli.py verify`, the documented launcher form
+VERIFY_WRITE = re.compile(r"""scripts/verify\.py|(?:^|[\s/"'])(?:ll|cli\.py)["']?\s+verify(?![\w-])""")
+CHECKERS = ("lint.py", "qualifier_check.py")  # lucid-writer's read-only prose checkers
+PROSE_EXT = (".qmd", ".rmd", ".md", ".tex", ".txt")  # what they are run on
 HINTS_TOGGLE = re.compile(r"^\s*hints (on|off)\s*[.!]?\s*$", re.IGNORECASE)
 GATE_TOGGLE = re.compile(r"^\s*gate (on|off)\s*[.!]?\s*$", re.IGNORECASE)
 GOAL = re.compile(r"^\s*/goal(?:\s+(.*\S))?\s*$", re.DOTALL)  # Claude Code's built-in /goal
@@ -495,7 +499,7 @@ def _classify(tokens, root, cwd, config, info=None):
     explore = False
     i = 0
     while i < len(tokens) and (tokens[i] in HEAD_SKIP or is_assignment(tokens[i])):
-        if tokens[i] == EXPLORE_VAR + "=1":
+        if tokens[i] in [v + "=1" for v in EXPLORE_VARS]:
             explore = True
         step = 2 if tokens[i] == "function" else 1  # `function NAME { ...`: the name is not the command
         if is_assignment(tokens[i]) and tokens[i].count("`") % 2:  # x=`cmd args`: the words up to the closing backtick
@@ -551,7 +555,7 @@ def _classify(tokens, root, cwd, config, info=None):
                 (previous in VALUE_FLAGS and previous not in WRAPPER_FLAGS.get(wrapper, ()))
                 or tokens[i].isdigit() or DURATION.match(tokens[i])
                 or is_assignment(tokens[i])):
-            if tokens[i] == EXPLORE_VAR + "=1":
+            if tokens[i] in [v + "=1" for v in EXPLORE_VARS]:
                 explore = True
             if word in WRAPPERS and word != "run":
                 wrapper, lead = word, WRAPPER_OPERANDS.get(word, 0)
@@ -589,9 +593,17 @@ def _classify(tokens, root, cwd, config, info=None):
             return gated_rel(root, cwd, token, config)
         # in an unknown folder any script counts, not only one under a gated path: the folder may be one
         return repo_relative(root, cwd, token) if direct or SCRIPT_EXT.search(token) else None
-    # the plugin's launcher (`sh <plugin>/hooks/py.sh|llpy [--hook] ARGS`) runs `python3 ARGS`; a gated py.sh stays a script
+    # the plugin's launcher (`sh <plugin>/hooks/py.sh|llpy [--hook] ARGS`) runs `python3 ARGS`; a gated py.sh stays a script.
+    # This plugin's own hooks/ll runs only its subcommands, whose operands are documents and folders they read.
+    # Any other file can be named hooks/ll: `[sh] <dir>/hooks/ll ARGS` is read as `python3 cli.py ARGS`.
+    launcher = rest[0] if word in SHELLS and rest else head
+    if own_launcher(cwd, launcher):
+        return explore, None, [], cwd
     if word in SHELLS and rest and os.path.basename(rest[0]) in LAUNCHERS and not script_rel(rest[0], True):
         word, rest = "python3", rest[2:] if rest[1:2] == ["--hook"] else rest[1:]
+    elif (os.path.basename(launcher) == "ll" and os.path.basename(os.path.dirname(launcher)) == "hooks"
+            and not script_rel(launcher)):
+        word, rest = "python3", [os.path.join(_HERE, "cli.py")] + (rest[1:] if word in SHELLS else rest)
     # the same launcher called directly (`<plugin>/hooks/llpy ARGS`, no `sh`: the form Mycelium's detector ignores)
     elif word == "llpy" and not script_rel(head, True):
         word, rest = "python3", rest[1:] if rest[:1] == ["--hook"] else rest
@@ -664,6 +676,12 @@ def _classify(tokens, root, cwd, config, info=None):
         skip = False
         # `PYTHONPATH=analysis python3 -c 'import a'`: the shell puts those folders on the module search path
         search = [d for t in tokens[:i] if t.startswith("PYTHONPATH=") for d in t.split("=", 1)[1].split(":") if d]
+        if word.startswith("python") and not search:
+            script = next((t for t in rest if t not in ("-I", "-B", "-E", "-P", "-s", "-S", "-u")), None)
+            if (script and read_only_checker(root, cwd, script)
+                    and not any(re.search(r"\$\(|`|[<>]\(", t) for t in rest)
+                    and all(prose_or_ungated(root, cwd, t, config) for t in rest[rest.index(script) + 1:])):
+                return explore, None, [], cwd  # its operands and stdin are prose it reads
         for j, token in enumerate(rest):
             if skip:
                 skip = False
@@ -770,6 +788,50 @@ def unknown_launcher(tokens, i, config):
             if not token.startswith("-") and SCRIPT_EXT.search(token):
                 return " ".join(shlex.quote(t) for t in rest[k:])
     return None
+
+
+def read_only_checker(root, cwd, token):
+    """True for `lint.py` or `qualifier_check.py` of an installed lucid-writer plugin
+    (`<host home>/plugins/cache/lucid-writer/lucid-writer/<version>/.../scripts/`), outside the repository.
+    Both only read their operands, so a report they check is data, not a run."""
+    path = expand_user(cwd, token)
+    if not os.path.isabs(path):
+        if isinstance(cwd, UnknownFolder):
+            return False
+        path = os.path.join(cwd, path)
+    path = os.path.realpath(path)
+    if os.path.basename(path) not in CHECKERS or not os.path.isfile(path) or repo_relative(root, root, path):
+        return False
+    homes = [os.environ.get("CLAUDE_CONFIG_DIR"), os.environ.get("CODEX_HOME"), "~/.claude", "~/.codex"]
+    for home in homes:
+        if not home:
+            continue
+        cache = os.path.realpath(os.path.join(os.path.expanduser(home), "plugins", "cache",
+                                              "lucid-writer", "lucid-writer"))
+        parts = os.path.relpath(path, cache).split(os.sep)
+        if parts[0] != os.pardir and len(parts) >= 3 and parts[-2] == "scripts":
+            return True
+    return False
+
+
+def own_launcher(cwd, token):
+    """True when the token is this plugin's hooks/ll itself, by resolved path."""
+    path = expand_user(cwd, token)
+    if not os.path.isabs(path):
+        if isinstance(cwd, UnknownFolder):
+            return False
+        path = os.path.join(cwd, path)
+    return os.path.realpath(path) == os.path.realpath(os.path.join(_HERE, "ll"))
+
+
+def prose_or_ungated(root, cwd, token, config):
+    """True for a checker operand that names no gated file, or a gated prose file. The checker is trusted by name
+    and place only, in a cache the gate does not guard, so a gated script handed to it still counts as a run."""
+    value = token.split("=", 1)[1] if token.startswith("-") and "=" in token else token.lstrip("<")
+    if not value or value.startswith("-"):
+        return True
+    rel = gated_rel(root, cwd, value, config)
+    return not rel or rel.lower().endswith(PROSE_EXT)
 
 
 def static_quarto(root, rel):
@@ -2005,7 +2067,7 @@ def launch_argv(tokens, root, cwd, config):
     head = info.get("head")
     if head is None:
         return None, {}
-    inline = dict(t.split("=", 1) for t in tokens[:head] if is_assignment(t) and not t.startswith(EXPLORE_VAR + "="))
+    inline = dict(t.split("=", 1) for t in tokens[:head] if is_assignment(t) and not t.startswith(tuple(v + "=" for v in EXPLORE_VARS)))
     return tokens[head:], inline
 
 

@@ -18,7 +18,7 @@ approval gate is on or off, and it is separate from hooks/gate.py. State is the 
                    shape) whose own `stop-check` exits 3: blocked once per state under "block" (skipped when
                    stop_hook_active), noted under "warn". A turn that left the state unchanged since the last
                    report is not stopped again. The tusoskill script is found at
-                   ~/.claude/skills/tusoskill/scripts/biomni_method_state.py, or at $MYCELIUM_TUSOSKILL_SCRIPT;
+                   ~/.claude/skills/tusoskill/scripts/biomni_method_state.py, or at $LUCID_LAB_TUSOSKILL_SCRIPT (old name: $MYCELIUM_TUSOSKILL_SCRIPT);
                    when it is absent the bridge is silent.
 
 Usage: loop_guard.py [--host codex|opencode|antigravity] tool|stop    (event JSON on stdin; hooks.json calls this)
@@ -40,10 +40,10 @@ BASH_TOOLS = ("Bash", "Monitor", "shell", "exec_command", "shell_command", "run_
 SEEN = "loop_guard_seen.json"
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit", "apply_patch", "write", "edit", "patch", "write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content")
 PATCH_FILE = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to):\s*(.+?)\s*$", re.M)
-STOP_BUDGET = float(os.environ.get("MYCELIUM_LOOP_STOP_BUDGET", 7))  # seconds for the whole Stop handler; hooks.json and codex.json allow 10
+STOP_BUDGET = float(os.environ.get("LUCID_LAB_LOOP_STOP_BUDGET") or os.environ.get("MYCELIUM_LOOP_STOP_BUDGET") or 7)  # seconds for the whole Stop handler; hooks.json and codex.json allow 10
 HASHES = "loop_guard_hashes.json"  # size, mtime and sha256 of each evaluator file the Stop handler hashed
 TUSO_TIMEOUT = 8  # seconds for one stop-check
-TUSO_ENV = "MYCELIUM_TUSOSKILL_SCRIPT"
+TUSO_ENVS = ("LUCID_LAB_TUSOSKILL_SCRIPT", "MYCELIUM_TUSOSKILL_SCRIPT")
 TUSO_SCRIPT = os.path.join("~", ".claude", "skills", "tusoskill", "scripts", "biomni_method_state.py")
 SKIP_FOLDERS = {"data", "node_modules", "renv", "venv", "env"}
 ESCAPES = ("Only the user ends the loop. Ask the user whether to continue or stop, and record a stop (the "
@@ -658,7 +658,7 @@ def tusoskill_lines(root, deadline=None, tag=""):
     and are tried at the next Stop. A run whose check timed out is listed in `slow` and recorded as seen, so a slow
     check costs the budget once per state, not on every Stop.
     Nothing when its script is absent or a state file does not have its shape; its code is run, never copied."""
-    script = os.path.expanduser(os.environ.get(TUSO_ENV) or TUSO_SCRIPT)
+    script = os.path.expanduser(next((os.environ[n] for n in TUSO_ENVS if os.environ.get(n)), TUSO_SCRIPT))
     if not os.path.isfile(script):
         return [], [], []
     out, unchecked, slow = [], [], []

@@ -1,12 +1,12 @@
 #!/bin/sh
-# Run lucid-lab's Python, which needs 3.12 or later. Agent Bash calls use this file (no .sh suffix, so Mycelium's detector ignores it); hooks go through py.sh. $LUCID_LAB_PYTHON if set (used as is), else
+# Run lucid-lab's Python, which needs 3.12 or later. Agent Bash calls use this file (no .sh suffix, so Mycelium's detector ignores it); hooks go through py.sh. $LUCID_LAB_PYTHON (old name: MYCELIUM_EXTRA_PYTHON) if set (used as is), else
 # python3 when it is new enough (an activated env keeps its packages), else the newest python3.N on PATH that runs.
 # --hook skips the python3 version probe (a versioned name implies its version) and falls back to python3 whatever
 # it is: gate_run.py then reports an old one through gate.json's on_error. A candidate that is on PATH but
 # does not run (a pyenv shim for an uninstalled version) is skipped.
 hook=
 if [ "${1:-}" = --hook ]; then hook=1; shift; fi
-py=${LUCID_LAB_PYTHON:-}
+py=${LUCID_LAB_PYTHON:-${MYCELIUM_EXTRA_PYTHON:-}}
 # A missing or non-executable override would exit 126/127 with no JSON on every call: in hook mode ignore it.
 if [ -n "$py" ] && [ -n "$hook" ] && ! "$py" -V </dev/null >/dev/null 2>&1; then py=; fi
 if [ -z "$py" ] && [ -z "$hook" ] &&
@@ -28,7 +28,7 @@ if [ -z "$py" ]; then
   fi
   # No interpreter that runs. A bare exec would exit 127 with no JSON, which every host reads as "no
   # decision" and allows; say it in the hook's own protocol, and deny a tool call when gate.json
-  # asks for on_error: deny (an unreadable gate.json cannot opt in, as in gate_run.py). With no gate.json
+  # asks for on_error: deny or preset: strict (an unreadable gate.json cannot opt in, as in gate_run.py). With no gate.json
   # the repository never ran init: stay silent.
   note="lucid-lab: no Python interpreter was found (set LUCID_LAB_PYTHON), so this call was not checked by the gate."
   for last; do :; done  # the hook's event is its last argument (`... gate_run.py [--host H] tool` or `... antigravity.py PreToolUse`)
@@ -52,21 +52,34 @@ if [ -z "$py" ]; then
       ecwd=${ecwd%%\"*} ;;
   esac
   cfg=
-  for start in "$ecwd" "${CLAUDE_PROJECT_DIR:-}" .; do
-    [ -n "$start" ] && [ -d "$start" ] || continue
-    dir=$(cd "$start" 2>/dev/null && pwd) || continue
-    while :; do
-      if [ -f "$dir/.lucid-lab/gate.json" ]; then cfg=$dir/.lucid-lab/gate.json; break; fi
-      if [ "$dir" = / ] || [ -z "$dir" ]; then break; fi
-      dir=${dir%/*}
-      [ -n "$dir" ] || dir=/
+  legacy=
+  for state in .lucid-lab .mycelium-extra; do  # the old name only when no new gate.json is found anywhere
+    for start in "$ecwd" "${CLAUDE_PROJECT_DIR:-}" .; do
+      [ -n "$start" ] && [ -d "$start" ] || continue
+      dir=$(cd "$start" 2>/dev/null && pwd) || continue
+      while :; do
+        if [ -f "$dir/$state/gate.json" ]; then cfg=$dir/$state/gate.json; break; fi
+        if [ "$dir" = / ] || [ -z "$dir" ]; then break; fi
+        dir=${dir%/*}
+        [ -n "$dir" ] || dir=/
+      done
+      [ -n "$cfg" ] && break
     done
-    [ -n "$cfg" ] && break
+    if [ -n "$cfg" ]; then
+      [ "$state" = .lucid-lab ] || legacy=1
+      break
+    fi
   done
   [ -n "$cfg" ] || exit 0
+  if [ -n "$legacy" ]; then
+    # as gate_run.py: an old-name repository is reported on prompt and tool events only
+    case ${last:-} in tool|prompt|PreToolUse|PreInvocation) ;; *) exit 0 ;; esac
+    note="$note The repository holds only .mycelium-extra/gate.json, which lucid-lab does not read; run hooks/ll migrate."
+  fi
   if [ "${last:-}" = tool ] || [ "${last:-}" = PreToolUse ]; then
     # The file is read as one text. A truncated file (no closing brace) is unreadable to gate_run.py and
     # cannot opt in; neither here. A nested "on_error" key would still match: this is a best-effort read.
+    # "preset": "strict" means deny only when no "on_error" key overrides it.
     flat=
     while IFS= read -r line || [ -n "$line" ]; do flat="$flat$line "; done <"$cfg" 2>/dev/null
     # Shell builtins only (PATH may hold no grep): an object whose text holds `"on_error" : "deny"`.
@@ -75,6 +88,15 @@ if [ -z "$py" ]; then
     case $body in
       '{'*'}')
         rest=$body
+        case $rest in
+          *'"on_error"'*) ;;
+          *'"preset"'*)
+            after=${rest#*'"preset"'}
+            after=${after#"${after%%[![:space:]]*}"}
+            after=${after#:}
+            after=${after#"${after%%[![:space:]]*}"}
+            case $after in '"strict"'*) deny=1 ;; esac ;;
+        esac
         while :; do
           case $rest in *'"on_error"'*) ;; *) break ;; esac
           rest=${rest#*'"on_error"'}

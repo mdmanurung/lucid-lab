@@ -26,10 +26,13 @@ const TOOLS = new Set(["shell", "edit", "write", "patch"])
 const TIMEOUTS = { prompt: 10000, tool: 10000, post: 20000, stop: 30000 }
 const MAX_OUTPUT = 1 << 20 // the gate's replies are small; cap a runaway stream
 
-function findRoot(start) {
+// The pre-rename state folder: never read as a gate, only so the Python side can report it.
+const LEGACY_DIR = ".mycelium-extra"
+
+function findRoot(start, state = ".lucid-lab") {
   let dir = start || "/"
   for (;;) {
-    if (existsSync(join(dir, ".lucid-lab", "gate.json"))) return dir
+    if (existsSync(join(dir, state, "gate.json"))) return dir
     const parent = dirname(dir)
     if (parent === dir) return null
     dir = parent
@@ -101,11 +104,34 @@ function promptMessage(reply) {
   return focus && !String(reply.systemMessage).includes(focus) ? reply.systemMessage + "\n" + focus : reply.systemMessage
 }
 
-// gate.json's on_error, read the way hooks/gate_run.py reads it: only an explicit "deny" opts in.
-function onErrorDeny(cwd) {
+// The folders a call reaches: its cwd, a leading `cd X`, and the paths it names (gate_run.event_root).
+function callFolders(cwd, input) {
+  const data = input && typeof input === "object" ? input : {}
+  const base = cwd || "/"
+  const named = [data.file_path, data.filePath, data.path].filter((value) => typeof value === "string" && value)
+  const command = Array.isArray(data.command) ? data.command.join(" ") : data.command
+  if (typeof command === "string") {
+    const moved = /^\s*(?:cd|pushd)\s+([^\s;&|]+)/.exec(command)
+    if (moved) named.push(moved[1].replace(/["']/g, "") + "/.")
+    named.push(...command.split(/[\s"']+/).filter((word) => word.includes("/") && !word.startsWith("-")))
+  }
+  return [base, ...named.map((value) => dirname(resolve(base, value.endsWith("/.") ? value + "/x" : value)))]
+}
+
+// gate.json's on_error, read the way hooks/gate_run.py reads it: an explicit "deny", or preset "strict" with no
+// on_error. The repository is the cwd's, else one the call names; a pre-rename gate.json counts when neither has a new one.
+function onErrorDeny(cwd, input) {
   try {
-    const root = findRoot(cwd)
-    return JSON.parse(readFileSync(join(root, ".lucid-lab", "gate.json"), "utf8")).on_error === "deny"
+    for (const state of [".lucid-lab", LEGACY_DIR]) {
+      for (const folder of callFolders(cwd, input)) {
+        const root = findRoot(folder, state)
+        if (!root) continue
+        const config = JSON.parse(readFileSync(join(root, state, "gate.json"), "utf8"))
+        const value = config.on_error === undefined && config.preset === "strict" ? "deny" : config.on_error
+        return value === "deny"
+      }
+    }
+    return false
   } catch {
     return false
   }
@@ -187,7 +213,7 @@ function requestedDir(event, input, place) {
 
 /** One command per skill folder, mirroring `/lucid-lab:<skill>` in Claude Code. The
  *  description is the skill's own first sentence, so the command list reads like the skills. */
-// Extra's skills and the Mycelium skills it ships, mirroring the two folders in plugin.json.
+// The skill folders plugin.json lists.
 const SKILL_DIRS = [["skills"]]
 
 function skillDir(root, id) {
@@ -324,7 +350,7 @@ export default {
       const noPython = reply && !denyReason(reply) && /no Python interpreter was found/.test(String(reply.systemMessage))
       if (!reply || noPython) {
         notice = gateFailure("tool")
-        if (onErrorDeny(cwd)) {
+        if (onErrorDeny(cwd, input)) {
           throw new Error(notice.replace(/; this call was not checked.*$/, "") +
             "; blocked because gate.json sets on_error to deny. Do not work around this block; the user can fix the gate or set on_error to allow.")
         }
@@ -382,7 +408,7 @@ export default {
     await ctx.session.hook("prompt", async (event) => {
       loopBlocked.delete(event.sessionID)
       stopped.delete(event.sessionID)
-      if (!gated(place)) return
+      if (!gated(place) && !findRoot(place, LEGACY_DIR)) return
       const payload = { prompt: event.prompt.text, cwd: place, session_id: event.sessionID }
       const reply = await runGate(paths, "prompt", payload, TIMEOUTS.prompt)
       if (!reply) return tell(event.sessionID, gateFailure("prompt"))

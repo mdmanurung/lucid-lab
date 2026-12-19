@@ -4,12 +4,15 @@ explore on|off typed commands, and gate.json presets.
 Run: python3.12 hooks/tests/test_runtime_and_cli.py
 """
 
+import contextlib
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.dont_write_bytecode = True
 
@@ -23,8 +26,11 @@ if HOOKS not in sys.path:
 
 import cli  # noqa: E402
 import gate  # noqa: E402
+import gate_run  # noqa: E402
 import loop_guard  # noqa: E402
+import resume_run  # noqa: E402
 import runtime  # noqa: E402
+import task_track  # noqa: E402
 
 
 class RuntimeTests(unittest.TestCase):
@@ -82,6 +88,89 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(res.get("decision"), "block")
             self.assertIn("Check pre-init card", res.get("reason", ""))
             self.assertFalse(os.path.exists(os.path.join(root, ".lucid-lab")))
+
+
+class DispatchTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = os.path.realpath(temp.name)
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+
+    def gated(self):
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w", encoding="utf-8") as fh:
+            json.dump({}, fh)
+
+    def test_overrun_after_a_silent_gate_still_reaches_on_error(self):
+        self.gated()
+        for action, slow in (("tool", loop_guard), ("tool", task_track), ("stop", task_track)):
+            with mock.patch.object(gate, "handle_event", return_value=None), \
+                    mock.patch.object(loop_guard, "handle_event", return_value=None), \
+                    mock.patch.object(task_track, "handle_event", return_value=None), \
+                    mock.patch.object(slow, "handle_event", side_effect=gate_run.Overrun("too slow")):
+                with self.assertRaises(gate_run.Overrun):
+                    runtime.run_lifecycle(action, {"cwd": self.root, "tool_name": "Edit",
+                                                   "tool_input": {"file_path": "a"}})
+
+    def test_nested_state_folder_keeps_the_repository_as_tracker_root(self):
+        nested = os.path.join(self.root, "analysis")
+        os.makedirs(os.path.join(nested, ".lucid-lab"))
+        self.assertEqual(task_track.find_root(nested), self.root)
+        with mock.patch.object(task_track, "handle_event", return_value=None) as tracker:
+            runtime.run_lifecycle("post", {"cwd": nested, "tool_name": "Bash", "tool_input": {"command": "ls"}})
+        self.assertEqual(tracker.call_args[0][2], self.root)
+
+    def test_codex_still_refuses_a_write_into_the_task_log(self):
+        reply = runtime.run_lifecycle(
+            "tool", {"cwd": self.root, "tool_name": "exec_command",
+                     "tool_input": {"cmd": "echo x >> .lucid-lab/tasks/a.log.jsonl"}}, host="codex")
+        self.assertEqual(reply["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_ll_handoff_request_finds_the_resume_root(self):
+        os.makedirs(os.path.join(self.root, "sub"))
+        event = {"tool_input": {"command": "hooks/ll handoff request"}}
+        self.assertEqual(runtime.find_resume_root(os.path.join(self.root, "sub"), event), self.root)
+
+    def test_tracker_is_off_on_codex(self):
+        for host, expected in (("codex", 0), (None, 1)):
+            with mock.patch.object(task_track, "handle_event", return_value=None) as tracker:
+                runtime.run_lifecycle("post", {"cwd": self.root, "tool_name": "exec_command",
+                                               "tool_input": {"cmd": "touch a"}}, host=host)
+            self.assertEqual(tracker.call_count, expected, host)
+
+    def test_later_overrun_keeps_the_gate_stop_block(self):
+        self.gated()
+        block = {"decision": "block", "reason": "gate says no"}
+        with mock.patch.object(gate, "handle_event", return_value=block), \
+                mock.patch.object(loop_guard, "handle_event", return_value=None), \
+                mock.patch.object(task_track, "handle_event", side_effect=gate_run.Overrun("too slow")):
+            reply = runtime.run_lifecycle("stop", {"cwd": self.root})
+        self.assertEqual(reply["decision"], "block")
+        self.assertIn("task tracker check did not finish", reply["systemMessage"])
+        with open(os.path.join(self.root, ".lucid-lab", "gate-errors.jsonl"), encoding="utf-8") as fh:
+            self.assertIn("task tracker check did not finish", fh.read())
+
+    def test_block_survives_an_overrun_without_a_gate(self):
+        block = {"decision": "block", "reason": "open task"}
+        with mock.patch.object(resume_run, "handle_event", return_value=block), \
+                mock.patch.object(runtime, "find_resume_root", return_value=self.root), \
+                mock.patch.object(task_track, "handle_event", side_effect=gate_run.Overrun("too slow")):
+            reply = runtime.run_lifecycle("stop", {"cwd": self.root})
+        self.assertEqual(reply["decision"], "block")
+
+    def test_gate_overrun_still_propagates(self):
+        self.gated()
+        with mock.patch.object(gate, "handle_event", side_effect=gate_run.Overrun("too slow")):
+            with self.assertRaises(gate_run.Overrun):
+                runtime.run_lifecycle("stop", {"cwd": self.root})
+
+    def test_decode_errors_become_unreadable(self):
+        with self.assertRaises(runtime.Unreadable):
+            runtime.run_lifecycle("tool", {"cwd": self.root, "tool_name": "exec_command", "tool_input": "x"},
+                                  host="codex")
+        with self.assertRaises(runtime.Unreadable):
+            runtime.run_lifecycle("tool", {"cwd": self.root, "tool_name": 5}, host="codex")
 
 
 class PresetAndTypedCommandTests(unittest.TestCase):
@@ -144,9 +233,20 @@ class MxCliTests(unittest.TestCase):
         self.assertIn("usage: ll <command>", res.stdout)
         self.assertIn("verify", res.stdout)
 
-        skills = self.run_mx("where", "--skills", "--repo", REPO)
+        with tempfile.TemporaryDirectory() as elsewhere:  # a user project has no skills/ folder
+            skills = self.run_mx("where", "--skills", cwd=elsewhere)
         self.assertEqual(skills.returncode, 0, skills.stderr)
         self.assertIn("## I lost track", skills.stdout)
+
+    def test_string_exit_message_reaches_stderr(self):
+        with tempfile.TemporaryDirectory() as folder:
+            script = os.path.join(folder, "boom.py")
+            with open(script, "w", encoding="utf-8") as fh:
+                fh.write("import sys\nsys.exit('verify: boom')\n")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(cli._run_script(script, []), 1)
+        self.assertIn("verify: boom", err.getvalue())
 
     def test_init_preset_and_verify_subcommands(self):
         with tempfile.TemporaryDirectory() as root:
@@ -159,7 +259,9 @@ class MxCliTests(unittest.TestCase):
             init_res = self.run_mx("init", "--preset", "strict", "--root", root)
             self.assertEqual(init_res.returncode, 0, init_res.stderr)
             with open(os.path.join(root, ".lucid-lab", "gate.json"), encoding="utf-8") as fh:
-                self.assertEqual(json.load(fh), {"preset": "strict"})
+                saved = json.load(fh)
+            # the preset's keys are written too, for the readers that cannot run gate.py
+            self.assertEqual((saved["preset"], saved["on_error"], saved["confirm_writes"]), ("strict", "deny", True))
 
             vlist = self.run_mx("verify", "list", "--repo", root)
             self.assertEqual(vlist.returncode, 0, vlist.stderr)
