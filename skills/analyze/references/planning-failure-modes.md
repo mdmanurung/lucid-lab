@@ -18,7 +18,7 @@ For each mode that applies, the plan names a guard (a step, a read-only probe,
 or a check) with its source: `repo: <path>`, `user`, or `default: <reason>`.
 Put the guard in the plan row it protects or, when it protects the whole plan,
 in the Main risk line. Skip modes that do not apply. This is not a question
-list: it serves analyze's no-gate plan, which asks no questions.
+list: it serves analyze's no-gate plan, which holds no interview.
 
 What the Check column means:
 

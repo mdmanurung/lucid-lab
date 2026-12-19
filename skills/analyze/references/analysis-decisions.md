@@ -9,8 +9,8 @@ Manurung, MIT License. See issue #91.
 A coverage list, not a question list. For each point that applies, the plan
 records the choice and its source: `repo: <path>`, `user`, or
 `default: <reason>`. Most points should resolve from the repository or a
-stated default. This list serves analyze's no-gate plan, which asks no
-questions; a gated repository plans with `/lucid-lab:grill`. Skip points that
+stated default. This list serves analyze's no-gate plan, which holds no
+interview; a gated repository plans with `/lucid-lab:grill`. Skip points that
 do not apply.
 
 | Decision point | Settle | Where evidence usually lives |

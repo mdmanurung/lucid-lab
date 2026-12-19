@@ -64,24 +64,32 @@ def test_analyze_plans_before_creating_or_running_anything() -> None:
     contract = next(i for i, s in enumerate(steps) if "data assumptions" in s)
     assert planning < create < contract
     assert f"(step {planning + 1})" in _flat(ANALYZE)
-    for reference in (DECISIONS, FAILURE_MODES):
-        assert reference.is_file()
+    # The decisions list must cite the contract step; the failure modes cite none.
+    for reference, expected in ((DECISIONS, {contract + 1}), (FAILURE_MODES, set())):
         cited = re.findall(r"step (\d+) of analyze|analyze step (\d+)", _flat(reference))
-        assert {int(a or b) for a, b in cited} <= {contract + 1}
+        assert {int(a or b) for a, b in cited} == expected, reference.name
 
 
 def test_gated_repository_hands_new_work_to_grill() -> None:
     step = _planning_step()
     assert "`.lucid-lab/gate.json`" in step
-    assert "`.mycelium-extra/gate.json`" in step
+    # `gate off` and a legacy folder leave the gate off, as in hooks/gate.py.
+    assert "`.lucid-lab/off.json` does not" in step
+    assert "`.mycelium-extra/gate.json` alone leaves it off" in step
+    assert "was given while the gate is off" in step
     gated = _branch("- **Gate on")
     assert "/lucid-lab:grill" in gated and "../grill/SKILL.md" in gated
     assert "Write no plan of your own" in gated
 
 
-def test_ungated_plan_is_shown_first_and_never_waits() -> None:
+def test_ungated_plan_is_shown_first_and_waits_on_impactful_choices() -> None:
     ungated = _branch("- **No gate")
-    assert "ask no planning questions and do not wait" in ungated
+    assert "hold no planning interview" in ungated
+    # Review of H4: defaulted filters or models must not run before the user sees them.
+    assert "is never `default`" in ungated
+    assert "make it a `user` row" in ungated
+    assert "If a row is still to confirm, stop and wait" in ungated
+    assert "skip planning or just run it, do not wait" in ungated
     # Live test: a plan written after the run hid the defaults from the user.
     assert "Your first message is a short plan" in ungated
     assert "before you create a file or run anything" in ungated
@@ -111,6 +119,12 @@ def test_analyze_cites_figures_under_plot_first() -> None:
     text = _flat(ANALYZE)
     assert "../check-first/SKILL.md" in text
     assert "`unsupported: no inspected figure`" in text
+
+
+def test_contract_is_saved_without_a_gate_approval_too() -> None:
+    assert "or confirmed, skipped or without open rows (no gate)" in _flat(ANALYZE)
+    skill = _flat(PLUGIN_ROOT / "skills" / "data-contract-check" / "SKILL.md")
+    assert "or settled (no gate: confirmed, skipped or without open rows)" in skill
 
 
 def test_probe_results_never_become_contract_expectations() -> None:

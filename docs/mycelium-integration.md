@@ -131,12 +131,12 @@ conventions (`grill`'s instructions do point the agent at the last two).
   file's current content, not which run wrote it. Use the claims check to catch a
   number that disagrees with its cell, and `verify` for what ran.
 
-## Optional routing through `analyze`
+## Routing through `analyze`
 
-Upstream's `analyze` skill does not call Extra, and Extra offers no API for it to do
-so. Hints in Extra's skills and hooks are advice to the agent. Routing planning,
-approval, or verification through `analyze` would need an agreed upstream
-contribution; it is future collaboration, not a current integration.
+`analyze` hands new work to `grill` in a repository with the gate on, so the plan
+needs `approve`. With no gate, or after `gate off`, it shows its own short plan
+and waits for you to confirm any impactful choice, unless you say to skip. It
+does not run `verify`.
 
 ## Review brief for Mycelium's review
 
