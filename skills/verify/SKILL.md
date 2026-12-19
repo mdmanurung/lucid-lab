@@ -43,7 +43,7 @@ What `report` checks (full rules in `references/verify-details.md`):
 
 Other read-only modes (see `references/verify-details.md` and `references/manuscript-audit.md`):
 
-- `<skill-dir>/../../hooks/ll verify manuscript --config config/manuscript_checks.json` — check the declared figure and table contract (`references/manuscript-audit.md`). For a manuscript's numbers and citations, use `report <hash> --claims <doc> --resolve-citations`.
+- `<skill-dir>/../../hooks/ll verify manuscript --config analysis/<name>/config/manuscript_checks.json` — check the declared figure and table contract, run from the repository root (`references/manuscript-audit.md`). For a manuscript's numbers and citations, use `report <hash> --claims <doc> --resolve-citations`.
 - `<skill-dir>/../../hooks/ll verify stale [--content]` — sweep committed provenance for changed scripts, inputs, or outputs.
 - `<skill-dir>/../../hooks/ll verify refs <path> [--sha SHA256]` — find saved plans pinning a file.
 - `<skill-dir>/../../hooks/ll verify status` — overview table of all approved/verified plans.

@@ -7,7 +7,7 @@ the plan, and ask the user to confirm before running anything below. If
 `.living/` already exists, follow the core skill's maintenance or migration
 instructions instead of rerunning initialization or deleting the living layer.
 
-## Resolve the three paths
+## Resolve the two paths
 
 Use the native workspace path and the installed core skill's location:
 
@@ -17,11 +17,11 @@ Use the native workspace path and the installed core skill's location:
 - `MYCELIUM_PLUGIN_ROOT`: the installed package root, three parent directories
   above `skills/core/SKILL.md`. Use the package that supplied this skill; it may
   be workspace-local or global. Do not search another checkout for scripts.
-- `MYCELIUM_PYTHON`: the `python` value in that package's
-  `.mycelium-install.json`. Keep the selected launcher's spelling, including a
-  virtual environment. A different shell `python3` may load different packages.
 
-Read the project's relevant existing guidance. Set these three shell variables
+Run Python scripts through the package's `hooks/llpy`, which picks the interpreter
+(`LUCID_LAB_PYTHON` overrides it).
+
+Read the project's relevant existing guidance. Set these two shell variables
 to the resolved absolute paths in a native `run_command` call, then run the
 following sequence in that same call. It stops on the first failed step.
 
@@ -29,12 +29,11 @@ following sequence in that same call. It stops on the first failed step.
 set -e
 : "${MYCELIUM_WORKSPACE:?Set the absolute intended Git root}"
 : "${MYCELIUM_PLUGIN_ROOT:?Set the installed Mycelium package root}"
-: "${MYCELIUM_PYTHON:?Use python from the installed ownership manifest}"
-"$MYCELIUM_PYTHON" "$MYCELIUM_PLUGIN_ROOT/skills/core/scripts/init_repo.py" \
+"$MYCELIUM_PLUGIN_ROOT/hooks/llpy" "$MYCELIUM_PLUGIN_ROOT/skills/core/scripts/init_repo.py" \
   --target-dir "$MYCELIUM_WORKSPACE"
-"$MYCELIUM_PYTHON" "$MYCELIUM_PLUGIN_ROOT/skills/core/scripts/generate_index.py" \
+"$MYCELIUM_PLUGIN_ROOT/hooks/llpy" "$MYCELIUM_PLUGIN_ROOT/skills/core/scripts/generate_index.py" \
   --living-dir "$MYCELIUM_WORKSPACE/.living" --summary-heuristic
-"$MYCELIUM_PYTHON" "$MYCELIUM_PLUGIN_ROOT/skills/core/scripts/validate_structure.py" \
+"$MYCELIUM_PLUGIN_ROOT/hooks/llpy" "$MYCELIUM_PLUGIN_ROOT/skills/core/scripts/validate_structure.py" \
   --target-dir "$MYCELIUM_WORKSPACE"
 ```
 
@@ -57,14 +56,14 @@ needed; domain choices and optional external skillpack clones follow their
 normal authorization and can be listed as deferred choices after base setup.
 Then settle the scientific linters (the core skill's step 4a): ask the user,
 recommending yes, and record the answer with
-`"$MYCELIUM_PYTHON" "$MYCELIUM_PLUGIN_ROOT/skills/core/scripts/setup_linters.py" --target-dir "$MYCELIUM_WORKSPACE" enable`
+`"$MYCELIUM_PLUGIN_ROOT/hooks/llpy" "$MYCELIUM_PLUGIN_ROOT/skills/core/scripts/setup_linters.py" --target-dir "$MYCELIUM_WORKSPACE" enable`
 (or `disable`).
 Then settle the workflow tool (the core skill's step 4b). Run
-`"$MYCELIUM_PYTHON" "$MYCELIUM_PLUGIN_ROOT/skills/core/scripts/setup_workflow.py" --target-dir "$MYCELIUM_WORKSPACE" status`.
+`"$MYCELIUM_PLUGIN_ROOT/hooks/llpy" "$MYCELIUM_PLUGIN_ROOT/skills/core/scripts/setup_workflow.py" --target-dir "$MYCELIUM_WORKSPACE" status`.
 Exit 0 means it is already chosen. On exit 2, ask the user (proposing a tool
 the output says is already in use) and record the answer with the same
 command ending in `choose snakemake`, `choose dvc`, or `choose none`. Set the
-three variables again in that shell call; they do not carry over.
+two variables again in that shell call; they do not carry over.
 Do not invoke external coding agents to generate the index or initialize the
 project. An offline setup pass does not prove native skill selection, automatic
 hook dispatch or session completion.

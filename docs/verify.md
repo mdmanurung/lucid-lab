@@ -6,7 +6,7 @@ After the approved steps have run, `verify` compares what ran with what you appr
 /lucid-lab:verify 84bb5fce
 ```
 
-For manuscripts, `/lucid-lab:verify manuscript` (`hooks/ll verify manuscript`) runs a read-only audit of claimed numbers, provenance links, and citations.
+For manuscripts, `hooks/ll verify manuscript --config analysis/<name>/config/manuscript_checks.json` runs a read-only check of the declared figure and table contract, from the repository root. It does not check numbers or citations.
 
 ## What you get
 

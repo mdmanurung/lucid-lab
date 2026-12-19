@@ -1,11 +1,11 @@
 # Verify: Manuscript Audit Mode
 
-Check a manuscript's declared figures and tables before release. It reads a contract (`config/manuscript_checks.json`, written by `new-analysis --panels`). It does not read the manuscript text, and it writes no `.living/` or receipts.
+Check a manuscript's declared figures and tables before release. It reads a contract (`analysis/<name>/config/manuscript_checks.json`, written by `new-analysis --panels`). It does not read the manuscript text, and it writes no `.living/` or receipts.
 
 ## Run
 
 ```bash
-<skill-dir>/../../hooks/ll verify manuscript --config config/manuscript_checks.json [--root DIR] [--result-json PATH]
+<skill-dir>/../../hooks/ll verify manuscript --config analysis/<name>/config/manuscript_checks.json [--root DIR] [--result-json PATH]
 ```
 
 `--config` is required and is relative to `--root` (default: the current folder). Exit 0 is pass, 1 a usage error, 2 a failed contract, 3 a gap.

@@ -13,13 +13,15 @@ All notable changes to Lucid Lab (formerly mycelium-extra) are listed here, newe
 
 The review ids refer to the harmonization review of that date.
 
-- Gate: a repository that holds only `.mycelium-extra/gate.json` now says the gate is off, and denies the tool call when that file asks for it. `ll verify write` meets the `confirm_writes` guard. `init --preset` writes the preset's keys, so `strict` holds without a usable Python and on OpenCode.
+- Gate: a repository that holds only `.mycelium-extra/gate.json` now says the gate is off, and denies the tool call when that file asks for it. `ll verify write` meets the `confirm_writes` guard. `preset: strict` now holds without a usable Python and on OpenCode. Agent writes into `.mycelium-extra/` are denied, so nothing forged there reaches `migrate`. Antigravity gives the same old-repository warning or deny.
 - Handoff: the documented `ll handoff request` records the owner session, so auto-resume can fire.
-- `migrate` keeps a legacy folder that clashes and lists the files, leaves frozen records unchanged, runs the full `.living/` backfill, and exits 1 when something needs you.
+- `migrate` keeps a legacy folder that clashes and lists the files, leaves frozen records unchanged, runs the full `.living/` backfill, and exits 1 when something needs you (2: nothing to migrate).
 - `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are read again.
 - Data contracts with `mycelium-extra.data_contract.v1` are accepted.
 - `ll` prints the message of a failed subcommand. Skill texts call scripts through a path that resolves from a user project.
-- The task tracker is off on Codex, as documented; it was already absent on OpenCode.
+- The task tracker is off on Codex, as documented, except that writes into its log are still refused; it was already absent on OpenCode.
+- Session start and `init --diagnose` name an old `mycelium` or `mycelium-extra` plugin that is still enabled.
+- Records and contract results with `mycelium-extra.` schema ids are read by `verify`, and old `MYCELIUM_EXTRA_EXPLORE=1` receipts still match.
 - `transfer` proposes entries and writes only after you confirm.
 - Install and upgrade docs name `mdmanurung/lucid-lab`, cover `mycelium-extra` users, and no longer name removed skills (B1, migrate-release-7, docs-tests-9, -13, -14, -15).
 - Manifest, citation and documentation URLs point at `lucid-lab`. The Matt Pocock notice lists the current skills.

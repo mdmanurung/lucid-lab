@@ -2,3 +2,5 @@ interface:
   display_name: "Lucid Lab Data Contract Check"
   short_description: "Check a plan's data assumptions before running it"
   default_prompt: "Use $lucid-lab:data-contract-check to test this plan's assumptions about the sample table (cohort, unit of replication, pairing, batch) before anything runs."
+policy:
+  allow_implicit_invocation: true

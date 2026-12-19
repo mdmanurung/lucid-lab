@@ -103,6 +103,6 @@ docs/verify
 docs/handoff
 docs/walkthrough
 Reference <docs/commands>
-Changelog <https://github.com/mdmanurung/mycelium-extra/blob/main/CHANGELOG.md>
-GitHub <https://github.com/mdmanurung/mycelium-extra>
+Changelog <https://github.com/mdmanurung/lucid-lab/blob/main/CHANGELOG.md>
+GitHub <https://github.com/mdmanurung/lucid-lab>
 ```

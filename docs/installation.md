@@ -84,7 +84,7 @@ The versions each requirement rests on, with the file that states each, are on t
 
 ## With lucid-coder
 
-lucid-coder is optional. When it is installed, Lucid Lab uses it and never edits its files:
+lucid-coder is optional. When it is installed, Lucid Lab uses it and never edits its files. Use a copy that knows the Lucid Lab name: an older one does not detect `.lucid-lab/`.
 
 - **Environment.** `/lucid-coder:align` writes `lucid-coder.yaml` at the repository root: the conda, pixi or uv environment and its `Rscript` and `python`. `new-analysis` uses those paths in the Snakefile, `grill` names the environment in the plan's Evidence, and `init --diagnose` shows whether the paths exist. Without the file, the Snakefile uses the names on `PATH`.
 - **Setup.** `init repo` runs `/lucid-coder:align` after laying out the repository.
@@ -119,7 +119,7 @@ Lucid Lab's markers map to lucid-writer's when text moves from a record into a d
 | `unsupported: no inspected figure` | `[EVIDENCE NEEDED]` |
 | `source data missing` | `[EVIDENCE NEEDED]` |
 | `[BLANK: ...]` | `[EVIDENCE NEEDED]` |
-| `unreproduced` (`verify reproduce`) | drop the sentence; `[EVIDENCE NEEDED]` if you keep it |
+| `unreproduced` (`verify reproduce`) | drop the sentence |
 | `inconclusive` (`verify reproduce` or an `explain` line) | word it as a description, add `[AUTHOR CHECK]` |
 | An `explain` factor with `unsupported: no inspected figure` (a third cell starting `inconclusive` is the line above) | `[EVIDENCE NEEDED]` |
 
@@ -183,7 +183,7 @@ claude plugin marketplace add ./lucid-lab-rc1
 | `init`, approval gate, pinned inputs, exploration | Supported | Needs enabled and trusted hooks | Supported | Supported |
 | Receipts and verification | Exit status from hook events | Exit status `unknown`: a verification gap | Exit status from the shell result | Exit status from transcript or conversation store; `unknown` when absent |
 | Gate state protection | Shell and file-edit tools | Shell and `apply_patch` | `shell`, `edit`, `write`, `patch` | `run_command`, `write_file`, `edit_file`, `write_to_file`, `replace_file_content`, `multi_replace_file_content`, `apply_patch` |
-| Task tracker and lab notebook | On by default | Not available | Not available | On by default |
+| Task tracker and lab notebook | On by default | Off, but writes into `.lucid-lab/tasks/` are still refused | Not available | On by default |
 
 Codex's post hook gives the command's output without an exit code. The gate records `unknown` and never infers success from output. Standalone skill copies have no hooks.
 

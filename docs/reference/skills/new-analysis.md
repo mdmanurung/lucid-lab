@@ -24,7 +24,7 @@ Invoke with `/lucid-lab:new-analysis analysis/<name>: <question>`. Write every o
 | `--code` | File or folder to link into `code/` (repeatable). |
 | `--doc-template` | Analysis doc template. Default: Mycelium's `analysis-readme.md`, found through `.mycelium/plugin-root`, else a bundled copy. |
 | `--panels` | Comma-separated manuscript panels, `<id>.R` or `<id>.py`. Adds a `code/plot_<id>` stub per panel, `config/figure_map.tsv` and `config/manuscript_checks.json` for [verify manuscript](verify.md). Needs a git or Mycelium repository. On an existing folder it adds only the missing manuscript files. |
-| `--wrapper` | `NN_name:skill-name`, repeatable. Adds `code/NN_name.sh`, a stub that runs a pipeline skill's script through `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/...` and writes only `outputs/NN_name/`, plus a plan row and a tracker row. It is not in the Snakefile. The number and name must not repeat a step's. New scaffolds only. |
+| `--wrapper` | `NN_name:skill-name`, repeatable. Adds `code/NN_name.sh`, a stub that runs a pipeline skill's script from lucid-coder's folder, found at run time (`LUCID_CODER_ROOT` overrides it), with results in `outputs/NN_name/`, plus a plan row and a tracker row. It is not in the Snakefile. The number and name must not repeat a step's. New scaffolds only. |
 | `--templates` | This skill's `templates/` folder (required when run from stdin). |
 | `--dry-run` | Report what would change; write nothing. |
 | `--migrate` | Move an existing run-folder analysis (`--dest`) to step folders. See [Migrating a run-folder analysis](#migrating-a-run-folder-analysis). |

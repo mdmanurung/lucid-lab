@@ -46,7 +46,7 @@ Claude Code, OpenCode, and Antigravity: `/lucid-lab:<skill>`. Codex: `$lucid-lab
 |---|---|
 | `grill` | Turns a task into a sourced, numbered plan and waits for approval; includes `visual`, `map`, and `questionnaire` modes. |
 | `init` (you) | Turns on the approval gate (`--preset standard|strict|minimal`), lays out new repos, builds cluster setup wizards, or migrates legacy `mycelium` / `mycelium-extra` repos (`hooks/ll migrate`). |
-| `verify` | Checks what ran against the approved plan, audits manuscripts (`verify manuscript`), and writes provenance (`PROVENANCE.md`, `disclose`, `crate`). |
+| `verify` | Checks what ran against the approved plan, checks a manuscript's declared figures and tables (`verify manuscript --config <contract>`), and writes provenance (`PROVENANCE.md`, `disclose`, `crate`). |
 | `plan-review` | Challenges a plan before approval. `review_packet.py` sends nothing without your typed `send packet <digest>`. |
 | `new-analysis` (you) | Scaffolds an analysis folder with stubs, plot theme, plan, Snakefile, and `run.sh`. |
 | `report` (you) | Fills the Quarto report after a run (`report artifact` builds a private evaluation page) or routes Mycelium LaTeX/HTML reports with claim-ledger checks. |

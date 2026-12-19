@@ -136,5 +136,5 @@ date -u +"%Y-%m-%dT%H:%M:%SZ" > {meta-project}/.living/outputs/knowledge-transfe
 
 ## When this runs
 
-- **Automatic (scan and report only)**: Dispatched as a background capable subagent at session start when >24h since last run (triggered by `mycelium-health.sh` checking `.last-run`)
+- **Offered at session start (scan and report only)**: when >24h since the last run, `mycelium-health.sh` (checking `.last-run`) says a transfer is due. Ask the user before running it.
 - **Manual**: User invokes `/lucid-lab:transfer` or says "transfer knowledge", "cross-pollinate", "sync learnings", or "knowledge transfer"
