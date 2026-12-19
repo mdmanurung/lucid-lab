@@ -10,7 +10,7 @@ Initialize the repository or turn on the approval gate in one pass. Choose the m
 
 ## 1. Check where you are
 
-- Install the complete plugin, including hooks. In Codex, use CLI 0.160.0 or later, open `/hooks`, enable/trust the plugin hooks, and restart before relying on the gate. Standalone skills do not install hooks.
+- Install the complete plugin, including hooks. In Codex, use CLI 0.160.0 or later, enable and trust the plugin hooks from the desktop app (on Codex 0.169.0 approval in the terminal `/hooks` was incomplete), and restart before relying on the gate. Standalone skills do not install hooks.
 - Run a dry run from stdin, from the repository root, so Mycelium's hooks stay closed:
 
   ```bash

@@ -44,7 +44,7 @@ claude plugin marketplace add mdmanurung/lucid-lab
 claude plugin install lucid-lab@lucid-lab
 ```
 
-Codex (CLI 0.160.0 or later). Then open `/hooks`, trust every Lucid Lab hook and start a new task:
+Codex (CLI 0.160.0 or later). Then trust every Lucid Lab hook from the Codex desktop app (the terminal `/hooks` can save an incomplete approval) and start a new task:
 
 ```bash
 codex plugin marketplace add mdmanurung/lucid-lab
