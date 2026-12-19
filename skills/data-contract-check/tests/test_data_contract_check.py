@@ -62,6 +62,60 @@ def run(checks, filters=None, **kwargs):
 KEEP = [{"column": "keep", "equals": "TRUE"}]
 
 
+class ContractSyntaxTest(unittest.TestCase):
+    """A badly typed contract is a usage error that reaches the result file, never a traceback."""
+
+    def check(self, contract):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        path, result = os.path.join(folder, "c.json"), os.path.join(folder, "r.json")
+        with open(path, "w") as handle:
+            json.dump(dict({"schema": "mycelium-extra.data_contract.v1", "table": "samples.tsv"}, **contract), handle)
+        with open(result, "w") as handle:
+            handle.write("stale")
+        proc = subprocess.run([sys.executable, "-B", SCRIPT, "--contract", path, "--root", FIXTURES,
+                               "--result-json", result], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        with open(result) as handle:
+            return proc.returncode, proc.stderr.decode(), json.load(handle)
+
+    def refused(self, contract, message):
+        code, err, result = self.check(contract)
+        self.assertEqual(code, 1, err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(result["status"], "error")
+        self.assertIn(message, result["error"])
+
+    def test_identifiers_column_must_be_a_name(self):
+        for column in (5, ["sample"], {}, ""):
+            self.refused({"checks": [{"kind": "identifiers", "column": column}]}, "column name")
+
+    def test_a_kind_that_is_not_text_is_unknown(self):
+        for kind in ([], {}, 5):
+            self.refused({"checks": [{"kind": kind}]}, "unknown check kind")
+
+    def test_settings_the_former_skill_checker_let_through(self):
+        cohort = {"kind": "cohort", "column": "sample"}
+        for extra, message in (
+                ({"filters": [{"column": "keep", "equals": True}]}, "string or number"),
+                ({"filters": [{"column": "keep", "equals": "TRUE", "why": "x"}]}, "does not accept: why"),
+                ({"checks": [dict(cohort, levels=[True])]}, "'levels' must be"),
+                ({"checks": [dict(cohort, levels=[])]}, "'levels' must be"),
+                ({"checks": [dict(cohort, label=1)]}, "'label' must be a string")):
+            self.refused(dict({"checks": [cohort]}, **extra), message)
+
+    def test_one_pairing_level_may_be_written_without_a_list(self):
+        code, err, result = self.check({"checks": [
+            {"kind": "pairing", "unit": "sample", "within": "keep", "levels": "TRUE", "filters": KEEP}]})
+        self.assertEqual((code, result["status"]), (0, "pass"), err)
+
+    def test_repeated_units_allowed_by_rows_samples_are_named_as_a_relaxation(self):
+        unit = {"kind": "unit_of_replication", "unit": "keep", "group": "keep", "min_units_per_group": 1}
+        _, _, result = self.check({"checks": [dict(unit, rows="samples"), dict(unit, id="strict"),
+                                              {"kind": "cohort", "rows": 1}]})
+        self.assertEqual([c["relaxations"] for c in result["checks"]], [["rows: samples"], [], []])
+        self.assertEqual([c["status"] for c in result["checks"]][:2], ["pass", "block"])
+
+
 class DataContractCheckTest(unittest.TestCase):
     def test_legacy_contract_schema_ids_still_run(self):
         for prefix in ("lucid-lab", "mycelium-extra"):

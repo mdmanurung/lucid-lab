@@ -47,6 +47,8 @@ There is one checker, `skills/data-contract-check/scripts/data_contract_check.py
 
 Common fields: `filters` (`equals`, `in`, `not_in`) at contract or check level, `table`, `label`, `id`. `sample_alignment`, `identifiers` and `h5ad_layer` compare the table with a file from outside the table and outside the analysis code; a list copied from the table passes whatever is wrong with it. `h5ad_layer` ignores contract-level filters.
 
+Since the two checkers were merged, a filter value or level must be a string or number (not `true`), a filter rule takes no extra key, a cohort's `levels` is not an empty list, and `label` is a string. A unit check with `rows: "samples"` lists `rows: samples` under `relaxations`.
+
 Tables: `.csv` (comma), `.tsv`, `.tab`, `.txt` (tab) or `.h5ad` (its `obs`, through h5py). Strict UTF-8 and quoting. Any other extension is an unreadable-table gap.
 
 ## Profile a table (optional)

@@ -1,9 +1,10 @@
 """Run: python3 tests/test_contract_compatibility.py
 
-A fixed corpus of small tables run through both paths of the data-contract checker:
-the implementation in skills/data-contract-check/scripts and the shim at
-skills/core/scripts ($MYCELIUM_UPSTREAM names another copy's root). Each case must
-give the same pass / gap / block outcome in both. A missing checker fails the test.
+There is one data-contract checker. A fixed corpus of small tables runs through it
+(skills/data-contract-check/scripts) and through the shim at skills/core/scripts,
+and each case must give the stated pass / gap / block outcome. The fixed outcomes
+are what catches a changed rule. $MYCELIUM_UPSTREAM names another copy's root to
+run the same corpus against as well.
 """
 
 import importlib.util
@@ -15,10 +16,10 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL = os.path.join(HERE, "..", "skills", "data-contract-check", "scripts", "data_contract_check.py")
-# the bundled copy; MYCELIUM_UPSTREAM names another one. A missing checker fails, it does not skip.
-UPSTREAM = os.path.join(
-    os.environ.get("MYCELIUM_UPSTREAM") or os.path.join(HERE, ".."),
-    "skills", "core", "scripts", "data_contract_check.py")
+CORE = os.path.join("skills", "core", "scripts", "data_contract_check.py")
+SHIM = os.path.join(HERE, "..", CORE)
+# Another copy's checker. A named copy with no checker fails, it does not skip.
+UPSTREAM = os.environ.get("MYCELIUM_UPSTREAM")
 
 
 def load(name, path):
@@ -55,7 +56,16 @@ CORPUS = [
     ("no extension", "table", TSV, SCHEMA, "gap"),
     ("duplicate header", "d.tsv", "cohort\tcohort\nA\tB\n",
      [{"kind": "cohort", "column": "cohort", "levels": ["B"]}], "block"),
+    ("n/a is missing", "t.tsv", "sample_id\tgroup\nS1\tA\nS2\tn/a\n", NO_MISSING, "block"),
+    ("spelling variant of a unit", "t.tsv", "unit\tgroup\np1\tA\np1 \tA\np2\tB\n",
+     [{"kind": "unit_of_replication", "unit": "unit", "group": "group", "min_units_per_group": 1}], "block"),
+    ("batches not linked", "t.tsv", "batch\tgroup\n1\tA\n1\tB\n2\tC\n2\tD\n",
+     [{"kind": "batch_confounding", "batch": "batch", "contrast": "group"}], "block"),
+    ("cohort count leaves out no value", "t.tsv", "sample_id\tgroup\nS1\tA\nS2\t\n",
+     [{"kind": "cohort", "column": "group", "rows": 1}], "warn"),
 ]
+
+
 def outcomes(module, name, content, checks, table):
     folder = tempfile.mkdtemp()
     try:
@@ -72,19 +82,27 @@ class CompatibilityTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.local = load("extra_data_contract_check", LOCAL)
-        cls.upstream = load("upstream_data_contract_check", UPSTREAM)
+        cls.shim = load("shim_data_contract_check", SHIM)
 
     def test_local_expectations(self):
         for name, table, content, checks, expected in CORPUS:
             self.assertEqual(outcomes(self.local, name, content, checks, table), [expected], name)
 
-    def test_upstream_agrees(self):
+    def test_shim_runs_the_one_implementation(self):
+        self.assertEqual(os.path.realpath(self.shim.run_contract.__code__.co_filename), os.path.realpath(LOCAL))
         for name, table, content, checks, expected in CORPUS:
-            self.assertEqual(outcomes(self.upstream, name, content, checks, table), [expected],
+            self.assertEqual(outcomes(self.shim, name, content, checks, table), [expected],
+                             "the shim differs on " + name)
+
+    @unittest.skipUnless(UPSTREAM, "set MYCELIUM_UPSTREAM to compare another copy's checker")
+    def test_upstream_agrees(self):
+        upstream = load("upstream_data_contract_check", os.path.join(UPSTREAM, CORE))
+        for name, table, content, checks, expected in CORPUS:
+            self.assertEqual(outcomes(upstream, name, content, checks, table), [expected],
                              "upstream differs on " + name)
 
     def test_one_namespace(self):
-        for module in (self.local, self.upstream):
+        for module in (self.local, self.shim):
             self.assertEqual(module.SCHEMA, "lucid-lab.data_contract.v1")
             self.assertEqual(module.ALERT_SCHEMA, "lucid-lab.contract_alert.v1")
             self.assertEqual(set(module.ACCEPTED_SCHEMAS), {

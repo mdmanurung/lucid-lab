@@ -33,7 +33,7 @@ Write down what the plan assumes about its sample table, check it against the fi
 }
 ```
 
-- `filters` (`equals`, `in`, `not_in`) apply to every check; a check may add its own `filters`, `table`, and `label`. Values compare as strings (`"TRUE"`, not `true`).
+- `filters` (`equals`, `in`, `not_in`) apply to every check; a check may add its own `filters`, `table`, and `label`. Values compare as strings (`"TRUE"`, not `true`). A filter value or level is a string or number, a filter rule takes no extra key, `levels` is never an empty list, and `label` is a string; the former checker of this skill let some of these through, and each is now a usage error.
 - A contract needs at least one check. A cohort check names a column, row-count constraint, or nonempty `no_missing` columns; an empty check is a usage error. Each filter names one column and exactly one operation; `in` and `not_in` take lists. Counts are nonnegative integers (`min_units_per_group` must be positive); `units_may_span_groups` is a JSON boolean, never a string. Malformed types and unknown keys, at the top level or inside a check, are usage errors, not relaxed assumptions. A row whose fields are all empty (an Excel `,,,` line) is not a sample and is not counted. Duplicate table headers are an unreadable-table gap because choosing one would lose data (blank header fields from trailing delimiters are ignored).
 - `cohort`: required `levels` present, `min_rows` or exact `rows`, and no missing values in `no_missing` columns.
 - `unit_of_replication`: at most one row per unit in each `group` × `within` cell; at least `min_units_per_group` distinct units per group (default 2); no unit in two groups unless `units_may_span_groups` is true (a crossover or paired contrast).
@@ -83,7 +83,7 @@ Output is one line per check (`PASS`, `WARN`, `GAP`, or `BLOCK`, with the rows i
 - **Never loosen the contract to make it pass** (drop a check, change a threshold, add a filter, switch the unit column) without the user agreeing. That silent adjustment is the failure this skill exists to catch. When the user agrees to a change, re-run and cite both runs.
 - **Warning**: list it at the end with its count; it does not stop the plan. A `max_share` warning is the plan's own threshold: quote the batch-by-contrast table with it, so the user sees how unbalanced the design is.
 - **Gap**: say which checks did not run and why, and how to close it (install h5py in the environment the check runs in, or export `obs` to a TSV and name that table). A gap never counts as a pass; the plan's rows it would cover stay unverified.
-- **Relaxations** (`units_may_span_groups`) are echoed next to their check. Use one only when the plan's design calls for it (a crossover or paired contrast), and name it in the report.
+- **Relaxations** (`units_may_span_groups`, `rows: samples`) are echoed next to their check. Use one only when the plan's design calls for it (a crossover or paired contrast), and name it in the report.
 - A check the table cannot answer (a column or table the plan needs is absent, or its filters leave no rows) blocks; report which property is unverified and where it might live.
 
 ## 4. Report

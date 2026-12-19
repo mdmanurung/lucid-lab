@@ -357,7 +357,7 @@ nor a failure.
   (install h5py where the check runs, or export `obs` to a TSV and name that
   table). A gap never counts as a pass; the assumptions it covers stay
   unverified.
-- **Relaxations** (`units_may_span_groups`) are echoed next to their check.
+- **Relaxations** (`units_may_span_groups`, `rows: samples`) are echoed next to their check.
   Use one only when the design calls for it (a crossover or paired contrast),
   and name it in the report.
 
