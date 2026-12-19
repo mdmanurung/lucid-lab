@@ -260,7 +260,8 @@ class CompatFixtures(unittest.TestCase):
     def test_the_approval_instance_is_read_by_verify_and_track_changes(self):
         instance = gate.read_json(os.path.join(self.state, "approval-instances", DIGEST,
                                                os.listdir(os.path.join(self.state, "approval-instances", DIGEST))[0]), None)
-        self.assertEqual(instance["schema"], "lucid-lab.approval-instance.v1")
+        # migrate leaves frozen records unchanged, so the old schema id stays and must still be read
+        self.assertEqual(instance["schema"], "mycelium-extra.approval-instance.v1")
         proc = self.run_cli(sys.executable, TRACK, "--plugin-root", REPO, "--repo", self.root, "--analysis", ANALYSIS,
                             "--session", SESSION, "--json", "--no-write")
         data = json.loads(proc.stdout)

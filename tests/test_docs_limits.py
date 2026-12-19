@@ -5,6 +5,8 @@
 Stdlib only; runs on Python 3.12.
 """
 
+import glob
+import importlib.util
 import json
 import os
 import re
@@ -122,6 +124,48 @@ class CodexHookCount(unittest.TestCase):
         with open(os.path.join(REPO, "hooks", "codex.json"), encoding="utf-8") as handle:
             actual = codex_actual(json.load(handle))
         self.assertNotEqual(codex_counts(planted), actual)
+
+
+def load(name, *parts):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(REPO, *parts))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class DocsMatchTheCode(unittest.TestCase):
+    def test_installation_lists_the_ids_the_skill_checker_accepts(self):
+        checker = load("skill_contract_check", "skills", "data-contract-check", "scripts", "data_contract_check.py")
+        sentence = re.search(r"`data-contract-check` checker accepts the schema ids (.*?)\. ",
+                             read("docs", "installation.md")).group(1)
+        self.assertEqual(set(re.findall(r"`([^`]+)`", sentence)), set(checker.ACCEPTED_SCHEMAS))
+
+    def test_platform_line_pointers_hold_their_quote(self):
+        pointers = re.findall(r'\| `(docs/[^`:]+):(\d+)` \| "([^"]+)"', read("docs", "reference", "platform.md"))
+        self.assertTrue(pointers)
+        for path, line, quote in pointers:
+            self.assertIn(quote, read(*path.split("/")).split("\n")[int(line) - 1], "{}:{}".format(path, line))
+
+    def test_usage_shows_a_focus_command_the_hook_matches(self):
+        focus = load("focus_hook", "hooks", "focus.py")
+        command = re.search(r"Which analysis this session works on \| `([^`]+)`", read("docs", "usage.md")).group(1)
+        self.assertTrue(focus.VERB.match(command.replace("<folder>", "analysis/x")), command)
+
+    def test_notices_name_every_source_without_an_adapted_from_line(self):
+        notices = read("THIRD_PARTY_NOTICES.md")
+        rows = re.findall(r"^\| `[a-z-]+` \| (.*) \|$", notices, re.MULTILINE)
+        sources = {name for row in rows for name in re.findall(r"`([a-z-]+)`", row.split("(")[0])}
+        self.assertTrue(sources)
+        lines = []
+        for path in glob.glob(os.path.join(REPO, "skills", "*", "**", "*"), recursive=True):
+            if path.endswith((".md", ".sh")) and os.sep + "tests" + os.sep not in path:
+                lines += re.findall(r"Adapted from [^\n]*?(?:MIT|Matt Pocock)[^\n)]*", read(path))
+        found = " ".join(lines)
+        lacking = {name for name in sources
+                   if not re.search(r"(?<![a-z-]){}(?![a-z-])".format(name), found)}
+        lacking -= {"wizard"} if "wizard skill template" in found else set()
+        sentence = re.search(r"The parts from (.*?) have none\.", notices).group(1)
+        self.assertEqual(set(re.findall(r"`([^`]+)`", sentence)), lacking)
 
 
 if __name__ == "__main__":

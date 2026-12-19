@@ -32,6 +32,6 @@ The plugin is one way to keep these habits. You can keep them with plain files:
 
 ## What it does not do
 
-It is not a security boundary: an agent set on getting around the gate can. It sees only the agent's own tool calls, so a script you run in your own terminal is neither denied nor recorded. It does not catch a wrong model, a batch effect or a filter you approved yourself. It adds no upload of its own: your files reach the model provider as with any agent use, and the two features that send data elsewhere (independent plan review, publishing a report page) ask you first. A run can match its plan and still be wrong science: the check covers what ran, not whether the method is right. The full list is in [what is not guaranteed](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/not-guaranteed.md).
+It is not a security boundary: an agent set on getting around the gate can. It sees only the agent's own tool calls, so a script you run in your own terminal is neither denied nor recorded. It does not catch a wrong model, a batch effect or a filter you approved yourself. It adds no upload of its own: your files reach the model provider as with any agent use, and the two features that send data elsewhere (independent plan review, publishing a report page) ask you first. A run can match its plan and still be wrong science: the check covers what ran, not whether the method is right. The full list is in [what is not guaranteed](https://github.com/mdmanurung/lucid-lab/blob/main/docs/concepts/not-guaranteed.md).
 
 Next: [Plan](plan.md).

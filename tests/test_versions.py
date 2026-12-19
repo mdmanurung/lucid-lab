@@ -113,13 +113,15 @@ class VersionsTest(unittest.TestCase):
             self.assertEqual(manifest.get("license"), "MIT", name)
 
     def test_the_third_party_notice_names_every_adapted_skill(self):
-        # RS-12 (UD-35): the 13 skills docs/mycelium-integration.md lists as adapting Matt Pocock's skills
-        listed = re.search(r"The user-invoked skills (.*?) adapt them\.", read("docs/mycelium-integration.md"), re.S)
+        # RS-12 (UD-35): the skills docs/mycelium-integration.md lists as adapting Matt Pocock's skills
+        listed = re.search(r"The skills (.*?) adapt them\.", read("docs/mycelium-integration.md"), re.S)
         names = re.findall(r"`([a-z-]+)`", listed.group(1))
-        self.assertEqual(len(names), 13, names)
+        self.assertTrue(names)
         notice = read("THIRD_PARTY_NOTICES.md")
+        rows = re.findall(r"^\| `([a-z-]+)` \|", notice, re.M)
+        self.assertEqual(sorted(rows), sorted(names))
         for name in names:
-            self.assertIn("`" + name + "`", notice, name)
+            self.assertTrue(os.path.isfile(os.path.join(REPO, "skills", name, "SKILL.md")), name + " is not a skill")
         self.assertIn("Copyright (c) 2026 Matt Pocock", notice)
         self.assertIn("Permission is hereby granted, free of charge", notice)
         self.assertIn("THIRD_PARTY_NOTICES.md", read("README.md"))

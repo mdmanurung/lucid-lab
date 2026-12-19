@@ -7,7 +7,7 @@ lucid-lab keeps its working records in two places:
 
 The agent cannot write into `.lucid-lab/` through the file tools, and the gate denies the shell forms it recognises ([Gate](gate.md#forms-the-gate-does-not-trace) lists the exceptions). Only the user's typed commands and the gate's hooks write approvals.
 
-The `analysis-report artifact` page and the `grill-visual` deck are not state. They go to `.lucid-lab-artifacts/` at the project root, next to the state folder (`<name>.html`, and `grill-<slug>.html` with its `grill-<slug>.json`), and `init` gitignores that folder. The agent can write there; the state-folder guard does not cover it.
+The `report artifact` page and the `grill visual` deck are not state. They go to `.lucid-lab-artifacts/` at the project root, next to the state folder (`<name>.html`, and `grill-<slug>.html` with its `grill-<slug>.json`), and `init` gitignores that folder. The agent can write there; the state-folder guard does not cover it.
 
 **The last column was ratified.** The 1.x column was ratified on 2026-12-01 (UD-62): a file marked Yes stays readable by every 1.x release. "No" means the format may change in any release. UD-62 freezes every state file that was unlisted, so no row is undecided. See [Compatibility](compatibility.md).
 
@@ -41,7 +41,7 @@ The `.jsonl` logs and `explore.log` only grow. Nothing trims them.
 | `goal/<session>.json` | gate, on `/goal <condition>` | gate | the session's goal pause; removed when the goal ends or on `/goal clear` | No |
 | `tools.json` | `init --tools` | gate, `verify` | where `scilintr` and an `Rscript` with scilintr are | Yes |
 | `focus/<session>.json` | gate, on your `focus` commands | gate, `track-changes` | which analysis a session declared, with its history (`lucid-lab.focus.v1`) | Yes |
-| `resume.json` | `resume_run.py` (`request`, `arm`, `cancel`; the `handoff-resume` skill and its hooks) | `resume_run.py` (Stop and prompt hooks, `status`) | the marker that makes the next session read `HANDOFF.md` first; set by `arm`, fires once in a different session | Yes |
+| `resume.json` | `resume_run.py` (`request`, `arm`, `cancel`; the `handoff` skill and its hooks) | `resume_run.py` (Stop and prompt hooks, `status`) | the marker that makes the next session read `HANDOFF.md` first; set by `arm`, fires once in a different session | Yes |
 | `tasks/` | the [task tracker](task-tracker.md) hooks | the same hooks | per task its state and evidence log, per session which task it is on, and the `off` switch. Created in any git or Mycelium project, with or without `gate.json`. | No |
 | `locks/` | gate, focus | the same writers | write locks | No |
 | `review-packets/<digest>/` | `plan-review`'s `review_packet.py prepare` | `review_packet.py preview` and `verify` | the immutable packet, selected attachments and a manifest of hashes | Yes |
@@ -84,13 +84,13 @@ Written only by `verify write <hash> --analysis-dir <folder>`, after you confirm
 |---|---|---|
 | `.gitignore` | `init` | gains `.lucid-lab/`, `.lucid-lab-artifacts/`, `**/provenance/.publish.lock` and `**/provenance/.transactions/` |
 | `HANDOFF.md` (project root) | `handoff` | overwritten each time |
-| `todo/<slug>.md`, `todo/TODO_REGISTRY.md` | `idea`; `idea-triage` annotates items and sets one status | Mycelium's own todo format |
+| `todo/<slug>.md`, `todo/TODO_REGISTRY.md` | `ideas`; its triage mode annotates items and sets one status | Mycelium's own todo format |
 | `todo/<date>-<slug>.md`, `labbook/` | the [task tracker](task-tracker.md), by default | adds one row per task to `todo/TODO_REGISTRY.md` when Mycelium is present |
 | `.living/decisions.md` | `decision-status` | one appended entry, after you confirm |
 | `.living/learnings.md` | `harden` | one entry edited, after you confirm |
 | the new analysis folder | `new-analysis` | never overwrites |
-| `<analysis>/plans/questionnaire-<slug>.md` or `questionnaire-<slug>.md` | `questionnaire` | asks before replacing an existing one |
-| `.lucid-lab-artifacts/grill-<slug>.json` and `.html` | `grill-visual` | replaces the earlier page of that slug and says so; gitignored |
+| `<analysis>/plans/questionnaire-<slug>.md` or `questionnaire-<slug>.md` | `grill questionnaire` | asks before replacing an existing one |
+| `.lucid-lab-artifacts/grill-<slug>.json` and `.html` | `grill visual` | replaces the earlier page of that slug and says so; gitignored |
 
 `lucid-coder.yaml` at the project root is lucid-coder's file, written by `/lucid-coder:align`. Extra only reads it: `new-analysis` (Snakefile interpreters), `grill` (the Environment evidence line) and `init --diagnose`.
 

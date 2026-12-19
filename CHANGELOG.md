@@ -9,6 +9,22 @@ All notable changes to Lucid Lab (formerly mycelium-extra) are listed here, newe
 - Moved the 6 `.living/` scientific skills (`analyze`, `codex-review`, `core`, `ingest`, `review`, `transfer`) into a single `skills/` tree (22 unified skills total), trimmed `core/SKILL.md` and `review/SKILL.md` under 24 KB, and normalized single-line frontmatter across all 22 skills.
 - Merged the 6 convention packs into root `network/conventions/`, moved `mycelium-codex-dispatch.sh` into `hooks/`, relocated `TODO_ITEM_TEMPLATE.md` to `skills/core/templates/`, and integrated `init`, `migrate`, `data-contract-check`, and `antigravity.py` directly onto `<plugin-root>/skills/core/...`.
 
+### Fixed (review of 2026-12-19)
+
+The review ids refer to the harmonization review of that date.
+
+- Gate: a repository that holds only `.mycelium-extra/gate.json` now says the gate is off, and denies the tool call when that file asks for it. `ll verify write` meets the `confirm_writes` guard. `init --preset` writes the preset's keys, so `strict` holds without a usable Python and on OpenCode.
+- Handoff: the documented `ll handoff request` records the owner session, so auto-resume can fire.
+- `migrate` keeps a legacy folder that clashes and lists the files, leaves frozen records unchanged, runs the full `.living/` backfill, and exits 1 when something needs you.
+- `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are read again.
+- Data contracts with `mycelium-extra.data_contract.v1` are accepted.
+- `ll` prints the message of a failed subcommand. Skill texts call scripts through a path that resolves from a user project.
+- The task tracker is off on Codex, as documented; it was already absent on OpenCode.
+- `transfer` proposes entries and writes only after you confirm.
+- Install and upgrade docs name `mdmanurung/lucid-lab`, cover `mycelium-extra` users, and no longer name removed skills (B1, migrate-release-7, docs-tests-9, -13, -14, -15).
+- Manifest, citation and documentation URLs point at `lucid-lab`. The Matt Pocock notice lists the current skills.
+- Tests: the lucid-writer contract test reads the copy `installed_plugins.json` registers and fails on a skill name Lucid Lab does not have. CI runs the knowledge-map tests.
+
 ## [mycelium-extra 2.1.0] - 2026-12-18
 
 ### Added

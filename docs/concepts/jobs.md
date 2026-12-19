@@ -18,7 +18,7 @@ Control is the mechanism under Decide and Check. The gate makes an approval name
 
 Checking means comparing the run with the plan. Review of code and statistics stays with Mycelium's `review`.
 
-The Learn job rests on Mycelium's `.living/learnings.md` (`reflect`, `harden`). Extra keeps no second memory.
+The Learn job rests on Mycelium's `.living/learnings.md` (`harden` and its `reflect` mode). Lucid Lab keeps no second memory.
 
 Release reviews record each function's job beside its score on the seven promises.
 
@@ -48,12 +48,12 @@ All 22 skills, one row each. "control-only" means the skill is part of the mecha
 | `analyze` | Decide, Check | Runs computational analyses using registered datasets, installed convention packs, and validation checks. |
 | `review` | Check | Audits analytical code, statistical methods, bioinformatics pipelines, and stated results against output tables. |
 | `ingest` | Leave a record | Imports raw datasets with metadata, provenance, schema validation, and `DATA_MANIFEST.md` updates. |
-| `transfer` | Learn | Cross-pollinates `.living/learnings.md` entries across related subprojects. |
+| `transfer` | Learn | Proposes `.living/learnings.md` transfers across related subprojects, and writes them after you confirm. |
 | `codex-review` | Check | Fixes Codex PR review comments with a branch-wide error-pattern sweep and verified reply. |
 
 ## Typed commands
 
-Typed commands are the ones in [Commands](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/commands.md). The gate reads them only from your prompt.
+Typed commands are the ones in [Commands](https://github.com/mdmanurung/lucid-lab/blob/main/docs/commands.md). The gate reads them only from your prompt.
 
 | Command | Job | Note |
 |---|---|---|

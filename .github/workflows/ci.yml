@@ -103,7 +103,7 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: |
-          pip install pytest pytest-xdist pyyaml pandas jsonschema h5py playwright "scitexlintr>=0.2"
+          pip install pytest pytest-xdist pyyaml pandas jsonschema h5py scikit-learn playwright "scitexlintr>=0.2"
           python -m playwright install --with-deps chromium
           sudo apt-get install -y poppler-utils
       - name: Validate shared skill frontmatter and Codex metadata
@@ -164,6 +164,8 @@ jobs:
           test -x hooks/mycelium-codex-dispatch.sh
       - name: Python tests
         run: pytest -q -n auto --dist worksteal skills/core/scripts --ignore=skills/core/scripts/knowledge_map
+      - name: Knowledge-map tests (flat imports, so their own run)
+        run: pytest -q skills/core/scripts/knowledge_map
       - name: Hook tests
         run: |
           bash skills/core/hooks/test_stop_hook.sh

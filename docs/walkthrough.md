@@ -79,7 +79,7 @@ Approval pins the two input files and the three scripts by content hash. A chang
 
 ## 3. Run
 
-The three approved steps run. Each run leaves a receipt in `.lucid-lab/receipts.jsonl`. Step 1 reports what it removed. Each script writes its own folder, `outputs/<script stem>/`, with `figures/`, `source_data/` and `tables/` inside; a rerun overwrites it, and `logs/CHANGES.md` records what changed. The [analysis layout](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/analysis-layout.md) names every place.
+The three approved steps run. Each run leaves a receipt in `.lucid-lab/receipts.jsonl`. Step 1 reports what it removed. Each script writes its own folder, `outputs/<script stem>/`, with `figures/`, `source_data/` and `tables/` inside; a rerun overwrites it, and `logs/CHANGES.md` records what changed. The [analysis layout](https://github.com/mdmanurung/lucid-lab/blob/main/docs/concepts/analysis-layout.md) names every place.
 
 Step 3 needs `Rscript` on your PATH (`module load R` on a cluster). Without it step 3 fails, and `verify` reports `DOES_NOT_CONFORM`.
 
@@ -150,14 +150,14 @@ After the check, two commands record the work. `/lucid-lab:report` fills the Qua
 - **Approve.** You read one card and typed one word. The run tried before that was denied.
 - **Check.** `verify` compared the record with the plan and listed what it could not confirm. The known truth then showed the analysis found the 8 IFN genes.
 
-`CONFORMS` means the record agrees with the plan. It does not mean the science is right. See [what this does not guarantee](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/not-guaranteed.md).
+`CONFORMS` means the record agrees with the plan. It does not mean the science is right. See [what this does not guarantee](https://github.com/mdmanurung/lucid-lab/blob/main/docs/concepts/not-guaranteed.md).
 
 ## Try it yourself
 
 Redraw every figure and number on this site from the fixture. It needs any Python 3.12 or later, here `python3.12`:
 
 ```bash
-git clone https://github.com/mdmanurung/mycelium-extra lucid-lab
+git clone https://github.com/mdmanurung/lucid-lab lucid-lab
 cd lucid-lab
 python3.12 docs/scenario/make_figures.py
 ```
@@ -180,4 +180,4 @@ approve
 /lucid-lab:verify
 ```
 
-All commands and options are on the [commands page](commands.md). The saved session is in [a worked example](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/example.md).
+All commands and options are on the [commands page](commands.md). The saved session is in [a worked example](https://github.com/mdmanurung/lucid-lab/blob/main/docs/example.md).

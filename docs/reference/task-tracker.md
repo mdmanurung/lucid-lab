@@ -1,6 +1,6 @@
 # Task tracker and lab notebook
 
-Lucid Lab files each request that changes files, keeps its evidence, and writes a lab notebook. It is on in every project: a git repository or a folder with `.living/`. It never runs in your home folder. Claude Code and Antigravity only.
+Lucid Lab files each request that changes files, keeps its evidence, and writes a lab notebook. It is on in every project: a git repository or a folder with `.living/`. It never runs in your home folder. Claude Code and Antigravity only; it is off on Codex and OpenCode.
 
 ## What you type
 

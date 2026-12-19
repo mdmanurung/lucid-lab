@@ -11,4 +11,4 @@ Choose a case by the question it teaches. The three cases below are on the site;
 - [E07. verify: planned command unrecorded, unplanned script ran](E07-verify-unplanned-and-unrecorded.md) (honesty)
 - [Track changes: a real report](track-changes.md): the HTML report `track-changes` writes.
 
-The other eight are on [GitHub](https://github.com/mdmanurung/mycelium-extra/tree/main/docs/examples).
+The other eight are on [GitHub](https://github.com/mdmanurung/lucid-lab/tree/main/docs/examples).

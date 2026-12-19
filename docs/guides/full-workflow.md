@@ -84,7 +84,7 @@ The gate does not check that a review happened or that a test passed, and no tes
 or review result is tied to an approval. After the run, `verify` compares the
 execution record with the plan; it does not re-run tests or review the methods.
 See [Approval gate](../approval-gate.md#pinned-scripts) and the
-[run-plan reference](https://github.com/mdmanurung/mycelium-extra/blob/main/skills/grill/references/run-plans.md).
+[run-plan reference](https://github.com/mdmanurung/lucid-lab/blob/main/skills/grill/references/run-plans.md).
 
 Debugging inside an approved scope needs no second interview. After the first
 checkpoint, `allow explore <plan hash>` lets the agent fix and re-run code on the
@@ -97,4 +97,4 @@ Plain `allow explore` stays the broader, session-wide grant. See
 
 Use `handoff` at any pause. `harden` is for a specific recurring mistake,
 not a mandatory finishing step. See [Skill reference](../skills.md) for each tool's
-writes and [Mycelium integration](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/mycelium-integration.md) for ownership.
+writes and [Mycelium integration](https://github.com/mdmanurung/lucid-lab/blob/main/docs/mycelium-integration.md) for ownership.

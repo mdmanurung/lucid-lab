@@ -25,6 +25,6 @@ myst_fence_as_directive = ["mermaid"]
 myst_enable_extensions = ["colon_fence", "deflist"]
 html_theme = "scanpydoc"
 html_title = "Lucid Lab"
-html_baseurl = "https://mdmanurung.github.io/mycelium-extra/"
+html_baseurl = "https://mdmanurung.github.io/lucid-lab/"
 html_static_path = ["_static"]
 html_css_files = ["overviews.css"]

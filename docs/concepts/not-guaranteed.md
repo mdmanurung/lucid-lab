@@ -14,7 +14,7 @@ It is **not a security boundary.** An agent with shell access that is set on byp
 
 ## The confirmation steps are instructions, not rules
 
-Several skills ask you before they write: `verify write`, `decision-status`, `harden`, `idea-triage` and `new-analysis`. That "ask first" step is part of the agent's instructions. Nothing in the gate enforces it. Only the `approve`, `freeze` and `allow explore` messages you type are enforced, and the gate answers those itself.
+Several skills ask you before they write: `verify write`, `decision-status`, `harden`, `ideas` triage and `new-analysis`. That "ask first" step is part of the agent's instructions. Nothing in the gate enforces it. Only the `approve`, `freeze` and `allow explore` messages you type are enforced, and the gate answers those itself.
 
 ## Runs the gate does not trace
 
@@ -27,7 +27,7 @@ A run of this kind is not denied and leaves no receipt. The hooks fire only on t
 - code run through an MCP notebook tool (`nb_*_execute`) or any other tool the gate does not match. It bypasses both the gate and the lineage;
 - a file a script sources or imports, unless you list it on the plan's `Inputs:` line.
 
-Runner operands that are a shell expansion (`python3 $f`, a loop variable, `$(...)`, find's `{}`) are denied rather than traced, so write script paths literally. The current list is in [Forms the gate does not trace](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/gate.md#forms-the-gate-does-not-trace).
+Runner operands that are a shell expansion (`python3 $f`, a loop variable, `$(...)`, find's `{}`) are denied rather than traced, so write script paths literally. The current list is in [Forms the gate does not trace](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/gate.md#forms-the-gate-does-not-trace).
 
 A `run.sh` that does real work when given `-n` runs without a plan and is not checked: a `-n` dry run passes the gate. Only a true dry run passes: an environment prefix, a script named `snakemake`, `bash -s`, `snakemake -- -n` and an unresolved expansion or glob in a path or argument are still denied.
 
@@ -37,11 +37,11 @@ A host that never runs the hook cannot be controlled by it. A gate that fails op
 
 ## A switched-off gate records nothing
 
-While `gate off` is set, or a `/goal` pause holds, the gate checks nothing and writes no receipts. The [task tracker](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/task-tracker.md) is separate and keeps recording until `tracker off`. `verify` then sees those runs as missing, never as conforming, so a plan whose runs all happened in that window reports gaps. Mycelium's own hooks are separate: its Stop check can still ask for `.living/` updates after real work. The `/goal` pause reads Claude Code 2.1.316's `goal_status` transcript lines; another version may write them differently, and the pause then lasts until `/goal clear` or `gate on`.
+While `gate off` is set, or a `/goal` pause holds, the gate checks nothing and writes no receipts. The [task tracker](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/task-tracker.md) is separate and keeps recording until `tracker off`. `verify` then sees those runs as missing, never as conforming, so a plan whose runs all happened in that window reports gaps. Mycelium's own hooks are separate: its Stop check can still ask for `.living/` updates after real work. The `/goal` pause reads Claude Code 2.1.316's `goal_status` transcript lines; another version may write them differently, and the pause then lasts until `/goal clear` or `gate on`.
 
 ## The task tracker copies what you type
 
-On Claude Code, the [task tracker](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/task-tracker.md) copies your request and its commands into `todo/` and `labbook/`. It redacts common secret forms only. In a Mycelium project these folders are not excluded from git, so read them before you commit or share.
+On Claude Code and Antigravity, the [task tracker](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/task-tracker.md) copies your request and its commands into `todo/` and `labbook/`. It redacts common secret forms only. In a Mycelium project these folders are not excluded from git, so read them before you commit or share.
 
 ## Edits after approval
 

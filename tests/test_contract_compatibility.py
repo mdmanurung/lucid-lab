@@ -1,11 +1,9 @@
 """Run: python3 tests/test_contract_compatibility.py
 
-A fixed corpus of small tables run through this repository's data-contract
-checker and, when a Mycelium checkout is available, through Mycelium's
-skills/core/scripts/data_contract_check.py (the checkout path comes from
-$MYCELIUM_UPSTREAM; with it unset the upstream half is skipped).
-Each case must give the same pass / gap / block outcome in both. Without the
-checkout only the upstream half is skipped; the local expectations still run.
+A fixed corpus of small tables run through the data-contract-check skill's checker
+and through the bundled skills/core/scripts/data_contract_check.py
+($MYCELIUM_UPSTREAM names another copy's root). Each case must give the same
+pass / gap / block outcome in both. A missing checker fails the test.
 
 Upstream is only ever loaded from that path, read-only, and only by this test:
 the shipped checker never imports an installed Mycelium.

@@ -29,7 +29,7 @@ Mycelium's own hooks are not part of this. In a Mycelium repository its Stop che
 /lucid-lab:grill <the change you want>
 ```
 
-When the repository has a `DESCRIPTION` or a `pyproject.toml` with a package folder, grill follows [package plans](https://github.com/mdmanurung/mycelium-extra/blob/main/skills/grill/references/package-plans.md):
+When the repository has a `DESCRIPTION` or a `pyproject.toml` with a package folder, grill follows [package plans](https://github.com/mdmanurung/lucid-lab/blob/main/skills/grill/references/package-plans.md):
 
 1. Each row names its seam: the exported function a test calls.
 2. Each row's check is a test that fails before the change. The red-green loop is Pocock's `/mattpocock-skills:tdd` where it is installed, otherwise `devtools::test()` or `pytest`.
@@ -50,12 +50,12 @@ Each run receipt then records the package's commit and whether it had uncommitte
 
 ## Build the package in small units
 
-To grow a package over several steps, use `/lucid-lab:iterate` (`package` mode). It makes each unit a node of an `iterate` tree and ends the unit on a green check (R CMD check, pytest or ruff) before the next one starts, with one fixed command, one git branch per variant, and a stop rule you set. Set `"loops"` to `"warn"` or `"block"` in `gate.json` (or `"preset": "strict"`) to have the loop guard enforce the frozen branches and the stop rule. See [iterate](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/iterate.md).
+To grow a package over several steps, use `/lucid-lab:iterate` (`package` mode). It makes each unit a node of an `iterate` tree and ends the unit on a green check (R CMD check, pytest or ruff) before the next one starts, with one fixed command, one git branch per variant, and a stop rule you set. Set `"loops"` to `"warn"` or `"block"` in `gate.json` (or `"preset": "strict"`) to have the loop guard enforce the frozen branches and the stop rule. See [iterate](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/iterate.md).
 
 ## Run a long search on the package
 
-`/lucid-lab:iterate` (`engine` mode) hands the search to an outside skill you installed: `tusoskill` for a better score against a benchmark card, or `auto-optimize-code` for faster or smaller code with outputs held fixed. You approve one plan, then type `/goal` so the search runs without approvals. Its numbers are exploratory until the winner re-runs under an approved plan. See [iterate](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/iterate.md).
+`/lucid-lab:iterate` (`engine` mode) hands the search to an outside skill you installed: `tusoskill` for a better score against a benchmark card, or `auto-optimize-code` for faster or smaller code with outputs held fixed. You approve one plan, then type `/goal` so the search runs without approvals. Its numbers are exploratory until the winner re-runs under an approved plan. See [iterate](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/iterate.md).
 
 ## Reference
 
-[gate](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/gate.md#typed-commands) · [gate.json](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/gate-json.md) · [grill](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/grill.md) · [what is not guaranteed](../concepts/not-guaranteed.md)
+[gate](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/gate.md#typed-commands) · [gate.json](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/gate-json.md) · [grill](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/grill.md) · [what is not guaranteed](../concepts/not-guaranteed.md)

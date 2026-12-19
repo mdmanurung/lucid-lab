@@ -4,7 +4,7 @@ The gate checks covered analysis commands before they run, so an agent cannot st
 
 Turn it on per repository with `/lucid-lab:init` (Codex: `$lucid-lab:init`). By hand: create `.lucid-lab/gate.json` (`{}` uses the defaults) and add `.lucid-lab/`, `.lucid-lab-artifacts/` (optional, needed only for the artifact pages), `**/provenance/.publish.lock` and `**/provenance/.transactions/` to `.gitignore`. The first holds short-lived execution state, not project knowledge; the other two are verify's write lock and in-flight transaction. `init` never changes a gate that is already on.
 
-**Full detail** for every section below, including card fields, receipt fields and edge cases, is in the [complete gate reference](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/approval-gate-full.md).
+**Full detail** for every section below, including card fields, receipt fields and edge cases, is in the [complete gate reference](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/approval-gate-full.md).
 
 ![Covered execution needs a matching approval in the session. Changed pinned inputs block. Ordinary script edits re-pin with a notice. Exploration needs its own typed grant. More exact execution contracts can add constraints.](figures/gate-checks.svg)
 
@@ -95,7 +95,7 @@ Two keys concern Mycelium repositories:
 | `planning_line` | `true` | In a repository with `.living/`, approving a plan changes the analysis doc's single `**Planning**: pending` line to `**Planning**: discussed <date> (approved plan <hash>)`, so Mycelium's `analyze` does not offer a second planning discussion. It edits only a doc inside the repository that is not a link and holds exactly one such line. `false` turns it off. |
 | `where_mycelium` | `false` | When `true`, `where` also reads open items and findings from Mycelium's registries. |
 
-Other optional keys, the `.lucid-lab/` file layout, lint-on-write, command hints and Mycelium's post-action reminder are in the [complete reference](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/approval-gate-full.md#settings).
+Other optional keys, the `.lucid-lab/` file layout, lint-on-write, command hints and Mycelium's post-action reminder are in the [complete reference](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/approval-gate-full.md#settings).
 
 ## Limits
 

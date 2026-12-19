@@ -2,12 +2,12 @@
 
 **One plugin. The Mycelium skills manage the project; the Extra skills plan and verify its runs.**
 
-Since 1.0.0-rc.1, Lucid Lab integrates [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 by the Mycelium Contributors (Arjun Raj Laboratory) directly into `skills/`, `network/conventions/`, and `hooks/` under its [MIT notice](https://github.com/mdmanurung/mycelium-extra/blob/main/THIRD_PARTY_NOTICES.md).
-You can still use Extra in an ordinary repository: run `/lucid-lab:core init` only when you want
+Since 1.0.0-rc.1, Lucid Lab integrates [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 by the Mycelium Contributors (Arjun Raj Laboratory) directly into `skills/`, `network/conventions/`, and `hooks/` under its [MIT notice](https://github.com/mdmanurung/lucid-lab/blob/main/THIRD_PARTY_NOTICES.md).
+You can still use Extra in an ordinary repository: run `/lucid-lab:core living-init` only when you want
 project memory, analysis conventions, code review and reports.
 
 `/lucid-lab:init` reads the version that `.mycelium/plugin-root` points at. It prints one line when a
-project still points at another, untested Mycelium; run `hooks/ll migrate` (or `/lucid-lab:core migrate` for `.living/` alone) there to move it.
+project still points at another, untested Mycelium; run `/lucid-lab:core migrate` there to move it.
 
 **File interfaces checked against Mycelium 0.9.2 (`2c9d7a4`) on 2026-10-21.**
 The data-contract corpus passes, and disposable projects exercise the real upstream
@@ -35,7 +35,7 @@ installs it with the bundled Mycelium installer:
 ```bash
 python3 skills/core/scripts/install_convention.py \
   --name manuscript-reproducibility \
-  --network-dir /path/to/mycelium-extra/network/conventions \
+  --network-dir /path/to/lucid-lab/network/conventions \
   --target-dir /path/to/project
 ```
 
@@ -53,7 +53,7 @@ shapes; native host trust and dispatch still require a fresh live session.
 
 | Task | Use |
 |---|---|
-| Set up a new repository | `core` init, through `init` (repo mode), which also adds the gate and lucid-coder's style |
+| Set up a new repository | `core` living-init, through `init` (repo mode), which also adds the gate and lucid-coder's style |
 | Read existing decisions and plan the next analysis | `grill` |
 | Create an analysis folder with a plan and tracker | `new-analysis` |
 | Approve covered execution and record receipts | The approval gate |
@@ -86,7 +86,7 @@ read. Paths such as `skills/core/...` live directly under the Lucid Lab root. Th
 two different checks: 0.9.3 and 0.11.0 are the versions Extra's hooks are tested against
 (`tests/test_mycelium_integration.py` with `MYCELIUM_UPSTREAM`), and 0.9.1 is the upstream the lineage format and this
 table were read from; the fixture project follows 0.8.1). Extra never imports Mycelium's code, and the one
-place it runs any is `idea`, which calls `skills/core/scripts/upsert_table_row.py` as a
+place it runs any is `ideas`, which calls `skills/core/scripts/upsert_table_row.py` as a
 subprocess; `tests/test_contract_compatibility.py` loads `skills/core/scripts/data_contract_check.py`
 read-only from the integrated copy, or from the checkout named by `MYCELIUM_UPSTREAM`.
 
@@ -95,11 +95,11 @@ read-only from the integrated copy, or from the checkout named by `MYCELIUM_UPST
 | Data-lineage manifest | `.living/log/data-lineage/<session>.json`, written at Stop by `skills/core/scripts/extract_data_lineage.py` (format: `skills/core/references/data-lineage.md`) | `verify` (`lineage_actions`): each action's `ts`, `script`, `bash_cmd`, `bash_exit`, `io_detection`, `outputs` (path, `sha256`, `_missing`), `lineage_warnings` and the manifest's `extraction_warnings` and session id | A script that lineage saw run in the plan's window, that the gate did not record and the plan does not name, is a gap; script-less (inline) commands are counted and not checked. An action that lists an output is also a `lineage-record` candidate producer for it, only when joined to one matched attempt, never `supported` (see below) | No lineage gaps and no message; unreadable files are skipped |
 | Analysis manifest | `analysis/ANALYSIS_MANIFEST.md` (any `*ANALYSIS_MANIFEST.md` that git lists, else that path) | `verify status`: the entry's status word | A `manifest` column | Shown as `not listed` |
 | Registered values | `analysis/<name>/outputs/numbers.json`, written by `skills/core/scripts/register_value.py` | `verify`, only when a `<!-- claims -->` line names the file | The claimed number is compared with that cell, read as ordinary JSON: dotted keys, and list entries by position (the fragment's `values` list is not looked up by `key`) | The claim is a gap ("unverified"), not a pass |
-| Pointer to the Mycelium install | `.mycelium/plugin-root` | `init` (version notice, `--diagnose`), `new-analysis`, `idea` (to find the helper) | A one-line note when the version is outside the tested range; Mycelium's `skills/core/templates/analysis-readme.md` for the analysis doc | No note; `new-analysis` uses its bundled copy of the 0.7.2 template |
+| Pointer to the Mycelium install | `.mycelium/plugin-root` | `init` (version notice, `--diagnose`), `new-analysis`, `ideas` (to find the helper) | A one-line note when the version is outside the tested range; Mycelium's `skills/core/templates/analysis-readme.md` for the analysis doc | No note; `new-analysis` uses its bundled copy of the 0.7.2 template |
 | `.living/` folder | `.living/` | `gate`, `new-analysis` | Whether the repository is a Mycelium project: the unignored-state warning, post-run reminders to follow Mycelium's post-action protocol, the `UPPER_SNAKE_CASE.md` analysis-doc name | Treated as an ordinary repository |
-| Todo registry | `todo/TODO_REGISTRY.md` and `todo/<slug>.md`, rows written with `skills/core/scripts/upsert_table_row.py` (found through `.mycelium/plugin-root`, else the integrated copy under `skills/core/scripts/`) | `idea` (writes), `idea-triage` (reads, annotates, sets a picked item's Status) | A parked idea in Mycelium's own todo format; the next idea to work on | `idea` creates `todo/` and the registry; `idea-triage` says there is nothing to triage |
+| Todo registry | `todo/TODO_REGISTRY.md` and `todo/<slug>.md`, rows written with `skills/core/scripts/upsert_table_row.py` (found through `.mycelium/plugin-root`, else the integrated copy under `skills/core/scripts/`) | `ideas` (capture writes; triage reads, annotates, sets a picked item's Status) | A parked idea in Mycelium's own todo format; the next idea to work on | `ideas` creates `todo/` and the registry; triage says there is nothing to triage |
 | Decisions and learnings | `.living/decisions.md`, `.living/learnings.md` | `decision-status` script (`learnings.md` only with `--include-learnings`); `harden` (instructions) | Which decision still binds; the learning to harden | The skill says so and stops |
-| Project memory for planning | `MYCELIUM.md` or the Mycelium block in `CLAUDE.md`/`AGENTS.md`, `.living/INDEX.md`, the manifests, `.living/findings/`, conventions, `.living/outputs/reviews/`, `.living/log/LOG_REGISTRY.md`, `~/.mycelium/knowledge/` | `grill` and `plan-review` (instructions in [`references/mycelium.md`](https://github.com/mdmanurung/mycelium-extra/blob/main/skills/grill/references/mycelium.md)); no code parses these | The plan's sources | Missing manifests, index or findings are treated as normal partial states |
+| Project memory for planning | `MYCELIUM.md` or the Mycelium block in `CLAUDE.md`/`AGENTS.md`, `.living/INDEX.md`, the manifests, `.living/findings/`, conventions, `.living/outputs/reviews/`, `.living/log/LOG_REGISTRY.md`, `~/.mycelium/knowledge/` | `grill` and `plan-review` (instructions in [`references/mycelium.md`](https://github.com/mdmanurung/lucid-lab/blob/main/skills/grill/references/mycelium.md)); no code parses these | The plan's sources | Missing manifests, index or findings are treated as normal partial states |
 
 `verify stale` prints an `rg` command for `.living/findings/`; it does not read the
 findings. No Extra code reads Mycelium's tripwire documents, review outputs or
@@ -149,8 +149,8 @@ A brief item about a check or output that one approved plan had and the next one
 Extra's planning and data checks are read-only. Scaffolding writes only the new
 analysis folder; verification writes only its `provenance/` after confirmation.
 `decision-status` appends a confirmed resolution; `harden` updates one confirmed
-learning after demonstrating its test; `reflect` appends accepted learnings to `.living/learnings.md` after you confirm. `idea` writes under `todo/` only (one item
-file and one registry row, with no questions asked), and `idea-triage` annotates
+learning after demonstrating its test; `harden`'s reflect mode appends accepted learnings to `.living/learnings.md` after you confirm. `ideas` capture writes under `todo/` only (one item
+file and one registry row, with no questions asked), and its triage mode annotates
 those items and sets a picked item's Status. Extra does not replace Mycelium's memory
 or code review. Independent plan review advises; only your approval authorizes runs.
 
@@ -164,8 +164,8 @@ approval card opens with a warning: add `.lucid-lab/` to `.gitignore`.
 Extra reuses Mycelium's MIT-licensed analysis template and follows its folder,
 decision, finding, and memory conventions (Copyright (c) 2024 Mycelium Contributors).
 The bundled template retains the
-[Mycelium MIT notice](https://github.com/mdmanurung/mycelium-extra/blob/main/skills/new-analysis/templates/MYCELIUM_LICENSE).
+[Mycelium MIT notice](https://github.com/mdmanurung/lucid-lab/blob/main/skills/new-analysis/templates/MYCELIUM_LICENSE).
 [scilintr](https://github.com/arjunrajlaboratory/scilintr) supplies scientific
 linting; data-contract alerts use ClawBio's expected/observed/evidence format.
 
-Matt Pocock's skills (MIT, Copyright (c) 2026 Matt Pocock) are the source for `tdd`, `diagnosing-bugs`, `improve-codebase-architecture`, `grill-with-docs`, `prototype`, `research`, `wayfinder`, `chief-of-staff`, `wizard`, `wait-what`, `writing-for-agents`, `ask-matt`, `handoff` and `claude-handoff`. The user-invoked skills `check-first`, `diagnose-result`, `improve-structure`, `glossary`, `prototype-analysis`, `research-note`, `analysis-map`, `setup-wizard`, `re-pitch`, `skill-style`, `ask-extra`, `handoff` and `handoff-resume` adapt them.
+Matt Pocock's skills (MIT, Copyright (c) 2026 Matt Pocock) are the source for `tdd`, `diagnosing-bugs`, `improve-codebase-architecture`, `grill-with-docs`, `prototype`, `research`, `wayfinder`, `chief-of-staff`, `wizard`, `wait-what`, `writing-for-agents`, `ask-matt`, `handoff` and `claude-handoff`. The skills `check-first`, `decision-status`, `diagnose-result`, `grill`, `handoff`, `harden`, `init` and `where` adapt them.

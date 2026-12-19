@@ -47,7 +47,7 @@ On Claude Code and Antigravity, a [task tracker](docs/reference/task-tracker.md)
 
 ## Learn more
 
-- [Documentation site](https://mdmanurung.github.io/mycelium-extra/): the loop, one page per step.
+- [Documentation site](https://mdmanurung.github.io/lucid-lab/): the loop, one page per step.
 - [Walkthrough](docs/walkthrough.md): one simulated study from question to checked result. [A worked example](docs/example.md) keeps the full real session.
 - [Commands](docs/commands.md): every typed command and skill. The [jobs page](docs/concepts/jobs.md) maps all 22 skills to what they are for.
 - [Development](docs/development.md) and [Decisions](docs/decisions.md): tests, releases, and choices that still bind.

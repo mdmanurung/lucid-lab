@@ -27,8 +27,8 @@ minutes) and `python3 tests/test_fixture_data.py`. The 17 ablations in
 cases actually depend on them; each ablation must turn its named test red, and a new guard gets one. See the [fixture design](archive/design/c1-fixture-project.md).
 
 Two more files under `tests/` cover the edges of the checks. `tests/test_contract_compatibility.py`
-runs a fixed corpus of small tables through Extra's data-contract checker and through the bundled
-`mycelium/skills/core/scripts/data_contract_check.py`; `MYCELIUM_UPSTREAM` names another copy. A
+runs a fixed corpus of small tables through the `data-contract-check` skill's checker and through the bundled
+`skills/core/scripts/data_contract_check.py`; `MYCELIUM_UPSTREAM` names another copy. A
 missing checker fails the test. Each case must give the same pass, gap, or block outcome in both, and
 the test never writes into the checkout. The other seam tests (`tests/test_mycelium_integration.py`,
 `tests/test_mycelium_detector.py`, `skills/data-contract-check/tests/test_dispatch.py`) use the same
@@ -43,7 +43,7 @@ changed difference.
 `LL_E2E_SCILINTR=<path> LL_E2E_RSCRIPT=<path> python3 tests/e2e/make_example.py` when an output format
 changes (the gate it runs needs Python 3.12 or later: on RHEL 8, use `python3.12`). `python3 tests/test_example.py` checks that what it quotes still exists in the code.
 
-`python3.12 tests/test_versions.py` checks that the four manifests (the Claude Code and Codex plugin manifests, the marketplace entry, and `opencode/package.json`), `CITATION.cff` and the newest `CHANGELOG.md` heading name the same version, and `python3.12 tests/check_links.py $(git ls-files '*.md')` that every relative link and anchor resolves.
+`python3.12 tests/test_versions.py` checks that the five manifests (the Claude Code and Codex plugin manifests, the marketplace entry, `opencode/package.json`, and the Antigravity `plugin.json`), `CITATION.cff` and the newest `CHANGELOG.md` heading name the same version, and `python3.12 tests/check_links.py $(git ls-files '*.md')` that every relative link and anchor resolves.
 
 CI (`.github/workflows/ci.yml`) runs on every push to `main`, every pull request, and manual dispatch. It has three jobs.
 
@@ -202,16 +202,16 @@ A skill only a human types is user-invoked in both hosts, and the two flags stay
 
 1. Work in a worktree and land on `main`; do not edit `hooks/` in a tree that live sessions run from.
 2. Run the whole CI set with `python3.12`: every `hooks/tests/test_*.py`, `skills/*/tests/test_*.py` and `tests/test_*.py`, `python3.12 tests/e2e/ablate.py`, `python3.12 tests/adversarial_audit.py --output /tmp/audit.json`, `python3.12 tests/check_links.py $(git ls-files '*.md')`, `node --test opencode/tests/gate.test.js`, and the Sphinx build in [Documentation website](#documentation-website). With a gate change, add the `gate_diff` commands above. `tests/run_suite.py` sets `LUCID_LAB_TEST_HOOK_SCALE=3`, which triples the hooks' watchdog limits in tests only, so a loaded machine does not fail `LauncherTest` or ablation A-10; a host session never sets it.
-3. One feature, two commits: the change, then the version bump. Bump `version` in the four manifests and `CITATION.cff` together and add the `CHANGELOG.md` entry in the same commit; `python3.12 tests/test_versions.py` checks they agree.
+3. One feature, two commits: the change, then the version bump. Bump `version` in the five manifests and `CITATION.cff` together and add the `CHANGELOG.md` entry in the same commit; `python3.12 tests/test_versions.py` checks they agree.
 4. Require a green CI run on the commit to tag: its `mycelium` job is the only run of Mycelium's own tests, which the suite runner leaves out. Run `python3.12 tests/run_suite.py release --verdict release-verdict.json --tag vX.Y.Z` on the commit to tag. It runs every stage, checks versions and the tag, and writes the verdict file; quote it in the release notes.
 5. Push and tag only on request. The installed plugin follows `origin/main`, so a push is a release.
-6. 1.0.0 is tagged from branch `release/1.0` (at `v1.0.0-rc.1`), where `hooks/`, `skills/` and `opencode/` must match the study tag. `main` heads to 2.0.0.
+6. 1.0.0 is tagged from branch `release/1.0`. `main` stays at `1.0.0-rc.1` (2026-12-19), and tag `v1.0.0-rc.1` moves to the fixed `main` commit. See the open study pin in [decisions](decisions.md).
 
 ## Python compatibility and versions
 
 The plugin needs Python 3.12 or later. Hooks go through `hooks/py.sh`, which delegates to `llpy`. Skill commands run through `hooks/llpy`, which uses `LUCID_LAB_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip this probe), else the newest `python3.N` on `PATH`; on RHEL 8, bare `python3` is 3.6. `hooks/gate_run.py` up to its version check stays parseable by Python 3.6, so an old interpreter is not a SyntaxError: a hook registration from before 0.9.76 (`python3 gate_run.py`, which a directory marketplace keeps until the plugin is updated) first hands the event to `py.sh --hook` once (guarded by `LUCID_LAB_REEXEC`), and only if that also lands on an old Python is it reported through `on_error`; `hooks/tests/test_py_launcher.py` runs it under `/usr/bin/python3.6` when that exists.
 
-Bump `version` in `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and `opencode/package.json` together with `CITATION.cff`, so `claude plugin update` picks up the change and every host reports the same version. The same commit adds a [CHANGELOG.md](../CHANGELOG.md) entry for the new version.
+Bump `version` in `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `opencode/package.json`, and the root `plugin.json` together with `CITATION.cff`, so `claude plugin update` picks up the change and every host reports the same version. The same commit adds a [CHANGELOG.md](../CHANGELOG.md) entry for the new version.
 
 ## Cross-host checks
 
@@ -410,7 +410,7 @@ Diagram style: on a new machine, copy `docs/archive/design/diagram-profile.md` t
 The Documentation workflow builds every pull request and publishes pushes to
 `main`. In GitHub repository **Settings → Pages**, choose **GitHub Actions**
 as the source before the first deployment. The published URL will be
-`https://mdmanurung.github.io/mycelium-extra/`. A local build does not publish it.
+`https://mdmanurung.github.io/lucid-lab/`. A local build does not publish it.
 See [Sphinx's deployment guide](https://www.sphinx-doc.org/en/master/tutorial/deploying.html).
 
 ### Journal regression and demonstration
@@ -433,4 +433,5 @@ The `Living layer tests` job in CI runs its tests. To run the Python ones by han
 
 ```bash
 python3 -m pytest skills/core/scripts --ignore=skills/core/scripts/knowledge_map -q -n 8
+python3 -m pytest skills/core/scripts/knowledge_map -q   # also needs numpy and scikit-learn
 ```

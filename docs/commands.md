@@ -1,6 +1,6 @@
 # Reference
 
-Every command you type and every skill, on one page. To learn the loop first, start with [Plan](plan.md). The [jobs page](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/jobs.md) groups the skills by what they are for.
+Every command you type and every skill, on one page. To learn the loop first, start with [Plan](plan.md). The [jobs page](https://github.com/mdmanurung/lucid-lab/blob/main/docs/concepts/jobs.md) groups the skills by what they are for.
 
 ## Typed commands
 
@@ -30,7 +30,7 @@ Only the exact words count. `approve it` is an ordinary message and approves not
 
 ## Task tracker words
 
-Claude Code only. The [task tracker](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/task-tracker.md) reads these from your prompt.
+Claude Code and Antigravity only; the tracker is off on Codex and OpenCode. The [task tracker](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/task-tracker.md) reads these from your prompt.
 
 | You type | Meaning |
 |---|---|
@@ -63,7 +63,7 @@ Claude Code, OpenCode, and Antigravity: `/lucid-lab:<skill>`. Codex: `$lucid-lab
 
 ## Mycelium skills
 
-These six skills are absorbed from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors and live directly under `skills/`. They use the same `/lucid-lab:<skill>` form. Mycelium's `harden`, `report`, and `ideas` are merged into `harden`, `report`, and `ideas` above, and upstream maintainer meta-skills (`develop`, `lifecycle-audit`) are retired.
+These six skills are absorbed from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) by the Mycelium Contributors and live directly under `skills/`. They use the same `/lucid-lab:<skill>` form. Mycelium's `harden`, `report`, and `ideas` are merged into `harden`, `report`, and `ideas` above, and Mycelium's two maintainer skills are not shipped.
 
 | Skill | What it does |
 |---|---|
@@ -71,10 +71,8 @@ These six skills are absorbed from [Mycelium](https://github.com/arjunrajlaborat
 | `analyze` | Runs an analysis with the repository's datasets, conventions and validation rules. |
 | `review` | Reviews analysis code and statistics, and checks stated results against output tables. |
 | `ingest` | Adds files or datasets with metadata, provenance and a manifest entry. |
-| `transfer` | Carries learnings across sibling projects. |
+| `transfer` | Proposes learnings to carry across sibling projects, and writes them after you confirm. |
 | `codex-review` | Answers Codex review comments on a pull request. |
-| `develop` | For changing the Mycelium code itself (includes skill authoring guidelines). A maintainer tool. |
-| `lifecycle-audit` | Smoke-tests the Mycelium hooks in a real host session. A maintainer tool. |
 
 ## Limits
 
@@ -94,7 +92,7 @@ Each mark is an event the gate recorded in the walkthrough session: the card sho
 
 ## Full reference
 
-- [Gate reference](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/gate.md)
-- [Skill reference pages](https://github.com/mdmanurung/mycelium-extra/tree/main/docs/reference/skills)
-- [Advanced use](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/advanced.md)
-- [Changelog](https://github.com/mdmanurung/mycelium-extra/blob/main/CHANGELOG.md)
+- [Gate reference](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/gate.md)
+- [Skill reference pages](https://github.com/mdmanurung/lucid-lab/tree/main/docs/reference/skills)
+- [Advanced use](https://github.com/mdmanurung/lucid-lab/blob/main/docs/advanced.md)
+- [Changelog](https://github.com/mdmanurung/lucid-lab/blob/main/CHANGELOG.md)

@@ -45,7 +45,7 @@ The inventory (JSON on stdout) lists the analysis doc, the steps, each Snakefile
 
 ## Skills it reads
 
-`plot-first` always. When installed at user level: `biology-core` and `biological-statistics` before Results, `scientific-writing` before prose, `hadley-viz` before each figure inspection line. None of them makes a plot.
+`check-first` always. When installed at user level: `biology-core` and `biological-statistics` before Results, `scientific-writing` before prose, `hadley-viz` before each figure inspection line. None of them makes a plot.
 
 ## Rendering
 

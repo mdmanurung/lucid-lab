@@ -37,7 +37,7 @@ In a Mycelium repository the analysis doc is `<NAME>.md` (the folder name in upp
 2. **`current` is optional.** A new analysis has no run to release, because `outputs/` is the current state. An `outputs/current` link still wins when it exists and stays inside the repository; a link to scratch storage is a gap for every check that reads it. For old run folders the resolver skips runs of kind `scratch` when it has to guess the newest run.
 3. **One stem, three places.** A figure `figures/NN_x.png`, its plotted values `source_data/NN_x.tsv` and any summary `tables/NN_x.tsv` share the stem of the step that made them, and sit inside that step's folder. A figure with no source-data table is a gap: the report lists it under Open items and `verify` under `Not checked`.
 4. **`outputs/` holds step folders and `numbers.json`.** The resolver names this layout `steps` and gathers `figures/`, `source_data/` and `tables/` over all step folders. Old layouts are still read unchanged: `run_<YYYYMMDD>_<slug>` folders (see Legacy run folders) and files directly under `outputs/` (named `flat`). No analysis is migrated. The scaffold writes `outputs/.layout` (two lines: `layout: steps` and `version: 1`). With a valid marker the resolver reads the analysis as `steps` even before the first step folder exists, so a fresh scaffold shows every step as not run. A marker that is unreadable, or names an unknown layout or version, is ignored and the folder names decide, as before. An analysis without a marker behaves as it did. `current` still wins over the marker. `analysis_paths.step_dirs` is the one list of step folders (`NN_name` and `panels`); verify and analysis-report use it. When step folders and old run folders sit side by side, the steps entry comes first. `results/` is read before `outputs/` when it exists, and `RESULTS_DIR` overrides both (`verify runs`).
-5. **The Outputs table in the analysis doc is the index.** `analysis-report` appends its rendered report, and `verify write` appends its record. Skills append rows; nobody rewrites the table.
+5. **The Outputs table in the analysis doc is the index.** `report` appends its rendered report, and `verify write` appends its record. Skills append rows; nobody rewrites the table.
 6. **`provenance/` stays flat** with hash-named files, read through git by `verify stale` and `verify runs`. A rerun changes the files a record hashed, so the record reads `stale`. That is the signal to verify again.
 7. **`.snakemake/` stays at the analysis root**, one per analysis; `verify` reads its conda envs there.
 8. **Not a record:** `.lucid-lab-artifacts/<name>.html` (the evaluation page) and a step's `logs/`.
@@ -62,7 +62,7 @@ outputs rewritten:
 
 Each list line is `- <path>: changed`, `new` or `removed`. A tracked file that changed also gets the first line of `git diff --stat`. When nothing changed, the line reads `code changed: none` or `outputs rewritten: none`. `run.sh` hashes `outputs/numbers.json` before and after the run, because Mycelium's `register_value` rewrites that one file in place and it sits outside every step folder. `run.sh` only logs the change; it never resets the file.
 
-`track-changes` watches this file, `verify runs` and `analysis-report` show the newest heading, and `handoff` quotes it. `analysis_paths.change_log(folder)` returns its path and `last_change(folder)` returns the newest heading line.
+`track-changes` watches this file, `verify runs` and `report` show the newest heading, and `handoff` quotes it. `analysis_paths.change_log(folder)` returns its path and `last_change(folder)` returns the newest heading line.
 
 ## Legacy run folders
 
@@ -90,7 +90,7 @@ Lines are `key: value`; blank lines and `#` lines are skipped; an inline ` #` co
 
 ## `reports/README.md`
 
-Written by the scaffold; `analysis-report` updates the run cell after a render. A qmd step's page is in its own step folder, so the table has no site row.
+Written by the scaffold; `report` updates the run cell after a render. A qmd step's page is in its own step folder, so the table has no site row.
 
 ```
 # Reports
@@ -121,7 +121,7 @@ Written by the scaffold, one row per link in `data/`; the plan column is filled 
 
 Surfaces a person reads say the same five words. `verify` keeps its machine words in its reports and provenance files, because tests and `verify stale` parse them.
 
-| Person reads | `verify` status | Contract check (`manuscript-audit`, `data-contract-check`) | `track-changes` bucket (JSON `v1` name) | Meaning |
+| Person reads | `verify` status | Contract check (`verify manuscript`, `data-contract-check`) | `track-changes` bucket (JSON `v1` name) | Meaning |
 |---|---|---|---|---|
 | pass | `CONFORMS` | `pass` | `pass` (`authorized`) | checked, and it held |
 | gap | `CONFORMS_WITH_GAPS` | `gap`, `warn` | `gap` (`attention`) | could not be checked, or evidence is missing; never a pass |
@@ -130,7 +130,7 @@ Surfaces a person reads say the same five words. `verify` keeps its machine word
 | not verified | no `provenance/` entry | — | — | nothing has checked it |
 | routine | — | — | `routine` | not a verdict: read-only or outside the plan |
 
-`plot-first` writes `unsupported: no inspected figure` for a conclusion with no figure; that is a `gap` on every surface.
+`check-first` writes `unsupported: no inspected figure` for a conclusion with no figure; that is a `gap` on every surface.
 
 ## Who reads and writes what
 

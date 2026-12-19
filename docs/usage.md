@@ -15,15 +15,15 @@ Each tier builds on the previous one. These are workflow choices, not settings, 
 
 ## Jobs
 
-Five jobs, and the skills that serve each. The [jobs page](concepts/jobs.md) maps all 36 skills.
+Five jobs, and the skills that serve each. The [jobs page](concepts/jobs.md) maps all 22 skills.
 
 | Job | Skills | Guide |
 |---|---|---|
 | Decide | `grill`, `plan-review`, `decision-status` | [Plan an analysis](guides/plan-an-analysis.md) |
-| Check | `verify`, `track-changes`, `plot-first` | [Verify and record provenance](guides/verify-and-provenance.md) |
-| Stay oriented | `where`, `focus`, `handoff` | [Stay oriented](guides/stay-oriented.md) |
-| Leave a record | `analysis-report`, `new-analysis`, `handoff` | [Hand off](guides/hand-off.md) |
-| Learn | `reflect`, `harden`, `glossary` | [Harden against repeats](guides/harden-against-repeats.md) |
+| Check | `verify`, `track-changes`, `check-first` | [Verify and record provenance](guides/verify-and-provenance.md) |
+| Stay oriented | `where` (with `focus`), `handoff` | [Stay oriented](guides/stay-oriented.md) |
+| Leave a record | `report`, `new-analysis`, `handoff` | [Hand off](guides/hand-off.md) |
+| Learn | `harden` (with `reflect` mode), `decision-status` (with `glossary` mode) | [Harden against repeats](guides/harden-against-repeats.md) |
 
 The tiers below are the order to adopt the tools in.
 
@@ -64,17 +64,17 @@ Add a tool when the project needs it. You do not need every skill.
 
 | Need | Tool |
 |---|---|
-| A new repository, its style and environment pointer | `repo-setup` |
+| A new repository, its style and environment pointer | `init repo` |
 | A predictable analysis folder | `new-analysis` |
 | An independent challenge before approval | `plan-review` |
-| Questions only a PI or collaborator can answer | `questionnaire` |
-| Open grill decisions you want to see with figures and consequences | `grill-visual` |
+| Questions only a PI or collaborator can answer | `grill questionnaire` |
+| Open grill decisions you want to see with figures and consequences | `grill visual` |
 | Continuity between sessions | `handoff` |
 | A check that a fresh reader can follow the handoff or the report | `handoff test` |
-| A quick, shareable read of whether a run answered the question | `analysis-report artifact <folder>` |
+| A quick, shareable read of whether a run answered the question | `report artifact <folder>` |
 | Which analysis this session works on | `focus <folder>` |
 | What changed against the approved plan | `track-changes` |
-| Park an idea / choose the next one | `idea` / `idea-triage` |
+| Park an idea / choose the next one | `ideas` / `ideas triage` |
 | Stop a recurring mistake | `harden` |
 
 `plan-review` sends a packet outside the machine only after you type `send packet <digest>`. Review never approves a run. The whole path, with a diagram and the two approval checkpoints, is in [the full workflow](guides/full-workflow.md).

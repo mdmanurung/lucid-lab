@@ -7,7 +7,6 @@ set LUCID_WRITER to a checkout or cache directory to point at another copy.
 
 Run: python3 tests/test_lucid_writer_contract.py
 """
-import glob
 import importlib.util
 import json
 import os
@@ -17,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,17 +25,41 @@ AUDIT = ROOT / "skills/verify/scripts/manuscript_audit.py"
 
 
 def find_lucid_writer():
-    """The installed lucid-writer directory, or None."""
+    """The lucid-writer a session loads, or None: $LUCID_WRITER, else the copy installed_plugins.json
+    registers (user scope first, then the latest update). An unregistered cache folder is never read."""
+    def ready(path):
+        return (path / "skills/lucid-writer/SKILL.md").is_file() and (
+            path / "agents/lucid-manuscript-preflight.md").is_file()
+
     env = os.environ.get("LUCID_WRITER")
     if env:
-        ready = (Path(env) / "skills/lucid-writer/SKILL.md").is_file() and (
-            Path(env) / "agents/lucid-manuscript-preflight.md").is_file()
-        return Path(env) if ready else None
-    cache = os.path.expanduser("~/.claude/plugins/cache/lucid-writer/lucid-writer/*/skills/lucid-writer/SKILL.md")
-    # By version number, so 1.10.0 sorts after 1.4.0; a copy without the files the test reads is skipped.
-    found = sorted(glob.glob(cache), key=lambda p: [int(n) for n in re.findall(r"\d+", Path(p).parents[2].name)])
-    found = [p for p in found if (Path(p).parents[2] / "agents/lucid-manuscript-preflight.md").is_file()]
-    return Path(found[-1]).parents[2] if found else None
+        return Path(env) if ready(Path(env)) else None
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"))
+    try:
+        plugins = json.loads((config / "plugins/installed_plugins.json").read_text(encoding="utf-8"))["plugins"]
+        entries = [e for key, found in plugins.items() if key.split("@")[0] == "lucid-writer" for e in found]
+        entries.sort(key=lambda e: (e.get("scope") == "user", str(e.get("lastUpdated", ""))), reverse=True)
+        paths = [Path(e["installPath"]) for e in entries if e.get("installPath")]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return next((path for path in paths if ready(path)), None)
+
+
+def stale_citations(writer):
+    """What lucid-writer's skills, agents and convention packs cite that this plugin does not have."""
+    problems = []
+    for folder in ("skills", "agents", "network", ".codex/agents"):
+        for path in sorted((writer / folder).rglob("*")):
+            if path.suffix not in (".md", ".toml") or not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            where = path.relative_to(writer).as_posix()
+            for prefix, skill in re.findall(r"[/$](lucid-lab|mycelium-extra|mycelium):([a-z][a-z0-9-]*)", text):
+                if prefix != "lucid-lab" or not (ROOT / "skills" / skill / "SKILL.md").is_file():
+                    problems.append("{}: {}:{}".format(where, prefix, skill))
+            if ".mycelium-extra/gate.json" in text and ".lucid-lab/gate.json" not in text:
+                problems.append("{}: .mycelium-extra/gate.json".format(where))
+    return sorted(set(problems))
 
 
 WRITER = find_lucid_writer()
@@ -172,7 +196,40 @@ class LucidWriterSide(unittest.TestCase):
     def test_maps_audit_status_words(self):
         for word in ("block", "gap"):
             self.assertIn(word, self.agent)
-        self.assertTrue("manuscript-audit" in self.both or "verify manuscript" in self.both)
+        self.assertIn("verify manuscript", self.both)
+
+    def test_cites_only_skills_that_exist(self):
+        self.assertEqual(stale_citations(WRITER), [], "lucid-writer at {} cites names Lucid Lab does not have; "
+                         "release a lucid-writer that uses /lucid-lab: names and reinstall it".format(WRITER))
+
+
+class WriterResolution(unittest.TestCase):
+    """The two helpers above, on planted copies, so they are checked without an installed lucid-writer."""
+
+    def plant(self, root, text):
+        for rel in ("skills/lucid-writer/SKILL.md", "agents/lucid-manuscript-preflight.md"):
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8")
+
+    def test_the_registered_copy_wins_over_a_higher_cache_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp)
+            registered, newer = (config / "plugins/cache/lucid-writer/lucid-writer" / v for v in ("1.4.0", "2.1.0"))
+            self.plant(registered, "")
+            self.plant(newer, "")
+            (config / "plugins/installed_plugins.json").write_text(json.dumps({"plugins": {
+                "lucid-writer@lucid-writer": [{"scope": "user", "installPath": str(registered)}]}}))
+            with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": tmp, "LUCID_WRITER": ""}):
+                self.assertEqual(find_lucid_writer(), registered)
+
+    def test_a_removed_skill_and_the_old_gate_path_are_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.plant(Path(tmp), "/lucid-lab:verify /lucid-lab:report")
+            self.assertEqual(stale_citations(Path(tmp)), [])
+            self.plant(Path(tmp), "/lucid-lab:manuscript-audit /mycelium-extra:verify .mycelium-extra/gate.json")
+            found = " ".join(stale_citations(Path(tmp)))
+            for name in ("lucid-lab:manuscript-audit", "mycelium-extra:verify", ".mycelium-extra/gate.json"):
+                self.assertIn(name, found)
 
 
 if __name__ == "__main__":

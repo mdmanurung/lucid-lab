@@ -51,4 +51,4 @@ None of these approves or edits anything. To change the plan, say what to change
 
 The plan is only as good as its sources. Grill cites what it read and marks what it could not find, but it does not judge whether your method is right. That stays your call, or a reviewer's.
 
-Next: [Approve](approve.md). All grill options are in the [grill reference](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/grill.md).
+Next: [Approve](approve.md). All grill options are in the [grill reference](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/grill.md).

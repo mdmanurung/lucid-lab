@@ -1,6 +1,6 @@
 # Your first plan in ten minutes
 
-You will plan, approve, run and verify one small analysis. This walks through [the method](method.md) once. Commands use Claude Code's `/lucid-lab:` prefix; in Codex, use `$lucid-lab:`. A complete real transcript is in [a worked example](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/example.md).
+You will plan, approve, run and verify one small analysis. This walks through [the method](method.md) once. Commands use Claude Code's `/lucid-lab:` prefix; in Codex, use `$lucid-lab:`. A complete real transcript is in [a worked example](https://github.com/mdmanurung/lucid-lab/blob/main/docs/example.md).
 
 ![Six steps: install, enable the gate, plan, type approval, run covered steps, and verify recorded evidence.](../figures/first-plan.svg)
 
@@ -43,7 +43,7 @@ The Stop hook shows the card. Check the science on it, then type:
 approve plan 84bb5fce
 ```
 
-(`84bb5fce` is the hash from [the example](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/example.md); yours differs.) Type `card <hash> full` first to see every grant, file and check.
+(`84bb5fce` is the hash from [the example](https://github.com/mdmanurung/lucid-lab/blob/main/docs/example.md); yours differs.) Type `card <hash> full` first to see every grant, file and check.
 
 ## 5. Run
 
@@ -59,8 +59,8 @@ Read the five summary rows first (`Ran as planned`, `Numbers match`, `Code check
 
 ## What this does not guarantee
 
-`CONFORMS` means the record agrees with the plan. It does not mean the analysis is right. See [what this does not guarantee](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/not-guaranteed.md).
+`CONFORMS` means the record agrees with the plan. It does not mean the analysis is right. See [what this does not guarantee](https://github.com/mdmanurung/lucid-lab/blob/main/docs/concepts/not-guaranteed.md).
 
 ## Next
 
-Guides by task: [plan](../guides/plan-an-analysis.md), [approve and run](../guides/approve-and-run.md), [verify](../guides/verify-and-provenance.md). Reference: [grill](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/grill.md), [init](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/init.md), [verify](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/verify.md).
+Guides by task: [plan](../guides/plan-an-analysis.md), [approve and run](../guides/approve-and-run.md), [verify](../guides/verify-and-provenance.md). Reference: [grill](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/grill.md), [init](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/init.md), [verify](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/verify.md).

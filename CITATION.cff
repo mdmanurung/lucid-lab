@@ -13,7 +13,7 @@ authors:
     given-names: "Mikhael D."
     # TODO-ORCID
 license: MIT
-repository-code: "https://github.com/mdmanurung/mycelium-extra"
+repository-code: "https://github.com/mdmanurung/lucid-lab"
 # TODO-DOI (Zenodo concept DOI)
 references:
   # Absorbed and adapted into Lucid Lab's living knowledge layer (MIT, Copyright (c) 2024 Mycelium Contributors).

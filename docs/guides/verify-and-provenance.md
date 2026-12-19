@@ -49,7 +49,7 @@ To make your numbers checkable, declare them in a `<!-- claims -->` block that n
 
 ## Worked example
 
-This is real harness output on the fixture project (synthetic names), for plan `84bb5fce` after its three steps ran. First, the report's opening rows, from [a worked example](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/example.md#7-verify):
+This is real harness output on the fixture project (synthetic names), for plan `84bb5fce` after its three steps ran. First, the report's opening rows, from [a worked example](https://github.com/mdmanurung/lucid-lab/blob/main/docs/example.md#7-verify):
 
 ```markdown
 # Verify plan 84bb5fce: CONFORMS
@@ -82,8 +82,8 @@ A `disclose` line shows how it leaves blanks for you instead of filling them in:
 
 ## What this does not guarantee
 
-`CONFORMS` means the checked record agrees with the plan. A run proves a script ran, not that it implements the plan's choices (that is code review). A matching claim matches its cell, not the truth. A resolved citation shows the identifier exists, not that the paper supports your sentence. See [what this does not guarantee](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/not-guaranteed.md).
+`CONFORMS` means the checked record agrees with the plan. A run proves a script ran, not that it implements the plan's choices (that is code review). A matching claim matches its cell, not the truth. A resolved citation shows the identifier exists, not that the paper supports your sentence. See [what this does not guarantee](https://github.com/mdmanurung/lucid-lab/blob/main/docs/concepts/not-guaranteed.md).
 
 ## Reference
 
-[verify](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/skills/verify.md) · [state files](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/reference/state-files.md) · [gaps and passes](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/concepts/gaps-and-passes.md) · next: [amend, freeze, re-scope](https://github.com/mdmanurung/mycelium-extra/blob/main/docs/guides/amend-freeze-rescope.md)
+[verify](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/skills/verify.md) · [state files](https://github.com/mdmanurung/lucid-lab/blob/main/docs/reference/state-files.md) · [gaps and passes](https://github.com/mdmanurung/lucid-lab/blob/main/docs/concepts/gaps-and-passes.md) · next: [amend, freeze, re-scope](https://github.com/mdmanurung/lucid-lab/blob/main/docs/guides/amend-freeze-rescope.md)

@@ -5,7 +5,7 @@ Mycelium's PostToolUse hook asks its detector (`extract_data_lineage_event.py
 cycle opens. This test asks the real detector about each form Extra uses or
 could use, so a change in Mycelium shows up here.
 
-The detector is the bundled copy under mycelium/; MYCELIUM_UPSTREAM names another one.
+The detector is the bundled copy under skills/core/; MYCELIUM_UPSTREAM names another one.
 """
 import glob
 import os
