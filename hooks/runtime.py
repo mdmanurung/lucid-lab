@@ -457,7 +457,10 @@ def _dispatch(action, raw_event, host, after=None):
         replies.append(reply)
     if action == "start":
         reply = dict(replies[0]) if replies else {}
-        notes = _old_plugin_notes() if gate_root or os.path.isdir(os.path.join(project_root or "", ".living")) else []
+        import gate_run
+        ours = (gate_root or os.path.isdir(os.path.join(project_root or "", ".living"))
+                or gate_run.event_root(norm, gate_run.LEGACY_DIR))
+        notes = _old_plugin_notes() if ours else []
         if notes:
             reply["systemMessage"] = "\n".join(filter(None, [reply.get("systemMessage"), *notes]))
         return reply

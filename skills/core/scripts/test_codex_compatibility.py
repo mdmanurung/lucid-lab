@@ -247,7 +247,7 @@ def test_codex_plugin_serializes_stop_lineage_and_enforcement():
 def test_readme_documents_codex_install_update_and_migration():
     readme = (PLUGIN_ROOT / "README.md").read_text()
     normalized = " ".join(readme.split())
-    assert "codex plugin marketplace add mdmanurung/lucid-lab" in readme
+    assert "codex plugin marketplace add arjunrajlaboratory/mycelium" in readme
     assert "codex plugin add mycelium@mycelium" in readme
     assert "codex plugin marketplace upgrade mycelium" in readme
     assert "codex plugin list --json" in readme

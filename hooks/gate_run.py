@@ -476,6 +476,11 @@ def run(argv):
             if reply:
                 print(json.dumps(reply))
                 sys.stdout.flush()
+            try:  # the reply is out: an Overrun now would print a second one
+                import signal
+                signal.alarm(0)
+            except (ImportError, AttributeError):
+                pass
             for record in after:  # only once the reply is out: a killed hook loses nothing
                 try:
                     record()

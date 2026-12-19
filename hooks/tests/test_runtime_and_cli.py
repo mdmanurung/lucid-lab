@@ -118,6 +118,18 @@ class DispatchTests(unittest.TestCase):
         event["tool_input"] = {"file_path": "notes.md"}
         self.assertNotIn("hookSpecificOutput", gate_run.legacy_reply("tool", event))
 
+    def test_session_start_names_an_old_plugin_in_a_pre_rename_repository(self):
+        os.makedirs(os.path.join(self.root, ".mycelium-extra"))
+        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w", encoding="utf-8") as fh:
+            json.dump({}, fh)
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        with open(os.path.join(home.name, "settings.json"), "w", encoding="utf-8") as fh:
+            json.dump({"enabledPlugins": {"mycelium@mycelium": True}}, fh)
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": home.name, "CODEX_HOME": home.name}):
+            reply = runtime.run_lifecycle("start", {"cwd": self.root})
+        self.assertIn("mycelium@mycelium is still installed", reply["systemMessage"])
+
     def test_overrun_after_a_silent_gate_still_reaches_on_error(self):
         self.gated()
         for action, slow in (("tool", loop_guard), ("tool", task_track), ("stop", task_track)):
