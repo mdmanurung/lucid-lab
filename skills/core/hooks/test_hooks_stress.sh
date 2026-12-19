@@ -1098,6 +1098,29 @@ echo "TEST 38: Unreadable stamp files → hook still succeeds and reports them a
   cleanup_fake_home; cleanup_test_env
 }
 
+echo ""
+echo "TEST 39: Ancestor .living/ → transfer offered only with two or more projects under it"
+{
+  setup_test_env; setup_fake_home
+  printf '%s\n' "$(( $(date +%s) - 3600 ))" > "$LAST_AUDIT"
+  META_DIR="$TEST_DIR"
+  mkdir -p "$META_DIR/.living" "$META_DIR/child/.living"
+  git -C "$META_DIR/child" init -q
+  TEST_DIR="$META_DIR/child"
+  run_health_hook_fake_home
+  one=$(echo "$HH_OUTPUT" | grep -c "KNOWLEDGE TRANSFER DUE" || true); one_exit=$HH_EXIT
+  mkdir -p "$META_DIR/group/other/.living"
+  run_health_hook_fake_home
+  two=$(echo "$HH_OUTPUT" | grep -c "KNOWLEDGE TRANSFER DUE" || true)
+  if [ "$one_exit" -eq 0 ] && [ "$one" -eq 0 ] && [ "$HH_EXIT" -eq 0 ] && [ "$two" -gt 0 ]; then
+    pass "Lone child gets no transfer offer; a second project brings it back"
+  else
+    fail "Ancestor transfer offer" "one=$one (exit=$one_exit) two=$two (exit=$HH_EXIT)"
+  fi
+  TEST_DIR="$META_DIR"; unset META_DIR
+  cleanup_fake_home; cleanup_test_env
+}
+
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------

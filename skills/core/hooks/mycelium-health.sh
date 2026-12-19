@@ -410,6 +410,18 @@ fi
 
 # --- Knowledge transfer staleness check ---
 # Only runs if we're inside a meta-project (portfolio with multiple subprojects)
+# The transfer skill stops below two projects, so an ancestor counts only with
+# two or more `.living/` one or two levels down (direct or grouped children).
+has_two_subprojects() {
+  local sp n=0
+  for sp in "$1"/*/.living "$1"/*/*/.living; do
+    case "$sp" in */node_modules/*) continue ;; esac
+    [ -d "$sp" ] && n=$(( n + 1 ))
+    [ "$n" -ge 2 ] && return 0
+  done
+  return 1
+}
+
 META_PROJECT=""
 _CHECK_DIR=$(dirname "$REPO_ROOT")
 if [[ "$REOPEN" == true ]]; then
@@ -417,7 +429,10 @@ if [[ "$REOPEN" == true ]]; then
 fi
 while [ "$_CHECK_DIR" != "/" ] && [ "$_CHECK_DIR" != "." ]; do
   if [ -d "$_CHECK_DIR/.living" ]; then
-    META_PROJECT="$_CHECK_DIR"
+    # Only the nearest ancestor counts, as in the transfer skill.
+    if has_two_subprojects "$_CHECK_DIR"; then
+      META_PROJECT="$_CHECK_DIR"
+    fi
     break
   fi
   _CHECK_DIR=$(dirname "$_CHECK_DIR")

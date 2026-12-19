@@ -13,6 +13,8 @@ All notable changes to Lucid Lab (formerly mycelium-extra) are listed here, newe
 
 The review ids refer to the harmonization review of that date.
 
+- Session start offers a knowledge transfer from under a parent `.living/` only when that parent has two or more projects with `.living/`, one or two levels down. The transfer skill stops below that, so the offer returned at every session.
+
 - Gate: a repository that holds only `.mycelium-extra/gate.json` now says the gate is off, and denies the tool call when that file asks for it. `ll verify write` meets the `confirm_writes` guard. `preset: strict` now holds without a usable Python and on OpenCode. Agent writes into `.mycelium-extra/` are denied, so nothing forged there reaches `migrate`. Antigravity gives the same old-repository warning or deny.
 - Handoff: the documented `ll handoff request` records the owner session, so auto-resume can fire.
 - `migrate` keeps a legacy folder that clashes and lists the files, leaves frozen records unchanged, runs the full `.living/` backfill, and exits 1 when something needs you (2: nothing to migrate).

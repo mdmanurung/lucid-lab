@@ -11,7 +11,7 @@ relative to the repositories being scanned.
 
 Scan recent learnings across all subprojects, identify actionable cross-pollination opportunities, and **propose** them in a report. Write to another project's `.living/learnings.md` only after the user confirms. The scan is designed to run AS a subagent (background task), not in the main context. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.
 
-Run only in a meta-project, or a project nested in one, with two or more sibling projects that have `.living/`. Otherwise say so and stop.
+Run only in a meta-project, or a project nested in one, with two or more sibling projects that have `.living/`, one or two levels below it. Otherwise say so and stop.
 
 **Total runtime target: <2 minutes.**
 
