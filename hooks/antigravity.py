@@ -135,7 +135,18 @@ def on_error_reply(event_name, error, payload, gate_root=None):
         host="antigravity",
         root=gate_root,
     )
-    return translate_error_reply(event_name, raw)
+    out = translate_error_reply(event_name, raw)
+    message = (raw or {}).get("systemMessage")
+    if message and event_name in ("PreToolUse", "PostToolUse", "Stop") and out.get("decision") != "deny":
+        try:  # these replies cannot carry text, so the next PreInvocation shows it
+            data = payload if isinstance(payload, dict) else {}
+            path = adapter_state_path(data, gate_root, None, None, data.get("conversationId") or "")
+            state = load_state(path)
+            queue_notice(state, message, message)
+            save_state(path, state)
+        except Exception:
+            pass
+    return out
 
 
 def primary_cwd(payload):
@@ -162,19 +173,9 @@ def find_resume_root(cwd, payload):
         path = parent
     call = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
     args = call.get("args") if isinstance(call.get("args"), dict) else {}
-    cmd = args.get("CommandLine") or ""
-    if "resume_run.py" in cmd and " request" in cmd:
+    import resume_run
+    if resume_run.is_request(args.get("CommandLine")):
         return os.path.abspath(cwd or ".")
-    return None
-
-
-def find_tracker_root(cwd):
-    home = os.path.realpath(os.path.expanduser("~"))
-    folder = os.path.realpath(cwd or ".")
-    while folder != home and folder != os.path.dirname(folder):
-        if os.path.exists(os.path.join(folder, ".git")) or os.path.isdir(os.path.join(folder, ".living")):
-            return folder
-        folder = os.path.dirname(folder)
     return None
 
 
@@ -419,7 +420,12 @@ def resolve_post_command_evidence(payload, records, native_profile, store_parts)
                 payload["toolCall"] = dict(call, args=new_args)
 
 
-def forward_mycelium_hook(event_name, payload, native_profile, state_path):
+def forward_timeout(left):
+    """Seconds for the forwarded Stop: what the alarm has left, less 2 to answer; 20 when no alarm is set."""
+    return max(1, left - 2) if left else 20
+
+
+def forward_mycelium_hook(event_name, payload, native_profile, state_path, timeout=20):
     script = os.path.join(REPO, "skills", "core", "scripts", "antigravity_hooks.py")
     if not os.path.isfile(script):
         return {}
@@ -442,7 +448,7 @@ def forward_mycelium_hook(event_name, payload, native_profile, state_path):
             stderr=subprocess.PIPE,
             universal_newlines=True,
             env=env,
-            timeout=20,
+            timeout=timeout,
         )
     except (OSError, subprocess.SubprocessError):
         return {}
@@ -479,7 +485,7 @@ def dispatch_event(event_name, payload):
 
     gate_root = gate_run.event_root(dict(payload, cwd=cwd))
     resume_root = find_resume_root(cwd, payload)
-    tracker_root = find_tracker_root(cwd)
+    tracker_root = runtime.find_tracker_root(cwd)
     living_roots = find_living_roots(payload, cwd)
     native_profile, store_parts = detect_native_profile(payload)
     has_mycelium = bool(living_roots and native_profile)
@@ -670,33 +676,49 @@ def dispatch_event(event_name, payload):
                 if sys_msg:
                     queue_notice(state, system_text="", user_md=format_user_md(sys_msg))
 
-            reply = loop_guard.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}, gate_root) or {}
-            if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
-                block_reasons.append(reply["reason"])
-            elif reply.get("systemMessage"):
-                queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
+        overran = False
+        try:  # a gate block above survives an overrun in any later check
+            if gate_root:
+                reply = loop_guard.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}, gate_root) or {}
+                if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
+                    block_reasons.append(reply["reason"])
+                elif reply.get("systemMessage"):
+                    queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
 
-        if resume_root:
-            reply = resume_run.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}) or {}
-            if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
-                block_reasons.append(reply["reason"])
-            elif reply.get("systemMessage"):
-                queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
+            if resume_root:
+                reply = resume_run.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}) or {}
+                if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
+                    block_reasons.append(reply["reason"])
+                elif reply.get("systemMessage"):
+                    queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
 
-        if tracker_root:
-            reply = task_track.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}, tracker_root) or {}
-            if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
-                block_reasons.append(reply["reason"])
+            if tracker_root:
+                reply = task_track.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}, tracker_root) or {}
+                if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
+                    block_reasons.append(reply["reason"])
+                elif reply.get("systemMessage"):
+                    queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
 
-        if has_mycelium:
-            my_reply = forward_mycelium_hook("Stop", payload, native_profile, state_file)
-            if my_reply.get("decision") == "continue" and my_reply.get("reason"):
-                block_reasons.append(my_reply["reason"])
+            if has_mycelium:
+                left = signal.alarm(0) if hasattr(signal, "SIGALRM") else 0  # the subprocess timeout bounds it now
+                my_reply = forward_mycelium_hook("Stop", payload, native_profile, state_file, forward_timeout(left))
+                if my_reply.get("decision") == "continue" and my_reply.get("reason"):
+                    block_reasons.append(my_reply["reason"])
+        except Overrun as error:
+            if not block_reasons:  # nothing to keep: main applies on_error and journals it
+                raise
+            overran = True
+            note = "{}; later Stop checks did not finish".format(error)
+            if gate_root:
+                import gate_run
+                gate_run.error_output("stop", note, cwd, dict(payload, session_id=cid), "antigravity", gate_root)
+            note = "lucid-lab: {}.".format(note)
+            queue_notice(state, system_text=note, user_md=note)
 
         save_state(state_file, state)
         if block_reasons:
             return {"decision": "continue", "reason": "\n\n".join(r for r in block_reasons if r)}
-        if tracker_root and payload.get("fullyIdle", True):
+        if tracker_root and not overran and payload.get("fullyIdle", True):
             task_track.handle_event("end", {"cwd": cwd, "session_id": cid}, tracker_root)
         return {}
 

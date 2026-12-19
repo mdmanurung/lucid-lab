@@ -9,7 +9,7 @@ every line is ticked and proven, the task closes and an entry goes to labbook/<d
 
 Typed words, read only from the user's prompt: `accept [task]`, `note: <text>`, `tracker off`, `tracker on`.
 
-It runs in a git repository or a Mycelium project, never in the home folder. It records and reminds; it approves
+It runs in a git repository or a folder with .living/ or .lucid-lab/, never in the home folder. On Codex it is off except for refusing writes into its log. It records and reminds; it approves
 nothing. A failure here never blocks a tool call or a turn.
 """
 
@@ -88,14 +88,9 @@ def git(root, *args):
 
 
 def find_root(cwd):
-    """The nearest folder holding .git or .living, below the home folder; None elsewhere."""
-    home = os.path.realpath(os.path.expanduser("~"))
-    folder = os.path.realpath(cwd)
-    while folder != home and folder != os.path.dirname(folder):
-        if os.path.exists(os.path.join(folder, ".git")) or os.path.isdir(os.path.join(folder, ".living")):
-            return folder
-        folder = os.path.dirname(folder)
-    return None
+    """The nearest .git or .living below the home folder, else the nearest .lucid-lab; else None."""
+    import runtime
+    return runtime.find_tracker_root(cwd)
 
 
 def state_path(root, *parts):
@@ -609,6 +604,12 @@ def on_prompt(root, event):
     return None
 
 
+def patch_targets(root, event):
+    """Absolute paths an apply_patch call names (the loop guard's parser)."""
+    import loop_guard
+    return loop_guard.edit_targets(dict(event, cwd=event.get("cwd") or root))
+
+
 def on_pre(root, event):
     """The log is the hook's own: refuse a recognised write into it."""
     name, data = event.get("tool_name"), event.get("tool_input") or {}
@@ -616,6 +617,8 @@ def on_pre(root, event):
     if name in EDITORS:
         path = data.get("file_path") or data.get("notebook_path") or ""
         hit = marker in os.path.realpath(os.path.join(root, path)).replace(os.sep, "/")
+    elif name == "apply_patch":
+        hit = any(marker in target.replace(os.sep, "/") for target in patch_targets(root, event))
     else:
         command = data.get("command") or ""
         folder = re.escape(marker)
@@ -638,10 +641,12 @@ def on_post(root, event):
     if not state:
         return None
     slug = bound_task(root, state)
-    path = None
-    if name in EDITORS:
-        path = inside(root, data.get("file_path") or data.get("notebook_path"))
-        if not path or failed:
+    paths = []  # the project files an edit names
+    if name in EDITORS or name == "apply_patch":
+        named = patch_targets(root, event) if name == "apply_patch" else [
+            data.get("file_path") or data.get("notebook_path")]
+        paths = [p for p in (inside(root, target) for target in named) if p]
+        if not paths or failed:
             return None
     elif name != "Bash":
         return None
@@ -657,8 +662,9 @@ def on_post(root, event):
         save_session(root, session, state)
     info = meta(root, slug)
     info["touched"], info["session"] = now().timestamp(), safe(session)
-    if path and path not in info.setdefault("files", []):
-        info["files"].append(path)
+    for path in paths:
+        if path not in info.setdefault("files", []):
+            info["files"].append(path)
     save_meta(root, slug, info)
     if name == "Bash":
         command = data.get("command") or ""
@@ -669,7 +675,7 @@ def on_post(root, event):
             ok = None
         number = append_log(root, slug, "command", command, ok, masked)
     else:
-        number = append_log(root, slug, "edit", name + " " + path, True)
+        number = append_log(root, slug, "edit", name + " " + ", ".join(paths), True)
     proof = name != "Bash" or ok is True
     message = "Task log {} ({}).".format(number, "recorded" if proof else "FAILED" if ok is False else "result unknown")
     if created:

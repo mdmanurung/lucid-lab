@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HOOK = os.path.join(REPO, "hooks", "antigravity.py")
@@ -411,6 +412,45 @@ class AntigravityPluginTest(unittest.TestCase):
             {},
         )
 
+    def test_hook_errors_without_a_text_reply_are_shown_next_invocation(self):
+        sys.path.insert(0, os.path.dirname(HOOK))
+        import antigravity
+        self.write(".lucid-lab/gate.json", "{}")
+        payload = {"conversationId": self.cid, "cwd": self.root, "artifactDirectoryPath": os.path.join(self.root, "art")}
+        for name, expected in (("PostToolUse", {}), ("PreToolUse", {"decision": "allow"})):
+            out = antigravity.on_error_reply(name, RuntimeError("boom-" + name), payload, self.root)
+            self.assertEqual(out, expected)
+        state = antigravity.load_state(antigravity.adapter_state_path(payload, self.root, None, None, self.cid))
+        notices = " ".join(item["system"] for item in state["queued_notices"])
+        self.assertIn("boom-PostToolUse", notices)
+        self.assertIn("boom-PreToolUse", notices)
+
+    def test_forward_timeout_uses_what_the_alarm_has_left(self):
+        sys.path.insert(0, os.path.dirname(HOOK))
+        import antigravity
+        self.assertEqual([antigravity.forward_timeout(n) for n in (0, 38, 1)], [20, 36, 1])
+
+    def test_later_stop_overrun_keeps_the_gate_block(self):
+        sys.path.insert(0, os.path.dirname(HOOK))
+        import antigravity
+        import gate
+        import task_track
+        subprocess.run(["git", "-C", self.root, "init", "-q"], check=True)
+        self.write(".lucid-lab/gate.json", "{}")
+        payload = {"conversationId": self.cid, "cwd": self.root, "artifactDirectoryPath": os.path.join(self.root, "art")}
+        with mock.patch.object(gate, "handle_event", return_value={"decision": "block", "reason": "gate says no"}), \
+                mock.patch.object(task_track, "handle_event", side_effect=antigravity.Overrun("too slow")):
+            out = antigravity.dispatch_event("Stop", payload)
+        self.assertEqual(out, {"decision": "continue", "reason": "gate says no"})
+        with open(os.path.join(self.root, ".lucid-lab", "gate-errors.jsonl"), encoding="utf-8") as fh:
+            self.assertIn("later Stop checks did not finish", fh.read())
+
+        # With no block to keep, the overrun reaches main, which applies on_error and journals it.
+        with mock.patch.object(gate, "handle_event", return_value={}), \
+                mock.patch.object(task_track, "handle_event", side_effect=antigravity.Overrun("too slow")):
+            with self.assertRaises(antigravity.Overrun):
+                antigravity.dispatch_event("Stop", payload)
+
     def test_loop_guard_handoff_resume_and_task_tracker(self):
         # Loop guard blocks frozen evaluator edit and Stop
         subprocess.run(["git", "-C", self.root, "init", "-q"], check=True)
@@ -454,7 +494,7 @@ class AntigravityPluginTest(unittest.TestCase):
         subprocess.run([sys.executable, RESUME, "request"], cwd=self.root, check=True, stdout=subprocess.DEVNULL)
         self.run_hook("PostToolUse", {
             "stepIdx": 2,
-            "toolCall": {"name": "run_command", "args": {"CommandLine": "python3 hooks/resume_run.py request"}},
+            "toolCall": {"name": "run_command", "args": {"CommandLine": "hooks/ll handoff request"}},
         })
         self.write("HANDOFF.md", "# Handoff\n\n## Next action\nRun verify.\n")
         subprocess.run([sys.executable, RESUME, "arm"], cwd=self.root, check=True, stdout=subprocess.DEVNULL)

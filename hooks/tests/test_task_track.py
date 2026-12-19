@@ -78,6 +78,28 @@ class TrackerTest(unittest.TestCase):
     def day(self):
         return self.get("labbook/{}.md".format(TODAY))
 
+    def test_apply_patch_is_logged_and_cannot_write_the_log(self):
+        self.say("add a retry to the fetch script")
+        self.put("a.py", "x\n")
+        patch = "*** Begin Patch\n*** Add File: a.py\n+x\n*** End Patch\n"
+        reply = self.hook("post", tool_name="apply_patch", tool_input={"command": patch})
+        self.assertIn("Task log E1", reply["hookSpecificOutput"]["additionalContext"])
+        slug = os.path.basename(self.task())[:-3]
+        with open(os.path.join(self.root, ".lucid-lab", "tasks", slug + ".json"), encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle)["files"], ["a.py"])
+        forged = "*** Begin Patch\n*** Update File: .lucid-lab/tasks/{}.log.jsonl\n+x\n*** End Patch\n".format(slug)
+        reply = self.hook("pre", tool_name="apply_patch", tool_input={"command": forged})
+        self.assertEqual(reply["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_lucid_lab_folder_without_git_is_a_project(self):
+        sys.path.insert(0, os.path.join(PLUGIN, "hooks"))
+        import task_track
+        folder = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        self.assertIsNone(task_track.find_root(folder))
+        os.mkdir(os.path.join(folder, ".lucid-lab"))
+        self.assertEqual(task_track.find_root(folder), folder)
+
     def test_a_question_files_nothing(self):
         self.say("what does this function do exactly")
         self.assertEqual(self.ran("ls"), {})

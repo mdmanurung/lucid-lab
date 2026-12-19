@@ -51,6 +51,18 @@ class Chain(unittest.TestCase):
         hook(self.d, "stop", session_id="b")  # b ended its first turn: marker gone
         self.assertEqual(run(self.d, "status")[1], "no marker")
 
+    def test_documented_ll_command_records_the_owner(self):
+        for command in ("hooks/ll handoff request", 'cd x && "/p/hooks/ll" handoff request'):
+            run(self.d, "request")
+            hook(self.d, "post", session_id="a", tool_input={"command": command})
+            self.assertEqual(hook(self.d, "stop", session_id="a").get("decision"), "block", command)
+
+    def test_unknown_verb_exits_2(self):
+        self.assertEqual(run(self.d, "bogus")[0], 2)
+        code, out = run(self.d, "--help")
+        self.assertEqual(code, 0)
+        self.assertIn("usage: ll handoff", out)
+
     def test_no_session_id_does_nothing(self):
         self.request(); self.write(); run(self.d, "arm")
         self.assertEqual(hook(self.d, "prompt"), {})

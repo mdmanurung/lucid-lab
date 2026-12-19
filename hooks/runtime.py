@@ -134,8 +134,21 @@ def find_project_root(cwd):
     return None
 
 
+def find_tracker_root(cwd):
+    """The task tracker's root: the nearest .git or .living below $HOME, else the nearest .lucid-lab.
+
+    A .lucid-lab/ nested in a repository must not split the repository's task log."""
+    home = os.path.realpath(os.path.expanduser("~"))
+    folder = os.path.realpath(cwd or safe_cwd())
+    while folder != home and folder != os.path.dirname(folder):
+        if os.path.exists(os.path.join(folder, ".git")) or os.path.isdir(os.path.join(folder, ".living")):
+            return folder
+        folder = os.path.dirname(folder)
+    return find_project_root(cwd)
+
+
 def find_resume_root(cwd, event=None):
-    """Locate .lucid-lab/resume.json or a repo where resume_run.py request is running."""
+    """Locate .lucid-lab/resume.json or a repo where a handoff request is running."""
     path = os.path.abspath(cwd or safe_cwd())
     while True:
         if os.path.isfile(os.path.join(path, STATE_DIR, "resume.json")):
@@ -147,7 +160,8 @@ def find_resume_root(cwd, event=None):
     if isinstance(event, dict):
         data = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
         cmd = data.get("command") or data.get("cmd") or ""
-        if "resume_run.py" in str(cmd) and " request" in str(cmd):
+        import resume_run
+        if resume_run.is_request(cmd):
             return find_project_root(cwd) or os.path.abspath(cwd or safe_cwd())
     return None
 
@@ -195,6 +209,8 @@ def normalize_event(raw_event, host=None, action=None):
             event["tool_name"] = tool_name
         if tool_name in ("exec_command", "shell_command", "shell"):
             data = event.get("tool_input") or {}
+            if not isinstance(data, dict):
+                raise Unreadable("the Codex tool_input is not an object, so the command cannot be read")
             command = data.get("cmd", data.get("command", ""))
             if isinstance(command, list):
                 command = " ".join(shlex.quote(word) for word in command)
@@ -361,6 +377,15 @@ def run_lifecycle(action, raw_event, host=None):
     """Run all Lucid Lab hook subsystems in-process for one event."""
     if action not in ("start", "prompt", "tool", "post", "stop", "end"):
         return {}
+    try:
+        return _dispatch(action, raw_event, host)
+    except (ValueError, TypeError, AttributeError) as error:
+        # gate_run retries these three on the raw payload, which skips on_error; Unreadable reaches on_error.
+        raise Unreadable("the {} event could not be handled ({}: {})".format(
+            action, type(error).__name__, error)) from error
+
+
+def _dispatch(action, raw_event, host):
     norm = normalize_event(raw_event, host=host, action=action)
     cwd = norm.get("cwd") or safe_cwd()
     gate_root = find_gate_root(cwd, norm)
@@ -375,88 +400,47 @@ def run_lifecycle(action, raw_event, host=None):
     import resume_run
     import task_track
 
-    if action == "start":
-        return (task_track.handle_event("start", norm, project_root) or {}) if project_root else {}
+    # On Codex the task tracker is off, but its log stays write-protected.
+    tracker_root = None
+    if project_root and (norm.get("host") != "codex" or action == "tool"):
+        tracker_root = find_tracker_root(cwd)
 
-    if action == "end":
-        return (task_track.handle_event("end", norm, project_root) or {}) if project_root else {}
+    # The gate goes first, then the loop guard, handoff-resume and the task tracker.
+    steps = []
+    if gate_root and action in ("prompt", "tool", "post", "stop"):
+        steps.append(("gate", lambda: gate.handle_event(action, norm, gate_root)))
+        if action in ("tool", "stop"):
+            steps.append(("loop guard", lambda: loop_guard.handle_event(action, norm, gate_root)))
+    elif project_root and action == "prompt":
+        steps.append(("where", lambda: _pre_init_where(project_root, norm)))
+    if resume_root and action in ("prompt", "post", "stop"):
+        steps.append(("handoff-resume", lambda: resume_run.handle_event(action, norm)))
+    if tracker_root:
+        name = "pre" if action == "tool" else action
+        steps.append(("task tracker", lambda: task_track.handle_event(name, norm, tracker_root)))
 
-    if action == "prompt":
-        replies = []
-        if gate_root:
-            gr = gate.handle_event("prompt", norm, gate_root)
-            if gr:
-                if gr.get("decision") == "block":
-                    return gr
-                replies.append(gr)
-        elif project_root:
-            card = _pre_init_where(project_root, norm)
-            if card:
-                return card
-        if resume_root:
-            rr = resume_run.handle_event("prompt", norm)
-            if rr:
-                replies.append(rr)
-        if project_root:
-            tr = task_track.handle_event("prompt", norm, project_root)
-            if tr:
-                replies.append(tr)
-        return merge_replies(*replies)
-
-    if action == "tool":
-        replies = []
-        if gate_root:
-            gr = gate.handle_event("tool", norm, gate_root)
-            if gr:
-                if (gr.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
-                    return gr
-                replies.append(gr)
-            lr = loop_guard.handle_event("tool", norm, gate_root)
-            if lr:
-                if (lr.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
-                    return lr
-                replies.append(lr)
-        if project_root:
-            tr = task_track.handle_event("pre", norm, project_root)
-            if tr:
-                if (tr.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
-                    return tr
-                replies.append(tr)
-        return merge_replies(*replies)
-
-    if action == "post":
-        replies = []
-        if gate_root:
-            gr = gate.handle_event("post", norm, gate_root)
-            if gr:
-                replies.append(gr)
-        if resume_root:
-            rr = resume_run.handle_event("post", norm)
-            if rr:
-                replies.append(rr)
-        if project_root:
-            tr = task_track.handle_event("post", norm, project_root)
-            if tr:
-                replies.append(tr)
-        return merge_replies(*replies)
-
-    if action == "stop":
-        replies = []
-        if gate_root:
-            gr = gate.handle_event("stop", norm, gate_root)
-            if gr:
-                replies.append(gr)
-            lr = loop_guard.handle_event("stop", norm, gate_root)
-            if lr:
-                replies.append(lr)
-        if resume_root:
-            rr = resume_run.handle_event("stop", norm)
-            if rr:
-                replies.append(rr)
-        if project_root:
-            tr = task_track.handle_event("stop", norm, project_root)
-            if tr:
-                replies.append(tr)
-        return merge_replies(*replies)
-
-    return {}
+    replies = []
+    for label, step in steps:
+        try:
+            reply = step()
+        except BaseException as error:
+            # The watchdog's Overrun must not discard an earlier block. With no block it goes on to
+            # error_output, which applies on_error.
+            if type(error).__name__ != "Overrun" or not any(r.get("decision") == "block" for r in replies):
+                raise
+            note = "{}; the {} check did not finish".format(error, label)
+            if gate_root:  # journal it for verify; error_output's own message says the gate did not run
+                import gate_run
+                gate_run.error_output(action, note, cwd, norm, norm.get("host"), gate_root)
+            replies.append({"systemMessage": "lucid-lab: {}.".format(note)})
+            break
+        if not reply:
+            continue
+        if action == "prompt" and reply.get("decision") == "block":
+            return reply
+        if action == "tool" and (reply.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
+            return reply
+        replies.append(reply)
+    if action in ("start", "end"):
+        return replies[0] if replies else {}
+    return merge_replies(*replies)

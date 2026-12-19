@@ -13,6 +13,7 @@ Usage: resume_run.py request|arm|cancel|status    (the skill calls these)
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -91,9 +92,21 @@ def handoff_problem(root, since):
     return None
 
 
+def is_request(text):
+    """True when a shell command asks for a handoff, as `ll handoff request` or `resume_run.py request`."""
+    text = str(text or "")
+    if "resume_run.py" in text and " request" in text:
+        return True
+    return re.search(r"(?:^|[\s/\"'])ll[\"']?\s+handoff\s+request\b", text) is not None
+
+
 def command(argv):
-    root = project_root(os.getcwd())
     mode = argv[0] if argv else "status"
+    if mode not in ("request", "arm", "cancel", "status"):
+        asked = mode in ("-h", "--help")
+        print("usage: ll handoff request|arm|cancel|status|test", file=sys.stdout if asked else sys.stderr)
+        return 0 if asked else 2
+    root = project_root(os.getcwd())
     state = load(root)
     if mode == "request":
         save(root, {"state": "requested", "requested": time.time()})
@@ -126,9 +139,9 @@ def read_event():
 
 
 def post_hook(event):
-    """After the skill's own `resume_run.py request`, record which session ran it: only that session is held by Stop."""
+    """After the skill's own `ll handoff request`, record which session ran it: only that session is held by Stop."""
     command_text = (event.get("tool_input") or {}).get("command") or ""
-    if "resume_run.py" not in command_text or " request" not in command_text or not event.get("session_id"):
+    if not is_request(command_text) or not event.get("session_id"):
         return {}
     root = find_marker_root(event.get("cwd"))
     state = load(root) if root else None

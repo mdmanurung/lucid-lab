@@ -45,7 +45,7 @@ def run_where(args):
     if "--skills" in args or "skills" in args[:1]:
         script = os.path.join(REPO, "skills", "where", "scripts", "make_router_table.py")
         cleaned = [a for a in args if a not in ("--skills", "skills")]
-        return _run_script(script, cleaned)
+        return _run_script(script, ["--repo", REPO] + cleaned)  # a typed --repo comes last and wins
     import runtime
     import whereami
     cwd = runtime.safe_cwd()
@@ -79,7 +79,10 @@ def _run_script(rel_or_abs, args):
         return 0
     except SystemExit as exc:
         code = exc.code
-        return 0 if code is None else (code if isinstance(code, int) else 1)
+        if code is None or isinstance(code, int):
+            return code or 0
+        sys.stderr.write("{}\n".format(code))  # sys.exit("message"): print it, as the interpreter would
+        return 1
     finally:
         sys.argv = saved
 
