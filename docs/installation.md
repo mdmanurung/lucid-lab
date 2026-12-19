@@ -135,7 +135,7 @@ Lucid Lab integrates [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 
 
 This applies to `mycelium@mycelium` (the separate Mycelium plugin) and `mycelium-extra@mycelium-extra` (this plugin's old name). Migrate every project before you remove the old plugin. A project that still points at a removed plugin has hooks that fail.
 
-1. Install `lucid-lab` with the steps for your host above. On Codex, trust the new hooks in `/hooks`. On OpenCode, point `plugins` and `skills` at the new checkout and delete any entry under `mycelium/`.
+1. Install `lucid-lab` with the steps for your host above. On Codex, trust the new hooks from the desktop app, as described under Codex above. On OpenCode, point `plugins` and `skills` at the new checkout and delete any entry under `mycelium/`.
 2. In every repository that used either plugin, run `/lucid-lab:core migrate` (Codex: `$lucid-lab:core migrate`). From a checkout, one command covers every repository under a folder: `/path/to/lucid-lab/hooks/ll migrate --scan <parent-dir>`. Add `--dry-run` to see the changes first.
 3. Read its output. It exits 0 when done, 1 when something needs you, and 2 when the path has nothing to migrate. A `NEEDS YOU` line names a file or hook to fix by hand. When a legacy file differs from the new one, the legacy folder is kept. A `WARNING` line names an old plugin still installed, or a command that names a retired skill, such as `/mycelium:develop`.
 4. Remove the old plugin and, for `mycelium-extra`, its marketplace:
