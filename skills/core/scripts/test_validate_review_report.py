@@ -241,7 +241,7 @@ def _template_tally_tables(text: str) -> list[list[str]]:
 
 def test_report_templates_list_exactly_the_validated_categories() -> None:
     for path in (
-        PLUGIN_ROOT / "skills" / "review" / "SKILL.md",
+        PLUGIN_ROOT / "skills" / "review" / "references" / "review-report-format.md",
         REVIEW_REFS / "synthesis.md",
     ):
         tables = _template_tally_tables(path.read_text())

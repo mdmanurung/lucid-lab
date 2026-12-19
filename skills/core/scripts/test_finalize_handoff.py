@@ -220,7 +220,7 @@ def test_cli_rejects_post_cleanup_incomplete_handoff_without_writes(
 
 
 def _documented_handoff_template() -> str:
-    skill = (Path(__file__).parents[1] / "SKILL.md").read_text()
+    skill = (Path(__file__).parents[1] / "references" / "post-action-protocol.md").read_text()
     start = skill.rindex("\n", 0, skill.index("SESSION RESUME — Last session")) + 1
     end = skill.rindex("\n", 0, skill.index("```", start)) + 1
     return textwrap.dedent(skill[start:end])

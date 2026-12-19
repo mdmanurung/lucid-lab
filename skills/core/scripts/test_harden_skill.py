@@ -129,7 +129,7 @@ def test_template_is_the_single_statement_of_the_mitigation_lifecycle() -> None:
         assert clause in template, clause
     assert "Transitions" not in template  # an enumerated list drifts; the rule does not
     for path in (HARDEN, CORE, GUIDE):
-        assert "skills/core/templates/learning-entry.md" in _flat(path), path
+        assert "core/templates/learning-entry.md" in _flat(path), path  # harden names it from <skill-dir>
     guide = _flat(GUIDE)
     assert "has been or should be promoted" not in guide  # a proposed convention is still ambient-awareness
     assert "If missing, add it now" not in guide  # a removed entry may be intentional

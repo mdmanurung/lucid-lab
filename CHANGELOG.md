@@ -19,6 +19,8 @@ The review ids refer to the harmonization review of that date.
 - `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are read again.
 - Data contracts with `mycelium-extra.data_contract.v1` are accepted.
 - `ll` prints the message of a failed subcommand. Skill texts call scripts through a path that resolves from a user project.
+- Gate: `ll` with `--helper`, `--python`, `--rscript`, `--scilintr`, `--sacct` or `--plugin-root` naming a gated file needs an approved plan, because the subcommand runs it.
+- `migrate` unlinks a symlinked legacy folder after the merge and keeps the folder it points at.
 - The task tracker is off on Codex, as documented, except that writes into its log are still refused; it was already absent on OpenCode.
 - Session start and `init --diagnose` name an old `mycelium` or `mycelium-extra` plugin that is still enabled.
 - Records and contract results with `mycelium-extra.` schema ids are read by `verify`, and old `MYCELIUM_EXTRA_EXPLORE=1` receipts still match.

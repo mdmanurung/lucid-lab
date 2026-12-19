@@ -115,6 +115,24 @@ class MigrateTests(unittest.TestCase):
             self.assertEqual(lines, ['{"id": 1}', '{"id": 2}'])
             self.assertFalse((repo_a / LEGACY_STATE).exists())
 
+    def test_symlinked_legacy_folder_is_unlinked_and_its_target_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            shared = Path(tmp) / "shared"
+            (repo / ".lucid-lab").mkdir(parents=True)
+            shared.mkdir()
+            (shared / "x.json").write_text("{}\n", encoding="utf-8")
+            (repo / LEGACY_STATE).symlink_to(shared)
+            (repo / ".gitignore").write_text(LEGACY_STATE + "/\n", encoding="utf-8")
+
+            proc = subprocess.run([str(LL), "migrate", "--repo", str(repo), "--json"], cwd=str(REPO), text=True,
+                                  capture_output=True, check=False)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertTrue((repo / ".lucid-lab" / "x.json").is_file())
+            self.assertFalse((repo / LEGACY_STATE).is_symlink())
+            self.assertTrue((shared / "x.json").is_file())
+            self.assertIn(".lucid-lab", (repo / ".gitignore").read_text(encoding="utf-8"))
+
     def test_clashing_file_keeps_the_legacy_tree_and_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

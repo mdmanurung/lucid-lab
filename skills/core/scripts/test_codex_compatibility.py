@@ -195,9 +195,9 @@ def test_review_skill_enforces_comparability_deduplication_and_exact_tallies():
         .split()
     )
 
-    assert "One root cause gets one finding ID" in review
+    assert "one root cause = one finding ID" in review
     assert "validate_review_report.py" in review
-    assert "## Finding tally" in review
+    assert "## Finding tally" in (PLUGIN_ROOT / "skills" / "review" / "references" / "review-report-format.md").read_text()
     assert "Finding IDs count distinct remediations" in synthesis
     assert "Cross-input comparability" in pipeline
     assert "compare `var_names`" in biology
@@ -220,28 +220,35 @@ def test_codex_plugin_manifest_points_to_shared_skills():
 
 
 def test_codex_plugin_bundles_stable_dynamic_hooks():
-    config = json.loads((PLUGIN_HOOKS_DIR / "hooks.json").read_text())
+    config = json.loads((PLUGIN_HOOKS_DIR / "codex.json").read_text())
     commands = [
         handler["command"]
         for groups in config["hooks"].values()
         for group in groups
         for handler in group["hooks"]
     ]
-    assert len(commands) == 8
+    assert len(commands) == 14
     assert all("${PLUGIN_ROOT}" in command for command in commands)
-    assert all("mycelium-codex-dispatch.sh" in command for command in commands)
+    assert all("mycelium-codex-dispatch.sh" in command or "hooks/gate_run.py" in command for command in commands)
     assert all('${PLUGIN_ROOT:-}' in command for command in commands)
     assert not any("plugins/cache" in command for command in commands)
     assert os.access(PLUGIN_HOOKS_DIR / "mycelium-codex-dispatch.sh", os.X_OK)
 
 
 def test_codex_plugin_serializes_stop_lineage_and_enforcement():
-    config = json.loads((PLUGIN_HOOKS_DIR / "hooks.json").read_text())
-    stop_handlers = config["hooks"]["Stop"][0]["hooks"]
+    config = json.loads((PLUGIN_HOOKS_DIR / "codex.json").read_text())
+    stop_handlers = [h for group in config["hooks"]["Stop"] for h in group["hooks"]
+                     if "mycelium" in h["command"]]  # the gate has its own Stop entry
 
     assert len(stop_handlers) == 1
     assert "mycelium-stop-check.sh" in stop_handlers[0]["command"]
     assert "mycelium-data-lineage-stop.sh" not in stop_handlers[0]["command"]
+
+
+def _codex_session_start(config):
+    """The living layer's SessionStart command; the gate has its own entry."""
+    return next(h["command"] for group in config["hooks"]["SessionStart"] for h in group["hooks"]
+                if "mycelium-health.sh" in h["command"])
 
 
 def test_readme_documents_codex_install_update_and_migration():
@@ -339,12 +346,12 @@ def test_readme_documents_hook_re_review_after_every_upgrade():
     assert f"`{HOOK_SENTINEL}`" in readme
 
 
-def test_readme_documents_claude_update_and_restart():
-    readme = (PLUGIN_ROOT / "README.md").read_text()
-    normalized = " ".join(readme.split())
+def test_docs_document_claude_update_and_restart():
+    # the README points to Installation for updates
+    normalized = " ".join((PLUGIN_ROOT / "docs" / "installation.md").read_text().split())
 
-    assert "claude plugin update mycelium@mycelium" in readme
-    assert "restart Claude Code" in normalized
+    assert "claude plugin update lucid-lab@lucid-lab" in normalized
+    assert "then a new session" in normalized
 
 
 def test_hook_mtime_helper_returns_numeric_epoch(tmp_path):
@@ -1018,8 +1025,8 @@ def test_exact_bundled_hook_command_survives_relocated_cache_path(tmp_path):
     relocated_root = tmp_path / "cache with spaces" / "0.6.0+codex.test"
     relocated_root.parent.mkdir()
     relocated_root.symlink_to(PLUGIN_ROOT, target_is_directory=True)
-    config = json.loads((PLUGIN_HOOKS_DIR / "hooks.json").read_text())
-    command = config["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+    config = json.loads((PLUGIN_HOOKS_DIR / "codex.json").read_text())
+    command = _codex_session_start(config)
     env = os.environ.copy()
     env["PLUGIN_ROOT"] = str(relocated_root)
 
@@ -1047,8 +1054,8 @@ def test_exact_bundled_hook_command_survives_relocated_cache_path(tmp_path):
 
 def test_bundled_codex_hook_command_noops_without_plugin_root(tmp_path):
     repo = _repo(tmp_path)
-    config = json.loads((PLUGIN_HOOKS_DIR / "hooks.json").read_text())
-    command = config["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+    config = json.loads((PLUGIN_HOOKS_DIR / "codex.json").read_text())
+    command = _codex_session_start(config)
     env = os.environ.copy()
     env.pop("PLUGIN_ROOT", None)
 
@@ -1211,7 +1218,7 @@ def test_post_action_session_log_directive_is_append_only(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "guide", ["skills/core/SKILL.md", "skills/core/templates/MYCELIUM.md.template"]
+    "guide", ["skills/core/references/post-action-protocol.md", "skills/core/templates/MYCELIUM.md.template"]
 )
 def test_post_action_protocol_guidance_says_session_log_is_append_only(guide):
     text = (HOOKS_DIR.parents[2] / guide).read_text()

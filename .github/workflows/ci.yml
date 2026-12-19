@@ -165,8 +165,10 @@ jobs:
       - name: Python tests
         run: pytest -q -n auto --dist worksteal skills/core/scripts --ignore=skills/core/scripts/knowledge_map
       - name: Knowledge-map tests (flat imports, so their own run)
+        if: ${{ !cancelled() }}  # reported even when an earlier test step fails
         run: pytest -q skills/core/scripts/knowledge_map
       - name: Hook tests
+        if: ${{ !cancelled() }}
         run: |
           bash skills/core/hooks/test_stop_hook.sh
           bash skills/core/hooks/test_hooks_stress.sh

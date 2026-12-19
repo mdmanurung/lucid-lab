@@ -4,7 +4,7 @@
 
 Execute after **any** significant action (analysis step, data ingestion, algorithm implementation, report generation) in a `.living/` repository.
 
-The session log named by the post-action hook (`.living/log/<date>-<nnn>-<project>.md`) is hook-owned and append-only: append to it; never rewrite it (Stop needs its YAML frontmatter).
+The session log named by the post-action hook (`.living/log/<date>-<nnn>-<project>.md`) is hook-owned and append-only: append to it; never rewrite it (Stop needs its header).
 
 ## Post-Action Steps
 1. **Update manifests**: Update `ANALYSIS_MANIFEST.md`, `DATA_MANIFEST.md`, etc.

@@ -138,7 +138,10 @@ def _merge_tree(src: Path, dst: Path, dry_run: bool) -> tuple[list[str], list[st
         actions.append(f"kept {src.name} ({len(problems)} file(s) need you)")
     else:
         if not dry_run:
-            shutil.rmtree(src)
+            if src.is_symlink():  # rmtree refuses a link; the folder it points at is not ours to delete
+                src.unlink()
+            else:
+                shutil.rmtree(src)
         actions.append(f"removed {src.name} after merge into {dst.name}")
     return actions, problems
 

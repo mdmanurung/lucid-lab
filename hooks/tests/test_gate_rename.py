@@ -175,6 +175,38 @@ class LauncherOperandTest(Base):
             self.assertIsNone(self.decision(self.bash(command)), command)
 
 
+class LauncherExecOptionTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.config({})
+        for name in ("run.sh", "tool", "a.tsv"):
+            self.write(os.path.join(self.repo, "analysis", name), "x\n")
+
+    def test_an_operand_the_subcommand_executes_is_a_run(self):
+        ll = os.path.join(HOOKS, "ll")
+        ideas = " ideas --root . --plugin-root " + REPO + " --text-file t.txt "
+        for launcher in (ll, "sh " + ll):
+            for command in (launcher + ideas + "--helper analysis/run.sh --python sh",
+                            launcher + ideas + "--helper=analysis/run.sh --python=sh",
+                            launcher + " init --tools --rscript analysis/run.sh",
+                            launcher + " init --tools --rscript=analysis/tool",
+                            launcher + " init --tools --scil analysis/tool",
+                            launcher + " init --tools --rscript \"$PWD/analysis/tool\"",
+                            launcher + " init --tools --rscript \"$R\"",
+                            launcher + " verify report abc --sacct analysis/tool",
+                            "cd analysis && " + launcher + " ideas --helper run.sh --python sh --text-file t"):
+                self.assertEqual(self.decision(self.bash(command)), "deny", command)
+
+    def test_executables_outside_the_gated_paths_and_data_operands_pass(self):
+        ll = os.path.join(HOOKS, "ll")
+        for command in (ll + " init --tools --rscript /usr/bin/Rscript --scilintr scilintr",
+                        ll + " ideas --plugin-root \"$CLAUDE_PLUGIN_ROOT\" --helper /x/upsert.py --text-file t",
+                        "cd analysis && " + ll + " ideas --python python3 --text-file t",
+                        'cd "$D" && ' + ll + " init --tools --rscript Rscript",
+                        ll + " diagnose analysis/a.tsv analysis/a.tsv"):
+            self.assertIsNone(self.decision(self.bash(command)), command)
+
+
 class CheckerTest(Base):
     def setUp(self):
         super().setUp()

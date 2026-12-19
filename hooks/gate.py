@@ -594,11 +594,20 @@ def _classify(tokens, root, cwd, config, info=None):
         # in an unknown folder any script counts, not only one under a gated path: the folder may be one
         return repo_relative(root, cwd, token) if direct or SCRIPT_EXT.search(token) else None
     # the plugin's launcher (`sh <plugin>/hooks/py.sh|llpy [--hook] ARGS`) runs `python3 ARGS`; a gated py.sh stays a script.
-    # This plugin's own hooks/ll runs only its subcommands, whose operands are documents and folders they read.
+    # This plugin's own hooks/ll runs only its subcommands. Their operands are documents and folders they read,
+    # except the EXEC_OPTIONS values, which a subcommand runs or imports.
     # Any other file can be named hooks/ll: `[sh] <dir>/hooks/ll ARGS` is read as `python3 cli.py ARGS`.
     launcher = rest[0] if word in SHELLS and rest else head
     if own_launcher(cwd, launcher):
-        return explore, None, [], cwd
+        ran = []
+        for value in executed_operands(rest):
+            value = re.sub(r"\$(?:\{(PWD|HOME)\}|(PWD|HOME)(?![A-Za-z0-9_]))",
+                           lambda m: cwd if "PWD" in m.group(0) else os.path.expanduser("~"), value)
+            if re.search(r"[$`]", value):  # unresolved, so read as written; a plugin root variable is no script
+                ran += [] if PLUGIN_ROOT_VAR.match(value + "/") else [value]
+            elif "/" in value or SCRIPT_EXT.search(value) or operand_exists(cwd, value):  # else a PATH lookup
+                ran += [rel for rel in [script_rel(value, True)] if rel]
+        return explore, ("ll" if ran else None), ran, cwd
     if word in SHELLS and rest and os.path.basename(rest[0]) in LAUNCHERS and not script_rel(rest[0], True):
         word, rest = "python3", rest[2:] if rest[1:2] == ["--hook"] else rest[1:]
     elif (os.path.basename(launcher) == "ll" and os.path.basename(os.path.dirname(launcher)) == "hooks"
@@ -822,6 +831,20 @@ def own_launcher(cwd, token):
             return False
         path = os.path.join(cwd, path)
     return os.path.realpath(path) == os.path.realpath(os.path.join(_HERE, "ll"))
+
+
+# `ll` options whose value a subcommand executes (capture.py, gate_init.py, verify.py) or imports code from
+EXEC_OPTIONS = ("--helper", "--python", "--rscript", "--scilintr", "--sacct", "--plugin-root")
+
+
+def executed_operands(args):
+    """The values given to EXEC_OPTIONS, as `--opt V` or `--opt=V`; argparse also takes any prefix of a name."""
+    values = []
+    for i, token in enumerate(args):
+        name, equals, value = token.partition("=")
+        if len(name) > 2 and name.startswith("--") and any(o.startswith(name) for o in EXEC_OPTIONS):
+            values += [value] if equals else args[i + 1:i + 2]
+    return values
 
 
 def prose_or_ungated(root, cwd, token, config):

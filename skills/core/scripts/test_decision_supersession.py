@@ -174,10 +174,10 @@ def test_reference_states_the_resolution_rules() -> None:
 
 
 def test_core_routes_to_the_reference() -> None:
-    core = _text(CORE_SKILL)
+    core = _text(CORE_SKILL.parent / "references" / "modes-detail.md")
     assert "## Mode: `decision-status`" in core
     assert "skills/core/references/decision-status.md" in core
-    post_action = core.split("## Post-Action Hook Protocol", 1)[1]
+    post_action = _text(CORE_SKILL.parent / "references" / "post-action-protocol.md")
     assert "**Supersedes**" in post_action
 
 
@@ -319,5 +319,5 @@ def test_every_rule_reference_counts_four_rules() -> None:
     assert "Rules 1–4" in flat and "rules 1–3;" in flat
     assert "Rules 1–3 below" not in flat and "rules 1–2;" not in flat
     assert "`compatible`" in flat  # the report's rule column
-    core = _flat(CORE_SKILL)
+    core = _flat(CORE_SKILL.parent / "references" / "modes-detail.md")
     assert "compatible" in core.split("## Mode: `decision-status`", 1)[1].split("## Mode:", 1)[0]
