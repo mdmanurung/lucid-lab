@@ -8,6 +8,7 @@ approval gate, loop guard, handoff-resume, and task tracker, and forwards
 Usage: antigravity.py SessionStart|PreInvocation|PreToolUse|PostToolUse|PostInvocation|Stop
 """
 
+import hashlib
 import json
 import math
 import os
@@ -16,6 +17,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.dont_write_bytecode = True
 
@@ -45,6 +47,7 @@ PROFILE_ROOTS = (
     ("antigravity-ide", (".gemini", "antigravity-ide", "brain"), None),
 )
 EVENT_CACHE = {}
+WATCHDOG_DEADLINE = None
 
 
 def safe_cwd():
@@ -67,16 +70,25 @@ def limit_seconds(event_name):
 
 
 def arm_watchdog(event_name):
+    global WATCHDOG_DEADLINE
     if not hasattr(signal, "SIGALRM") or event_name not in LIMITS:
+        WATCHDOG_DEADLINE = None
         return
 
     seconds = limit_seconds(event_name)
+    WATCHDOG_DEADLINE = time.monotonic() + seconds
 
     def expire(signum, frame):
         raise Overrun("the {} hook ran past {} s and was stopped".format(event_name, seconds))
 
     signal.signal(signal.SIGALRM, expire)
     signal.alarm(seconds)
+
+
+def remaining_seconds():
+    if WATCHDOG_DEADLINE is None:
+        return 0
+    return max(1, int(math.ceil(WATCHDOG_DEADLINE - time.monotonic())))
 
 
 def make_system_step(system_text="", user_md=None):
@@ -476,8 +488,11 @@ def dispatch_event(event_name, payload):
     cid = payload.get("conversationId") or ""
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
+    import companions
     import gate
     import gate_run
+    import goal_bridge
+    import guardrails
     import loop_guard
     import resume_run
     import runtime
@@ -515,6 +530,10 @@ def dispatch_event(event_name, payload):
         sys_msg, add_ctx = reply_texts(reply)
         if add_ctx or sys_msg:
             steps.append(make_system_step(system_text=add_ctx or sys_msg, user_md=sys_msg or None))
+        if gate_root:
+            summary = goal_bridge.session_summary(gate_root, cid)
+            if summary:
+                steps.append(make_system_step(system_text=summary, user_md=summary))
         return {"injectSteps": steps} if steps else {}
 
     if event_name == "PreInvocation":
@@ -525,6 +544,7 @@ def dispatch_event(event_name, payload):
         inv_num = payload.get("invocationNum", 0)
         prompt_text = ""
         should_run_prompt = False
+        has_new_user_step = False
         if inv_num == 0:
             if records:
                 if explicit_inputs:
@@ -532,17 +552,33 @@ def dispatch_event(event_name, payload):
                     if user_step is not None and state.get("last_user_step") != user_step:
                         state["last_user_step"] = user_step
                         state["last_stop_step"] = None
+                        state["last_stop_text_hash"] = None
                         state["pending_stop_block"] = None
                         prompt_text = clean_user_prompt(payload, explicit_inputs[-1])
                         should_run_prompt = bool(prompt_text)
+                        has_new_user_step = True
             else:
                 prompt_text = clean_user_prompt(payload, None)
                 should_run_prompt = bool(prompt_text)
+                has_new_user_step = bool(prompt_text)
+
+        if gate_root and has_new_user_step:
+            goal_bridge.reset_turn_counter(gate_root, cid)
+        if gate_root:
+            lock_msg = goal_bridge.pre_invocation_lock_message(
+                gate_root, cid, has_new_user_step, user_step=state.get("last_user_step")
+            )
+            if lock_msg:
+                steps.append(make_system_step(system_text="", user_md=lock_msg))
+                save_state(state_file, state)
+                return {"injectSteps": steps, "terminationBehavior": "terminate"}
 
         termination = ""
         if should_run_prompt:
             prompt_payload = dict(payload, cwd=cwd, session_id=cid, prompt=prompt_text)
             reply = runtime.run_lifecycle("prompt", prompt_payload, host="antigravity") or {}
+            if gate_root:
+                goal_bridge.on_pre_invocation_after_prompt(gate_root, cid, prompt_text, user_step=state.get("last_user_step"))
             if reply.get("decision") == "block" and reply.get("reason"):
                 steps.append(make_system_step(system_text="", user_md=format_user_md(reply["reason"])))
                 save_state(state_file, state)
@@ -555,7 +591,9 @@ def dispatch_event(event_name, payload):
                 ))
 
         if has_mycelium:
-            my_reply = forward_mycelium_hook("PreInvocation", payload, native_profile, state_file)
+            my_reply = forward_mycelium_hook(
+                "PreInvocation", payload, native_profile, state_file, timeout=forward_timeout(remaining_seconds())
+            )
             if isinstance(my_reply.get("injectSteps"), list):
                 steps.extend(my_reply["injectSteps"])
             if my_reply.get("terminationBehavior"):
@@ -570,19 +608,42 @@ def dispatch_event(event_name, payload):
         return out
 
     if event_name == "PreToolUse":
-        reply = runtime.run_lifecycle("tool", dict(payload, cwd=cwd), host="antigravity") or {}
+        enriched = dict(payload, cwd=cwd)
+        reply = runtime.run_lifecycle("tool", enriched, host="antigravity") or {}
         hook_out = reply.get("hookSpecificOutput") if isinstance(reply.get("hookSpecificOutput"), dict) else {}
         if hook_out.get("permissionDecision") == "deny":
             return {"decision": "deny", "reason": hook_out.get("permissionDecisionReason") or reply.get("systemMessage") or ""}
         sys_msg, add_ctx = reply_texts(reply)
         if sys_msg or add_ctx:
             queue_notice(state, system_text=add_ctx or sys_msg, user_md=sys_msg or None)
+        merged = {"decision": "allow"}
+        if hook_out.get("permissionDecision") in ("ask", "force_ask"):
+            merged = guardrails.merge_decisions(
+                merged,
+                {
+                    "decision": hook_out["permissionDecision"],
+                    "reason": hook_out.get("permissionDecisionReason") or "",
+                },
+            )
+        if gate_root:
+            goal_tool_reply = goal_bridge.check_tool(enriched, gate_root, cid)
+            merged = guardrails.merge_decisions(merged, goal_tool_reply)
+            if merged.get("decision") == "deny":
+                save_state(state_file, state)
+                return merged
+            guard_reply = guardrails.handle_event("tool", enriched, gate_root, state=state)
+            merged = guardrails.merge_decisions(merged, guard_reply)
+            if merged.get("decision") == "deny":
+                save_state(state_file, state)
+                return merged
         if has_mycelium:
-            my_reply = forward_mycelium_hook("PreToolUse", payload, native_profile, state_file)
-            if my_reply.get("decision") == "deny":
-                return {"decision": "deny", "reason": my_reply.get("reason") or ""}
+            my_reply = forward_mycelium_hook(
+                "PreToolUse", payload, native_profile, state_file, timeout=forward_timeout(remaining_seconds())
+            )
+            if my_reply.get("decision") in ("deny", "force_ask", "ask"):
+                merged = guardrails.merge_decisions(merged, my_reply)
         save_state(state_file, state)
-        return {"decision": "allow"}
+        return merged
 
     if event_name == "PostToolUse":
         enriched = dict(payload, cwd=cwd)
@@ -591,8 +652,13 @@ def dispatch_event(event_name, payload):
         sys_msg, add_ctx = reply_texts(reply)
         if sys_msg or add_ctx:
             queue_notice(state, system_text=add_ctx or sys_msg, user_md=sys_msg if gate_root else None)
+        if gate_root:
+            goal_bridge.post_tool(enriched, gate_root, cid)
+            guardrails.handle_event("post", enriched, gate_root, records=records)
         if has_mycelium:
-            forward_mycelium_hook("PostToolUse", payload, native_profile, state_file)
+            forward_mycelium_hook(
+                "PostToolUse", payload, native_profile, state_file, timeout=forward_timeout(remaining_seconds())
+            )
         save_state(state_file, state)
         return {}
 
@@ -634,15 +700,50 @@ def dispatch_event(event_name, payload):
             reply = gate.handle_event("stop", stop_payload, gate_root) or {}
             if planner_step is not None:
                 state["last_stop_step"] = planner_step
+            if planner_text:
+                state["last_stop_text_hash"] = hashlib.sha256(planner_text.encode("utf-8")).hexdigest()[:16]
             if reply.get("decision") == "block":
                 state["pending_stop_block"] = reply.get("reason") or ""
             sys_msg, _ = reply_texts(reply)
             if sys_msg:
                 steps.append(make_system_step(system_text="", user_md=format_user_md(sys_msg)))
+            card_note = companions.plan_card_notice(planner_text, gate_root, host="antigravity")
+            if card_note:
+                steps.append(make_system_step(system_text="", user_md=format_user_md(card_note)))
+        hg_kind, hg_line = goal_bridge.detect_human_gate(planner_text) if gate_root else (None, None)
+        if hg_kind:
+            goal_bridge.pause_at_gate(
+                gate_root,
+                cid,
+                hg_kind,
+                label=hg_line,
+                user_step=state.get("last_user_step"),
+                planner_step=planner_step,
+            )
+            state.pop("pending_stop_block", None)
+            if not steps:
+                pause_md = format_user_md("lucid-lab goal bridge: paused at human gate ({}).".format(hg_kind))
+                steps.append(make_system_step(system_text="", user_md=pause_md))
+            save_state(state_file, state)
+            return {"injectSteps": steps, "terminationBehavior": "terminate"}
         save_state(state_file, state)
         return {"injectSteps": steps} if steps else {}
 
     if event_name == "Stop":
+        if payload.get("fullyIdle") is False:
+            return {}
+        term_reason = payload.get("terminationReason")
+        abnormal_stop = bool(payload.get("error")) or (
+            isinstance(term_reason, str)
+            and bool(term_reason)
+            and term_reason not in ("NO_TOOL_CALL", "model_stop")
+        )
+        if abnormal_stop:
+            if has_mycelium:
+                left = signal.alarm(0) if hasattr(signal, "SIGALRM") else 0
+                forward_mycelium_hook("Stop", payload, native_profile, state_file, forward_timeout(left))
+            return {}
+
         stop_active = bool(payload.get("continuationActive") or payload.get("stop_hook_active"))
         last_user_step = state.get("last_user_step")
         planner_step = None
@@ -662,9 +763,63 @@ def dispatch_event(event_name, payload):
                 planner_text = ""
 
         block_reasons = []
+        hg_kind, hg_line = goal_bridge.detect_human_gate(planner_text) if gate_root else (None, None)
+        if hg_kind:
+            planner_hash = hashlib.sha256(planner_text.encode("utf-8")).hexdigest()[:16] if planner_text else None
+            already_checked = (
+                (planner_step is not None and state.get("last_stop_step") == planner_step)
+                or (planner_step is None and planner_hash is not None and state.get("last_stop_text_hash") == planner_hash)
+            )
+            if not already_checked:
+                stop_payload = runtime.normalize_event(
+                    dict(
+                        payload,
+                        cwd=cwd,
+                        session_id=cid,
+                        last_assistant_message=planner_text,
+                        stop_hook_active=stop_active,
+                    ),
+                    host="antigravity",
+                    action="stop",
+                )
+                reply = gate.handle_event("stop", stop_payload, gate_root) or {}
+                if planner_step is not None:
+                    state["last_stop_step"] = planner_step
+                if planner_hash is not None:
+                    state["last_stop_text_hash"] = planner_hash
+                sys_msg, _ = reply_texts(reply)
+                if sys_msg:
+                    queue_notice(state, system_text="", user_md=format_user_md(sys_msg))
+            goal_bridge.pause_at_gate(
+                gate_root,
+                cid,
+                hg_kind,
+                label=hg_line,
+                user_step=state.get("last_user_step"),
+                planner_step=planner_step,
+            )
+            queue_notice(
+                state,
+                system_text="",
+                user_md=format_user_md("lucid-lab goal bridge: paused at human gate ({}).".format(hg_kind)),
+            )
+            save_state(state_file, state)
+            return {}
+
+        goal_rec = goal_bridge.load_goal(gate_root, cid) if gate_root else None
+        goal_state = goal_rec.get("state") if isinstance(goal_rec, dict) else None
+        goal_active = goal_state in ("active", "finishing_handoff")
+        goal_paused = goal_state in ("paused_at_gate", "awaiting_approval")
+
         if gate_root:
-            if planner_step is not None and state.get("last_stop_step") == planner_step:
+            planner_hash = hashlib.sha256(planner_text.encode("utf-8")).hexdigest()[:16] if planner_text else None
+            already_checked = (
+                (planner_step is not None and state.get("last_stop_step") == planner_step)
+                or (planner_step is None and planner_hash is not None and state.get("last_stop_text_hash") == planner_hash)
+            )
+            if already_checked:
                 pending_block = state.pop("pending_stop_block", None)
+                state["last_stop_text_hash"] = None
                 if pending_block and not stop_active:
                     block_reasons.append(pending_block)
             else:
@@ -682,6 +837,8 @@ def dispatch_event(event_name, payload):
                 reply = gate.handle_event("stop", stop_payload, gate_root) or {}
                 if planner_step is not None:
                     state["last_stop_step"] = planner_step
+                if planner_hash is not None:
+                    state["last_stop_text_hash"] = planner_hash
                 if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
                     block_reasons.append(reply["reason"])
                 sys_msg, _ = reply_texts(reply)
@@ -689,13 +846,51 @@ def dispatch_event(event_name, payload):
                     queue_notice(state, system_text="", user_md=format_user_md(sys_msg))
 
         overran = False
+        comp_block_reasons = []
         try:  # a gate block above survives an overrun in any later check
             if gate_root:
-                reply = loop_guard.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}, gate_root) or {}
+                after_loop = []
+                reply = loop_guard.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}, gate_root, after=after_loop) or {}
                 if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
                     block_reasons.append(reply["reason"])
                 elif reply.get("systemMessage"):
                     queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
+                for fn in after_loop:
+                    try:
+                        fn()
+                    except Exception:
+                        pass
+
+                after_comp = []
+                comp_payload = {
+                    "cwd": cwd,
+                    "session_id": cid,
+                    "last_assistant_message": planner_text,
+                    "stop_hook_active": stop_active,
+                    "host": "antigravity",
+                }
+                comp_reply = companions.handle_event("stop", comp_payload, gate_root, after=after_comp) or {}
+                if comp_reply.get("decision") == "block" and comp_reply.get("reason"):
+                    comp_block_reasons.append(comp_reply["reason"])
+                    if not stop_active:
+                        block_reasons.append(comp_reply["reason"])
+                elif comp_reply.get("systemMessage") and not gate.PLAN_STATUS.search(planner_text or ""):
+                    queue_notice(state, system_text=comp_reply["systemMessage"], user_md=comp_reply["systemMessage"])
+                for fn in after_comp:
+                    try:
+                        fn()
+                    except Exception:
+                        pass
+
+                if goal_active:
+                    goal_reason = goal_bridge.handle_stop(
+                        gate_root,
+                        cid,
+                        planner_text,
+                        companion_block_reasons=comp_block_reasons,
+                    )
+                    if goal_reason:
+                        block_reasons.append(goal_reason)
 
             if resume_root:
                 reply = resume_run.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}) or {}
@@ -705,13 +900,14 @@ def dispatch_event(event_name, payload):
                     queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
 
             if tracker_root:
+                suppress_tracker = bool(gate_root and goal_bridge.suppress_task_track_stop(gate_root, cid))
                 reply = task_track.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}, tracker_root) or {}
-                if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
+                if reply.get("decision") == "block" and not stop_active and not suppress_tracker and reply.get("reason"):
                     block_reasons.append(reply["reason"])
-                elif reply.get("systemMessage"):
+                elif reply.get("systemMessage") and not suppress_tracker:
                     queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
 
-            if has_mycelium:
+            if has_mycelium and not goal_paused:
                 left = signal.alarm(0) if hasattr(signal, "SIGALRM") else 0  # the subprocess timeout bounds it now
                 my_reply = forward_mycelium_hook("Stop", payload, native_profile, state_file, forward_timeout(left))
                 if my_reply.get("decision") == "continue" and my_reply.get("reason"):

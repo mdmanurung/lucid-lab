@@ -34,6 +34,15 @@ EDITORS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 ACCEPT = re.compile(r"^\s*accept(?:\s+task)?(?:\s+([\w.-]+))?\s*[.!]?\s*$", re.IGNORECASE)
 NOTE = re.compile(r"^\s*note:\s*(\S.*)$", re.IGNORECASE | re.DOTALL)
 TOGGLE = re.compile(r"^\s*tracker\s+(off|on)\s*[.!]?\s*$", re.IGNORECASE)
+CONTROL_PROMPT = re.compile(
+    r"^\s*(?:approve(?:\s+(?:plan|amendment))?(?:\s+[0-9a-f]{8})?|"
+    r"(?:allow|stop)\s+explore(?:\s+[0-9a-f]{8})?|"
+    r"(?:gate|hints)\s+(?:on|off)|"
+    r"freeze(?:\s+[0-9a-f]{8})?|"
+    r"confirm\s+write\s+[0-9a-f]{8}|"
+    r"where(?:\s+(?:short|all))?)\s*[.!]?\s*$",
+    re.IGNORECASE,
+)
 ITEM = re.compile(r"^\s*(\d+)\.\s+\[([ xX])\]\s+(.*)$")
 CITED = re.compile(r"\(((?:E\d+)(?:\s*,\s*E\d+)*)\)")
 STATUS_LINE = re.compile(r"^Status:\s*(\w+).*$", re.MULTILINE)
@@ -558,7 +567,7 @@ def on_prompt(root, event):
         if os.path.exists(off):
             os.remove(off)
         return {"systemMessage": "lucid-lab: task tracker on."}
-    if os.path.exists(off) or not prompt or prompt.startswith("<"):
+    if os.path.exists(off) or not prompt or prompt.startswith("<") or CONTROL_PROMPT.match(prompt):
         return None
     note = NOTE.match(prompt)
     if note:

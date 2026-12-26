@@ -189,6 +189,8 @@ class AntigravityPluginTest(unittest.TestCase):
             self.assertIsInstance(spec[grouped], list)
             self.assertIn("matcher", spec[grouped][0])
             self.assertIn("hooks", spec[grouped][0])
+            for tool in ("swarm", "run_workflow", "invoke_subagent", "schedule"):
+                self.assertIn(tool, spec[grouped][0]["matcher"])
         agy = shutil.which("agy")
         if agy:
             proc = subprocess.run(
@@ -199,7 +201,7 @@ class AntigravityPluginTest(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
             report = json.loads(proc.stdout)
-            self.assertEqual(report["components"]["skills"], 22)
+            self.assertEqual(report["components"]["skills"], 23)
             self.assertGreaterEqual(report["components"]["hooks"], 1)
             errors = [f for f in report.get("findings", []) if f.get("severity") == "error"]
             self.assertEqual(errors, [])
@@ -595,6 +597,114 @@ class AntigravityPluginTest(unittest.TestCase):
             "toolCall": {"name": "run_command", "args": {"CommandLine": "LUCID_LAB_EXPLORE=1 python analysis/a/fit.py"}},
         })
         self.assertEqual(a_exp["decision"], "allow")
+
+    def test_stop_skips_when_not_idle_or_abnormal_termination(self):
+        sys.path.insert(0, os.path.dirname(HOOK))
+        import antigravity
+        import gate
+        self.write(".lucid-lab/gate.json", "{}")
+        base_payload = {
+            "conversationId": self.cid,
+            "cwd": self.root,
+            "artifactDirectoryPath": self.art_dir,
+            "transcriptPath": self.transcript,
+        }
+        with mock.patch.object(gate, "handle_event", return_value={"decision": "block", "reason": "must not fire"}) as mock_gate:
+            self.assertEqual(antigravity.dispatch_event("Stop", dict(base_payload, fullyIdle=False)), {})
+            self.assertEqual(antigravity.dispatch_event("Stop", dict(base_payload, terminationReason="CANCELLED")), {})
+            self.assertEqual(antigravity.dispatch_event("Stop", dict(base_payload, error="request failed")), {})
+            mock_gate.assert_not_called()
+
+    def test_post_invocation_and_stop_deduplicate_without_transcript_step(self):
+        sys.path.insert(0, os.path.dirname(HOOK))
+        import antigravity
+        import gate
+        self.write(".lucid-lab/gate.json", "{}")
+        self.write_transcript([])
+        msg = "Analysis finished.\n"
+        payload = {
+            "conversationId": self.cid,
+            "cwd": self.root,
+            "artifactDirectoryPath": self.art_dir,
+            "transcriptPath": self.transcript,
+            "last_assistant_message": msg,
+        }
+        with mock.patch.object(gate, "handle_event", return_value={"decision": "block", "reason": "fix lint"}) as mock_gate:
+            antigravity.dispatch_event("PostInvocation", payload)
+            out = antigravity.dispatch_event("Stop", dict(payload, terminationReason="NO_TOOL_CALL"))
+            self.assertEqual(mock_gate.call_count, 1)
+            self.assertEqual(out, {"decision": "continue", "reason": "fix lint"})
+
+    def test_post_invocation_terminates_on_human_gate_and_stop_skips_terminal_custom_hook(self):
+        sys.path.insert(0, os.path.dirname(HOOK))
+        import antigravity
+        import gate
+        import goal_bridge
+        self.write(".lucid-lab/gate.json", "{}")
+        self.write_transcript([])
+        msg = "Draft ready.\n\nPlan status: READY\n"
+        payload = {
+            "conversationId": self.cid,
+            "cwd": self.root,
+            "artifactDirectoryPath": self.art_dir,
+            "transcriptPath": self.transcript,
+            "last_assistant_message": msg,
+        }
+        with mock.patch.object(gate, "handle_event", return_value={"decision": "block", "reason": "fix lint"}):
+            post_out = antigravity.dispatch_event("PostInvocation", payload)
+            self.assertEqual(post_out.get("terminationBehavior"), "terminate")
+            self.assertEqual(goal_bridge.load_goal(self.root, self.cid)["state"], "paused_at_gate")
+            stop_out = antigravity.dispatch_event("Stop", dict(payload, terminationReason="TERMINAL_CUSTOM_HOOK"))
+            self.assertEqual(stop_out, {})
+
+    def test_pretooluse_force_ask_protojson_and_forward_timeout(self):
+        out = self.run_hook("PreToolUse", {
+            "stepIdx": 5,
+            "toolCall": {"id": "c5", "name": "run_command", "args": {"CommandLine": "git reset --hard"}},
+        })
+        self.assertEqual(out["decision"], "force_ask")
+        self.assertEqual(set(out), {"decision", "reason"})
+
+        sys.path.insert(0, os.path.dirname(HOOK))
+        import antigravity
+        self.write(".living/decisions.md", "# decisions\n")
+        payload = {
+            "conversationId": self.cid,
+            "cwd": self.root,
+            "workspacePaths": [self.root],
+            "artifactDirectoryPath": self.art_dir,
+            "transcriptPath": self.transcript,
+            "stepIdx": 6,
+            "toolCall": {"id": "c6", "name": "run_command", "args": {"CommandLine": "git reset --hard"}},
+        }
+        with (
+            mock.patch.object(antigravity, "find_living_roots", return_value=[self.root]),
+            mock.patch.object(antigravity, "detect_native_profile", return_value=("antigravity-cli", None)),
+            mock.patch.object(antigravity, "remaining_seconds", return_value=7),
+            mock.patch.object(antigravity, "forward_mycelium_hook", return_value={"decision": "allow"}) as mock_fwd,
+        ):
+            merged = antigravity.dispatch_event("PreToolUse", payload)
+            self.assertEqual(merged["decision"], "force_ask")
+            self.assertEqual(mock_fwd.call_args.kwargs.get("timeout"), 5)
+
+        with (
+            mock.patch.object(antigravity, "find_living_roots", return_value=[self.root]),
+            mock.patch.object(antigravity, "detect_native_profile", return_value=("antigravity-cli", None)),
+            mock.patch.object(antigravity, "remaining_seconds", return_value=7),
+            mock.patch.object(antigravity, "forward_mycelium_hook", return_value={"decision": "deny", "reason": "blocked"}) as mock_fwd,
+        ):
+            merged = antigravity.dispatch_event("PreToolUse", payload)
+            self.assertEqual(merged, {"decision": "deny", "reason": "blocked"})
+            self.assertEqual(mock_fwd.call_args.kwargs.get("timeout"), 5)
+
+        with (
+            mock.patch.object(antigravity, "find_living_roots", return_value=[self.root]),
+            mock.patch.object(antigravity, "detect_native_profile", return_value=("antigravity-cli", None)),
+            mock.patch.object(antigravity, "remaining_seconds", return_value=14),
+            mock.patch.object(antigravity, "forward_mycelium_hook", return_value={}) as mock_fwd,
+        ):
+            antigravity.dispatch_event("PostToolUse", payload)
+            self.assertEqual(mock_fwd.call_args.kwargs.get("timeout"), 12)
 
 
 if __name__ == "__main__":

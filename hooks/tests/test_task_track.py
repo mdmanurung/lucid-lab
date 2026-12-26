@@ -323,6 +323,24 @@ class TrackerTest(unittest.TestCase):
                              stderr=subprocess.PIPE, universal_newlines=True)
         self.assertEqual((out.returncode, out.stdout), (0, ""))
 
+    def test_tracker_output_regex_excludes_labbook_index_and_weekly(self):
+        scripts = os.path.join(PLUGIN, "skills", "core", "scripts")
+        if scripts not in sys.path:
+            sys.path.insert(0, scripts)
+        import session_file_changes
+        pat = session_file_changes.TRACKER_OUTPUT
+        self.assertTrue(pat.match("labbook/README.md"))
+        self.assertTrue(pat.match("labbook/week-2026-W51.md"))
+        self.assertTrue(pat.match("labbook/2026-12-25.md"))
+        self.assertIsNone(pat.match("labbook/notes.md"))
+
+    def test_control_prompts_do_not_start_or_name_tasks(self):
+        for verb in ("approve", "approve plan 8e3ee9aa", "allow explore", "gate off", "where"):
+            self.assertEqual(self.say(verb), {})
+        self.assertEqual(self.edit("src/a.py", "x = 1\n"), {})
+        self.assertEqual(self.hook("stop"), {})
+        self.assertFalse(os.path.isdir(os.path.join(self.root, "todo")))
+
 
 if __name__ == "__main__":
     unittest.main()

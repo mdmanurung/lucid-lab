@@ -79,8 +79,9 @@ DEFAULTS = {
 PRESETS = {
     "standard": {},
     "strict": {"on_error": "deny", "lint_before_run": "block", "lint_before_stop": True,
-               "confirm_writes": True, "loops": "block"},
-    "minimal": {"pin_scripts": False, "card_lint": False, "card_coverage": False, "lint_on_write": False},
+               "confirm_writes": True, "loops": "block", "companions": "block"},
+    "minimal": {"pin_scripts": False, "card_lint": False, "card_coverage": False,
+                "lint_on_write": False, "companions": "off"},
 }
 SCAN_SECONDS = 5  # reading approvals; the PreToolUse hook is killed at 10 s. gate.json `scan_seconds` sets it
 SCAN_SECONDS_DEFAULT = 5
@@ -98,7 +99,7 @@ CONFIRM_WRITE = re.compile(r"confirm write ([0-9a-f]{8})")
 WRITE_CONSENT_HOURS = 1
 # the script, or `ll verify` / `cli.py verify`, the documented launcher form
 VERIFY_WRITE = re.compile(r"""scripts/verify\.py|(?:^|[\s/"'])(?:ll|cli\.py)["']?\s+verify(?![\w-])""")
-CHECKERS = ("lint.py", "qualifier_check.py")  # lucid-writer's read-only prose checkers
+CHECKERS = ("lint.py", "qualifier_check.py", "validate_ledger.py")  # lucid-writer's read-only prose/ledger checkers
 PROSE_EXT = (".qmd", ".rmd", ".md", ".tex", ".txt")  # what they are run on
 HINTS_TOGGLE = re.compile(r"^\s*hints (on|off)\s*[.!]?\s*$", re.IGNORECASE)
 GATE_TOGGLE = re.compile(r"^\s*gate (on|off)\s*[.!]?\s*$", re.IGNORECASE)
@@ -804,9 +805,9 @@ def unknown_launcher(tokens, i, config):
 
 
 def read_only_checker(root, cwd, token):
-    """True for `lint.py` or `qualifier_check.py` of an installed lucid-writer plugin
-    (`<host home>/plugins/cache/lucid-writer/lucid-writer/<version>/.../scripts/`), outside the repository.
-    Both only read their operands, so a report they check is data, not a run."""
+    """True for `lint.py`, `qualifier_check.py`, or `validate_ledger.py` of an installed lucid-writer plugin
+    (Claude Code, Codex, Antigravity, OpenCode, or $LUCID_WRITER), outside the repository.
+    All three only read their operands, so a report or ledger they check is data, not a run."""
     path = expand_user(cwd, token)
     if not os.path.isabs(path):
         if isinstance(cwd, UnknownFolder):
@@ -815,15 +816,52 @@ def read_only_checker(root, cwd, token):
     path = os.path.realpath(path)
     if os.path.basename(path) not in CHECKERS or not os.path.isfile(path) or repo_relative(root, root, path):
         return False
+    # Installed plugin root check: <root>/skills/lucid-writer/scripts/<checker>
+    if os.path.basename(os.path.dirname(path)) != "scripts":
+        return False
+    skill_dir = os.path.dirname(os.path.dirname(path))
+    plugin_root = os.path.dirname(os.path.dirname(skill_dir))
+    for var in ("LL_LUCID_WRITER_ROOT", "LUCID_WRITER"):
+        val = os.environ.get(var)
+        if val and os.path.realpath(os.path.expanduser(val)) == plugin_root:
+            return True
     homes = [os.environ.get("CLAUDE_CONFIG_DIR"), os.environ.get("CODEX_HOME"), "~/.claude", "~/.codex"]
     for home in homes:
         if not home:
             continue
-        cache = os.path.realpath(os.path.join(os.path.expanduser(home), "plugins", "cache",
-                                              "lucid-writer", "lucid-writer"))
-        parts = os.path.relpath(path, cache).split(os.sep)
-        if parts[0] != os.pardir and len(parts) >= 3 and parts[-2] == "scripts":
-            return True
+        base = os.path.realpath(os.path.expanduser(home))
+        for sub in (("plugins", "cache", "lucid-writer", "lucid-writer"), ("plugins", "lucid-writer")):
+            cand = os.path.realpath(os.path.join(base, *sub))
+            parts = os.path.relpath(path, cand).split(os.sep)
+            if parts[0] != os.pardir and len(parts) >= 3 and parts[-2] == "scripts":
+                return True
+        try:
+            with open(os.path.join(base, "plugins", "installed_plugins.json"), encoding="utf-8") as handle:
+                plugins = json.load(handle).get("plugins", {})
+            for key, entries in plugins.items():
+                if key.split("@")[0] == "lucid-writer" and isinstance(entries, list):
+                    for entry in entries:
+                        inst = entry.get("installPath") if isinstance(entry, dict) else None
+                        if inst and os.path.realpath(inst) == plugin_root:
+                            return True
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+    flat_bases = [
+        os.environ.get("ANTIGRAVITY_CONFIG_DIR"),
+        os.path.join(os.environ["GEMINI_CONFIG_DIR"], "config", "plugins") if os.environ.get("GEMINI_CONFIG_DIR") else None,
+        os.path.join(os.environ["GEMINI_CONFIG_DIR"], "plugins") if os.environ.get("GEMINI_CONFIG_DIR") else None,
+        os.environ.get("OPENCODE_CONFIG_DIR"),
+        "~/.gemini/config/plugins",
+        "~/.config/opencode/plugins",
+        "~/.local/share/opencode/plugins",
+    ]
+    for base in flat_bases:
+        if not base:
+            continue
+        expanded = os.path.realpath(os.path.expanduser(base))
+        for cand in (os.path.join(expanded, "lucid-writer"), os.path.join(expanded, "plugins", "lucid-writer")):
+            if os.path.realpath(cand) == plugin_root:
+                return True
     return False
 
 
@@ -2565,7 +2603,7 @@ def short_runs(root, cell):
 
 
 def first_sentence(text):
-    return re.split(r"(?<=[.;])\s", text, 1)[0]
+    return re.split(r"(?<=[.;])\s", text, maxsplit=1)[0]
 
 
 def needs_confirm(source):
@@ -2912,7 +2950,7 @@ def lint_gap_text(gap):
     """A lint gap as one short clause: its first sentence, and where the way out is. The gap's full text is in the
     verify report; cutting it at a fixed length used to drop the action (`or record its pat`)."""
     text = re.sub(r"^scilintr(?: \(\w+\))? (?:not checked:? ?)?", "", gap)
-    first = re.split(r"(?<=\.)\s", text, 1)[0]
+    first = re.split(r"(?<=\.)\s", text, maxsplit=1)[0]
     return first + (" See init --tools." if "--tools" in text else "")
 
 
@@ -3511,7 +3549,7 @@ def log_deny(root, event, result):
     specific = (result or {}).get("hookSpecificOutput") or {}
     if specific.get("permissionDecision") != "deny":
         return
-    reason = re.split(r"(?<=[.;])\s", str(specific.get("permissionDecisionReason", "")), 1)[0]
+    reason = re.split(r"(?<=[.;])\s", str(specific.get("permissionDecisionReason", "")), maxsplit=1)[0]
     try:
         append_line(state_path(root, "denies.jsonl"), {"ts": time.time(), "session_id": event.get("session_id"),
                                                        "tool": event.get("tool_name"), "reason": clean(reason, 160)})
@@ -4301,6 +4339,8 @@ def goal_pause(argv, event, root):
         os.remove(path)
         return True, "lucid-lab: goal cleared, so the gate's pause ends."
     record = read_json(path, None)
+    if isinstance(record, dict) and record.get("mode") == "gated":
+        return False, None
     since = record.get("transcript_offset") if isinstance(record, dict) else None
     since = since if isinstance(since, int) else 0  # absent in files from before 0.22.2: count from 0
     if argv[1] in ("prompt", "stop") and goal_ended(event, since):

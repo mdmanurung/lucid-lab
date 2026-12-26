@@ -28,8 +28,9 @@ INTERNAL = {"_notices"}
 
 # Keys in CONFIG_RULES that a hook reads without a `config` name: each file reads gate.json itself.
 READ_ELSEWHERE = {
+    "companions": ("hooks/companions.py", 87),  # data.get("companions", default)
     "loops": ("hooks/loop_guard.py", 70),  # json.load(handle).get("loops", "off")
-    "preset": ("hooks/gate.py", 210),  # loaded.get("preset", "standard")
+    "preset": ("hooks/gate.py", 211),  # loaded.get("preset", "standard")
     "where_mycelium": ("hooks/whereami.py", 342),  # json.load(handle).get("where_mycelium") is True
 }
 

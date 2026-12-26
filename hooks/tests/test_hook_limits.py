@@ -18,6 +18,8 @@ sys.path.insert(0, HOOKS)
 sys.dont_write_bytecode = True
 import gate  # noqa: E402
 import gate_run  # noqa: E402
+import antigravity  # noqa: E402
+import guardrails  # noqa: E402
 
 
 class HookLimitsTest(unittest.TestCase):
@@ -26,6 +28,9 @@ class HookLimitsTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.base)
 
     def test_watchdog_stops_a_hang_even_when_an_inner_handler_swallows_exceptions(self):
+        old_cwd = os.getcwd()
+        os.chdir(self.base)
+        self.addCleanup(os.chdir, old_cwd)
         old_run, old_limit = gate_run.run, dict(gate_run.LIMITS)
 
         def hang(argv):
@@ -94,6 +99,17 @@ class HookLimitsTest(unittest.TestCase):
         os.remove(os.path.join(root, "fit.py"))  # clean now: the cap starts over
         self.assertIsNone(gate.lint_stop_block(root, event, {"lint_before_stop": True}))
         self.assertFalse(os.path.exists(counter))
+
+    def test_antigravity_limits_stay_below_hooks_json_and_kill_budget_capped(self):
+        repo = os.path.dirname(HOOKS)
+        with open(os.path.join(repo, "hooks.json"), encoding="utf-8") as handle:
+            spec = json.load(handle)["lucid-lab"]
+        for event_name, entries in spec.items():
+            if event_name not in antigravity.LIMITS:
+                continue
+            handler = entries[0]["hooks"][0] if "hooks" in entries[0] else entries[0]
+            self.assertLess(antigravity.LIMITS[event_name], handler["timeout"], event_name)
+        self.assertLessEqual(guardrails.KILL_GIT_BUDGET_SECONDS, 4.0)
 
 
 if __name__ == "__main__":

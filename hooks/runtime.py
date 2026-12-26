@@ -409,6 +409,7 @@ def _dispatch(action, raw_event, host, after=None):
     if not any((gate_root, project_root, resume_root)):
         return {}
 
+    import companions
     import gate
     import loop_guard
     import resume_run
@@ -419,12 +420,15 @@ def _dispatch(action, raw_event, host, after=None):
     if project_root and (norm.get("host") != "codex" or action == "tool"):
         tracker_root = find_tracker_root(cwd)
 
-    # The gate goes first, then the loop guard, handoff-resume and the task tracker.
+    # The gate goes first, then the loop guard, companions, handoff-resume and the task tracker.
     steps = []
+    if gate_root and action == "start":
+        steps.append(("companions", lambda: companions.handle_event("start", norm, gate_root)))
     if gate_root and action in ("prompt", "tool", "post", "stop"):
         steps.append(("gate", lambda: gate.handle_event(action, norm, gate_root)))
         if action in ("tool", "stop"):
             steps.append(("loop guard", lambda: loop_guard.handle_event(action, norm, gate_root, after)))
+        steps.append(("companions", lambda: companions.handle_event(action, norm, gate_root, after)))
     elif project_root and action == "prompt":
         steps.append(("where", lambda: _pre_init_where(project_root, norm)))
     if resume_root and action in ("prompt", "post", "stop"):
@@ -456,7 +460,7 @@ def _dispatch(action, raw_event, host, after=None):
             return reply
         replies.append(reply)
     if action == "start":
-        reply = dict(replies[0]) if replies else {}
+        reply = merge_replies(*replies) if replies else {}
         import gate_run
         ours = (gate_root or os.path.isdir(os.path.join(project_root or "", ".living"))
                 or gate_run.event_root(norm, gate_run.LEGACY_DIR))

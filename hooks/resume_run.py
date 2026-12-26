@@ -100,6 +100,20 @@ def is_request(text):
     return re.search(r"(?:^|[\s/\"'])ll[\"']?\s+handoff\s+request\b", text) is not None
 
 
+def request_for_session(root, session_id, reason=None):
+    """Arm a pending handoff request directly for `session_id` (used by goal_bridge auto-handoff)."""
+    if not root or not session_id:
+        return False
+    state = load(root)
+    if state and state.get("state") == "armed":
+        return False
+    record = {"state": "requested", "requested": time.time(), "owner": session_id}
+    if reason:
+        record["reason"] = reason
+    save(root, record)
+    return True
+
+
 def command(argv):
     mode = argv[0] if argv else "status"
     if mode not in ("request", "arm", "cancel", "status"):
