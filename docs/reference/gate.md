@@ -6,7 +6,7 @@ The gate is off in a repository until `.lucid-lab/gate.json` exists ([init](skil
 
 ## Hook events
 
-The gate's hooks start through `hooks/py.sh --hook hooks/gate_run.py <event>`. The loop guard starts through `hooks/py.sh --hook hooks/loop_guard.py tool|stop`, a separate entry that reads only the `loops` setting (see the loop guard rows below). `py.sh` uses `LUCID_LAB_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip that probe), else the newest `python3.N` on `PATH` (3.14 down to 3.12). The gate needs Python 3.12 or later.
+The gate's hooks start through `hooks/py.sh --hook hooks/gate_run.py <event>`. The loop guard (`hooks/loop_guard.py`) and companion-plugin hooks (`hooks/companions.py`) also run in-process through `hooks/runtime.py` on `LL_ALL_HOOKS=1` / Antigravity and via `opencode/index.js` on OpenCode, reading `loops` and `companions` from `gate.json`. `py.sh` uses `LUCID_LAB_PYTHON` if set, else `python3` when it is 3.12 or later (hooks skip that probe), else the newest `python3.N` on `PATH` (3.14 down to 3.12). The gate needs Python 3.12 or later.
 
 ### Claude Code (`hooks/hooks.json`)
 

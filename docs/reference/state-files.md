@@ -17,7 +17,7 @@ The `.jsonl` logs and `explore.log` only grow. Nothing trims them.
 
 | Path | Written by | Read by | Holds | 1.x |
 |---|---|---|---|---|
-| `gate.json` | you (`init` creates it once) | gate, `init --diagnose`, `verify` | the settings ([gate.json](gate-json.md)) | Yes: the 24 keys |
+| `gate.json` | you (`init` creates it once) | gate, `init --diagnose`, `verify` | the settings ([gate.json](gate-json.md)) | Yes: the 25 keys |
 | `write-pending/<id>.json` | `confirm_write.py prepare` (a skill) | gate | a write awaiting `confirm write <id>` | No |
 | `write-consent/<id>.json` | gate, on your `confirm write <id>` | the skill | the consent, valid 1 h | No |
 | `approvals/<hash>.json` | gate, on your `approve` | gate, `verify`, `track-changes` | the approved plan text, its pins and script pins, session, time. Never deleted. | Yes, readable forever |
@@ -33,13 +33,16 @@ The `.jsonl` logs and `explore.log` only grow. Nothing trims them.
 | `gate-errors.jsonl` | gate hook entry point (`gate_run.py`) | `verify` (a gap in the plan's window), `init --diagnose` | internal gate errors | Yes |
 | `gate-errors.seen.json` | gate hook entry point (`gate_run.py`) | the same entry point | which gate errors recent sessions already showed (event, error, outcome, host; a few sessions, oldest stamps evicted), so a broken gate's message is shown once per hour per kind, not on every tool call. `gate-errors.jsonl` still gets a line for every error | Yes |
 | `loop_guard_seen.json` | `loop_guard.py` (Stop) | the same hook | which research-tree states, evaluator drifts and tusoskill run states the loop guard already reported (state fingerprint per key), so each is reported once and an unchanged tusoskill run is not rechecked | No |
+| `companions_seen.json` | `companions.py` | the same hook | per-session companion-hook state (`focus_reported`, debounced `PostToolUse` directives, `turn_edits`, and `Stop` fingerprints) | No |
 | `loop_guard_hashes.json` | `loop_guard.py` (Stop) | the same hook | size, mtime and sha256 of each frozen evaluator file the Stop hook hashed, so an unchanged file is not read again; a file too big for the Stop budget is kept with no hash | Yes. A missing file is rebuilt at the next Stop: `evaluator_hasher` in `hooks/loop_guard.py` reads a missing or unreadable file as empty. |
 | `explore-grants/<session>.json` | gate, on `allow explore` | gate | the session's explore permission, with its scope if bounded | No |
 | `explore.log` | gate | gate (Stop notice) | one line per explore run | No |
 | `hints.json` | gate, on `hints on` | gate | the hints switch | No: hint rules are not frozen |
 | `off.json` | gate, on `gate off` | gate | the gate switch; while it exists the gate hooks are silent (the task tracker has its own switch) | No |
-| `goal/<session>.json` | gate, on `/goal <condition>` | gate | the session's goal pause; removed when the goal ends or on `/goal clear` | No |
+| `goal/<session>.json` | gate on `/goal <condition>`, or `hooks/goal_bridge.py` (`ll goal`) | gate, `hooks/goal_bridge.py` | legacy Claude Code goal pause (no `mode` key) or Antigravity gated `/goal` contract (`mode: "gated"`, `schema_version: 1`, `state`, `owner`, `plan_hash`, caps, `sticky_companion_blockers`, `slurm_watch`) | No |
 | `tools.json` | `init --tools` | gate, `verify` | where `scilintr` and an `Rscript` with scilintr are | Yes |
+| `models.json` | you (optional) | `hooks/model_tier.py`, `hooks/guardrails.py`, Antigravity workflows | optional model-tier routing (`lucid-lab.models.v1`, `schema_version: 1`) | No |
+| `spawns.jsonl` | `hooks/guardrails.py` (Antigravity `PostToolUse`) | `hooks/guardrails.py` (`swarm kill` check) | append-only orchestration provenance (`lucid-lab.spawn.v1`, `schema_version: 1`) | No |
 | `focus/<session>.json` | gate, on your `focus` commands | gate, `track-changes` | which analysis a session declared, with its history (`lucid-lab.focus.v1`) | Yes |
 | `resume.json` | `resume_run.py` (`request`, `arm`, `cancel`; the `handoff` skill and its hooks) | `resume_run.py` (Stop and prompt hooks, `status`) | the marker that makes the next session read `HANDOFF.md` first; set by `arm`, fires once in a different session | Yes |
 | `tasks/` | the [task tracker](task-tracker.md) hooks | the same hooks | per task its state and evidence log, per session which task it is on, and the `off` switch. Created in any git or Mycelium project, with or without `gate.json`. | No |

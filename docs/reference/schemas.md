@@ -32,12 +32,14 @@ Each cell comes from the code. `none found` means a search of the repository fou
 | `lucid-lab.focus.v1` | `hooks/focus.py` `change` (saved by `_save`) | `hooks/focus.py` `read` | `.lucid-lab/focus/<session>.json` | yes |
 | `lucid-lab.manuscript_checks.v1` | `skills/new-analysis/scripts/new_analysis.py` `manuscript_files` | `skills/verify/scripts/manuscript_audit.py` `observe` | `<analysis>/config/manuscript_checks.json` | no (the scaffold writes it, you edit it) |
 | `lucid-lab.method_expectations.v1` | none found under `hooks/`, `skills/` or `opencode/`; `tests/eval/sc_analysis_simulation.R` builds one for a simulation | `skills/verify/scripts/method_fidelity.py` `compare` | the path given to `method_fidelity.py` | no |
+| `lucid-lab.models.v1` | none found (optional user-edited config) | `hooks/model_tier.py` `load_models_doc`; `hooks/guardrails.py` | `.lucid-lab/models.json` | no |
 | `lucid-lab.presend-check.v1` | `skills/plan-review/scripts/presend_check.py` `analyse` | none found | printed by `presend_check.py --json` | yes |
 | `lucid-lab.receipt.v1` | `hooks/gate.py` `on_post` | `hooks/gate.py` `read_receipts_checked`; `skills/track-changes/scripts/journal.py` `collect`; `skills/iterate/scripts/tree.py` `receipt_line`; `skills/verify/scripts/records.py` `provenance_receipts` | `.lucid-lab/receipts.jsonl`; `verify write` copies the lines to `<analysis>/provenance/receipts-<hash>.jsonl` | yes |
 | `lucid-lab.review-consent.v1` | `hooks/gate.py` `packet_consent` | `skills/plan-review/scripts/review_packet.py` `check_consent` | `.lucid-lab/review-consent/<digest>.json` | yes |
 | `lucid-lab.review-packet.v1` | `skills/plan-review/scripts/review_packet.py` `prepare` | `skills/plan-review/scripts/review_packet.py` `load` | `.lucid-lab/review-packets/<digest>/manifest.json` | yes |
 | `lucid-lab.rule-envs.v1` | `skills/verify/scripts/records.py` `_write_bundle` | none found | `<analysis>/provenance/rule-envs-<hash>.json` | yes |
 | `lucid-lab.run-crate.v1` | `skills/verify/scripts/crate.py` `build` (as `mx:schema` inside the crate) | none found | `<analysis>/provenance/crate-<hash>/ro-crate-metadata.json` | yes |
+| `lucid-lab.spawn.v1` | `hooks/guardrails.py` `_record_spawn` | `hooks/guardrails.py` `_check_swarm_kill` | `.lucid-lab/spawns.jsonl` | yes |
 | `lucid-lab.track-changes.v1` | `skills/track-changes/scripts/track_changes.py` `collect` | none found | printed by `track_changes.py --json`; `write_outputs` saves it as `.lucid-lab/track-changes/<analysis>/snapshot.json` | yes |
 | `lucid-lab.validation-record.v1` | `skills/verify/scripts/records.py` `_write_bundle` | `skills/verify/scripts/verify.py` `refs` (reads the file; no check of the marker found) | `<analysis>/provenance/validation-<hash>.json` | yes |
 | `lucid-lab.write-consent.v1` | `hooks/gate.py` `write_consent` | `hooks/gate.py` `pending_writes` (checks that the file exists; does not read the marker) | `.lucid-lab/write-consent/<id>.json` | yes |

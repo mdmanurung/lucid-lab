@@ -30,6 +30,7 @@ Every skill is a slash command in Claude Code, OpenCode and Antigravity (`/lucid
 | [ingest](skills/ingest.md) | Import raw datasets with provenance, validation, and manifest updates | `data/raw/`, `data/metadata/`, `DATA_MANIFEST.md` |
 | [transfer](skills/transfer.md) | Cross-pollinate `.living/learnings.md` across related projects | target `.living/learnings.md`, transfer report |
 | [codex-review](skills/codex-review.md) | Fix Codex PR review findings with a branch-wide error-pattern sweep | code fixes, branch tests, PR reply |
+| [goal-run](skills/goal-run.md) | Run an approved plan hash as a bounded `/goal` contract on Antigravity | `.lucid-lab/goal/<session>.json` |
 
 ## Gate and files
 
@@ -37,7 +38,7 @@ Every skill is a slash command in Claude Code, OpenCode and Antigravity (`/lucid
 |---|---|
 | [Gate](gate.md) | hook events on each host, typed commands, every allow, deny and notice, what the gate does not trace |
 | [Approval gate (full)](approval-gate-full.md) | card fields, pinned inputs, receipt fields, `.living/` post-action protocol, and limits |
-| [gate.json](gate-json.md) | all 24 settings with default, type and validation |
+| [gate.json](gate-json.md) | all 25 settings with default, type and validation |
 | [Verification (full)](verification-full.md) | status rules, lineage joins, output producers, citations, disclosure draft, and exit codes |
 | [State files](state-files.md) | every file under `.lucid-lab/` and `provenance/`, who writes and reads it, and the 1.x compatibility surface |
 | [Task tracker](task-tracker.md) | how requests, evidence logs, and `labbook/` entries are recorded on Claude Code and Antigravity |
@@ -85,6 +86,7 @@ skills/review
 skills/ingest
 skills/transfer
 skills/codex-review
+skills/goal-run
 ```
 
 ```{toctree}

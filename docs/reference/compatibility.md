@@ -46,7 +46,7 @@ Source: `hooks/resume_run.py`, `handoff_problem`. The hook refuses to arm a hand
 
 - [State files](state-files.md): the files marked Yes in its 1.x column.
 - [Schema registry](schemas.md): the two marker conventions and the records that carry `schema_version`.
-- (j) The `gate.json` keys: [gate.json](gate-json.md). The ratified table says "Yes: the 24 keys".
+- (j) The `gate.json` keys: [gate.json](gate-json.md). The ratified table says "Yes: the 25 keys".
 
 ## Declared and pinned, status not decided
 
@@ -124,7 +124,7 @@ The old names `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are still rea
 
 ### (g) Skill names
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 22.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 23.
 
 | Skill |
 |---|
@@ -135,6 +135,7 @@ The old names `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are still rea
 | `data-contract-check` |
 | `decision-status` |
 | `diagnose-result` |
+| `goal-run` |
 | `grill` |
 | `handoff` |
 | `harden` |
@@ -176,8 +177,8 @@ The old names `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are still rea
 | `hooks/codex.json` | `SessionStart` | `startup\|resume\|clear\|compact` |
 | `hooks.json` | `SessionStart` | (none) |
 | `hooks.json` | `PreInvocation` | (none) |
-| `hooks.json` | `PreToolUse` | `run_command\|write_file\|edit_file\|write_to_file\|replace_file_content\|multi_replace_file_content\|apply_patch` |
-| `hooks.json` | `PostToolUse` | `run_command\|read_file\|view_file\|write_file\|edit_file\|write_to_file\|replace_file_content\|multi_replace_file_content\|apply_patch` |
+| `hooks.json` | `PreToolUse` | `run_command\|write_file\|edit_file\|write_to_file\|replace_file_content\|multi_replace_file_content\|apply_patch\|swarm\|run_workflow\|invoke_subagent\|schedule` |
+| `hooks.json` | `PostToolUse` | `run_command\|read_file\|view_file\|write_file\|edit_file\|write_to_file\|replace_file_content\|multi_replace_file_content\|apply_patch\|swarm\|run_workflow\|invoke_subagent\|schedule` |
 | `hooks.json` | `PostInvocation` | (none) |
 | `hooks.json` | `Stop` | (none) |
 

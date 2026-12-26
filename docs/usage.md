@@ -15,7 +15,7 @@ Each tier builds on the previous one. These are workflow choices, not settings, 
 
 ## Jobs
 
-Five jobs, and the skills that serve each. The [jobs page](concepts/jobs.md) maps all 22 skills.
+Five jobs, and the skills that serve each. The [jobs page](concepts/jobs.md) maps all 23 skills.
 
 | Job | Skills | Guide |
 |---|---|---|

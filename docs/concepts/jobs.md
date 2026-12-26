@@ -24,7 +24,7 @@ Release reviews record each function's job beside its score on the seven promise
 
 ## Skills
 
-All 22 skills, one row each. "control-only" means the skill is part of the mechanism and serves no job by itself.
+All 23 skills, one row each. "control-only" means the skill is part of the mechanism and serves no job by itself.
 
 | Skill | Job | What it shows or does |
 |---|---|---|
@@ -50,6 +50,7 @@ All 22 skills, one row each. "control-only" means the skill is part of the mecha
 | `ingest` | Leave a record | Imports raw datasets with metadata, provenance, schema validation, and `DATA_MANIFEST.md` updates. |
 | `transfer` | Learn | Proposes `.living/learnings.md` transfers across related subprojects, and writes them after you confirm. |
 | `codex-review` | Check | Fixes Codex PR review comments with a branch-wide error-pattern sweep and verified reply. |
+| `goal-run` | control-only | Runs an approved plan hash as a bounded `/goal` contract with `L1`–`L4` checks, auto-handoff, and optional SLURM watch. |
 
 ## Typed commands
 

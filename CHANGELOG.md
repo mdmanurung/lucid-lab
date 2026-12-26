@@ -4,9 +4,16 @@ All notable changes to Lucid Lab (formerly mycelium-extra) are listed here, newe
 
 ## [1.0.0-rc.1] - 2026-12-18
 
+### Added
+- Antigravity `/goal` contract bridge (`hooks/goal_bridge.py`, `hooks/ll goal`, and `skills/goal-run/`): runs an approved plan `<hash>` as a bounded execution loop with `L1`–`L4` validation-recipe checks, hard-pauses on human gates (`PostInvocation`), auto-handoff via `resume_run.request_for_session`, and optional bounded SLURM watchers.
+- Companion plugin integration hooks (`hooks/companions.py`) and shared `lucid-writer` finder (`skills/report/scripts/lucid_writer.py`), alongside multi-host discovery updates in `skills/report/scripts/lucid_coder.py` across Claude Code, Codex, OpenCode, and Antigravity (`companions` setting in `gate.json`).
+- Antigravity `PreToolUse` guardrails and `PostToolUse` spawn provenance recorder (`hooks/guardrails.py`), gating editing workers (`workspace: "share"|"branch"`), `swarm(action="kill")` with unlanded work, destructive git commands, `data/` writes, and `schedule` consent/unbounded-cron rules, while logging `lucid-lab.spawn.v1` entries to `.lucid-lab/spawns.jsonl`.
+- Optional model-tier routing config (`hooks/model_tier.py`, `.lucid-lab/models.json`, schema `lucid-lab.models.v1`) for Antigravity roles and workflows, with opt-in `auto_route_swarm`.
+- Codex, OpenCode, and Antigravity parity updates: companion hook dispatch across `hooks/runtime.py`, `opencode/index.js`, and `hooks/antigravity.py`; `hooks.json` matchers for `swarm`, `run_workflow`, `invoke_subagent`, and `schedule`; `task_track.py` control-prompt filtering; and `gate.py` / `gate_init.py` / `wrapper.sh` updates.
+
 ### Changed
 - Fully absorbed [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 into Lucid Lab and removed the nested `mycelium/` subtree, nested manifests, and upstream maintainer meta-skills (`develop`, `lifecycle-audit`).
-- Moved the 6 `.living/` scientific skills (`analyze`, `codex-review`, `core`, `ingest`, `review`, `transfer`) into a single `skills/` tree (22 unified skills total), trimmed `core/SKILL.md` and `review/SKILL.md` under 24 KB, and normalized single-line frontmatter across all 22 skills.
+- Moved the 6 `.living/` scientific skills (`analyze`, `codex-review`, `core`, `ingest`, `review`, `transfer`) into a single `skills/` tree (23 unified skills total with `goal-run`), trimmed `core/SKILL.md` and `review/SKILL.md` under 24 KB, and normalized single-line frontmatter across all 23 skills.
 - Merged the 6 convention packs into root `network/conventions/`, moved `mycelium-codex-dispatch.sh` into `hooks/`, relocated `TODO_ITEM_TEMPLATE.md` to `skills/core/templates/`, and integrated `init`, `migrate`, `data-contract-check`, and `antigravity.py` directly onto `<plugin-root>/skills/core/...`.
 
 ### Fixed (review of 2026-12-19)

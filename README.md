@@ -29,7 +29,7 @@ See the [Quickstart](docs/start/first-plan.md) for your first 10 minutes, and [I
 <summary>Codex CLI hook approval, upgrades, and legacy migration</summary>
 
 - **Upgrades & marketplace sync:** Run `codex plugin marketplace upgrade lucid-lab` (check `codex plugin list --json`) or `codex update` to pull new releases from the marketplace source.
-- **Hook trust in Codex 0.169.0+:** Codex binds each hook approval to the installed plugin's contents, so after every Lucid Lab upgrade or reinstall you must open `/hooks` in the CLI and trust the fourteen Lucid Lab command hooks. Note that the desktop app may show the hooks as trusted (`hooks/list` reports `trustStatus`), so verify hook trust in the CLI when hooks do not fire.
+- **Hook trust in Codex 0.169.0+:** Codex binds each hook approval to the installed plugin's contents, so after every Lucid Lab upgrade or reinstall, fully quit and reopen the Codex desktop app, trust the fourteen Lucid Lab command hooks there, and restart Codex. You can inspect them with `/hooks` in the CLI, but on Codex 0.169.0 approving in the CLI saved an incomplete approval that still skipped them.
 - **Handoffs & legacy migration:** Hook-driven handoffs write to `SESSION HANDOFF PATH`. Use `$lucid-lab:core` to migrate older `.living/` or `mycelium-extra` repositories (`./hooks/ll migrate --repo .`). Migration is idempotent.
 
 </details>
@@ -54,7 +54,7 @@ The approval gate denies a covered run that no approval names, of the command fo
 - **[Scientific Rigor & Anti-Slop Operating Standard](skills/core/references/scientific-rigor.md)** & **[4-Layer Validation Recipe](docs/validation-recipes.md#the-4-layer-validation-recipe)** — `L1` Implementation, `L2` Biological/Scientific, `L3` Parameter Robustness, `L4` Clean-Environment Reproducibility (passing Layer 1 never implies passing Layers 2–4).
 - **[Visualization style](skills/core/references/visualization-style.md)** & **[Declared workflows](skills/core/references/workflow-guide.md)** — plot-category rules (`PaCMAP`, `PCA`, `boxplots`, `violins`, `scatter`, `heatmaps`) and Snakemake / DVC / R `{targets}` (`_targets.R`) pipelines.
 - **[Walkthrough](docs/walkthrough.md)** & **[Worked example](docs/example.md)** — one simulated study from question to verified provenance.
-- **[All 22 skills](docs/concepts/jobs.md)**, **[Commands](docs/commands.md)** & **[Package development](docs/guides/develop-a-package.md)** — full skill map, typed commands, and iterative tool development.
+- **[All 23 skills](docs/concepts/jobs.md)**, **[Commands](docs/commands.md)** & **[Package development](docs/guides/develop-a-package.md)** — full skill map, typed commands, and iterative tool development.
 - **[Development](docs/development.md)** & **[Decisions](docs/decisions.md)** — test suite, release steps, and design choices.
 
 ## Citation and license

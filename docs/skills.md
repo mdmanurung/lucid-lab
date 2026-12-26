@@ -1,6 +1,6 @@
 # Skill reference
 
-Lucid Lab ships 22 unified skills covering planning, gating, execution, verification, scientific review, and project memory. New here? The [jobs page](concepts/jobs.md) maps each skill to the job it serves, and [Usage tiers](usage.md) shows the order to adopt them.
+Lucid Lab ships 23 unified skills covering planning, gating, execution, verification, scientific review, and project memory. New here? The [jobs page](concepts/jobs.md) maps each skill to the job it serves, and [Usage tiers](usage.md) shows the order to adopt them.
 
 Commands use `/lucid-lab:<skill>` in Claude Code, OpenCode, and Antigravity, or `$lucid-lab:<skill>` in Codex. Script-backed subcommands also run directly via `hooks/ll <command>`. See [Host compatibility](installation.md#host-compatibility).
 
@@ -33,13 +33,14 @@ Commands use `/lucid-lab:<skill>` in Claude Code, OpenCode, and Antigravity, or 
 | Run an independent pre-approval plan review | `/lucid-lab:plan-review` |
 | Check data-contract assumptions against a table or H5AD | `/lucid-lab:data-contract-check` |
 | Address `@codex` PR review comments across a branch | `/lucid-lab:codex-review` |
+| Run an approved plan hash as a bounded `/goal` contract (Antigravity) | `/lucid-lab:goal-run <hash>` |
 
 To learn how the gate works, read [the approval gate](approval-gate.md) and the [verification reference](verification.md).
 
-## All 22 skills
+## All 23 skills
 
 - **Planning & scoping:** [grill](reference/skills/grill.md) (`visual`, `map`, `questionnaire`, `promote explore`), [plan-review](reference/skills/plan-review.md), [data-contract-check](reference/skills/data-contract-check.md), [decision-status](reference/skills/decision-status.md) (`glossary`, `research-note`).
 - **Setup, data & project memory:** [init](reference/skills/init.md) (`gate`, `--preset`, `repo`, `wizard`, `migrate`), [core](reference/skills/core.md) (`living-init`, `install-convention`, `crystallize`, `crystallize-findings`, `recall`, `contribute`, `knowledge-init`), [new-analysis](reference/skills/new-analysis.md), [ingest](reference/skills/ingest.md).
-- **Execution, checking & iteration:** [analyze](reference/skills/analyze.md), [check-first](reference/skills/check-first.md) (`prototype`), [diagnose-result](reference/skills/diagnose-result.md) (`structure`), [iterate](reference/skills/iterate.md) (`package`, `engine`).
+- **Execution, checking & iteration:** [analyze](reference/skills/analyze.md), [goal-run](reference/skills/goal-run.md) (bounded `/goal` contract on Antigravity), [check-first](reference/skills/check-first.md) (`prototype`), [diagnose-result](reference/skills/diagnose-result.md) (`structure`), [iterate](reference/skills/iterate.md) (`package`, `engine`).
 - **Scientific review & provenance:** [review](reference/skills/review.md) (`grill`, tripwires), [codex-review](reference/skills/codex-review.md), [verify](reference/skills/verify.md) (`report`, `write`, `manuscript`, `stale`, `status`, `diff`, `explore`, `multiplicity`, `runs`, `refs`, `disclose`, `crate`, `reproduce`, `knobs`), [track-changes](reference/skills/track-changes.md).
 - **Orientation, reporting, ideas & learning:** [where](reference/skills/where.md) (`focus`, `--skills`, `re-pitch`), [handoff](reference/skills/handoff.md) (`resume`, `test`, `bg`), [report](reference/skills/report.md) (`artifact`, claim ledger), [ideas](reference/skills/ideas.md) (`triage`, `brainstorm`), [harden](reference/skills/harden.md) (`reflect`), [transfer](reference/skills/transfer.md).
