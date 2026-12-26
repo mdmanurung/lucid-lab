@@ -1619,7 +1619,8 @@ def scaffold(args):
         print("note: default steps are .{} ({}).".format(fmt, fmt_source))
     for step in (s for s in steps if s["kind"] == "marimo"):
         print("note: {0} runs headless as a Python script; `marimo edit {0}` opens it, and `marimo export html {0} "
-              "-o {2}` renders a page the report can link (it executes the notebook: a gated run).".format(step["path"], step["stem"], step["html"] or "outputs/{}/{}.html".format(step["stem"], step["stem"])))
+              "-o {1}` renders a page the report can link (it executes the notebook: a gated run).".format(
+                  step["path"], step["html"] or "outputs/{}/{}.html".format(step["stem"], step["stem"])))
     if qmd:
         print("note: qmd steps are rendered by quarto into outputs/<stem>/ ({} engine); the Snakefile needs quarto "
               "on PATH, or --config quarto=/path/to/quarto.".format("knitr" if args.lang == "r" else "jupyter"))

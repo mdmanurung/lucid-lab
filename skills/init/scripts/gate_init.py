@@ -51,6 +51,7 @@ DEFAULTS = {
     "lint_before_stop": False,
     "lint_before_run": False,
     "loops": "off",
+    "companions": "warn",
     "on_error": "allow",
     "max_runs_per_approval": None,
     "checkpoint_steps": None,
@@ -62,8 +63,9 @@ DEFAULTS = {
 PRESETS = {
     "standard": {},
     "strict": {"on_error": "deny", "lint_before_run": "block", "lint_before_stop": True,
-               "confirm_writes": True, "loops": "block"},
-    "minimal": {"pin_scripts": False, "card_lint": False, "card_coverage": False, "lint_on_write": False},
+               "confirm_writes": True, "loops": "block", "companions": "block"},
+    "minimal": {"pin_scripts": False, "card_lint": False, "card_coverage": False,
+                "lint_on_write": False, "companions": "off"},
 }
 
 
@@ -338,6 +340,7 @@ CONFIG_RULES = {
     "lint_before_stop": ("true or false", lambda v: isinstance(v, bool)),
     "lint_before_run": ('false, "warn" or "block"', lambda v: v is False or v in ("warn", "block")),
     "loops": ('"off", "warn" or "block"', lambda v: v in ("off", "warn", "block")),
+    "companions": ('"off", "warn" or "block"', lambda v: v in ("off", "warn", "block")),
     "on_error": ('"allow" or "deny"', lambda v: v in ("allow", "deny")),
     "dev_packages": ("a list of strings", _strings),
     "max_runs_per_approval": ("a whole number of 1 or more (or null/unset)", lambda v: v is None or _whole(v, 1)),
@@ -351,7 +354,7 @@ INVALID_EFFECT = {
     "scan_seconds": "5", "scan_mtime_filter": "off", "planning_line": "on", "where_mycelium": "off",
     "pin_scripts": "pinning is on", "card_lint": "on", "lint_on_write": "on", "card_coverage": "off",
     "focus_notices": "off", "confirm_writes": "off", "lint_before_stop": "off", "lint_before_run": "off", "on_error": "allow",
-    "max_runs_per_approval": "no limit", "checkpoint_steps": "off", "loops": "off", "dev_packages": "none",
+    "max_runs_per_approval": "no limit", "checkpoint_steps": "off", "loops": "off", "companions": "warn", "dev_packages": "none",
     "preset": "standard",
 }
 # gated_paths and gated_commands are not type-checked by the gate, so there is no default to fall back to.
@@ -536,6 +539,24 @@ def diagnose(root, plugin_root):
         out.append("  {}: {}".format(name, path or "not on PATH"))
     if recorded:
         out.append("  recorded by `--tools` in tools.json: " + json.dumps(recorded, sort_keys=True))
+    comp_coder, comp_writer = None, None
+    if plugin_root:
+        for attr, mod_name in (("comp_coder", "lucid_coder"), ("comp_writer", "lucid_writer")):
+            mod_path = os.path.join(plugin_root, "skills", "report", "scripts", mod_name + ".py")
+            if os.path.isfile(mod_path):
+                try:
+                    spec = importlib.util.spec_from_file_location("gate_init_" + mod_name, mod_path)
+                    mod = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(mod)
+                    found_path = mod.root()
+                    if attr == "comp_coder":
+                        comp_coder = found_path
+                    else:
+                        comp_writer = found_path
+                except Exception:
+                    pass
+    out.append("companions: lucid-coder {}; lucid-writer {}.".format(
+        comp_coder or "not found", comp_writer or "not found"))
     out.append("last observed:")
     receipt = last_json_line(os.path.join(state, "receipts.jsonl"))
     if isinstance(receipt, dict):

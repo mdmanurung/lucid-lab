@@ -23,7 +23,7 @@ import sys
 GROUPS = [
     ("I lost track", ["where", "handoff"]),
     ("I am starting something", ["new-analysis", "grill", "core", "ingest", "decision-status", "init", "ideas"]),
-    ("I am exploring", ["iterate", "check-first", "analyze"]),
+    ("I am exploring", ["iterate", "check-first", "analyze", "goal-run"]),
     ("Something looks wrong", ["diagnose-result", "verify", "track-changes", "data-contract-check", "decision-status", "review", "codex-review"]),
     ("I want to report", ["report", "verify"]),
     ("I want the structure cleaner", ["diagnose-result", "harden", "plan-review", "transfer"]),

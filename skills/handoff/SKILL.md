@@ -8,7 +8,7 @@ description: Write a short HANDOFF.md so a fresh session can resume from one sma
 
 Write `HANDOFF.md` at the project root: the least a fresh session needs to keep working. The next session reads this file plus the pointers it names, and nothing else. Every line costs tokens on every resume, so cut anything git, the code, or Mycelium's memory already holds.
 
-If the same person continues soon, `where` shows the live state for free; write a handoff when the session ends or the context resets. Adapted from Matt Pocock's handoff and claude-handoff skills (MIT).
+If the same person continues soon, `where` shows the live state for free; write a handoff when the session ends or the context resets. On Antigravity, `/lucid-lab:goal-run` auto-requests a handoff via `resume_run.request_for_session` when a bounded goal finishes or blocks. Adapted from Matt Pocock's handoff and claude-handoff skills (MIT).
 
 ## 1. Gather cheaply
 

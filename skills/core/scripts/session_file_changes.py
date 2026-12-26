@@ -866,7 +866,8 @@ DEFAULT_EXCLUDE_PREFIXES = (".mycelium/", ".lucid-lab/")
 # The files the task tracker writes itself (hooks/task_track.py): bookkeeping, not
 # work the agent has to reflect into .living/. Anything else in todo/ or labbook/ counts.
 TRACKER_OUTPUT = re.compile(
-    r"^(todo/([0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+|TODO_REGISTRY)\.md|labbook/[0-9]{4}-[0-9]{2}-[0-9]{2}\.md)$"
+    r"^(todo/([0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+|TODO_REGISTRY)\.md"
+    r"|labbook/([0-9]{4}-[0-9]{2}-[0-9]{2}|README|week-[0-9]{4}-W[0-9]{2})\.md)$"
 )
 
 

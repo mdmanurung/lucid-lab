@@ -6,6 +6,7 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOK_PATH="$HERE/mycelium-stop-check.sh"
+PY="$(sh "$HERE/../../../hooks/llpy" -c 'import sys; print(sys.executable)' 2>/dev/null || echo python3)"
 
 # Colors
 GREEN='\033[0;32m'
@@ -522,7 +523,7 @@ echo "TEST 13: stop_hook_active=true cannot bypass lifecycle enforcement"
   REPO=$(make_repo)
   mkdir -p "$REPO/.living"
   touch_old "$REPO/.living/learnings.md"
-  python3 "$HERE/../scripts/session_file_changes.py" snapshot \
+  "$PY" "$HERE/../scripts/session_file_changes.py" snapshot \
     --repo-root "$REPO" \
     --output "$REPO/.mycelium/living-reminder-baseline.json"
   ts_old > "$REPO/.mycelium/mycelium-reminded.tmp"
@@ -655,7 +656,7 @@ LOG_EOF
   # Force the non-bypass branch by adding activity — duration won't be < 5 anymore
   echo "src/foo.py" > "$REPO/.mycelium/mycelium-session-activity.tmp"
   touch "$REPO/.living/learnings.md"
-  python3 "$HERE/../scripts/session_file_changes.py" snapshot \
+  "$PY" "$HERE/../scripts/session_file_changes.py" snapshot \
     --repo-root "$REPO" \
     --output "$REPO/.mycelium/living-reminder-baseline.json"
   date +%s > "$REPO/.mycelium/mycelium-reminded.tmp"
@@ -707,7 +708,7 @@ LOG_EOF
   printf '%s\n%s\n' "$LOG_PATH" "$NOW" > "$REPO/.mycelium/active-session-log.tmp"
   echo "src/foo.py" > "$REPO/.mycelium/mycelium-session-activity.tmp"
   touch "$REPO/.living/learnings.md"
-  python3 "$HERE/../scripts/session_file_changes.py" snapshot \
+  "$PY" "$HERE/../scripts/session_file_changes.py" snapshot \
     --repo-root "$REPO" \
     --output "$REPO/.mycelium/living-reminder-baseline.json"
   date +%s > "$REPO/.mycelium/mycelium-reminded.tmp"
@@ -782,7 +783,7 @@ LOG_EOF
   START_TS=$(date +%s)
   echo "$START_TS" > "$REPO/.mycelium/session-start-ts.tmp"
   printf '%s\n%s\n' "$LOG_PATH" "$START_TS" > "$REPO/.mycelium/active-session-log.tmp"
-  python3 "$HERE/../scripts/session_file_changes.py" snapshot \
+  "$PY" "$HERE/../scripts/session_file_changes.py" snapshot \
     --repo-root "$REPO" \
     --output "$REPO/.mycelium/session-file-baseline.json"
 
@@ -884,7 +885,7 @@ LOG_EOF
   START_TS=$(date +%s)
   echo "$START_TS" > "$REPO/.mycelium/session-start-ts.tmp"
   printf '%s\n%s\n' "$LOG_PATH" "$START_TS" > "$REPO/.mycelium/active-session-log.tmp"
-  python3 "$HERE/../scripts/session_file_changes.py" snapshot \
+  "$PY" "$HERE/../scripts/session_file_changes.py" snapshot \
     --repo-root "$REPO" \
     --output "$REPO/.mycelium/session-file-baseline.json"
   date +%s > "$REPO/.mycelium/mycelium-reminded.tmp"
@@ -962,7 +963,7 @@ LOG_EOF
   echo "$start_ts" > "$repo/.mycelium/session-start-ts.tmp"
   printf '%s\n%s\n' "$log_path" "$start_ts" > "$repo/.mycelium/active-session-log.tmp"
   # SessionStart runs in the session's folder.
-  (cd "$repo/sub" && env -u CLAUDE_PROJECT_DIR python3 "$HERE/../scripts/session_file_changes.py" snapshot \
+  (cd "$repo/sub" && env -u CLAUDE_PROJECT_DIR "$PY" "$HERE/../scripts/session_file_changes.py" snapshot \
     --repo-root "$repo" \
     --output "$repo/.mycelium/session-file-baseline.json")
   printf 'print(1)\n' > "$repo/sub/work.py"

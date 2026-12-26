@@ -14,6 +14,7 @@ FAIL=0
 MYCELIUM_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SCRIPTS_DIR="$MYCELIUM_ROOT/skills/core/scripts"
 HOOKS_DIR="$MYCELIUM_ROOT/skills/core/hooks"
+PY="$(sh "$MYCELIUM_ROOT/hooks/llpy" -c 'import sys; print(sys.executable)' 2>/dev/null || echo python3)"
 
 pass() { echo -e "\033[0;32mPASS\033[0m — $1"; PASS=$((PASS + 1)); }
 fail() { echo -e "\033[0;31mFAIL\033[0m — $1: $2"; FAIL=$((FAIL + 1)); }
@@ -83,7 +84,7 @@ write_conventions() {
 
 run_counts_only() {
   local living_dir="$1"
-  python3 "$SCRIPTS_DIR/generate_index.py" \
+  "$PY" "$SCRIPTS_DIR/generate_index.py" \
     --living-dir "$living_dir" \
     --counts-only
 }
@@ -214,10 +215,10 @@ SUMMARY_EOF
     fail "T3" "health hook produced no output"
   else
     # Validate it's parseable JSON
-    PARSED=$(echo "$HOOK_OUTPUT" | python3 -c "import sys,json; d=json.load(sys.stdin); print('ok')" 2>/dev/null || echo "INVALID")
+    PARSED=$(echo "$HOOK_OUTPUT" | "$PY" -c "import sys,json; d=json.load(sys.stdin); print('ok')" 2>/dev/null || echo "INVALID")
     if [ "$PARSED" = "ok" ]; then
       # Verify expected sections in additionalContext
-      CTX=$(echo "$HOOK_OUTPUT" | python3 -c "import sys,json; print(json.load(sys.stdin).get('hookSpecificOutput', {}).get('additionalContext',''))" 2>/dev/null)
+      CTX=$(echo "$HOOK_OUTPUT" | "$PY" -c "import sys,json; print(json.load(sys.stdin).get('hookSpecificOutput', {}).get('additionalContext',''))" 2>/dev/null)
       if echo "$CTX" | grep -q "MYCELIUM SUMMARY" && echo "$CTX" | grep -q "KNOWLEDGE MAP"; then
         pass "T3 — valid JSON with MYCELIUM SUMMARY and KNOWLEDGE MAP sections"
       else
@@ -447,7 +448,7 @@ echo "TEST 8: Health hook with missing .living/ → valid JSON output"
     # Some hooks emit warning JSON; accept either empty OR valid JSON
     pass "T8 — no .living/ dir: hook exited cleanly (no output is acceptable)"
   else
-    PARSED=$(echo "$HOOK_OUTPUT" | python3 -c "import sys,json; json.load(sys.stdin); print('ok')" 2>/dev/null || echo "INVALID")
+    PARSED=$(echo "$HOOK_OUTPUT" | "$PY" -c "import sys,json; json.load(sys.stdin); print('ok')" 2>/dev/null || echo "INVALID")
     if [ "$PARSED" = "ok" ]; then
       pass "T8 — no .living/ dir: hook produced valid JSON (warning or context)"
     else
@@ -576,7 +577,7 @@ echo "TEST 11: parse_llm_clusters validates production-like Autonomous Science o
 - **Knowledge management** (6 entries) — decisions around .living/ format evolution, sentinel markers, and INDEX.md dual-date semantics
 - **Testing strategy** (4 entries) — decision to use subprocess-based integration tests over in-process mocking for hook validation'
 
-  RESULT=$(printf '%s' "$LLM_OUTPUT" | python3 -c "
+  RESULT=$(printf '%s' "$LLM_OUTPUT" | "$PY" -c "
 import sys
 sys.path.insert(0, '${SCRIPTS_DIR}')
 from generate_index import parse_llm_clusters
@@ -631,7 +632,7 @@ echo "TEST 12: 1000-entry stress — counts, large note, snippet sampling, promp
   fi
 
   # 2: extract_entry_snippets returns ≤500 entries, newest first
-  SNIPPET_RESULT=$(python3 -c "
+  SNIPPET_RESULT=$("$PY" -c "
 import sys
 sys.path.insert(0, '${SCRIPTS_DIR}')
 from pathlib import Path
@@ -660,7 +661,7 @@ print(f'{count} {first_header}')
   fi
 
   # 3: build_llm_prompt contains total count and ≤500 snippets
-  PROMPT_RESULT=$(python3 -c "
+  PROMPT_RESULT=$("$PY" -c "
 import sys
 sys.path.insert(0, '${SCRIPTS_DIR}')
 from pathlib import Path
@@ -676,7 +677,7 @@ print(f'has_total={has_total} shown_count={shown_count}')
 " 2>/dev/null || echo "ERROR")
 
   if echo "$PROMPT_RESULT" | grep -q "has_total=True" && \
-     echo "$PROMPT_RESULT" | python3 -c "
+     echo "$PROMPT_RESULT" | "$PY" -c "
 import sys
 line = sys.stdin.read()
 import re

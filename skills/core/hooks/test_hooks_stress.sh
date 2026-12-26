@@ -10,6 +10,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 READ_TRACKER_HOOK="$HERE/mycelium-read-tracker.sh"
 HEALTH_HOOK="$HERE/mycelium-health.sh"
+PY="$(sh "$HERE/../../../hooks/llpy" -c 'import sys; print(sys.executable)' 2>/dev/null || echo python3)"
 
 GREEN='\033[0;32m'
 RED='\033[0;31m'
@@ -859,7 +860,7 @@ echo "TEST 27: SessionStart writes a usable repository baseline"
   run_health_hook
 
   BASELINE="$TEST_DIR/.mycelium/session-file-baseline.json"
-  CHANGES=$(python3 "$HERE/../scripts/session_file_changes.py" collect \
+  CHANGES=$("$PY" "$HERE/../scripts/session_file_changes.py" collect \
     --repo-root "$TEST_DIR" \
     --baseline "$BASELINE" \
     --activity-file "$TEST_DIR/.mycelium/mycelium-session-activity.tmp" \

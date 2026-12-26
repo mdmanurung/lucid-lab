@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goal Run"
+  short_description: "Run an approved plan hash as a bounded /goal contract"
+policy:
+  allow_implicit_invocation: false

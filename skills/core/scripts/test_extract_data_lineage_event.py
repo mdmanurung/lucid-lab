@@ -4696,7 +4696,9 @@ def test_quoted_heredoc_delimiter_is_not_expanded(tmp_path: Path) -> None:
 # ---------- standard-library static I/O ----------
 
 
-def _stdlib_event(tmp_path: Path, source: str, script_args: list[str] | None = []):
+def _stdlib_event(tmp_path: Path, source: str, script_args: list[str] | None = None):
+    if script_args is None:
+        script_args = []
     script = tmp_path / "run.py"
     script.write_text(source)
     args = argparse.Namespace(

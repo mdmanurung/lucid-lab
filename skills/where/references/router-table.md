@@ -26,6 +26,7 @@
 | `/lucid-lab:iterate` | Run a tree of experiments on one fixed command, one git branch per node, until a stop rule you chose is met. |
 | `/lucid-lab:check-first` | Write invariants/known-answer checks before analysis code, prototype on a synthetic toy dataset, and enforce plot-first evidence for conclusions. |
 | `/lucid-lab:analyze` | Run computational analysis using registered datasets, project conventions, and validation checks. |
+| `/lucid-lab:goal-run` | Run an approved plan hash as a bounded /goal contract with L1-L4 checks, auto-handoff, and optional SLURM watch. |
 
 ## Something looks wrong
 
