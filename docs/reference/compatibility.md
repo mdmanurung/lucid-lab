@@ -56,6 +56,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 1.x status: not decided (TODO-UD-62-SURFACES). Source: [Commands](../commands.md), "Typed commands". The gate reads each from your prompt in `hooks/gate.py`, `hooks/mode.py`, `hooks/focus.py` and `hooks/whereami.py`.
 
+<!-- BEGIN:gen:compat_typed_commands -->
 | You type | Meaning |
 |---|---|
 | `approve` | Approve the plan card shown last. |
@@ -77,13 +78,14 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `allow explore`, `explore on` | Allow exploratory runs (prefixed `LUCID_LAB_EXPLORE=1`) for this session. |
 | `allow explore <hash>`, `explore on <hash>` | The same, limited to that plan's analysis paths. |
 | `stop explore`, `explore off` | End the explore permission. |
-| `gate off`, `gate on` | Switch the whole gate off or on. While off, nothing is checked or recorded. |
+| `gate off`, `gate on` | Switch the whole gate off or on. While off, nothing is checked or recorded (the task tracker keeps running). |
 | `/goal <condition>` | Claude Code command. The gate pauses itself until the goal ends. |
 | `send packet <12-64 hex>` | Consent to send one prepared review packet. |
 | `confirm write <8 hex>` | Consent to one pending write, when `confirm_writes` is on. |
 | `hints on`, `hints off` | Turn one-line command suggestions on or off. |
 | `focus <folder>` | Say which analysis this session works on. Also `focus status` and `focus end`. |
-| `where`, `where short`, `where all` | A short card for the focused analysis: aim, where it stands, what to do next. Answered by the gate (the gate must be on; otherwise use `/lucid-lab:where`); nothing is run. |
+| `where`, `where short`, `where all` | A short card for the focused analysis: aim, where it stands, what to do next. Answered by the gate (stays active in `mode explore`; when `gate off` or paused by Claude `/goal`, use `/lucid-lab:where`); nothing is run. |
+<!-- END:gen:compat_typed_commands -->
 
 ### (d) Verify actions
 
@@ -135,6 +137,7 @@ The old names `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are still rea
 
 ### (g) Skill names
 
+<!-- BEGIN:gen:compat_skills -->
 1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 24.
 
 | Skill |
@@ -163,6 +166,7 @@ The old names `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are still rea
 | `transfer` |
 | `verify` |
 | `where` |
+<!-- END:gen:compat_skills -->
 
 ### (h) Hook events and matchers
 

@@ -6,25 +6,36 @@ Every command you type and every skill, on one page. To learn the loop first, st
 
 Send each as the whole message. The gate answers these itself; the gate reads them only from your prompt and denies a Bash call that hands them to `claude`, `codex` or `opencode`. A script that starts a host some other way is not read. Case is ignored. A hash is the 8 hex characters on a card.
 
+<!-- BEGIN:gen:commands_typed -->
 | You type | Meaning |
 |---|---|
 | `approve` | Approve the plan card shown last. |
 | `approve plan <hash>` | Approve an older waiting plan card by hash. |
 | `approve amendment <hash>` | Approve an amendment card. |
 | `approve freeze <hash>` | Approve a freeze card: the pins become the scripts you reviewed. |
+| `approve resume <hash>` | Re-bind this session to an existing approved plan by hash. |
 | `approve <number>` | Answer the comprehension question when `checkpoint_steps` is set. |
 | `card <hash>` | Show the full card. Add `checks` or `diff` for one part. |
 | `freeze <hash>` | Show the freeze card: scripts changed since approval, with diffs. |
+| `mode explore` | Enter session-scoped ungated `explore` mode (no approval cards, no `LUCID_LAB_EXPLORE=1` prefix; auto-returns to `mindful` on new sessions). |
+| `mode explore <hash>` | Enter session-scoped `explore` detour bounded to an active approved plan's analysis paths. |
+| `mode explore --repo` | Enter repo-wide ungated `explore` mode while keeping `where`, `focus`, and `mode status` active. |
+| `mode explore --unsafe` | Enter session-scoped `explore` mode without the 2-rule catastrophic fuse (keeps `.lucid-lab/` approval-forgery wall). |
+| `mode mindful` | Return to gated `mindful` harness mode and run the Re-Entry Airlock check. |
+| `mode status` | Show the deterministic active mode, scope, safety floor, harness summary, and host-enforced capabilities. |
+| `mode preview` | Show the deterministic Mindful flight-plan preview (autonomy, write scope, spawn caps, breakpoints, model routing). |
+| `mode harness <default\|supervised\|airlock\|enforce\|shadow>` | Inspect (`mode harness` / `mode harness status`) or switch Mindful Flight Controller autonomy and/or enforcement in `.lucid-lab/harness.json` without editing JSON (also accepts `<level> <enforce\|shadow>`). |
 | `allow explore`, `explore on` | Allow exploratory runs (prefixed `LUCID_LAB_EXPLORE=1`) for this session. |
 | `allow explore <hash>`, `explore on <hash>` | The same, limited to that plan's analysis paths. |
 | `stop explore`, `explore off` | End the explore permission. |
-| `gate off`, `gate on` | Switch the whole gate off or on. While off, the gate checks and records nothing. The task tracker keeps running. |
+| `gate off`, `gate on` | Switch the whole gate off or on. While off, nothing is checked or recorded (the task tracker keeps running). |
 | `/goal <condition>` | Claude Code command. The gate pauses itself until the goal ends. |
 | `send packet <12-64 hex>` | Consent to send one prepared review packet. |
 | `confirm write <8 hex>` | Consent to one pending write, when `confirm_writes` is on. |
 | `hints on`, `hints off` | Turn one-line command suggestions on or off. |
 | `focus <folder>` | Say which analysis this session works on. Also `focus status` and `focus end`. |
-| `where`, `where short`, `where all` | A short card for the focused analysis: aim, where it stands, what to do next. Answered by the gate (the gate must be on; otherwise use `/lucid-lab:where`); nothing is run. |
+| `where`, `where short`, `where all` | A short card for the focused analysis: aim, where it stands, what to do next. Answered by the gate (stays active in `mode explore`; when `gate off` or paused by Claude `/goal`, use `/lucid-lab:where`); nothing is run. |
+<!-- END:gen:commands_typed -->
 
 Only the exact words count. `approve it` is an ordinary message and approves nothing.
 
@@ -42,30 +53,34 @@ Claude Code and Antigravity only; the tracker is off on Codex and OpenCode. The 
 
 Claude Code, OpenCode, and Antigravity: `/lucid-lab:<skill>`. Codex: `$lucid-lab:<skill>`. Skills marked (you) run only when you call them. Script-backed commands are also runnable directly via `hooks/ll <command> [args...]` (`hooks/ll --help`).
 
+<!-- BEGIN:gen:commands_skills -->
 | Skill | What it does |
 |---|---|
-| `grill` | Turns a task into a sourced, numbered plan and waits for approval; includes `visual`, `map`, and `questionnaire` modes. |
-| `init` (you) | Turns on the approval gate (`--preset standard|strict|minimal`), lays out new repos, builds cluster setup wizards, or migrates legacy `mycelium` / `mycelium-extra` repos (`hooks/ll migrate`). |
+| `grill` | Turns a task into a sourced, numbered plan and waits for approval; includes `visual`, `map`, `questionnaire`, and `promote explore` modes. |
+| `plan-review` | Challenges a plan before approval. `review_packet.py` sends nothing without your typed `send packet <digest>`. |
+| `data-contract-check` | Checks a plan's data assumptions against the sample table or H5AD, read-only. |
+| `decision-status` (you) | Resolves contested `.living/decisions.md` and `logs/decisions.tsv` (`--decisions-tsv`) threads, maintains `GLOSSARY.md`/`ITERATIONS.md`, and drafts cited research notes. |
+| `init` (you) | Turns on the approval gate (`--preset standard|strict|minimal`, `--harness default|supervised|airlock`), diagnoses installs (`--diagnose`), lays out repos, builds setup wizards, or migrates legacy repos (`hooks/ll migrate`). |
 | `core` | Initializes and maintains `.living/` decisions, learnings, findings, convention packs, and targeted `recall`. |
 | `new-analysis` (you) | Scaffolds an analysis folder with stubs, plot theme, plan, Snakefile, and `run.sh`. |
 | `ingest` | Imports raw datasets with immutable storage, metadata, sample-ledger checks, and `DATA_MANIFEST.md` updates. |
-| `data-contract-check` | Checks a plan's data assumptions against the sample table or H5AD, read-only. |
-| `plan-review` | Challenges a plan before approval. `review_packet.py` sends nothing without your typed `send packet <digest>`. |
-| `analyze` | Executes analyses using registered datasets, installed convention packs, `scilintr`, and plot-first evidence. |
+| `analyze` | Executes approved analyses using registered datasets, installed convention packs, `scilintr`, Mindful `mode harness` scope, and plot-first evidence. |
+| `explore` | Routes ungated `mode explore` goals to empirical pilot tests, throwaway prototypes, hillclimbing (`iterate`), or blinded arenas; outputs stay non-reportable until promoted. |
+| `goal-run` (you) | Runs an approved plan hash as a bounded `/goal` contract on Antigravity with `L1`–`L4` checks, auto-handoff, and optional SLURM watch. |
 | `check-first` | Writes known-answer checks before code, prototypes on toy datasets, and enforces plot-first evidence. |
-| `diagnose-result` | Ranks hypotheses for surprising/failing results, diffs tables, and audits folder layout. |
-| `iterate` | Runs experiment trees on one fixed command, package check loops (`check_summary.py`), or external search engines (`--mode method`). |
-| `review` | Audits analytical code, statistical methods, bioinformatics pipelines, and stated results against output tables and seven checklists. |
+| `diagnose-result` (you) | Ranks hypotheses for surprising/failing results, diffs tables, and audits folder layout. |
+| `iterate` (you) | Runs experiment trees on one fixed command, package check loops (`check_summary.py`), or external search engines (`--mode method`). |
+| `review` | Audits analytical code, statistical methods, bioinformatics pipelines, and stated results against output tables, `logs/decisions.tsv`, and seven checklists. |
 | `codex-review` | Addresses `@codex` PR review comments with a branch-wide error-pattern sweep and confirmed reply. |
-| `verify` | Checks what ran against the approved plan, audits manuscripts (`verify manuscript --config <contract>`), and writes provenance (`PROVENANCE.md`, `disclose`, `crate`). |
+| `verify` | Checks what ran against the approved plan, assembles explore promotion packets (`verify promote`), audits manuscripts (`verify manuscript --config <contract>`), and writes provenance (`write`, `close`, `disclose`, `crate`). |
 | `track-changes` | Shows what changed against the approved plan, read-only. |
 | `where` (you) | Shows the orientation card for one analysis, switches focused folders (`focus`), prints the skills router (`where --skills`), and re-pitches summaries. |
 | `handoff` (you) | Writes a short `HANDOFF.md`, arms cross-session resume (`handoff request|arm`), runs cold-reader checks (`handoff test`), and prints `handoff bg`. |
 | `report` (you) | Fills the Quarto report after a run (`report artifact` builds a private evaluation page) or builds LaTeX/HTML reports with claim-ledger checks. |
-| `decision-status` (you) | Resolves contested `.living/decisions.md` threads, maintains `GLOSSARY.md`/`ITERATIONS.md`, and drafts cited research notes. |
-| `ideas` (you) | Parks ideas in `todo/`, triages `todo/TODO_REGISTRY.md`, and brainstorms research directions. |
+| `ideas` | Parks ideas in `todo/`, triages `todo/TODO_REGISTRY.md`, and brainstorms research directions. |
 | `harden` (you) | Reflects on a stretch to propose `.living/learnings.md` entries and ships structural mitigations as tests. |
 | `transfer` | Cross-pollinates `.living/learnings.md` across sibling projects in a meta-project, writing only after confirmation. |
+<!-- END:gen:commands_skills -->
 
 ## Limits
 

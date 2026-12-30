@@ -27,6 +27,8 @@ Match the user's goal to the single best playbook below and read only that file 
 | Race competing methods or architectures | [arena](references/playbooks/arena.md) | Pre-fixed rubric, sanitized labels, shuffled-label null arm, cross-vendor blind judge, code/viz graft. |
 | Open-ended investigation or bespoke campaign | [figure-it-out](references/playbooks/figure-it-out.md) | Riskiest unknown first via pilot test, baseline before changes, `VERIFIED / NOT VERIFIED / INCONCLUSIVE`. |
 
+For structured multi-branch optimization (`hillclimb`) or rubric-gated comparisons (`arena`) with frozen-evaluator tracking and `exp/*` branch isolation, route into `/lucid-lab:iterate` (`<skill-dir>/../../hooks/ll iterate ...`, backed by `tree.py`).
+
 ## Close Out & Hand Back
 
 Done when every decision is logged and the closing feedback brief is printed:

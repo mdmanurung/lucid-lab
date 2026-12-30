@@ -29,7 +29,7 @@ See [Installation](../installation.md) for OpenCode config, Codex desktop hook a
 /lucid-lab:init
 ```
 
-`init` writes `.lucid-lab/gate.json` and updates `.gitignore`. By default it gates scripts under `analysis/**` and `nbs/**` and job commands (`sbatch`, `snakemake`, `nextflow`). Skip this step if you only want `grill` plans without execution gating.
+`init` writes `.lucid-lab/gate.json` and updates `.gitignore`. By default it gates scripts under `analysis/**` and `nbs/**` and job commands (`sbatch`, `snakemake`, `nextflow`). Pass `--harness supervised` or `--harness airlock` during `init` (or type `mode harness <default|supervised|airlock|enforce|shadow>` later) to configure Mindful write-scope and spawn guardrails without editing JSON. Skip this step if you only want `grill` plans without execution gating.
 
 ## 3. Plan
 
@@ -51,7 +51,7 @@ Only the exact word `approve` (or `approve plan <hash>`) grants execution. Cover
 
 ## 5. Run
 
-Ask the agent to run the approved steps (or use `/lucid-lab:analyze`). Each covered run leaves a receipt in `.lucid-lab/receipts.jsonl`. For quick non-reportable debugging, type `allow explore` and prefix runs with `LUCID_LAB_EXPLORE=1`.
+Ask the agent to run the approved steps (or use `/lucid-lab:analyze`). Each covered run leaves a receipt in `.lucid-lab/receipts.jsonl`. Type `mode harness <default|supervised|airlock|enforce|shadow>` (or `mode preview`) to adjust Mindful write scope and spawn guardrails without editing JSON. For ungated throwaway pilots, prototypes, or open optimization, type `mode explore` (and use `/lucid-lab:explore`): no approval cards or env prefixes are needed, a 2-rule safety fuse protects `data/raw/` and git history, and new sessions auto-return to `mindful`. To turn an exploratory finding into reportable work, run `hooks/ll verify promote <episode_id>`, type `mode mindful`, and `/lucid-lab:grill` a fresh plan with new `Outputs:`.
 
 ## 6. Verify
 

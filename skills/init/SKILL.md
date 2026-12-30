@@ -29,10 +29,10 @@ Initialize the repository or turn on the approval gate in one pass. Choose the m
 ## 3. Turn it on
 
 ```bash
-<skill-dir>/../../hooks/llpy - [--paths 'scripts/**' 'workflow/**'] [--commands sbatch snakemake] [--hours 24] < <skill-dir>/scripts/gate_init.py
+<skill-dir>/../../hooks/llpy - [--preset standard|strict|minimal] [--paths 'scripts/**' 'workflow/**'] [--commands sbatch snakemake] [--hours 24] [--harness default|supervised|airlock [--enforcement enforce|shadow]] < <skill-dir>/scripts/gate_init.py
 ```
 
-Pass only the options that differ from the defaults; with none, `gate.json` is `{}`. The script never overwrites an existing `gate.json` and never commits.
+Pass only the options that differ from the defaults; with none, `gate.json` is `{}`. `--harness <default|supervised|airlock>` (optional `--enforcement enforce|shadow`, which requires `--harness`) creates `.lucid-lab/harness.json` only if absent — it works on both fresh init and an already-gated repo, never overwrites an existing `gate.json` or `harness.json` (use typed `mode harness ...` in chat to change `harness.json` later), and never commits.
 
 ## 3b. Find the linters (optional)
 
@@ -40,14 +40,14 @@ Pass only the options that differ from the defaults; with none, `gate.json` is `
 
 ## 3c. Diagnose (optional, read-only)
 
-When the user asks why the gate seems off, or what this install can see, run `<skill-dir>/../../hooks/llpy - --diagnose < <skill-dir>/scripts/gate_init.py` (add `--plugin-root DIR` if it cannot find the plugin's `hooks/`). It writes nothing and reports the effective config (invalid values flagged), the hook registrations in `hooks/hooks.json`, `hooks/codex.json` and root `hooks.json` (the OpenCode adapter in `opencode/` is not checked), the Mycelium version, which of h5py, scilintr, Rscript and sacct are present, and the newest receipt's host and exit status and the last gate error. Pass its output on as printed, including its closing note: a registration or a `gate.json` does not prove the host has enabled or trusted the hooks. Do not combine it with options that write.
+When the user asks why the gate seems off, or what this install can see, run `<skill-dir>/../../hooks/llpy - --diagnose < <skill-dir>/scripts/gate_init.py` (add `--plugin-root DIR` if it cannot find the plugin's `hooks/`). It writes nothing and reports the effective config (preset-merged, invalid values flagged), the hook registrations in `hooks/hooks.json`, `hooks/codex.json`, root `hooks.json`, and `opencode/` (`index.js` `--all` wiring and `package.json`), active mode state (`mode/repo.json`, `mode/<session>.json`, `off.json`, legacy `explore-grants/`), `.lucid-lab/harness.json` (schema, autonomy/enforcement, `parent_model` check), `.lucid-lab/models.json`, the Mycelium version, which of h5py, scilintr, Rscript and sacct are present, and the newest receipt's host and exit status and the last gate error. Pass its output on as printed, including its closing note: a registration or a `gate.json` does not prove the host has enabled or trusted the hooks. Do not combine it with options that write.
 
 ## 4. Report
 
 - Any `note: Mycelium <version> is installed here...` line, passed on as printed: the `.living/` pointer names a Mycelium version Lucid Lab was not tested with. Do not act on it.
-- The files it created or changed (`.lucid-lab/gate.json`, `.gitignore`, and `tools.json` when `--tools` ran) and the effective config, and which linters were found.
+- The files it created or changed (`.lucid-lab/gate.json`, `.gitignore`, `.lucid-lab/harness.json` when `--harness` ran, and `tools.json` when `--tools` ran), the effective config, and which linters were found.
 - The gate is live on the next tool call in any Claude Code, Codex, OpenCode or Antigravity session that loaded and enabled this plugin's hooks at start (OpenCode: the `opencode/` plugin directory in `plugins`, see the installation page); a session started before the plugin was installed needs a restart.
-- How to use it: a grill plan that ends with `Plan status: READY` or `READY_WITH_ASSUMPTIONS` shows a card with `approve plan <hash>`; typing `approve` (or that line) allows the runs it names for `approval_hours`; a bare `approve` takes the card shown last. `allow explore` lets `LUCID_LAB_EXPLORE=1` runs through for the session; `allow explore <plan hash>` bounds it to that plan's analysis paths.
+- How to use it: a grill plan that ends with `Plan status: READY` or `READY_WITH_ASSUMPTIONS` shows a card with `approve plan <hash>`; typing `approve` (or that line) allows the runs it names for `approval_hours`; a bare `approve` takes the card shown last. Type `mode explore` (or `mode explore <plan hash>` for a bounded detour, `mode mindful` to return, `mode status` / `mode preview` to inspect) for ungated exploratory runs without `LUCID_LAB_EXPLORE=1` prefixes (legacy `allow explore` remains supported). Type `mode harness <default|supervised|airlock|enforce|shadow>` to adjust Mindful autonomy and enforcement in `.lucid-lab/harness.json` without editing JSON.
 - Offer to commit `.gitignore`; `.lucid-lab/` itself stays untracked.
 
 ## 5. Mode `repo`: Lay out a new repository

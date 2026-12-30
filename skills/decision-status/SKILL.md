@@ -10,15 +10,15 @@ Settle which past decision binds the current task. Retrieve only the entries the
 
 ## 1. Retrieve the touched thread
 
-- Requires `.living/decisions.md`. Without it, say so and stop.
+- Requires `.living/decisions.md` or at least one `--decisions-tsv PATH` (`analysis/<name>/logs/decisions.tsv`). Without either, say so and stop.
 - Name the decision points the task depends on (for example batch correction, the DE model, a cohort filter). For each, pick tags from `.living/INDEX.md` or the entries' `**Tags**:` lines, and plain terms for the method names. About half the entries in real logs carry no tags, so always pass terms as well.
 - Run the parser beside this file, from stdin so Mycelium's hooks stay closed:
 
   ```bash
-  <skill-dir>/../../hooks/llpy - --living-dir .living --tag <tag> --term '<regex>' < <skill-dir>/scripts/decision_threads.py
+  <skill-dir>/../../hooks/llpy - --living-dir .living [--decisions-tsv analysis/<name>/logs/decisions.tsv] --tag <tag> --term '<regex>' < <skill-dir>/scripts/decision_threads.py
   ```
 
-  `--tag` and `--term` repeat; `--include-learnings` also searches `learnings.md`; `--json` gives the raw records. Running the script by path opens Mycelium's post-action cycle, so never do that. If the command fails (for example `llpy` finds no Python 3.12 or later), fall back to `rg -n '^#{2,3} .*<term>' .living/decisions.md` and read the entries directly.
+  `--tag`, `--term`, and `--decisions-tsv` repeat (`--decisions-tsv PATH` extracts non-`start` `drift:`, `improvised:`, and `explore:` rows from `logs/decisions.tsv` even when `.living/decisions.md` is absent); `--include-learnings` also searches `learnings.md`; `--json` gives the raw records. Running the script by path opens Mycelium's post-action cycle, so never do that. If the command fails (for example `llpy` finds no Python 3.12 or later), fall back to `rg -n '^#{2,3} .*<term>' .living/decisions.md` and read the entries directly.
 - The output is extraction only. `status`, `supersedes`, `scope`, and `revisit` are raw field text (both `**Field**:` and `**Field:**` are read); `hints` are status words found in the heading. None of them is a verdict.
 - Read the body of every listed entry that could bind the task before resolving anything. A heading word such as "held" may be qualified in the body.
 

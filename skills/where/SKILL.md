@@ -18,7 +18,7 @@ Send each as the whole prompt. The gate answers it before the agent sees it.
 | `where short` | The name, then five lines: aim, state, next, then, block. |
 | `where all` | One line per analysis under a gated root, newest activity first, with the status word from `ANALYSIS_MANIFEST.md` when it lists one. |
 
-The analysis is the open `focus` folder, else the analysis folder of the current directory. The typed word needs the gate on; while the gate is off or paused by `/goal`, use `/lucid-lab:where`.
+The analysis is the open `focus` folder, else the analysis folder of the current directory. The typed word stays active in `mode explore` (including `mode explore --repo`) and under Antigravity's gated `/lucid-lab:goal-run` contract; while the gate is off (`gate off`) or paused by Claude Code's built-in `/goal`, use `/lucid-lab:where`.
 
 ## What you do
 

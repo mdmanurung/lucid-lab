@@ -23,7 +23,7 @@ If unclear, ask once ("review the working tree, last commit, or a specific PR?")
 - **Whole analysis**: `/lucid-lab:review analysis/<name>`; **Pasted diff**: use verbatim.
 - **Options**: `--focus <items>` (conclusion IDs or paths), `--cleared <items>` (boundary context; requires `--focus`), `--all-frontier` (all specialists on primary model), `--no-tripwires` (skip Step 5).
 
-Collect project context (`UPPER_SNAKE_CASE.md`, `specification.md`, `.living/decisions.md`, `.living/conventions/`, results docs, `outputs/tables/*`, `outputs/numbers.json`) for every scope.
+Collect project context (`UPPER_SNAKE_CASE.md`, `specification.md`, `.living/decisions.md`, `logs/decisions.tsv`, `.living/conventions/`, results docs, `outputs/tables/*`, `outputs/numbers.json`) for every scope.
 
 For R/Python packages or reusable tools (`DESCRIPTION`, `pyproject.toml`), also audit against [package-lifecycle.md](../iterate/references/package-lifecycle.md) (`10.1371/journal.pcbi.1015015`): buried cohort defaults and parameter sensitivity (Tips 3, 8), crash-only or tautological AI tests (Tip 6), official-registry dependencies/licenses/citations (Tip 8), user-doc operational boundaries and release status (`experimental | maintained | deprecated`, Tips 7, 10), treating multi-agent findings as leads for human verification (Tip 9).
 
@@ -99,8 +99,7 @@ rediscovering the tree. Keep it to an index, not file contents:
   branch vs main), extract these headers and keys from the reviewed revision
   SHA rather than the live working tree, and mark untracked or generated
   artifacts unavailable unless tied to that revision;
-- the context files (`.living/decisions.md`, `.living/learnings.md`,
-  specifications, convention packs);
+- the context files (`.living/decisions.md`, `.living/learnings.md`, analysis `logs/decisions.tsv` — noting unpromoted `explore:*`, `drift:*`, and `improvised:*` rows — specifications, convention packs);
 - for a scoped review, the resolved focus and boundary sets;
 - when `results-and-claims` splits into Half A and Half B, the explicit
   partition (which conclusions/analyses, shared cross-cutting documents or
@@ -274,11 +273,15 @@ The specialists whose checks need the most judgement run on the
 `bioinformatics`, and the Step 3 synthesis, which you do yourself.
 
 The more mechanical specialists, `llm-failure-modes`, `doc-schema-fidelity`,
-and `code-quality`, run on the **lighter** tier when the host lets you choose
-a model per sub-agent. Pick the host's faster, cheaper general model by the
-alias the host documents (on Claude Code, for example, the sub-agent tool's
-`sonnet` alias). Never write a versioned model ID into a dispatch. Fall back
-to the primary model, without failing the review, when:
+and `code-quality`, run on the **lighter** tier (`model_tier` configured in
+`.lucid-lab/models.json`, such as `flash` or the host's lighter general tier)
+when the host lets you choose a model per sub-agent. Never hardcode a
+vendor-specific or versioned model ID into a dispatch. When
+`.lucid-lab/harness.json` enables `require_cross_vendor_judge` (the default in
+`supervised` and `airlock` autonomy), dispatch judge/review sub-agents on an
+explicit cross-vendor model different from `parent_model` (or run in-line on
+hosts without per-agent model selection). Fall back to the primary model,
+without failing the review, when:
 
 - the sub-agent tool has no model choice, or rejects the lighter model;
 - you are running the checklists in-line;

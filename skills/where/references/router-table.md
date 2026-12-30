@@ -28,6 +28,13 @@
 | `/lucid-lab:init` | Turn on the plan-approval gate, set up a new analysis or Python repo, or generate an interactive cluster setup wizard. |
 | `/lucid-lab:ideas` | Park a passing idea into todo/, triage open ideas in todo/TODO_REGISTRY.md, or brainstorm research directions using Mycelium persona conventions. |
 
+## I am running approved work
+
+| Type | What it does |
+|---|---|
+| `/lucid-lab:analyze` | Run computational analysis using registered datasets, project conventions, and validation checks. |
+| `/lucid-lab:goal-run` | Run an approved plan hash as a bounded /goal contract with L1-L4 checks, auto-handoff, and optional SLURM watch. |
+
 ## I am exploring
 
 | Type | What it does |
@@ -35,8 +42,6 @@
 | `/lucid-lab:explore` | Route ungated auto/explore goals to pilot experiments, throwaway prototypes, hillclimbing, or blinded arenas. |
 | `/lucid-lab:iterate` | Run a tree of experiments on one fixed command, one git branch per node, until a stop rule you chose is met. |
 | `/lucid-lab:check-first` | Write invariants/known-answer checks before analysis code, prototype on a synthetic toy dataset, and enforce plot-first evidence for conclusions. |
-| `/lucid-lab:analyze` | Run computational analysis using registered datasets, project conventions, and validation checks. |
-| `/lucid-lab:goal-run` | Run an approved plan hash as a bounded /goal contract with L1-L4 checks, auto-handoff, and optional SLURM watch. |
 
 ## Something looks wrong
 

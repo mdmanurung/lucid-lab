@@ -9,10 +9,14 @@ The test states no promise. What 1.x keeps is decided on the page (UD-62, UD-65)
 Standard library only; runs on Python 3.12.
 """
 
+import importlib.util
 import json
 import os
 import re
+import sys
 import unittest
+
+sys.dont_write_bytecode = True
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = os.path.join(REPO, "docs", "reference", "compatibility.md")
@@ -20,6 +24,17 @@ STATE_PAGE = os.path.join(REPO, "docs", "reference", "state-files.md")
 QUESTIONS_PAGE = os.path.join(REPO, "skills", "grill", "references", "questions-schema.md")
 ENV_VARS = ("LUCID_LAB_PYTHON", "LUCID_LAB_EXPLORE", "LUCID_LAB_REEXEC")
 PROMPT_FILES = ("hooks/gate.py", "hooks/mode.py", "hooks/focus.py", "hooks/whereami.py")
+
+
+def _load_sync_doc_tables():
+    path = os.path.join(REPO, "tests", "sync_doc_tables.py")
+    spec = importlib.util.spec_from_file_location("sync_doc_tables", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+sync_doc_tables = _load_sync_doc_tables()
 
 
 def read(rel):
@@ -377,6 +392,35 @@ class FrozenSurfaceTest(unittest.TestCase):
 
     def test_quoted_sentence_red(self):
         self.assertTrue(check_quoted_sentence(planted(self.page, "stays readable by every 1.x release", "stays readable by every release"), self.state))
+
+    # single-source generated doc tables (tests/sync_doc_tables.py)
+    def test_generated_doc_tables_control(self):
+        self.assertEqual(sync_doc_tables.check_all(REPO), [])
+
+    def test_generated_doc_tables_red(self):
+        n_skills = len(self.folders)
+        drifted_readme = planted(
+            read("README.md"),
+            "[All {} skills]".format(n_skills),
+            "[All {} skills]".format(n_skills - 1),
+        )
+        problems = sync_doc_tables.check_all(REPO, overrides={"README.md": drifted_readme})
+        self.assertTrue(problems)
+        self.assertTrue(any("README.md" in p and "readme_all_skills_bullet" in p for p in problems), problems)
+
+        drifted_commands = planted(read("docs/commands.md"), "| `hints on`, `hints off` |", "| `tips on`, `tips off` |")
+        cmd_problems = sync_doc_tables.check_all(REPO, overrides={"docs/commands.md": drifted_commands})
+        self.assertTrue(cmd_problems)
+        self.assertTrue(any("docs/commands.md" in p and "commands_typed" in p for p in cmd_problems), cmd_problems)
+
+        missing_marker = planted(
+            read("docs/reference/index.md"),
+            "<!-- BEGIN:gen:reference_index_toctree -->",
+            "<!-- BEGIN:gen:broken_marker -->",
+        )
+        marker_problems = sync_doc_tables.check_all(REPO, overrides={"docs/reference/index.md": missing_marker})
+        self.assertTrue(marker_problems)
+        self.assertTrue(any("missing marker block" in p and "reference_index_toctree" in p for p in marker_problems), marker_problems)
 
 
 if __name__ == "__main__":

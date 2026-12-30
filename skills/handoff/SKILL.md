@@ -70,6 +70,8 @@ Run `git log --oneline <hash>..HEAD` and `git status --short`, with `<hash>` fro
 - Tests: <passing / failing, with the failing name>
 - Run: <newest `logs/CHANGES.md` heading, with its changed code files and step folders> (or, for a legacy run, <`outputs/current` target, or the newest run> · status <RUN.txt status> · kind <kind>; or `flat layout`, or `no run`); read from `logs/CHANGES.md`, else `outputs/*/RUN.txt` ([analysis layout](../../docs/concepts/analysis-layout.md))
 - Active card / validation gaps: <active `card` / plan `<hash>`, open `L1`–`L4` `gap`s in the 4-Layer Validation Recipe>
+- Mode & harness: <active `mode` (`mindful` or `explore`, with `episode_id` if exploring); `harness` `autonomy`/`enforcement` from `mode status` / `mode preview`>
+- Open decision-log drifts: <open `drift:` / `improvised:` rows in `<analysis>/logs/decisions.tsv`, or `none`>
 - Results: <conclusion> — <its inspected figure path, `table fallback: <reason>`, or `unsupported`> (one line each; see plot-first)
 - Assumed, not run: <belief not checked this session, or none>
 - <anything running: job IDs, servers, envs>
@@ -98,7 +100,7 @@ Rules:
 - `Assumed, not run` lists what the next session must not treat as verified: a belief from memory, a command not run, a path not opened. Write `none` when there is nothing.
 - Each open item carries `lean (not a decision): …`, the agent's leaning in one line. The user has not approved it. The next session must not read it as a decision or act on it without asking.
 - Locked decisions and dead ends earn their space: they stop the next session re-asking or re-trying. Keep the reason with each.
-- In a Mycelium repository (`.living/` exists), link to `.mycelium/last-session.md` and to `.living/decisions.md` or `learnings.md` entries by heading; do not copy them. Never write to Mycelium's files from this skill.
+- In a Mycelium repository (`.living/` exists), `HANDOFF.md` is the concise next-session resume brief while `.mycelium/last-session.md` is Mycelium's chronological session log: link to `.mycelium/last-session.md` and to `.living/decisions.md` or `learnings.md` entries by heading instead of copying them. Never write to Mycelium's files from this skill.
 - A pending plan is never summarised: point to its stored copy, or, when there is none, paste the whole brief under `## Pending plan (verbatim)`. That section does not count toward the line limit. With a pending plan, the next action is to re-present it.
 - Suggested skills names only skills that fit the next action; the next session invokes them itself. Omit the section when none apply.
 

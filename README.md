@@ -29,14 +29,16 @@ See the [Quickstart](docs/start/first-plan.md) for your first 10 minutes, and [I
 <summary>Codex CLI hook approval, upgrades, and legacy migration</summary>
 
 - **Upgrades & marketplace sync:** Run `codex plugin marketplace upgrade lucid-lab` (check `codex plugin list --json`) or `codex update` to pull new releases from the marketplace source.
-- **Hook trust in Codex 0.169.0+:** Codex binds each hook approval to the installed plugin's contents, so after every Lucid Lab upgrade or reinstall, fully quit and reopen the Codex desktop app, trust the fourteen Lucid Lab command hooks there, and restart Codex. You can inspect them with `/hooks` in the CLI, but on Codex 0.169.0 approving in the CLI saved an incomplete approval that still skipped them.
+- **Hook trust in Codex 0.169.0+:** Codex binds each hook approval to the installed plugin's contents, so after every Lucid Lab upgrade or reinstall, fully quit and reopen the Codex desktop app, trust the fourteen Lucid Lab command hooks there, and restart Codex. You can open `/hooks` in the CLI to inspect them (or check `hooks/list` / `trustStatus`), but on Codex 0.169.0 approving in the CLI may show the hooks as trusted while saving an incomplete approval that still skipped them.
 - **Handoffs & legacy migration:** Hook-driven handoffs write to `SESSION HANDOFF PATH`. Use `$lucid-lab:core` to migrate older `.living/` or `mycelium-extra` repositories (`./hooks/ll migrate --repo .`). Migration is idempotent.
 
 </details>
 
 ## The four primary verbs
 
-Start with four entry verbs; the remaining 19 skills stay available as specialist commands and aliases (`where --skills` lists all 23).
+<!-- BEGIN:gen:readme_verb_summary -->
+Start with four entry verbs; the remaining 20 skills stay available as specialist commands and aliases (`where --skills` lists all 24).
+<!-- END:gen:readme_verb_summary -->
 
 | Verb | You type | What happens |
 |---|---|---|
@@ -44,6 +46,11 @@ Start with four entry verbs; the remaining 19 skills stay available as specialis
 | Run | `/lucid-lab:analyze` | Executes approved steps using registered datasets, convention packs, and `scilintr`, and records run receipts. |
 | [Verify](docs/verify.md) | `/lucid-lab:verify <hash>` | Compares receipts and outputs with the plan; unchecked items show as gaps. |
 | [Orient](docs/guides/stay-oriented.md) | `where` or `/lucid-lab:where` | Shows the analysis orientation card, switches focus (`focus`), and routes to specialist skills such as [`handoff`](docs/handoff.md) (`where --skills`). |
+
+### Two modes: Mindful and Explore
+
+- **Mindful** (default): gated plan approval, run receipts, and zero-JSON autonomy control via typed `mode harness <default|supervised|airlock|enforce|shadow>` (`mode preview` to inspect).
+- **Explore** (`mode explore` + `/lucid-lab:explore`): ungated scratch pilots, throwaway prototypes, hillclimbing, and arenas under a 2-rule safety fuse (protecting `data/raw/` and git history), auto-returning to `mindful` on new sessions. Promote findings to reportable work with `hooks/ll verify promote <episode_id>`, `mode mindful`, and `/lucid-lab:grill`.
 
 ## Limits
 
@@ -55,7 +62,9 @@ The approval gate denies a covered run that no approval names, of the command fo
 - **[Scientific Rigor & Anti-Slop Operating Standard](skills/core/references/scientific-rigor.md)** & **[4-Layer Validation Recipe](docs/validation-recipes.md#the-4-layer-validation-recipe)** — `L1` Implementation, `L2` Biological/Scientific, `L3` Parameter Robustness, `L4` Clean-Environment Reproducibility (passing Layer 1 never implies passing Layers 2–4).
 - **[Visualization style](skills/core/references/visualization-style.md)** & **[Declared workflows](skills/core/references/workflow-guide.md)** — plot-category rules (`PaCMAP`, `PCA`, `boxplots`, `violins`, `scatter`, `heatmaps`) and Snakemake / DVC / R `{targets}` (`_targets.R`) pipelines.
 - **[Walkthrough](docs/walkthrough.md)** & **[Worked example](docs/example.md)** — one simulated study from question to verified provenance.
-- **[All 23 skills](docs/concepts/jobs.md)**, **[Commands](docs/commands.md)** & **[Package development](docs/guides/develop-a-package.md)** — full skill map, typed commands, and iterative tool development.
+<!-- BEGIN:gen:readme_all_skills_bullet -->
+- **[All 24 skills](docs/concepts/jobs.md)**, **[Commands](docs/commands.md)** & **[Package development](docs/guides/develop-a-package.md)** — full skill map, typed commands, and iterative tool development.
+<!-- END:gen:readme_all_skills_bullet -->
 - **[Development](docs/development.md)** & **[Decisions](docs/decisions.md)** — test suite, release steps, and design choices.
 
 ## Citation and license

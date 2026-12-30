@@ -1,6 +1,6 @@
 ---
 name: verify
-description: "Check what ran against an approved grill plan, audit manuscripts, and write provenance. Subcommands: list, report, write, close, stale, status, diff, explore, multiplicity, runs, refs, disclose, exercise, crate, reproduce, knobs, manuscript. Not for planning (grill) or code review."
+description: "Check what ran against an approved grill plan, audit manuscripts, and write provenance. Subcommands: list, report, write, close, stale, status, diff, explore, promote, multiplicity, runs, refs, disclose, exercise, crate, reproduce, knobs, manuscript. Not for planning (grill) or code review."
 ---
 
 # Lucid Lab: Verify
@@ -13,7 +13,7 @@ Run `<skill-dir>/../../hooks/ll verify exercise`. Keep the printed synthetic lab
 
 ## 1. Find the plan
 
-- `list`, `report`, `write`, `diff`, `multiplicity`, and `explore` require `.lucid-lab/gate.json`. `stale`, `status`, `runs`, `refs`, `knobs`, and `manuscript` run without a gate.
+- `list`, `report`, `write`, `close`, `diff`, `multiplicity`, `explore`, and `promote` require `.lucid-lab/gate.json`. `stale`, `status`, `runs`, `refs`, `knobs`, and `manuscript` run without a gate.
 - Use the hash the user gives, or list approved plans, newest first:
 
   ```bash
@@ -37,7 +37,7 @@ What `report` checks (full rules in `references/verify-details.md`):
 - **Default reasons & knobs**: checks `default:` rows via `plan-review/scripts/default_reasons.py` (`info`), and lists unnamed `UPPER_SNAKE` knobs (`knobs SCRIPT ...`).
 - **Claims (`<!-- claims`)**: checks `value | file column [row]` in `<NAME>.md`, `Outputs:` Markdown files, or `--claims <path>` docs. Rounded matches pass; truncated matches are `verified-truncated`; contradictions or explore outputs block.
 - **Citations**: checks DOIs, `PMID: <n>`, and `arXiv: <id>`. Offline is `not checked (offline)` (gap); `report <hash> --resolve-citations [--contact <email>]` queries Crossref, NCBI, and arXiv.
-- **Decisions (`logs/decisions.tsv`)**: checks post-approval rows against plan IDs; empty/unmapped `plan_row` blocks as an unplanned impactful choice.
+- **Decisions (`logs/decisions.tsv`)**: checks post-approval rows against plan IDs; empty/unmapped `plan_row` blocks as an unplanned impactful choice. A post-approval `explore:<ep>` detour row from an authorized episode with no explore-origin outputs records a `gap` (`CONFORMS_WITH_GAPS`, disclosing multiplicity), while an unauthorized episode or any unpromoted explore-origin output `BLOCK`s (`DOES_NOT_CONFORM`).
 - **Explain (`<!-- explain -->`)**: checks `number | factor | figure path` against matched runs; explore figures block.
 - **Validation, Plan evidence, Recovery, Qualification**: evaluates `<!-- validation-bindings -->`, `<!-- plan-evidence -->`, multi-attempt recovery, and produces the **Qualification** table (`qualified` / `not qualified`) and `Verify status:` (`CONFORMS`, `CONFORMS_WITH_GAPS`, `DOES_NOT_CONFORM`).
 
@@ -48,6 +48,7 @@ Other read-only modes (see `references/verify-details.md` and `references/manusc
 - `<skill-dir>/../../hooks/ll verify refs <path> [--sha SHA256]` — find saved plans pinning a file.
 - `<skill-dir>/../../hooks/ll verify status` — overview table of all approved/verified plans.
 - `<skill-dir>/../../hooks/ll verify explore` — list explore runs eligible for promotion in `grill`.
+- `<skill-dir>/../../hooks/ll verify promote [episode_id]` — assemble a read-only promotion packet (`latest` by default) isolating one `mode explore` episode's receipts, `decisions.tsv` log, and `plans/tree.jsonl` runs for `/lucid-lab:grill`.
 - `<skill-dir>/../../hooks/ll verify diff <old-hash> <new-hash>` — compare two plan versions row-by-row.
 - `<skill-dir>/../../hooks/ll verify multiplicity <hash>` — count earlier plan revisions and explore runs.
 - `<skill-dir>/../../hooks/ll verify runs [RESULTS_DIR]` — list `results/` / `outputs/` runs and symlinks.

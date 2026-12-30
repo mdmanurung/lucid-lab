@@ -15,7 +15,7 @@ Each tier builds on the previous one. These are workflow choices, not settings, 
 
 ## Jobs
 
-Five jobs, and the skills that serve each. The [jobs page](concepts/jobs.md) maps all 23 skills.
+Five jobs, and the skills that serve each. The [jobs page](concepts/jobs.md) maps all 24 skills.
 
 | Job | Skills | Guide |
 |---|---|---|
@@ -42,7 +42,7 @@ Answer the questions that affect the plan, then read its steps, assumptions and 
 3. Type `approve` in the same session. It approves the card shown last; `approve plan <hash>` picks an older one.
 4. Run the approved steps as you usually do, or use `/lucid-lab:analyze <name>`.
 
-Covered commands are denied until approved, changed pinned inputs block, and each run leaves a receipt. Default gated paths are `analysis/**` and `nbs/**`; default gated commands are `sbatch`, `snakemake` and `nextflow`. Details: [Approval gate](approval-gate.md).
+Covered commands are denied until approved, changed pinned inputs block, and each run leaves a receipt. Default gated paths are `analysis/**` and `nbs/**`; default gated commands are `sbatch`, `snakemake` and `nextflow`. Type `mode harness <default|supervised|airlock|enforce|shadow>` (or `mode preview`) to tighten Mindful write scope and spawn guardrails in `.lucid-lab/harness.json` without editing JSON. For ungated throwaway pilots, prototypes, or open optimization, type `mode explore` and use `/lucid-lab:explore` (no `LUCID_LAB_EXPLORE=1` prefix needed; a 2-rule safety fuse protects `data/raw/` and git history, and new sessions auto-return to `mindful`). Details: [Approval gate](approval-gate.md).
 
 ## Tier 3: Verify reportable work
 
@@ -56,7 +56,7 @@ Covered commands are denied until approved, changed pinned inputs block, and eac
 | `CONFORMS_WITH_GAPS` | Some evidence or checks are missing |
 | `DOES_NOT_CONFORM` | A blocking mismatch or failure was found |
 
-Verification reads records; it never re-runs the analysis, and a match does not make the science valid. See [Verification](verification.md).
+Verification reads records; it never re-runs the analysis, and a match does not make the science valid. If a finding started in `mode explore`, run `hooks/ll verify promote <episode_id>` (read-only), return to `mode mindful`, and `/lucid-lab:grill` a fresh plan with new `Outputs:` before running and verifying — unpromoted explore outputs block `verify`. See [Verification](verification.md).
 
 ## Tier 4: Full project workflow
 
@@ -73,6 +73,8 @@ Add a tool when the project needs it. You do not need every skill.
 | A check that a fresh reader can follow the handoff or the report | `handoff test` |
 | A quick, shareable read of whether a run answered the question | `report artifact <folder>` |
 | Which analysis this session works on | `focus <folder>` |
+| Ungated pilot experiments, prototypes, hillclimbing, or blinded arenas | `mode explore` + `explore` |
+| Adjust Mindful autonomy or enforcement without editing JSON | `mode harness <default\|supervised\|airlock\|enforce\|shadow>` |
 | What changed against the approved plan | `track-changes` |
 | Park an idea / choose the next one | `ideas` / `ideas triage` |
 | Stop a recurring mistake | `harden` |
