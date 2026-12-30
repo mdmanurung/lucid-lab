@@ -115,7 +115,9 @@ class MyceliumInterfaces(unittest.TestCase):
 
     def check_hook_lifecycle(self, project, host, parallel):
         root = Path(project.root)
-        (Path(project.bin) / 'python3').symlink_to(sys.executable)
+        py3_shim = Path(project.bin) / 'python3'
+        if not py3_shim.exists():
+            py3_shim.symlink_to(sys.executable)
         env = {k: v for k, v in os.environ.items() if not k.startswith(('MYCELIUM_', 'MX_'))
                and k not in ('CLAUDE_PROJECT_DIR', 'PLUGIN_ROOT')}
         env.update(PATH=project.bin + os.pathsep + env['PATH'],
@@ -211,7 +213,9 @@ class MyceliumInterfaces(unittest.TestCase):
         project = e2e_harness.Project.fresh(r=False)
         self.addCleanup(project.close)
         root = Path(project.root)
-        (Path(project.bin) / 'python3').symlink_to(sys.executable)
+        py3_shim = Path(project.bin) / 'python3'
+        if not py3_shim.exists():
+            py3_shim.symlink_to(sys.executable)
         base_env = {k: v for k, v in os.environ.items() if not k.startswith(('MYCELIUM_', 'MX_'))
                     and k not in ('CLAUDE_PROJECT_DIR', 'PLUGIN_ROOT')}
         base_env.update(
