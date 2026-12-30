@@ -33,10 +33,12 @@ STATE_DIR = ".lucid-lab"
 TESTED_MYCELIUM = ("0.9.3", "0.11.0")  # the versions whose hooks and files the docs were checked against
 IGNORE_LINE = STATE_DIR + "/"
 ARTIFACT_DIR = ".lucid-lab-artifacts"  # outside STATE_DIR: the gate denies agent writes there
-# Every key gate.json reads, with the default the gate uses. gate_init runs from stdin and cannot import
-# hooks/gate.py, so this mirrors it; skills/init/tests/test_gate_init.py fails if the two drift.
+# Every key gate.json reads, with the default the gate uses. When a plugin root is reachable (run by path,
+# `--plugin-root`, or $LL_PLUGIN_ROOT / $CLAUDE_PLUGIN_ROOT / $PLUGIN_ROOT), these are imported directly
+# from hooks/config_schema.py; stdin execution without a plugin root falls back to the inline mirrors below,
+# and skills/init/tests/test_gate_init.py fails if the two ever drift.
 # null: unset (no limit / off).
-DEFAULTS = {
+_FALLBACK_DEFAULTS = {
     "gated_paths": ["analysis/**", "nbs/**"],
     "gated_commands": ["sbatch", "snakemake", "nextflow"],
     "approval_hours": 24,
@@ -62,15 +64,63 @@ DEFAULTS = {
     "dev_packages": [],
     "preset": "standard",
 }
-# gate.PRESETS, mirrored like DEFAULTS, for --diagnose. init writes only the preset's name: a written key would
-# override the preset after the user edits "preset" by hand.
-PRESETS = {
+# config_schema.PRESETS, mirrored like DEFAULTS for stdin fallback. init writes only the preset's name:
+# a written key would override the preset after the user edits "preset" by hand.
+_FALLBACK_PRESETS = {
     "standard": {},
     "strict": {"on_error": "deny", "lint_before_run": "block", "lint_before_stop": True,
                "confirm_writes": True, "loops": "block", "companions": "block"},
     "minimal": {"pin_scripts": False, "card_lint": False, "card_coverage": False,
                 "lint_on_write": False, "companions": "off"},
 }
+
+
+def _argv_plugin_root(argv):
+    for i, token in enumerate(argv):
+        if token == "--plugin-root" and i + 1 < len(argv):
+            return argv[i + 1]
+        if token.startswith("--plugin-root="):
+            return token.split("=", 1)[1]
+    return None
+
+
+def _load_config_schema(plugin_root=None):
+    """Import hooks/config_schema.py when a plugin root is reachable; return None for pure-stdin fallback."""
+    candidates = []
+    if plugin_root:
+        candidates.append(plugin_root)
+    cli_root = _argv_plugin_root(sys.argv[1:])
+    if cli_root:
+        candidates.append(cli_root)
+    for name in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+        if os.environ.get(name):
+            candidates.append(os.environ[name])
+    here = globals().get("__file__")
+    if isinstance(here, str) and os.path.isfile(here):
+        candidates.append(os.path.abspath(os.path.join(os.path.dirname(here), "..", "..", "..")))
+    for candidate in candidates:
+        path = os.path.join(os.path.abspath(candidate), "hooks", "config_schema.py")
+        if not os.path.isfile(path):
+            continue
+        prev = sys.dont_write_bytecode
+        try:
+            sys.dont_write_bytecode = True  # --diagnose writes nothing
+            spec = importlib.util.spec_from_file_location("lucid_lab_config_schema", path)
+            if spec is None or spec.loader is None:
+                continue
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+        except Exception:
+            continue
+        finally:
+            sys.dont_write_bytecode = prev
+    return None
+
+
+_config_schema = _load_config_schema()
+DEFAULTS = _config_schema.DEFAULTS if _config_schema is not None else _FALLBACK_DEFAULTS
+PRESETS = _config_schema.PRESETS if _config_schema is not None else _FALLBACK_PRESETS
 
 HARNESS_SCHEMA = "lucid-lab.harness.v1"
 HARNESS_ALIASES = {"standard": "default"}
@@ -420,30 +470,32 @@ def mycelium_notice(root):
 
 # ---------------------------------------------------------------- --diagnose (read-only)
 
-def _number(value):
-    try:
-        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
-    except OverflowError:  # an integer too large for a float
+def _fallback_number(value):
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:  # an integer too large for a float
+        return math.isfinite(value) and value >= 0
+    except OverflowError:
         return False
 
 
-def _strings(value):
+def _fallback_strings(value):
     return isinstance(value, list) and all(isinstance(item, str) for item in value)
 
 
-def _whole(value, low):
+def _fallback_whole(value, low):
     return isinstance(value, int) and not isinstance(value, bool) and value >= low
 
 
-# gate.json key -> (what the gate accepts, test). These mirror the checks in hooks/gate.py and
-# hooks/gate_run.py; gate_init runs from stdin and cannot import them, so keep the two in step.
-CONFIG_RULES = {
-    "gated_paths": ("a list of strings", _strings),
-    "gated_commands": ("a list of strings", _strings),
-    "approval_hours": ("a number of 0 or more", lambda v: _number(v) and v >= 0),
-    "pin_hash_mb": ("a number of 0 or more", lambda v: _number(v) and v >= 0),
-    "pin_seconds": ("a number of 0 or more", lambda v: _number(v) and v >= 0),
-    "scan_seconds": ("a number of 0 or more (used between 1 and 8)", lambda v: _number(v) and v >= 0),
+# gate.json key -> (what the gate accepts, test). Loaded from hooks/config_schema.py when available;
+# stdin fallback mirrors it and skills/init/tests/test_gate_init.py fails if the two drift.
+_FALLBACK_CONFIG_RULES = {
+    "gated_paths": ("a list of strings", _fallback_strings),
+    "gated_commands": ("a list of strings", _fallback_strings),
+    "approval_hours": ("a number of 0 or more", lambda v: _fallback_number(v) and v >= 0),
+    "pin_hash_mb": ("a number of 0 or more", lambda v: _fallback_number(v) and v >= 0),
+    "pin_seconds": ("a number of 0 or more", lambda v: _fallback_number(v) and v >= 0),
+    "scan_seconds": ("a number of 0 or more (used between 1 and 8)", lambda v: _fallback_number(v) and v >= 0),
     "scan_mtime_filter": ("true or false", lambda v: isinstance(v, bool)),
     "planning_line": ("true or false", lambda v: isinstance(v, bool)),
     "where_mycelium": ("true or false", lambda v: isinstance(v, bool)),
@@ -458,11 +510,16 @@ CONFIG_RULES = {
     "loops": ('"off", "warn" or "block"', lambda v: v in ("off", "warn", "block")),
     "companions": ('"off", "warn" or "block"', lambda v: v in ("off", "warn", "block")),
     "on_error": ('"allow" or "deny"', lambda v: v in ("allow", "deny")),
-    "dev_packages": ("a list of strings", _strings),
-    "max_runs_per_approval": ("a whole number of 1 or more (or null/unset)", lambda v: v is None or _whole(v, 1)),
-    "checkpoint_steps": ("a whole number of 1 or more, or 0 for off (or null/unset)", lambda v: v is None or _whole(v, 0)),
+    "dev_packages": ("a list of strings", _fallback_strings),
+    "max_runs_per_approval": ("a whole number of 1 or more (or null/unset)", lambda v: v is None or _fallback_whole(v, 1)),
+    "checkpoint_steps": ("a whole number of 1 or more, or 0 for off (or null/unset)", lambda v: v is None or _fallback_whole(v, 0)),
     "preset": ('"standard", "strict" or "minimal"', lambda v: v in ("standard", "strict", "minimal")),
 }
+
+_number = _config_schema._number if _config_schema is not None else _fallback_number
+_strings = _config_schema._strings if _config_schema is not None else _fallback_strings
+_whole = _config_schema._whole if _config_schema is not None else _fallback_whole
+CONFIG_RULES = _config_schema.CONFIG_RULES if _config_schema is not None else _FALLBACK_CONFIG_RULES
 
 
 # What the gate does with an invalid value (hooks/gate.py reads each key its own way); keep in step with it.

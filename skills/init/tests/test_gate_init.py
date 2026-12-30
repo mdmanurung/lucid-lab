@@ -381,6 +381,41 @@ class DiagnoseTest(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("gate_under_test", GATE)
         gate = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(gate)
+        schema_path = os.path.join(PLUGIN, "hooks", "config_schema.py")
+        spec = importlib.util.spec_from_file_location("config_schema_under_test", schema_path)
+        config_schema = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(config_schema)
+        self.assertIsNotNone(init._config_schema)
+        self.assertEqual(init.DEFAULTS, config_schema.DEFAULTS)
+        self.assertEqual(init.PRESETS, config_schema.PRESETS)
+        self.assertEqual(init._FALLBACK_DEFAULTS, config_schema.DEFAULTS)
+        self.assertEqual(init._FALLBACK_PRESETS, config_schema.PRESETS)
+        self.assertEqual(set(init.CONFIG_RULES), set(config_schema.CONFIG_RULES))
+        self.assertEqual(set(init._FALLBACK_CONFIG_RULES), set(config_schema.CONFIG_RULES))
+        self.assertEqual(gate.DEFAULTS, config_schema.DEFAULTS)
+        self.assertEqual(gate.PRESETS, config_schema.PRESETS)
+        hooks_dir = os.path.join(PLUGIN, "hooks")
+        if hooks_dir not in sys.path:
+            sys.path.insert(0, hooks_dir)
+        import config_schema as live_schema
+        import gate as live_gate
+        self.assertIs(live_gate.DEFAULTS, live_schema.DEFAULTS)
+        self.assertIs(live_gate.PRESETS, live_schema.PRESETS)
+        # Stdin fallback works cleanly when no plugin-root env var or --plugin-root is set.
+        clean_env = {k: v for k, v in os.environ.items()
+                     if k not in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT")}
+        with open(SCRIPT) as source:
+            stdin_out = subprocess.check_output(
+                [sys.executable, "-", "--root", self.root, "--preset", "strict", "--dry-run"],
+                stdin=source, universal_newlines=True, env=clean_env,
+            )
+        self.assertIn('"on_error": "deny"', stdin_out)
+        with open(SCRIPT) as source:
+            env_out = subprocess.check_output(
+                [sys.executable, "-", "--root", self.root, "--preset", "strict", "--dry-run"],
+                stdin=source, universal_newlines=True, env=dict(clean_env, LL_PLUGIN_ROOT=PLUGIN),
+            )
+        self.assertEqual(env_out, stdin_out)
         self.assertEqual(set(init.DEFAULTS), set(init.CONFIG_RULES))
         for key, value in gate.DEFAULTS.items():
             self.assertEqual(init.DEFAULTS[key], value, key)
