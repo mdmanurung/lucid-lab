@@ -650,11 +650,20 @@ class DualModeTest(unittest.TestCase):
         _verb, _opts, err = mode.parse_command("mode mindful --bogus")
         self.assertIn("mode mindful --repo", err)
 
-        # Claude, Codex, and OpenCode report both `safety fuse` and `step breakpoints` enforced.
-        for host_name in ("claude", "codex", "opencode"):
+        # Claude, Codex, and OpenCode report `safety fuse`, `write_scope`, and `step breakpoints` enforced,
+        # and tag Antigravity-only levers explicitly in prompt_only.
+        for host_name in ("antigravity", "claude", "codex", "opencode"):
             enforced = mode.HOST_CAPABILITIES[host_name]["enforced"]
-            self.assertIn("safety fuse", enforced, host_name)
-            self.assertIn("step breakpoints", enforced, host_name)
+            for lever in ("safety fuse", "write_scope", "step breakpoints"):
+                self.assertIn(lever, enforced, (host_name, lever))
+        for host_name in ("claude", "codex", "opencode"):
+            prompt_only = mode.HOST_CAPABILITIES[host_name]["prompt_only"]
+            for lever in (
+                "spawn envelope & cross-vendor judge (Antigravity-only)",
+                "model routing (Antigravity-only)",
+                "goal bridge (Antigravity-only)",
+            ):
+                self.assertIn(lever, prompt_only, (host_name, lever))
 
     def test_stop_explore_and_explore_off_exit_native_explore(self):
         env = self.init_git()
@@ -830,6 +839,123 @@ class DualModeTest(unittest.TestCase):
             self.ag_tool("run_command", {"CommandLine": "git checkout ."}),
         )
         self.assertEqual(ag_co["decision"], "force_ask")
+
+    # --- 7. Typed `mode harness ...`, CLI refusal, pre-init refusal, consent smuggling ---
+
+    def test_mode_harness_typed_commands_cli_refusal_and_pre_init_guard(self):
+        # Pre-init: `mode harness` and `mode harness status` return read-only preview with zero disk writes.
+        plain = os.path.realpath(tempfile.mkdtemp(prefix="ll-preinit-harness-"))
+        self.addCleanup(shutil.rmtree, plain, True)
+        for cmd in ("mode harness", "mode harness status"):
+            rep = mode.apply_command(plain, cmd, session_id=self.sid, host="claude")
+            self.assertEqual(rep["decision"], "block", cmd)
+            self.assertIn("not initialized", rep["reason"], cmd)
+            self.assertIn("Antigravity-only", rep["reason"], cmd)
+        # Pre-init writes refuse cleanly and never create `.lucid-lab/`.
+        for cmd in ("mode harness supervised", "mode harness shadow", "mode harness airlock enforce"):
+            rep = mode.apply_command(plain, cmd, session_id=self.sid, host="claude")
+            self.assertEqual(rep["decision"], "block", cmd)
+            self.assertIn("/lucid-lab:init", rep["reason"], cmd)
+        self.assertFalse(os.path.exists(os.path.join(plain, ".lucid-lab")))
+
+        # Initialized repo: seed user parent_model & breakpoints, then switch via typed prompts.
+        self.write(
+            ".lucid-lab/harness.json",
+            json.dumps({
+                "schema": "lucid-lab.harness.v1",
+                "schema_version": 1,
+                "autonomy": "default",
+                "parent_model": "claude-opus-4",
+                "breakpoints": {"between_steps": ["02_qc"]},
+            }),
+        )
+
+        # Read-only `mode harness` & `mode harness status` return flight preview.
+        h_path = os.path.join(self.root, ".lucid-lab", "harness.json")
+        ro = self.prompt("mode harness", host="claude")
+        self.assertEqual(ro["decision"], "block")
+        self.assertIn("autonomy=default", ro["reason"])
+        self.assertIn("switch: type `mode harness <default|supervised|airlock|enforce|shadow>`", ro["reason"])
+
+        def read_harness():
+            with open(h_path, encoding="utf-8") as handle:
+                return json.load(handle)
+
+        # Switch to supervised (preserves parent_model and breakpoints).
+        sup = self.prompt("mode harness supervised")
+        self.assertIn("autonomy=supervised (was default)", sup["systemMessage"])
+        self.assertIn("write_scope=analysis", sup["systemMessage"])
+        raw = read_harness()
+        self.assertEqual(raw["autonomy"], "supervised")
+        self.assertEqual(raw["enforcement"], "enforce")
+        self.assertEqual(raw["parent_model"], "claude-opus-4")
+        self.assertEqual(raw["breakpoints"]["between_steps"], ["02_qc"])
+        self.assertNotIn("profile", raw)
+
+        # Switch enforcement only (`mode harness shadow`).
+        sh = self.prompt("mode harness shadow")
+        self.assertIn("enforcement=shadow (was enforce)", sh["systemMessage"])
+        raw2 = read_harness()
+        self.assertEqual(raw2["autonomy"], "supervised")
+        self.assertEqual(raw2["enforcement"], "shadow")
+
+        # 2-token switch (`mode harness airlock enforce`) and legacy alias (`mode harness standard shadow`).
+        air = self.prompt("mode harness airlock enforce")
+        self.assertIn("autonomy=airlock (was supervised)", air["systemMessage"])
+        self.assertIn("enforcement=enforce (was shadow)", air["systemMessage"])
+        raw3 = read_harness()
+        self.assertEqual(raw3["autonomy"], "airlock")
+        self.assertEqual(raw3["write_scope"]["mode"], "plan")
+        self.assertEqual(raw3["spawns"]["max_total_spawns"], 12)
+
+        # `format_status()` includes the concise `harness:` line.
+        st_rep = self.prompt("mode status", host="claude")
+        self.assertEqual(st_rep["decision"], "block")
+        self.assertIn("harness:       autonomy=airlock · enforcement=enforce · write_scope=plan", st_rep["reason"])
+
+        std = self.prompt("mode harness standard shadow")
+        self.assertIn("autonomy=default (was airlock)", std["systemMessage"])
+        raw4 = read_harness()
+        self.assertEqual(raw4["autonomy"], "default")
+        self.assertEqual(raw4["enforcement"], "shadow")
+        self.assertEqual(raw4["parent_model"], "claude-opus-4")
+        self.assertEqual(raw4["breakpoints"]["between_steps"], ["02_qc"])
+
+        # Invalid arguments return helpful error without modifying harness.json.
+        for bad in ("mode harness rogue", "mode harness shadow airlock", "mode harness default shadow extra"):
+            bad_rep = self.prompt(bad)
+            self.assertIn("mode harness", bad_rep["systemMessage"], bad)
+        self.assertEqual(read_harness()["autonomy"], "default")
+
+        # MODE_NEAR catches `mode harn*` typos.
+        self.assertIsNotNone(mode.MODE_NEAR.match("mode harns"))
+        typo_rep = self.prompt("mode harns")
+        self.assertIn("did not parse as a mode command", typo_rep["systemMessage"])
+
+        # CLI `hooks/ll mode harness ...` is REFUSED (exit 2, consent integrity).
+        for cli_args in (["harness"], ["harness", "default"], ["harness", "airlock", "shadow"]):
+            proc = subprocess.run(
+                [sys.executable, os.path.join(HOOKS, "mode.py")] + cli_args + ["--repo", self.root],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 2, cli_args)
+            self.assertIn("consent integrity", proc.stderr, cli_args)
+
+        # Consent-smuggling blocks `mode harness ...` in host CLIs and schedules.
+        self.assertIsNotNone(gate.hands_consent_to_host('claude -p "mode harness default"'))
+        self.assertIsNotNone(gate.hands_consent_to_host('agy "mode harness shadow"'))
+        self.assertEqual(
+            self.bash_pre('claude -p "mode harness default"')["hookSpecificOutput"]["permissionDecision"],
+            "deny",
+        )
+        sched_deny = guardrails.handle_event(
+            "tool",
+            self.ag_tool("schedule", {"DurationSeconds": 60, "Prompt": "mode harness default\n"}),
+            self.root,
+        )
+        self.assertEqual(sched_deny["decision"], "deny")
 
 
 if __name__ == "__main__":

@@ -508,8 +508,7 @@ class HarnessAndPromoteTest(unittest.TestCase):
 
             # Preview warns loudly when parent_model is unset and cross-vendor judge is enabled!
             prev = harness.format_preview(self.root, self.sid)
-            self.assertIn("WARNING:", prev)
-            self.assertIn("parent_model is unset", prev)
+            self.assertIn("WARNING: parent_model unset — judge spawns require explicit cross-vendor model", prev)
 
             # Shadow mode emits advisory warning without denying.
             self.write(".lucid-lab/harness.json", json.dumps({"autonomy": "supervised", "enforcement": "shadow"}))
@@ -1162,6 +1161,81 @@ class HarnessAndPromoteTest(unittest.TestCase):
         self.assertEqual(rows[4][6], "explore:" + ep)
         # Row 5: stdin invocation with `--` and leading `-` positional quoted safely
         self.assertEqual(rows[5][2], "'-quoted-dash")
+
+    # --- 16. `set_harness()` & host-only disclosure in `format_preview()` ---
+
+    def test_set_harness_and_format_preview_host_disclosure(self):
+        from unittest import mock
+
+        # Validation errors raise ValueError without writing `.lucid-lab/harness.json`.
+        h_path = harness.harness_path(self.root)
+        for kwargs in (
+            {},
+            {"autonomy": "rogue"},
+            {"enforcement": "strict"},
+            {"autonomy": 123},
+            {"enforcement": True},
+        ):
+            with self.assertRaises(ValueError):
+                harness.set_harness(self.root, **kwargs)
+        self.assertFalse(os.path.exists(h_path))
+
+        # Initial write from legacy alias `"standard"` -> canonical `"default"` + schema stamps.
+        new_doc, prev_doc = harness.set_harness(self.root, autonomy="standard", enforcement="shadow")
+        self.assertEqual(prev_doc["autonomy"], "default")
+        self.assertEqual(new_doc["autonomy"], "default")
+        self.assertEqual(new_doc["enforcement"], "shadow")
+        self.assertEqual(new_doc["schema"], harness.SCHEMA)
+        self.assertEqual(new_doc["schema_version"], harness.SCHEMA_VERSION)
+        with open(h_path, encoding="utf-8") as handle:
+            on_disk = json.load(handle)
+        self.assertEqual(on_disk["autonomy"], "default")
+        self.assertNotIn("profile", on_disk)
+
+        # Seed user parent_model, breakpoints, and custom write_scope; enforcement-only update preserves all.
+        on_disk["parent_model"] = "claude-opus-4"
+        on_disk["breakpoints"] = {"between_steps": ["02_qc"]}
+        on_disk["write_scope"] = {"mode": "custom", "allow_globs": ["analysis/demo/**"], "deny_globs": []}
+        self.write(".lucid-lab/harness.json", json.dumps(on_disk))
+
+        enf_doc, _ = harness.set_harness(self.root, enforcement="enforce")
+        self.assertEqual(enf_doc["enforcement"], "enforce")
+        self.assertEqual(enf_doc["write_scope"]["mode"], "custom")
+        self.assertEqual(enf_doc["parent_model"], "claude-opus-4")
+        self.assertEqual(enf_doc["breakpoints"]["between_steps"], ["02_qc"])
+
+        # Switching autonomy applies PROFILES[autonomy] write_scope/spawns while preserving parent_model & breakpoints.
+        air_doc, prev_air = harness.set_harness(self.root, autonomy="airlock")
+        self.assertEqual(prev_air["autonomy"], "default")
+        self.assertEqual(air_doc["autonomy"], "airlock")
+        self.assertEqual(air_doc["write_scope"], harness.PROFILES["airlock"]["write_scope"])
+        self.assertEqual(air_doc["spawns"], harness.PROFILES["airlock"]["spawns"])
+        self.assertEqual(air_doc["parent_model"], "claude-opus-4")
+        self.assertEqual(air_doc["breakpoints"]["between_steps"], ["02_qc"])
+
+        # `format_preview()` host-only disclosure & footer.
+        ag_prev = harness.format_preview(self.root, self.sid, host="antigravity")
+        self.assertIn("autonomy=airlock", ag_prev)
+        self.assertNotIn("profile=", ag_prev)
+        self.assertNotIn("Antigravity-only", ag_prev)
+        self.assertNotIn("WARNING: parent_model unset", ag_prev)
+        self.assertTrue(ag_prev.endswith("switch: type `mode harness <default|supervised|airlock|enforce|shadow>`"))
+
+        for other_host in ("claude", "codex", "opencode"):
+            prev = harness.format_preview(self.root, self.sid, host=other_host)
+            tag = "(Antigravity-only — prompt-only on {})".format(other_host)
+            spawn_line = [ln for ln in prev.splitlines() if "spawn envelope:" in ln][0]
+            model_line = [ln for ln in prev.splitlines() if "model routing:" in ln][0]
+            self.assertIn(tag, spawn_line, other_host)
+            self.assertIn(tag, model_line, other_host)
+            self.assertTrue(prev.endswith("switch: type `mode harness <default|supervised|airlock|enforce|shadow>`"))
+
+        # Clear parent_model & env -> inline WARNING appears in preview.
+        clean_env = {k: "" for k in harness.PARENT_MODEL_ENVS}
+        self.write(".lucid-lab/harness.json", json.dumps({"autonomy": "supervised", "enforcement": "enforce"}))
+        with mock.patch.dict(os.environ, clean_env, clear=False):
+            warn_prev = harness.format_preview(self.root, self.sid, host="claude")
+        self.assertIn("WARNING: parent_model unset — judge spawns require explicit cross-vendor model", warn_prev)
 
 
 if __name__ == "__main__":

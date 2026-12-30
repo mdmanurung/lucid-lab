@@ -71,8 +71,9 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `mode explore --repo` | Enter repo-wide ungated `explore` mode while keeping `where`, `focus`, and `mode status` active. |
 | `mode explore --unsafe` | Enter session-scoped `explore` mode without the 2-rule catastrophic fuse (keeps `.lucid-lab/` approval-forgery wall). |
 | `mode mindful` | Return to gated `mindful` harness mode and run the Re-Entry Airlock check. |
-| `mode status` | Show the deterministic active mode, scope, safety floor, and host-enforced capabilities. |
-| `mode preview` | Show the deterministic Mindful flight-plan preview (profile, write scope, spawn caps, breakpoints, model routing). |
+| `mode status` | Show the deterministic active mode, scope, safety floor, harness summary, and host-enforced capabilities. |
+| `mode preview` | Show the deterministic Mindful flight-plan preview (autonomy, write scope, spawn caps, breakpoints, model routing). |
+| `mode harness <default\|supervised\|airlock\|enforce\|shadow>` | Inspect (`mode harness` / `mode harness status`) or switch Mindful Flight Controller autonomy and/or enforcement in `.lucid-lab/harness.json` without editing JSON (also accepts `<level> <enforce\|shadow>`). |
 | `allow explore`, `explore on` | Allow exploratory runs (prefixed `LUCID_LAB_EXPLORE=1`) for this session. |
 | `allow explore <hash>`, `explore on <hash>` | The same, limited to that plan's analysis paths. |
 | `stop explore`, `explore off` | End the explore permission. |

@@ -30,7 +30,7 @@ Each cell comes from the code. `none found` means a search of the repository fou
 | `lucid-lab.executed_model.v1` | none found under `hooks/`, `skills/` or `opencode/`; `tests/eval/sc_analysis_simulation.R` `record_model` builds one for a simulation | `skills/verify/scripts/method_fidelity.py` `compare` | the path given to `method_fidelity.py` | no |
 | `lucid-lab.fit_design.v1` | `tests/fixtures/sc-conventions/extract_design.py` `extract_design`; `tests/fixtures/sc-conventions/extract_design.R` | `skills/verify/scripts/method_fidelity.py` `compare` | the path the fitting script gives the snippet | yes |
 | `lucid-lab.focus.v1` | `hooks/focus.py` `change` (saved by `_save`) | `hooks/focus.py` `read` | `.lucid-lab/focus/<session>.json` | yes |
-| `lucid-lab.harness.v1` | none found (optional user-edited config) | `hooks/harness.py` `load_harness`; `hooks/guardrails.py`; `hooks/runtime.py`; `hooks/goal_bridge.py` | `.lucid-lab/harness.json` | no |
+| `lucid-lab.harness.v1` | `hooks/harness.py` `set_harness`; `skills/init/scripts/gate_init.py` `write_harness` | `hooks/harness.py` `load_harness`; `hooks/guardrails.py`; `hooks/runtime.py`; `hooks/goal_bridge.py`; `skills/init/scripts/gate_init.py` `diagnose` | `.lucid-lab/harness.json` | no (written by `mode harness` or `init --harness`; editable by hand) |
 | `lucid-lab.manuscript_checks.v1` | `skills/new-analysis/scripts/new_analysis.py` `manuscript_files` | `skills/verify/scripts/manuscript_audit.py` `observe` | `<analysis>/config/manuscript_checks.json` | no (the scaffold writes it, you edit it) |
 | `lucid-lab.method_expectations.v1` | none found under `hooks/`, `skills/` or `opencode/`; `tests/eval/sc_analysis_simulation.R` builds one for a simulation | `skills/verify/scripts/method_fidelity.py` `compare` | the path given to `method_fidelity.py` | no |
 | `lucid-lab.mode.v1` | `hooks/mode.py` `set_mode` | `hooks/mode.py` `resolve`; `hooks/gate.py`; `hooks/antigravity.py`; `hooks/guardrails.py`; `hooks/whereami.py` | `.lucid-lab/mode/<session>.json` and `.lucid-lab/mode/repo.json` | yes |
@@ -83,6 +83,7 @@ From 1.0.0-rc.1 these records carry the integer field `schema_version` with the 
 |---|---|
 | `plans/tree.jsonl` | `skills/iterate/scripts/tree.py:46` names the log; each line is an event with no marker. Not frozen: its 1.x column in [State files](state-files.md) is No. |
 | `resume.json` | `hooks/resume_run.py:21` names `.lucid-lab/resume.json`; `save` writes it. Its 1.x status is Yes (UD-62). |
+| `spawn-reservations.jsonl` | `hooks/harness.py` names `.lucid-lab/spawn-reservations.jsonl`; ephemeral 60 s TTL PreToolUse spawn reservations with no schema marker. Not frozen: its 1.x column in [State files](state-files.md) is No. |
 
 ## Generated, do not edit
 

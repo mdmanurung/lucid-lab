@@ -35,8 +35,8 @@ MODE_DIR = "mode"
 VALID_MODES = ("mindful", "explore")
 VALID_FLOORS = ("standard", "unsafe")
 HEX8 = re.compile(r"^[0-9a-f]{8}$", re.IGNORECASE)
-MODE_CMD = re.compile(r"^\s*mode\s+(explore|mindful|status|preview)(?:\s+([^\n]+?))?\s*[.!]?\s*$", re.IGNORECASE)
-MODE_NEAR = re.compile(r"^\s*mode(?:\s+(?:--?\w+|explor\w*|mindf\w*|stat\w*|prev\w*|auto|off|on))?\s*[.!]?\s*$", re.IGNORECASE)
+MODE_CMD = re.compile(r"^\s*mode\s+(explore|mindful|status|preview|harness)(?:\s+([^\n]+?))?\s*[.!]?\s*$", re.IGNORECASE)
+MODE_NEAR = re.compile(r"^\s*mode(?:\s+(?:--?\w+|explor\w*|mindf\w*|stat\w*|prev\w*|harn\w*|auto|off|on))?\s*[.!]?\s*$", re.IGNORECASE)
 SPAWNS_TAIL_BYTES = 512 * 1024
 GIT_TIMEOUT = 1.5
 MAX_PARENT_DEPTH = 3
@@ -45,23 +45,74 @@ AIRLOCK_IGNORE_PREFIXES = (".lucid-lab/", ".lucid-lab-artifacts/", "_explore/", 
 HOST_CAPABILITIES = {
     "antigravity": {
         "hooks": "full",
-        "enforced": ["plan gate", "state wall", "safety fuse", "step breakpoints", "swarm/subagent guardrails", "model routing", "goal bridge"],
+        "enforced": [
+            "plan gate",
+            "state wall",
+            "safety fuse",
+            "write_scope",
+            "step breakpoints",
+            "spawn envelope & cross-vendor judge",
+            "model routing",
+            "goal bridge",
+        ],
         "prompt_only": [],
     },
     "claude": {
         "hooks": "standard",
-        "enforced": ["plan gate", "state wall", "safety fuse", "step breakpoints", "loop guard", "companions", "task tracker"],
-        "prompt_only": ["swarm/subagent guardrails", "model routing", "goal bridge"],
+        "enforced": [
+            "plan gate",
+            "state wall",
+            "safety fuse",
+            "write_scope",
+            "step breakpoints",
+            "loop guard",
+            "companions",
+            "task tracker",
+        ],
+        "prompt_only": [
+            "spawn envelope & cross-vendor judge (Antigravity-only)",
+            "model routing (Antigravity-only)",
+            "goal bridge (Antigravity-only)",
+        ],
     },
     "codex": {
         "hooks": "standard",
-        "enforced": ["plan gate", "state wall", "safety fuse", "step breakpoints", "loop guard", "companions"],
-        "prompt_only": ["exit status (unknown)", "swarm/subagent guardrails", "model routing", "task tracker"],
+        "enforced": [
+            "plan gate",
+            "state wall",
+            "safety fuse",
+            "write_scope",
+            "step breakpoints",
+            "loop guard",
+            "companions",
+        ],
+        "prompt_only": [
+            "exit status (unknown)",
+            "spawn envelope & cross-vendor judge (Antigravity-only)",
+            "model routing (Antigravity-only)",
+            "goal bridge (Antigravity-only)",
+            "task tracker",
+        ],
     },
     "opencode": {
         "hooks": "standard",
-        "enforced": ["plan gate", "state wall", "safety fuse", "step breakpoints", "loop guard", "companions", "timeout on_error"],
-        "prompt_only": ["SessionStart banner", "swarm/subagent guardrails", "model routing", "task tracker"],
+        "enforced": [
+            "plan gate",
+            "state wall",
+            "safety fuse",
+            "write_scope",
+            "step breakpoints",
+            "loop guard",
+            "companions",
+            "timeout on_error",
+        ],
+        "prompt_only": [
+            "SessionStart banner",
+            "spawn envelope & cross-vendor judge (Antigravity-only)",
+            "model routing (Antigravity-only)",
+            "goal bridge (Antigravity-only)",
+            "task tracker",
+        ],
     },
 }
 
@@ -643,6 +694,38 @@ def parse_command(prompt):
             return verb, {}, "lucid-lab: `mode {}` takes no arguments.".format(verb)
         return verb, {}, None
 
+    if verb == "harness":
+        if not tokens or (len(tokens) == 1 and tokens[0].lower() == "status"):
+            return verb, {"read_only": True, "autonomy": None, "enforcement": None}, None
+        valid_levels = ("default", "supervised", "airlock", "standard")
+        valid_enfs = ("enforce", "shadow")
+        if len(tokens) == 1:
+            tok = tokens[0].lower()
+            if tok in valid_levels:
+                level = "default" if tok == "standard" else tok
+                return verb, {"read_only": False, "autonomy": level, "enforcement": None}, None
+            if tok in valid_enfs:
+                return verb, {"read_only": False, "autonomy": None, "enforcement": tok}, None
+            return verb, {}, (
+                "lucid-lab: `{}` did not parse as a `mode harness` setting. "
+                "Use `mode harness`, `mode harness status`, `mode harness <default|supervised|airlock>`, "
+                "`mode harness <enforce|shadow>`, or `mode harness <level> <enforce|shadow>`."
+            ).format(tokens[0])
+        if len(tokens) == 2:
+            t0, t1 = tokens[0].lower(), tokens[1].lower()
+            if t0 in valid_levels and t1 in valid_enfs:
+                level = "default" if t0 == "standard" else t0
+                return verb, {"read_only": False, "autonomy": level, "enforcement": t1}, None
+            return verb, {}, (
+                "lucid-lab: `{}` did not parse as a `mode harness` setting. "
+                "Use `mode harness <default|supervised|airlock> <enforce|shadow>`."
+            ).format(" ".join(tokens))
+        return verb, {}, (
+            "lucid-lab: too many arguments for `mode harness`: {}. "
+            "Use `mode harness`, `mode harness <default|supervised|airlock|enforce|shadow>`, "
+            "or `mode harness <level> <enforce|shadow>`."
+        ).format(" ".join(tokens))
+
     if verb == "mindful":
         unknown = [t for t in tokens if t.lower() not in ("--repo",)]
         if unknown:
@@ -678,8 +761,12 @@ def host_capabilities(host=None):
         return key, HOST_CAPABILITIES[key]
     return key or "generic", {
         "hooks": "standard",
-        "enforced": ["plan gate", "state wall", "safety fuse", "step breakpoints", "loop guard", "companions"],
-        "prompt_only": ["swarm/subagent guardrails", "model routing"],
+        "enforced": ["plan gate", "state wall", "safety fuse", "write_scope", "step breakpoints", "loop guard", "companions"],
+        "prompt_only": [
+            "spawn envelope & cross-vendor judge (Antigravity-only)",
+            "model routing (Antigravity-only)",
+            "goal bridge (Antigravity-only)",
+        ],
     }
 
 
@@ -729,7 +816,9 @@ def _format_preview_readonly(root, session_id=None, config=None, host=None):
 
 
 def format_status(root, session_id=None, config=None, host=None):
+    import harness
     st = resolve(root, session_id)
+    h_doc, h_err = harness.load_harness(root) if root else (harness.default_harness_doc(), None)
     host_name, caps = host_capabilities(host)
     initialized = _is_initialized(root)
     lines = [
@@ -745,6 +834,12 @@ def format_status(root, session_id=None, config=None, host=None):
             else "standard (2-rule fuse: data/raw + non-exp force-push/hard-reset + runaway schedule)"
             if st["mode"] == "explore"
             else "full mindful guardrails"
+        ),
+        "  harness:       autonomy={} · enforcement={} · write_scope={}{}".format(
+            h_doc["autonomy"],
+            h_doc["enforcement"],
+            h_doc["write_scope"]["mode"],
+            " (warning: {})".format(h_err) if h_err else "",
         ),
     ])
     if st.get("warning"):
@@ -767,7 +862,10 @@ def format_status(root, session_id=None, config=None, host=None):
     elif st["mode"] == "explore":
         lines.append("  next:          type `mode mindful` (or `mode mindful --repo`) to return to gated mode.")
     else:
-        lines.append("  switch:        type `mode explore` (session), `mode explore <hash>` (detour), or `mode explore --repo`.")
+        lines.append(
+            "  switch:        type `mode explore` (session), `mode explore <hash>` (detour), "
+            "`mode explore --repo`, or `mode harness <default|supervised|airlock|enforce|shadow>`."
+        )
     return "\n".join(lines)
 
 
@@ -783,7 +881,7 @@ def apply_command(root, prompt, session_id=None, config=None, host=None):
         }
     if verb == "status":
         return {"decision": "block", "reason": format_status(root, session_id, config=config, host=host)}
-    if verb == "preview":
+    if verb == "preview" or (verb == "harness" and opts.get("read_only")):
         return {"decision": "block", "reason": _format_preview_readonly(root, session_id, config=config, host=host)}
 
     if not _is_initialized(root):
@@ -791,8 +889,42 @@ def apply_command(root, prompt, session_id=None, config=None, host=None):
             "decision": "block",
             "reason": (
                 "lucid-lab: gate is not initialized in this repository (no .lucid-lab/gate.json). "
-                "Run `/lucid-lab:init` before switching modes (`mode status` and `mode preview` work read-only)."
+                "Run `/lucid-lab:init` before switching modes or harness settings "
+                "(`mode status`, `mode preview`, and `mode harness` work read-only)."
             ),
+        }
+
+    if verb == "harness":
+        import harness
+        new_doc, prev_doc = harness.set_harness(
+            root,
+            autonomy=opts.get("autonomy"),
+            enforcement=opts.get("enforcement"),
+        )
+        ws = new_doc["write_scope"]
+        sp = new_doc["spawns"]
+        msg = (
+            "lucid-lab harness updated: autonomy={} (was {}) · enforcement={} (was {}) · "
+            "write_scope={} · inject_preamble={} · cross_vendor_judge={}. "
+            "Type `mode preview` for the full flight plan."
+        ).format(
+            new_doc["autonomy"],
+            prev_doc["autonomy"],
+            new_doc["enforcement"],
+            prev_doc["enforcement"],
+            ws["mode"],
+            "on" if sp["inject_preamble"] else "off",
+            "on" if sp["require_cross_vendor_judge"] else "off",
+        )
+        parent_model, _src = harness.resolve_parent_model(root, new_doc)
+        if sp["require_cross_vendor_judge"] and not harness.vendor_family(parent_model):
+            msg += (
+                "\nWARNING: parent_model unset — judge spawns require explicit cross-vendor model "
+                "(set parent_model in .lucid-lab/harness.json or LL_PARENT_MODEL)."
+            )
+        return {
+            "systemMessage": msg,
+            "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": msg},
         }
 
     if verb == "explore":
@@ -877,7 +1009,8 @@ def apply_command(root, prompt, session_id=None, config=None, host=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Inspect active lucid-lab mode (mindful or explore).")
-    parser.add_argument("action", nargs="?", default="status", help="Action: status (read-only)")
+    parser.add_argument("action", nargs="?", default="status", help="Action: status or preview (read-only)")
+    parser.add_argument("extra", nargs="*", help=argparse.SUPPRESS)
     parser.add_argument("--repo", default=None, help="Repository root containing .lucid-lab/gate.json")
     parser.add_argument("--session", default=None, help="Session or conversation ID")
     parser.add_argument("--host", default=None, help="Host name (antigravity, claude, codex, opencode)")
@@ -885,10 +1018,11 @@ def main(argv=None):
     parsed = parser.parse_args(argv)
 
     action = (parsed.action or "status").lower()
-    if action not in ("status", "preview"):
+    if action not in ("status", "preview") or parsed.extra:
         sys.stderr.write(
-            "lucid-lab mode: switching modes from a shell command is refused (consent integrity). "
-            "Type `mode explore` or `mode mindful` directly in chat.\n"
+            "lucid-lab mode: switching modes or harness settings from a shell command is refused "
+            "(consent integrity). Type `mode explore`, `mode mindful`, or "
+            "`mode harness <default|supervised|airlock|enforce|shadow>` directly in chat.\n"
         )
         return 2
 

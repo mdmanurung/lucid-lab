@@ -272,6 +272,81 @@ class GateInitTest(unittest.TestCase):
         self.assertIn("would write", out)
         self.assertFalse(os.path.exists(os.path.join(self.root, ".lucid-lab")))
 
+    def test_preset_strict_effective_config_in_dry_run_and_existing_gate(self):
+        dry = run(self.root, "--preset", "strict", "--dry-run")
+        eff_line = [ln for ln in dry.splitlines() if ln.startswith("effective config: ")][0]
+        eff = json.loads(eff_line.split("effective config: ", 1)[1])
+        self.assertEqual(eff["preset"], "strict")
+        self.assertEqual(eff["on_error"], "deny")
+        self.assertEqual(eff["loops"], "block")
+        self.assertEqual(eff["companions"], "block")
+        self.assertTrue(eff["confirm_writes"])
+        self.assertEqual(eff["lint_before_run"], "block")
+        self.assertTrue(eff["lint_before_stop"])
+        self.assertEqual(os.listdir(self.root), [])
+
+        run(self.root, "--preset", "strict")
+        self.assertEqual(json.loads(read(self.gate_json)), {"preset": "strict"})
+        again = run(self.root)
+        self.assertIn("already gated", again)
+        eff2_line = [ln for ln in again.splitlines() if ln.startswith("effective config: ")][0]
+        eff2 = json.loads(eff2_line.split("effective config: ", 1)[1])
+        self.assertEqual(eff2["on_error"], "deny")
+        self.assertEqual(eff2["loops"], "block")
+
+    def test_harness_flag_creates_only_if_absent_normalizes_and_honors_dry_run(self):
+        harness_path = os.path.join(self.root, ".lucid-lab", "harness.json")
+
+        # Dry run on fresh repo writes nothing.
+        dry = run(self.root, "--harness", "supervised", "--enforcement", "shadow", "--dry-run")
+        self.assertIn("would create", dry)
+        self.assertIn("harness.json", dry)
+        self.assertEqual(os.listdir(self.root), [])
+
+        # Fresh init with --harness standard normalizes to autonomy="default".
+        out = run(self.root, "--harness", "standard")
+        self.assertIn("created", out)
+        doc = json.loads(read(harness_path))
+        self.assertEqual(doc["schema"], "lucid-lab.harness.v1")
+        self.assertEqual(doc["schema_version"], 1)
+        self.assertEqual(doc["autonomy"], "default")
+        self.assertNotIn("profile", doc)
+        self.assertEqual(doc["enforcement"], "enforce")
+        self.assertEqual(doc["write_scope"]["mode"], "off")
+
+        # Never overwrites an existing harness.json; directs user to typed `mode harness ...`.
+        before = read(harness_path)
+        second = run(self.root, "--harness", "airlock", "--enforcement", "shadow")
+        self.assertIn("already exists", second)
+        self.assertIn("mode harness", second)
+        self.assertEqual(read(harness_path), before)
+
+        # Works on an existing gate when harness.json is absent.
+        os.remove(harness_path)
+        gate_before = read(self.gate_json)
+        added = run(self.root, "--harness", "airlock", "--enforcement", "shadow")
+        self.assertIn("already gated", added)
+        self.assertIn("created", added)
+        self.assertEqual(read(self.gate_json), gate_before)
+        doc2 = json.loads(read(harness_path))
+        self.assertEqual(doc2["autonomy"], "airlock")
+        self.assertEqual(doc2["enforcement"], "shadow")
+        self.assertEqual(doc2["write_scope"]["mode"], "plan")
+        self.assertEqual(doc2["spawns"]["max_total_spawns"], 12)
+
+    def test_enforcement_requires_harness_and_is_forbidden_with_diagnose(self):
+        for bad_args in (
+            ["--enforcement", "shadow"],
+            ["--diagnose", "--harness", "supervised"],
+            ["--diagnose", "--harness", "supervised", "--enforcement", "shadow"],
+        ):
+            with open(SCRIPT) as source:
+                proc = subprocess.run([sys.executable, "-", "--root", self.root] + bad_args,
+                                      stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                      universal_newlines=True)
+            self.assertEqual(proc.returncode, 2, bad_args)
+            self.assertEqual(os.listdir(self.root), [], bad_args)
+
 
 class DiagnoseTest(unittest.TestCase):
     def setUp(self):
@@ -314,6 +389,16 @@ class DiagnoseTest(unittest.TestCase):
                            "on_error": "allow"}.items():
             self.assertEqual(init.DEFAULTS[key], value, key)
         self.assertEqual(init.PRESETS, gate.PRESETS)
+        harness_path = os.path.join(PLUGIN, "hooks", "harness.py")
+        spec = importlib.util.spec_from_file_location("harness_under_test", harness_path)
+        harness_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(harness_mod)
+        self.assertEqual(init.HARNESS_PROFILES, harness_mod.AUTONOMY_LEVELS)
+        models_path = os.path.join(PLUGIN, "hooks", "model_tier.py")
+        spec = importlib.util.spec_from_file_location("model_tier_under_test", models_path)
+        models_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(models_mod)
+        self.assertEqual(init.MODELS_VALID_TIERS, models_mod.VALID_TIERS)
 
     def test_docs_list_every_key_the_gate_reads_and_state_the_count(self):
         import importlib.util
@@ -503,9 +588,101 @@ class DiagnoseTest(unittest.TestCase):
             out = subprocess.check_output([sys.executable, "-", "--root", self.root, "--diagnose"], stdin=source,
                                           universal_newlines=True,
                                           env={k: v for k, v in os.environ.items()
-                                               if k not in ("CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT")})
+                                               if k not in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT")})
         self.assertIn("hooks: plugin root not found", out)
         self.assertIn("does not prove the host has enabled or trusted the hooks", out)
+
+    def test_diagnose_checks_opencode_mode_harness_and_models_readonly(self):
+        # 1. Real plugin root reports opencode/index.js (--all wired) and opencode/package.json cleanly.
+        self.state_file("gate.json", "{}")
+        os.makedirs(os.path.join(self.state, "mode"), exist_ok=True)
+        with open(os.path.join(self.state, "mode", "repo.json"), "w") as handle:
+            json.dump({"mode": "explore", "safety_floor": "standard", "episode_id": "exp-20261230-aaaaaa"}, handle)
+        with open(os.path.join(self.state, "mode", "s-ok.json"), "w") as handle:
+            json.dump({"mode": "mindful"}, handle)
+        with open(os.path.join(self.state, "mode", "s-bad.json"), "w") as handle:
+            handle.write("{corrupt")
+        self.state_file("off.json", "{}\n")
+        os.makedirs(os.path.join(self.state, "explore-grants"), exist_ok=True)
+        with open(os.path.join(self.state, "explore-grants", "s1.json"), "w") as handle:
+            json.dump({"granted_at": 1}, handle)
+        self.state_file("harness.json", json.dumps({
+            "schema": "lucid-lab.harness.v1",
+            "schema_version": 1,
+            "profile": "supervised",
+            "enforcement": "enforce",
+            "bogus_key": 1,
+        }))
+        self.state_file("models.json", json.dumps({
+            "schema": "lucid-lab.models.v1",
+            "schema_version": 1,
+            "default_tier": "ultra",
+            "auto_route_swarm": "yes",
+            "tiers": {"flash": {"swarm_model": ""}},
+        }))
+        before = self.listing()
+        clean_env = {k: "" for k in ("LL_PARENT_MODEL", "ANTIGRAVITY_MODEL", "CLAUDE_MODEL", "ANTHROPIC_MODEL", "OPENAI_MODEL")}
+        out = self.diagnose(**clean_env)
+        self.assertEqual(self.listing(), before)
+
+        # OpenCode checks
+        self.assertIn("opencode/index.js: present (--all wired)", out)
+        self.assertIn("opencode/package.json: lucid-lab-opencode-plugin", out)
+        # Mode state checks
+        self.assertIn("mode/repo.json: mode=explore", out)
+        self.assertIn("mode/<sid>.json: 1 active session file(s) (0 explore, 1 mindful)", out)
+        self.assertIn("PROBLEM mode/s-bad.json: corrupt JSON", out)
+        self.assertIn("off.json: present", out)
+        self.assertIn("explore-grants/: 1 legacy session grant file(s)", out)
+        # Harness checks
+        self.assertIn("autonomy=supervised", out)
+        self.assertIn('PROBLEM harness.json: deprecated key "profile"', out)
+        self.assertIn("PROBLEM harness.json: unknown key 'bogus_key'", out)
+        self.assertIn("PROBLEM harness.json: require_cross_vendor_judge=true with unresolved parent_model", out)
+        # Models checks
+        self.assertIn("PROBLEM models.json: invalid default_tier 'ultra'", out)
+        self.assertIn("PROBLEM models.json: auto_route_swarm must be a boolean", out)
+        self.assertIn("PROBLEM models.json: tiers.flash.swarm_model must be a non-empty string or null", out)
+
+        # 2. Valid canonical harness.json + valid models.json + clean mode -> zero PROBLEM lines.
+        os.remove(os.path.join(self.state, "mode", "s-bad.json"))
+        self.state_file("harness.json", json.dumps({
+            "schema": "lucid-lab.harness.v1",
+            "schema_version": 1,
+            "autonomy": "supervised",
+            "enforcement": "shadow",
+            "parent_model": "claude-opus-4",
+        }))
+        self.state_file("models.json", json.dumps({
+            "schema": "lucid-lab.models.v1",
+            "schema_version": 1,
+            "default_tier": "flash",
+            "auto_route_swarm": True,
+            "tiers": {"flash": {"swarm_model": "gemini-2.5-flash"}},
+        }))
+        out_ok = self.diagnose(**clean_env)
+        self.assertNotIn("PROBLEM", out_ok)
+        self.assertIn("parent_model: claude-opus-4 (harness.json)", out_ok)
+        self.assertIn("tiers=flash=gemini-2.5-flash", out_ok)
+
+        # 3. Synthetic plugin root missing `--all` and missing opencode/package.json flags PROBLEM.
+        fake_plugin = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, fake_plugin)
+        os.makedirs(os.path.join(fake_plugin, "hooks"))
+        os.makedirs(os.path.join(fake_plugin, "opencode"))
+        with open(os.path.join(fake_plugin, "hooks", "hooks.json"), "w") as handle:
+            json.dump({"hooks": {}}, handle)
+        with open(os.path.join(fake_plugin, "hooks", "codex.json"), "w") as handle:
+            json.dump({"hooks": {}}, handle)
+        with open(os.path.join(fake_plugin, "opencode", "index.js"), "w") as handle:
+            handle.write('spawn("sh", [paths.py, paths.gate, "--host", "opencode", action])\n')
+        with open(SCRIPT) as source:
+            out_bad_oc = subprocess.check_output(
+                [sys.executable, "-", "--root", self.root, "--diagnose", "--plugin-root", fake_plugin],
+                stdin=source, universal_newlines=True,
+            )
+        self.assertIn("opencode/index.js: PROBLEM present, but --all is not wired", out_bad_oc)
+        self.assertIn("opencode/package.json: PROBLEM missing", out_bad_oc)
 
     def test_diagnose_with_a_changing_option_is_a_usage_error(self):
         with open(SCRIPT) as source:

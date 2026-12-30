@@ -243,6 +243,71 @@ def load_harness(root):
     return doc, "; ".join(errors) if errors else None
 
 
+def set_harness(root, autonomy=None, enforcement=None):
+    """Update `.lucid-lab/harness.json` atomically and return `(new_doc, prev_doc)`.
+
+    Normalizes legacy `"standard"` -> `"default"`. Validates `autonomy` and
+    `enforcement`. When `autonomy` changes, applies `PROFILES[autonomy]` defaults
+    for `write_scope`/`spawns` while preserving user-set `parent_model` and
+    `breakpoints.between_steps`.
+    """
+    if not root:
+        raise ValueError("root is required")
+    if autonomy is None and enforcement is None:
+        raise ValueError("at least one of autonomy or enforcement must be provided")
+
+    norm_autonomy = None
+    if autonomy is not None:
+        raw_a = autonomy.strip().lower() if isinstance(autonomy, str) else autonomy
+        norm_autonomy = _normalize_autonomy(raw_a)
+        if norm_autonomy is None:
+            raise ValueError(
+                "invalid autonomy {!r}; expected one of: default, supervised, airlock".format(autonomy)
+            )
+
+    norm_enf = None
+    if enforcement is not None:
+        raw_e = enforcement.strip().lower() if isinstance(enforcement, str) else enforcement
+        if not isinstance(raw_e, str) or raw_e not in VALID_ENFORCEMENTS:
+            raise ValueError(
+                "invalid enforcement {!r}; expected one of: enforce, shadow".format(enforcement)
+            )
+        norm_enf = raw_e
+
+    prev_doc, _err = load_harness(root)
+    new_doc = copy.deepcopy(prev_doc)
+
+    if norm_autonomy is not None:
+        if norm_autonomy != prev_doc["autonomy"]:
+            defaults = copy.deepcopy(PROFILES[norm_autonomy])
+            new_doc["write_scope"] = defaults["write_scope"]
+            new_doc["spawns"] = defaults["spawns"]
+        new_doc["autonomy"] = norm_autonomy
+        new_doc["profile"] = "standard" if norm_autonomy == "default" else norm_autonomy
+
+    if norm_enf is not None:
+        new_doc["enforcement"] = norm_enf
+
+    new_doc["schema"] = SCHEMA
+    new_doc["schema_version"] = SCHEMA_VERSION
+
+    disk_doc = {
+        "schema": SCHEMA,
+        "schema_version": SCHEMA_VERSION,
+        "autonomy": new_doc["autonomy"],
+        "enforcement": new_doc["enforcement"],
+        "parent_model": new_doc.get("parent_model"),
+        "write_scope": new_doc["write_scope"],
+        "spawns": new_doc["spawns"],
+        "breakpoints": new_doc["breakpoints"],
+    }
+    import stateio
+    path = harness_path(root)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    stateio.atomic(path, json.dumps(disk_doc, indent=2, sort_keys=True) + "\n")
+    return new_doc, prev_doc
+
+
 def vendor_family(model_name):
     """Infer model vendor family from slug/display name for cross-vendor judge enforcement."""
     if not isinstance(model_name, str) or not model_name.strip():
@@ -966,7 +1031,7 @@ def format_preview(root, session_id=None, config=None, host=None):
     """Deterministic preflight preview (`mode preview` / `ll mode preview`), safe pre-`init` (zero disk writes)."""
     import mode as mode_mod
     import model_tier
-    gate_initialized = bool(root and os.path.isfile(os.path.join(root, STATE_DIR, "gate.json")))
+    gate_initialized = bool(root and mode_mod._is_initialized(root))
     st = mode_mod.resolve(root, session_id) if root else mode_mod.default_state(session_id)
     doc, h_err = load_harness(root) if root else (default_harness_doc(), None)
     models_doc, _m_err = model_tier.load_models_doc(root) if root else (model_tier.default_models_doc(), None)
@@ -976,6 +1041,7 @@ def format_preview(root, session_id=None, config=None, host=None):
     ws = doc["write_scope"]
     bps = doc["breakpoints"].get("between_steps") or []
     parent_model, parent_src = resolve_parent_model(root, doc)
+    ag_only = "" if host_name == "antigravity" else " (Antigravity-only — prompt-only on {})".format(host_name)
 
     lines = [
         "lucid-lab flight preview: {}".format(mode_mod.badge(st, config)),
@@ -991,17 +1057,19 @@ def format_preview(root, session_id=None, config=None, host=None):
             " · allow={} · deny={}".format(len(ws["allow_globs"]), len(ws["deny_globs"]))
             if (ws["allow_globs"] or ws["deny_globs"]) else "",
         ),
-        "  spawn envelope: max_per_turn={} · max_total={} · max_depth={} · inject_preamble={} · cross_vendor_judge={}".format(
+        "  spawn envelope: max_per_turn={} · max_total={} · max_depth={} · inject_preamble={} · cross_vendor_judge={}{}".format(
             sp["max_workers_per_turn"] if sp["max_workers_per_turn"] is not None else "unlimited",
             sp["max_total_spawns"] if sp["max_total_spawns"] is not None else "unlimited",
             sp["max_depth"] if sp["max_depth"] is not None else "unlimited",
             "on" if sp["inject_preamble"] else "off",
             "on" if sp["require_cross_vendor_judge"] else "off",
+            ag_only,
         ),
         "  breakpoints:    {}".format(", ".join(bps) if bps else "none (Plan status / Human gate only)"),
-        "  model routing:  default_tier={} · auto_route_swarm={}".format(
+        "  model routing:  default_tier={} · auto_route_swarm={}{}".format(
             models_doc.get("default_tier", "inherit"),
             "on" if models_doc.get("auto_route_swarm") else "off",
+            ag_only,
         ),
         "  host ({}): enforced [{}]{}".format(
             host_name,
@@ -1010,11 +1078,13 @@ def format_preview(root, session_id=None, config=None, host=None):
         ),
     ])
     if sp["require_cross_vendor_judge"] and not vendor_family(parent_model):
+        extra = " (unrecognized: {}; set parent_model in .lucid-lab/harness.json or LL_PARENT_MODEL)".format(
+            parent_model
+        ) if parent_model else " (set parent_model in .lucid-lab/harness.json or LL_PARENT_MODEL)"
         lines.append(
-            "  WARNING:        require_cross_vendor_judge=on but parent_model is unset/unrecognized ({}); "
-            "judge/reviewer spawns will be denied in enforce mode (set parent_model in .lucid-lab/harness.json "
-            "or LL_PARENT_MODEL).".format(parent_model or "none")
+            "  WARNING: parent_model unset — judge spawns require explicit cross-vendor model{}.".format(extra)
         )
     elif parent_model and parent_src:
         lines.append("  parent model:   {} ({})".format(parent_model, parent_src))
+    lines.append("  switch: type `mode harness <default|supervised|airlock|enforce|shadow>`")
     return "\n".join(lines)

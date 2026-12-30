@@ -2,16 +2,20 @@
 
 Run from stdin so Mycelium's hooks stay closed:
     <plugin>/hooks/llpy - [--root DIR] [--paths GLOB ...] [--commands CMD ...] [--hours N] [--dry-run]
+        [--harness default|supervised|airlock [--enforcement enforce|shadow]]
         [--tools [--scilintr PATH] [--rscript PATH]] < gate_init.py
     <plugin>/hooks/llpy - --diagnose [--root DIR] [--plugin-root DIR] < gate_init.py
 
 
 Creates .lucid-lab/gate.json and ignores .lucid-lab/ in .gitignore.
 Never changes an existing gate.json: after init, the gate's settings are the
-user's to edit by hand. `--tools` also records where the scilintr linters are in
+user's to edit by hand. `--harness` creates `.lucid-lab/harness.json` only if
+absent (never overwrites an existing file; use typed `mode harness ...` in chat
+to change it). `--tools` also records where the scilintr linters are in
 .lucid-lab/tools.json (separate from gate.json, so it works on a gate that is
-already on). `--diagnose` only reads and reports (effective config, hook registrations, Mycelium version,
-available tools, last observed receipt and gate error); it writes nothing. Stdlib-only; runs on Python 3.12+.
+already on). `--diagnose` only reads and reports (effective config, hook registrations,
+active mode, harness.json, models.json, Mycelium version, available tools, last observed
+receipt and gate error); it writes nothing. Stdlib-only; runs on Python 3.12+.
 """
 
 import argparse
@@ -67,6 +71,118 @@ PRESETS = {
     "minimal": {"pin_scripts": False, "card_lint": False, "card_coverage": False,
                 "lint_on_write": False, "companions": "off"},
 }
+
+HARNESS_SCHEMA = "lucid-lab.harness.v1"
+HARNESS_ALIASES = {"standard": "default"}
+HARNESS_VALID_AUTONOMY = ("default", "supervised", "airlock")
+HARNESS_VALID_ENFORCEMENTS = ("enforce", "shadow")
+HARNESS_VALID_WRITE_MODES = ("off", "analysis", "plan", "custom")
+HARNESS_PROFILES = {
+    "default": {
+        "write_scope": {"mode": "off", "allow_globs": [], "deny_globs": []},
+        "spawns": {
+            "max_workers_per_turn": None,
+            "max_total_spawns": None,
+            "max_depth": None,
+            "inject_preamble": False,
+            "worker_rules_file": None,
+            "require_cross_vendor_judge": False,
+        },
+        "breakpoints": {"between_steps": []},
+    },
+    "supervised": {
+        "write_scope": {"mode": "analysis", "allow_globs": [], "deny_globs": []},
+        "spawns": {
+            "max_workers_per_turn": 6,
+            "max_total_spawns": None,
+            "max_depth": 1,
+            "inject_preamble": True,
+            "worker_rules_file": None,
+            "require_cross_vendor_judge": True,
+        },
+        "breakpoints": {"between_steps": []},
+    },
+    "airlock": {
+        "write_scope": {"mode": "plan", "allow_globs": [], "deny_globs": []},
+        "spawns": {
+            "max_workers_per_turn": 4,
+            "max_total_spawns": 12,
+            "max_depth": 1,
+            "inject_preamble": True,
+            "worker_rules_file": None,
+            "require_cross_vendor_judge": True,
+        },
+        "breakpoints": {"between_steps": []},
+    },
+}
+MODELS_SCHEMA = "lucid-lab.models.v1"
+MODELS_VALID_TIERS = ("flash_lite", "flash", "pro", "inherit")
+PARENT_MODEL_ENVS = ("LL_PARENT_MODEL", "ANTIGRAVITY_MODEL", "CLAUDE_MODEL", "ANTHROPIC_MODEL", "OPENAI_MODEL")
+
+
+def effective_config(saved):
+    """Merge DEFAULTS + PRESETS[preset] + saved (matching hooks/gate.py precedence)."""
+    config = dict(DEFAULTS)
+    preset = saved.get("preset") if isinstance(saved, dict) else None
+    config.update(PRESETS.get(preset, {}) if isinstance(preset, str) else {})
+    if isinstance(saved, dict):
+        config.update(saved)
+    return config
+
+
+def build_harness_doc(autonomy, enforcement="enforce"):
+    """Build a canonical `.lucid-lab/harness.json` document (normalizing `standard` -> `default`)."""
+    level = HARNESS_ALIASES.get(autonomy, autonomy)
+    if level not in HARNESS_VALID_AUTONOMY:
+        raise ValueError("invalid harness autonomy {!r}".format(autonomy))
+    enf = enforcement or "enforce"
+    if enf not in HARNESS_VALID_ENFORCEMENTS:
+        raise ValueError("invalid harness enforcement {!r}".format(enf))
+    base = json.loads(json.dumps(HARNESS_PROFILES[level]))
+    return {
+        "schema": HARNESS_SCHEMA,
+        "schema_version": 1,
+        "autonomy": level,
+        "enforcement": enf,
+        "parent_model": None,
+        "write_scope": base["write_scope"],
+        "spawns": base["spawns"],
+        "breakpoints": base["breakpoints"],
+    }
+
+
+def write_harness(root, autonomy, enforcement, dry_run):
+    """Create `.lucid-lab/harness.json` ONLY if absent; never overwrites an existing file."""
+    path = os.path.join(root, STATE_DIR, "harness.json")
+    if os.path.exists(path) or os.path.islink(path):
+        print(
+            "harness.json already exists at {}: no changes made; type "
+            "`mode harness <default|supervised|airlock|enforce|shadow>` in chat to change it.".format(path)
+        )
+        return
+    doc = build_harness_doc(autonomy, enforcement or "enforce")
+    if dry_run:
+        print("would create {}: {}".format(path, json.dumps(doc, sort_keys=True)))
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".harness.", suffix=".tmp", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(doc, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+    print("created {}: {}".format(path, json.dumps(doc, sort_keys=True)))
+    if doc["spawns"].get("require_cross_vendor_judge"):
+        print(
+            "note: autonomy={} enables cross-vendor judge checks; set `parent_model` in {} "
+            "or `LL_PARENT_MODEL` before spawning judge/reviewer roles.".format(doc["autonomy"], path)
+        )
 
 
 def git(root, *args):
@@ -389,13 +505,15 @@ def load_json(path):
 
 
 def default_plugin_root():
-    """This plugin's root: $CLAUDE_PLUGIN_ROOT or $PLUGIN_ROOT, else three folders above this script when it
-    runs from a file (run from stdin, as the skill does, it has no path)."""
-    for name in ("CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+    """This plugin's root: $LL_PLUGIN_ROOT, $CLAUDE_PLUGIN_ROOT or $PLUGIN_ROOT, else three folders above
+    this script when it runs from a real file (run from stdin, __file__ is '<stdin>' or absent)."""
+    for name in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
         if os.environ.get(name):
             return os.environ[name]
     here = globals().get("__file__")
-    return os.path.abspath(os.path.join(os.path.dirname(here), "..", "..", "..")) if here else None
+    if isinstance(here, str) and os.path.isfile(here):
+        return os.path.abspath(os.path.join(os.path.dirname(here), "..", "..", ".."))
+    return None
 
 
 def hook_commands(events):
@@ -448,6 +566,316 @@ def diagnose_hooks(plugin, out):
             parsed = hook_commands(events)
             out.append("  ./hooks.json: {} events registered: {}".format(
                 len(parsed), ", ".join(sorted(parsed)) or "none"))
+    oc_index = os.path.join(plugin, "opencode", "index.js")
+    if not os.path.isfile(oc_index):
+        out.append("  opencode/index.js: PROBLEM missing")
+    else:
+        try:
+            with open(oc_index, encoding="utf-8", errors="replace") as handle:
+                oc_text = handle.read()
+        except OSError as exc:
+            out.append("  opencode/index.js: PROBLEM unreadable: {}".format(exc.strerror or exc))
+        else:
+            has_all = '"--all"' in oc_text or "'--all'" in oc_text
+            if has_all:
+                out.append("  opencode/index.js: present (--all wired)")
+            else:
+                out.append("  opencode/index.js: PROBLEM present, but --all is not wired")
+    oc_pkg = os.path.join(plugin, "opencode", "package.json")
+    if not os.path.isfile(oc_pkg):
+        out.append("  opencode/package.json: PROBLEM missing")
+    else:
+        pkg_data, pkg_err = load_json(oc_pkg)
+        if pkg_err or not isinstance(pkg_data, dict):
+            out.append("  opencode/package.json: PROBLEM unreadable: {}".format(pkg_err or "expected a JSON object"))
+        else:
+            out.append("  opencode/package.json: {} {}".format(
+                pkg_data.get("name", "unknown"), pkg_data.get("version", "unknown")))
+
+
+def _vendor_family(model_name):
+    if not isinstance(model_name, str) or not model_name.strip():
+        return None
+    low = model_name.strip().lower()
+    if any(tok in low for tok in ("gemini", "neon", "helium", "carbon", "hydrogen", "argon", "flash")):
+        return "google"
+    if any(tok in low for tok in ("claude", "opus", "sonnet", "haiku")):
+        return "anthropic"
+    if any(tok in low for tok in ("gpt", "codex", "openai", "fable")) or re.match(r"^o[134](?:\b|-)", low):
+        return "openai"
+    return None
+
+
+def _resolve_parent_model_readonly(state, raw_harness):
+    if isinstance(raw_harness, dict) and isinstance(raw_harness.get("parent_model"), str) and raw_harness["parent_model"].strip():
+        return raw_harness["parent_model"].strip(), "harness.json"
+    for key in PARENT_MODEL_ENVS:
+        val = os.environ.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip(), "env:" + key
+    mpath = os.path.join(state, "models.json")
+    if os.path.isfile(mpath) and not os.path.islink(mpath):
+        mdata, merr = load_json(mpath)
+        if not merr and isinstance(mdata, dict):
+            dm = mdata.get("default_model")
+            if isinstance(dm, str) and dm.strip():
+                return dm.strip(), "models.json"
+    return None, None
+
+
+def _diagnose_mode_state(state, out):
+    out.append("mode state:")
+    mode_dir = os.path.join(state, "mode")
+    repo_file = os.path.join(mode_dir, "repo.json")
+    if os.path.isfile(repo_file):
+        rdata, rerr = load_json(repo_file)
+        if rerr or not isinstance(rdata, dict) or rdata.get("mode") not in ("mindful", "explore"):
+            out.append("  mode/repo.json: PROBLEM corrupt/invalid ({}); fails closed to mindful.".format(
+                rerr or "invalid mode record"))
+        else:
+            extra = ", episode={}".format(rdata["episode_id"]) if rdata.get("episode_id") else ""
+            out.append("  mode/repo.json: mode={} (safety_floor={}{})".format(
+                rdata["mode"], rdata.get("safety_floor", "standard"), extra))
+    else:
+        out.append("  mode/repo.json: none (default mindful)")
+
+    valid_sessions = 0
+    explore_sessions = 0
+    corrupt_sessions = []
+    if os.path.isdir(mode_dir):
+        try:
+            names = sorted(os.listdir(mode_dir))
+        except OSError:
+            names = []
+        for fname in names:
+            if not fname.endswith(".json") or fname == "repo.json":
+                continue
+            sdata, serr = load_json(os.path.join(mode_dir, fname))
+            if serr or not isinstance(sdata, dict) or sdata.get("mode") not in ("mindful", "explore"):
+                corrupt_sessions.append((fname, serr or "invalid mode record"))
+            else:
+                valid_sessions += 1
+                if sdata["mode"] == "explore":
+                    explore_sessions += 1
+    out.append("  mode/<sid>.json: {} active session file(s) ({} explore, {} mindful)".format(
+        valid_sessions, explore_sessions, valid_sessions - explore_sessions))
+    for fname, serr in corrupt_sessions:
+        out.append("  PROBLEM mode/{}: corrupt JSON ({}); fails closed to mindful.".format(fname, serr))
+
+    off_file = os.path.join(state, "off.json")
+    if os.path.isfile(off_file):
+        out.append("  off.json: present (legacy repo-wide gate off; `mode explore --repo` is the dual-mode equivalent)")
+    else:
+        out.append("  off.json: absent")
+
+    grants_dir = os.path.join(state, "explore-grants")
+    if os.path.isdir(grants_dir):
+        try:
+            grant_count = sum(1 for n in os.listdir(grants_dir) if n.endswith(".json"))
+        except OSError:
+            grant_count = 0
+        out.append("  explore-grants/: {} legacy session grant file(s)".format(grant_count))
+    else:
+        out.append("  explore-grants/: absent")
+
+
+def _diagnose_harness(state, out):
+    hpath = os.path.join(state, "harness.json")
+    if not os.path.isfile(hpath):
+        out.append("harness: none ({}/harness.json absent; defaults: autonomy=default, enforcement=enforce, write_scope=off).".format(
+            STATE_DIR))
+        return
+    raw, err = load_json(hpath)
+    if err or not isinstance(raw, dict):
+        out.append("harness: PROBLEM {}/harness.json unreadable: {}.".format(STATE_DIR, err or "expected a JSON object"))
+        return
+
+    problems = []
+    known_top = {"schema", "schema_version", "autonomy", "profile", "enforcement",
+                 "parent_model", "write_scope", "spawns", "breakpoints"}
+    if "schema" in raw and raw["schema"] != HARNESS_SCHEMA:
+        problems.append("invalid schema {!r}; expected {!r}".format(raw["schema"], HARNESS_SCHEMA))
+    if "schema_version" in raw and (isinstance(raw["schema_version"], bool) or raw["schema_version"] != 1):
+        problems.append("invalid schema_version {!r}; expected 1".format(raw["schema_version"]))
+    for key in sorted(set(raw) - known_top):
+        problems.append("unknown key {!r}".format(key))
+    if "profile" in raw:
+        problems.append(
+            'deprecated key "profile" present; migrate to "autonomy" (default|supervised|airlock) '
+            'via typed `mode harness <level>`'
+        )
+
+    if "autonomy" in raw and raw.get("autonomy") is not None:
+        raw_level, level_key = raw.get("autonomy"), "autonomy"
+    elif "profile" in raw and raw.get("profile") is not None:
+        raw_level, level_key = raw.get("profile"), "profile"
+    else:
+        raw_level, level_key = "default", "autonomy"
+    level = HARNESS_ALIASES.get(raw_level, raw_level) if isinstance(raw_level, str) else None
+    if level not in HARNESS_VALID_AUTONOMY:
+        problems.append("invalid {} {!r}".format(level_key, raw_level))
+        level = "default"
+
+    eff = build_harness_doc(level, "enforce")
+    raw_enf = raw.get("enforcement")
+    if raw_enf is not None:
+        if raw_enf in HARNESS_VALID_ENFORCEMENTS:
+            eff["enforcement"] = raw_enf
+        else:
+            problems.append("invalid enforcement {!r}".format(raw_enf))
+
+    ws = raw.get("write_scope")
+    if isinstance(ws, dict):
+        for k in sorted(set(ws) - {"mode", "allow_globs", "deny_globs"}):
+            problems.append("unknown write_scope key {!r}".format(k))
+        if ws.get("mode") in HARNESS_VALID_WRITE_MODES:
+            eff["write_scope"]["mode"] = ws["mode"]
+        elif ws.get("mode") is not None:
+            problems.append("invalid write_scope.mode {!r}".format(ws.get("mode")))
+        for k in ("allow_globs", "deny_globs"):
+            if k in ws:
+                if _strings(ws[k]):
+                    eff["write_scope"][k] = list(ws[k])
+                else:
+                    problems.append("write_scope.{} must be a list of strings".format(k))
+    elif ws is not None:
+        problems.append("write_scope must be an object")
+
+    sp = raw.get("spawns")
+    if isinstance(sp, dict):
+        known_sp = {"max_workers_per_turn", "max_total_spawns", "max_depth",
+                    "inject_preamble", "worker_rules_file", "require_cross_vendor_judge"}
+        for k in sorted(set(sp) - known_sp):
+            problems.append("unknown spawns key {!r}".format(k))
+        for k in ("max_workers_per_turn", "max_total_spawns", "max_depth"):
+            if k in sp:
+                val = sp[k]
+                if val is None or _whole(val, 0):
+                    eff["spawns"][k] = val
+                else:
+                    problems.append("invalid spawns.{}".format(k))
+        for k in ("inject_preamble", "require_cross_vendor_judge"):
+            if k in sp:
+                if isinstance(sp[k], bool):
+                    eff["spawns"][k] = sp[k]
+                else:
+                    problems.append("spawns.{} must be boolean".format(k))
+        if "worker_rules_file" in sp and sp["worker_rules_file"] is not None:
+            if isinstance(sp["worker_rules_file"], str) and sp["worker_rules_file"].strip():
+                eff["spawns"]["worker_rules_file"] = sp["worker_rules_file"].strip()
+            else:
+                problems.append("spawns.worker_rules_file must be a non-empty string or null")
+    elif sp is not None:
+        problems.append("spawns must be an object")
+
+    bp = raw.get("breakpoints")
+    if isinstance(bp, dict):
+        if "between_steps" in bp and not _strings(bp["between_steps"]):
+            problems.append("breakpoints.between_steps must be a list of strings")
+    elif bp is not None:
+        problems.append("breakpoints must be an object")
+
+    eff_sp = eff["spawns"]
+    out.append("harness ({}/harness.json):".format(STATE_DIR))
+    out.append(
+        "  effective: autonomy={} · enforcement={} · write_scope={} · "
+        "spawns(max_per_turn={}, max_total={}, max_depth={}, inject_preamble={}, cross_vendor_judge={})".format(
+            eff["autonomy"],
+            eff["enforcement"],
+            eff["write_scope"]["mode"],
+            eff_sp["max_workers_per_turn"] if eff_sp["max_workers_per_turn"] is not None else "unlimited",
+            eff_sp["max_total_spawns"] if eff_sp["max_total_spawns"] is not None else "unlimited",
+            eff_sp["max_depth"] if eff_sp["max_depth"] is not None else "unlimited",
+            "on" if eff_sp["inject_preamble"] else "off",
+            "on" if eff_sp["require_cross_vendor_judge"] else "off",
+        )
+    )
+    parent_model, parent_src = _resolve_parent_model_readonly(state, raw)
+    if eff_sp["require_cross_vendor_judge"] and not _vendor_family(parent_model):
+        problems.append(
+            "require_cross_vendor_judge=true with unresolved parent_model ({}); "
+            "set parent_model in .lucid-lab/harness.json or LL_PARENT_MODEL".format(parent_model or "none")
+        )
+    elif parent_model and parent_src:
+        out.append("  parent_model: {} ({})".format(parent_model, parent_src))
+    for note in problems:
+        out.append("  PROBLEM harness.json: {}.".format(note))
+
+
+def _diagnose_models(state, out):
+    mpath = os.path.join(state, "models.json")
+    if not os.path.isfile(mpath):
+        out.append("models: none ({}/models.json absent; defaults: default_tier=inherit, auto_route_swarm=off).".format(
+            STATE_DIR))
+        return
+    raw, err = load_json(mpath)
+    if err or not isinstance(raw, dict):
+        out.append("models: PROBLEM {}/models.json unreadable: {}.".format(STATE_DIR, err or "expected a JSON object"))
+        return
+
+    problems = []
+    if "schema" in raw and raw["schema"] != MODELS_SCHEMA:
+        problems.append("invalid schema {!r}; expected {!r}".format(raw["schema"], MODELS_SCHEMA))
+    if "schema_version" in raw and (isinstance(raw["schema_version"], bool) or raw["schema_version"] != 1):
+        problems.append("invalid schema_version {!r}; expected 1".format(raw["schema_version"]))
+
+    default_tier = "inherit"
+    if "default_tier" in raw and raw["default_tier"] is not None:
+        if raw["default_tier"] in MODELS_VALID_TIERS:
+            default_tier = raw["default_tier"]
+        else:
+            problems.append("invalid default_tier {!r}".format(raw["default_tier"]))
+
+    auto_route = False
+    if "auto_route_swarm" in raw and raw["auto_route_swarm"] is not None:
+        if isinstance(raw["auto_route_swarm"], bool):
+            auto_route = raw["auto_route_swarm"]
+        else:
+            problems.append("auto_route_swarm must be a boolean")
+
+    configured_tiers = []
+    raw_tiers = raw.get("tiers")
+    if isinstance(raw_tiers, dict):
+        for tier, entry in sorted(raw_tiers.items()):
+            if tier not in MODELS_VALID_TIERS:
+                problems.append("unknown tier {!r}".format(tier))
+                continue
+            if entry is None:
+                continue
+            if not isinstance(entry, dict):
+                problems.append("tiers.{} must be an object".format(tier))
+                continue
+            mapped = entry.get("swarm_model")
+            if mapped is None:
+                continue
+            if isinstance(mapped, str) and mapped.strip():
+                configured_tiers.append("{}={}".format(tier, mapped.strip()))
+            else:
+                problems.append("tiers.{}.swarm_model must be a non-empty string or null".format(tier))
+    elif raw_tiers is not None:
+        problems.append("tiers must be an object")
+
+    for section in ("roles", "workflows"):
+        raw_map = raw.get(section)
+        if raw_map is None:
+            continue
+        if not isinstance(raw_map, dict):
+            problems.append("{} must be an object".format(section))
+            continue
+        for key, value in sorted(raw_map.items()):
+            if value not in MODELS_VALID_TIERS:
+                problems.append("invalid tier {!r} for {}.{}".format(value, section, key))
+
+    out.append(
+        "models ({}/models.json): default_tier={} · auto_route_swarm={} · tiers={}".format(
+            STATE_DIR,
+            default_tier,
+            "on" if auto_route else "off",
+            ", ".join(configured_tiers) if configured_tiers else "none pinned",
+        )
+    )
+    for note in problems:
+        out.append("  PROBLEM models.json: {}.".format(note))
 
 
 def old_plugin_lines(plugin_root):
@@ -480,10 +908,7 @@ def diagnose(root, plugin_root):
             out.append("  gate.json unreadable: {}; the gate reads it as broken.".format(
                 error or "expected a JSON object"))
             saved = {}
-    config = dict(DEFAULTS)
-    preset = saved.get("preset")
-    config.update(PRESETS.get(preset, {}) if isinstance(preset, str) else {})
-    config.update(saved)
+    config = effective_config(saved)
     out.append("effective config (defaults merged with gate.json):")
     for key in sorted(config):
         out.append("  {}: {}{}".format(key, json.dumps(config[key]), "" if key in saved else "  (default)"))
@@ -503,6 +928,9 @@ def diagnose(root, plugin_root):
             out.append("  PROBLEM {}: {} is invalid; the gate wants {}, and uses {}.".format(
                 key, json.dumps(saved[key]), rule[0], effect))
     diagnose_hooks(plugin_root, out)
+    _diagnose_mode_state(state, out)
+    _diagnose_harness(state, out)
+    _diagnose_models(state, out)
     out += old_plugin_lines(plugin_root)
     plugin, version, pkg_name = mycelium_version(gated or root)
     if plugin is None:
@@ -586,19 +1014,25 @@ def main(argv):
     parser.add_argument("--hours", type=float, help="approval_hours (default: 24)")
     parser.add_argument("--preset", choices=["standard", "strict", "minimal"],
                         help="config preset to write to gate.json (default: standard)")
+    parser.add_argument("--harness", choices=["default", "supervised", "airlock", "standard"],
+                        help="create .lucid-lab/harness.json if absent (normalizes standard -> default)")
+    parser.add_argument("--enforcement", choices=["enforce", "shadow"],
+                        help="--harness: enforcement mode (enforce or shadow; requires --harness)")
     parser.add_argument("--tools", action="store_true",
                         help="also record where scilintr (Python) and Rscript with scilintr are, in tools.json")
     parser.add_argument("--scilintr", help="--tools: path of the Python scilintr (default: $LL_SCILINTR, else PATH)")
     parser.add_argument("--rscript", help="--tools: path of an Rscript whose R has scilintr (default: $LL_RSCRIPT, else PATH)")
     parser.add_argument("--dry-run", action="store_true", help="report what would change, write nothing")
     parser.add_argument("--diagnose", action="store_true",
-                        help="read-only report: effective config, hooks, Mycelium, tools, last receipt and gate error")
+                        help="read-only report: effective config, hooks, mode, harness, models, Mycelium, tools, last receipt and gate error")
     parser.add_argument("--plugin-root", default=None,
-                        help="--diagnose: this plugin's folder (default: $CLAUDE_PLUGIN_ROOT, $PLUGIN_ROOT, or beside the script)")
+                        help="--diagnose: this plugin's folder (default: $LL_PLUGIN_ROOT, $CLAUDE_PLUGIN_ROOT, $PLUGIN_ROOT, or beside the script)")
     args = parser.parse_args(argv)
-    if args.diagnose and (args.paths or args.commands or args.hours is not None or args.preset or args.tools
-                          or args.scilintr or args.rscript or args.dry_run):
+    if args.diagnose and (args.paths or args.commands or args.hours is not None or args.preset or args.harness
+                          or args.enforcement or args.tools or args.scilintr or args.rscript or args.dry_run):
         parser.error("--diagnose only reports; do not combine it with options that change or record anything")
+    if args.enforcement and not args.harness:
+        parser.error("--enforcement requires --harness")
     if args.plugin_root and not args.diagnose:
         parser.error("--plugin-root only applies to --diagnose")
     if args.hours is not None and (not math.isfinite(args.hours) or args.hours < 0):
@@ -611,13 +1045,12 @@ def main(argv):
         return 0
     existing = gated_ancestor(root)
     if existing:
-        config = dict(DEFAULTS)
         try:
             with open(os.path.join(existing, STATE_DIR, "gate.json"), encoding="utf-8") as handle:
                 saved = json.load(handle)
             if not isinstance(saved, dict):
                 raise ValueError("expected a JSON object")
-            config.update(saved)
+            config = effective_config(saved)
         except (OSError, ValueError) as error:
             print("already gated: {} (gate.json unreadable: {})".format(existing, error))
             return 1
@@ -627,6 +1060,8 @@ def main(argv):
             os.path.join(existing, STATE_DIR)))
         if args.tools:
             record_tools(existing, (args.scilintr, args.rscript), args.dry_run)
+        if args.harness:
+            write_harness(existing, args.harness, args.enforcement, args.dry_run)
         notice = mycelium_notice(existing)
         if notice:
             print(notice)
@@ -641,7 +1076,7 @@ def main(argv):
         config["gated_commands"] = args.commands
     if args.hours is not None:
         config["approval_hours"] = int(args.hours) if args.hours == int(args.hours) else args.hours
-    effective = dict(DEFAULTS, **config)
+    effective = effective_config(config)
     ignored = is_ignored(root)
     verb = "would create" if args.dry_run else "created"
 
@@ -675,6 +1110,8 @@ def main(argv):
               "write e.g. {}/** to cover them.".format(", ".join(repr(p) for p in bare), (bare[0] or ".").rstrip("/")))
     if args.tools:
         record_tools(root, (args.scilintr, args.rscript), args.dry_run)
+    if args.harness:
+        write_harness(root, args.harness, args.enforcement, args.dry_run)
     notice = mycelium_notice(root)
     if notice:
         print(notice)

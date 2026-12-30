@@ -360,6 +360,21 @@ class MigrateTests(unittest.TestCase):
             claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
             self.assertIn("/mycelium:develop then /lucid-lab:analyze", claude)
 
+    def test_skill_remap_is_disjoint_from_retired_skills(self):
+        self.assertTrue(set(migrate.SKILL_REMAP).isdisjoint(migrate.RETIRED_SKILLS))
+        self.assertNotIn("lifecycle-audit", migrate.SKILL_REMAP)
+        self.assertIn("lifecycle-audit", migrate.RETIRED_SKILLS)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".lucid-lab").mkdir()
+            (root / ".mycelium").mkdir()
+            (root / "CLAUDE.md").write_text("Run /mycelium:lifecycle-audit and /mycelium:manuscript-audit.\n", encoding="utf-8")
+            res = migrate.migrate_repo(root, plugin_root=REPO)
+            claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+            self.assertIn("/mycelium:lifecycle-audit", claude)
+            self.assertIn("/lucid-lab:verify", claude)
+            self.assertTrue(any("lifecycle-audit has no successor" in w for w in res["warnings"]), res["warnings"])
+
     def run_cli(self, *args, home=None):
         env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR", "CODEX_HOME")}
         if home:

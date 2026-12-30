@@ -47,7 +47,6 @@ SKILL_REMAP = {
     "idea-triage": "ideas",
     "improve-structure": "diagnose-result",
     "manuscript-audit": "verify",
-    "lifecycle-audit": "verify",
     "package-loop": "iterate",
     "plot-first": "check-first",
     "prototype-analysis": "check-first",
