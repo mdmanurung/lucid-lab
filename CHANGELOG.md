@@ -2,6 +2,20 @@
 
 All notable changes to Lucid Lab (formerly mycelium-extra) are listed here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are the `version` in the five plugin manifests. Entries from 0.9.16 to 0.9.29 were rebuilt from `git log`.
 
+## [1.0.0-rc.2] - 2026-12-26
+
+### Added
+- **Release & provenance workflow (`ll verify close`, opt-in L1–L4 `verify`, `ll sbatch`, `--changed-only` lint):** single-command `ll verify close` flow, opt-in 4-layer Validation Recipe (`L1`–`L4`) verification in `verify`, safe `ll sbatch` wrapper for compound SLURM submissions, and `--changed-only` lint scoping.
+- **Gate ergonomics (`approve resume`, `pixi run`):** `approve resume <hash>` typed command to re-bind an unexpired, unchanged-input approved plan in a new session without re-grilling; `pixi run` task recognition alongside `conda run` in `hooks/gate.py` (marking complex unparseable `pixi.toml` tasks as explicit gaps).
+- **Study C pre-registration & 2-arm Track R evaluation harness:** Monte Carlo power/convergence simulation (`tests/eval/sim_glmer.R`), sha256-locked study manifest builder/verifier (`tests/eval/study_manifest.py`), 2nd-rater inter-rater reliability (`tests/eval/kappa.py`), deterministic 2-arm workspace builder (`tests/eval/build_workspace.py`), record-driven arm comparison (`tests/eval/compare_arms.py`), and planted-fault gate proof tests (`tests/test_eval_gate_proof.py`).
+- **Release hygiene tests (`tests/test_release_hygiene.py`):** checks `CITATION.cff` for non-exempt `TODO-*` placeholders (exempting only `TODO-ORCID` and `TODO-DOI`) and verifies Matt Pocock attribution parity across all adapted skills in `THIRD_PARTY_NOTICES.md`.
+
+### Changed
+- **4-verb UX surface & single-owner planning:** foregrounded the four primary entry verbs (`grill`, `analyze`, `verify`, `where`) in `README.md`, `docs/concepts/jobs.md`, `docs/skills.md`, and `skills/where/references/router-table.md` while keeping all 23 skills documented as aliases/specialists; dropped the duplicate no-gate planner in `skills/analyze/SKILL.md` so all planning routes through `grill`.
+- **Multi-host runtime unification:** routed `opencode/index.js` onto `gate_run.py --all --host opencode` (`LL_ALL_HOOKS=1`), consolidated absorbed `.living/` hook dispatch into `hooks/runtime.py`, and shared watchdog/Python 3.12 re-exec helpers across `hooks/gate_run.py` and `hooks/antigravity.py`.
+- **CI upgrades (`.github/workflows/ci.yml`):** `gate-diff` now runs on pushes to `main` as well as pull requests, tags, and manual dispatches; the unit test stage runs in parallel via `tests/run_suite.py --stage unit -j 4`.
+- **Citation & third-party attribution hygiene:** finalized the cited author name form (`Mikhael D. Manurung`) in `CITATION.cff` and added `"Adapted from Matt Pocock ... (MIT)"` headers to all adapted skills lacking them.
+
 ## [1.0.0-rc.1] - 2026-12-18
 
 ### Added

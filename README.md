@@ -34,15 +34,16 @@ See the [Quickstart](docs/start/first-plan.md) for your first 10 minutes, and [I
 
 </details>
 
-## The loop
+## The four primary verbs
 
-| Step | You type | What happens |
+Start with four entry verbs; the remaining 19 skills stay available as specialist commands and aliases (`where --skills` lists all 23).
+
+| Verb | You type | What happens |
 |---|---|---|
-| [Plan](docs/plan.md) | `/lucid-lab:grill <question>` | Proposes a numbered plan where each choice names its source. Nothing runs. |
-| [Approve](docs/approve.md) | `approve` | Approves the summary card; covered scripts stay blocked until then. |
-| Run | `/lucid-lab:analyze` or your runner | Executes approved steps and records run receipts. |
+| [Plan](docs/plan.md) | `/lucid-lab:grill <question>` | Proposes a numbered plan where each choice names its source. Nothing runs (when the gate is on, type [`approve`](docs/approve.md) to allow covered scripts). |
+| Run | `/lucid-lab:analyze` | Executes approved steps using registered datasets, convention packs, and `scilintr`, and records run receipts. |
 | [Verify](docs/verify.md) | `/lucid-lab:verify <hash>` | Compares receipts and outputs with the plan; unchecked items show as gaps. |
-| [Hand off](docs/handoff.md) | `/lucid-lab:handoff` | Writes a short `HANDOFF.md` for the next session. |
+| [Orient](docs/guides/stay-oriented.md) | `where` or `/lucid-lab:where` | Shows the analysis orientation card, switches focus (`focus`), and routes to specialist skills such as [`handoff`](docs/handoff.md) (`where --skills`). |
 
 ## Limits
 

@@ -6,22 +6,29 @@ Commands use `/lucid-lab:<skill>` in Claude Code, OpenCode, and Antigravity, or 
 
 ![Planning, execution, inspection, continuity and retained lessons are different tasks. The skill reference below gives their actual read/write behavior and prerequisites.](figures/task-skills.svg)
 
-## Common prompts
+## Four primary entry verbs
+
+Most work starts from four entry verbs. All 23 skills remain available as aliases and specialists below.
+
+| Need | Primary verb |
+|---|---|
+| Plan, scope, or source consequential choices (gate on or off) | `/lucid-lab:grill <your question>` |
+| Run an analysis using registered datasets, conventions, and `scilintr` | `/lucid-lab:analyze <name>` |
+| Check a completed run, audit a manuscript, or save provenance | `/lucid-lab:verify <hash>` |
+| See where an analysis stands, switch focus, list skills, or re-pitch | `where` (or `/lucid-lab:where`) |
+
+## Specialist and alias prompts
 
 | Need | Command |
 |---|---|
-| Make a plan, visual deck, analysis map, or questionnaire | `/lucid-lab:grill <your question>` |
 | Enable the gate (`--preset`), set up a repo, build a wizard, or migrate | `/lucid-lab:init` |
 | Initialize `.living/` project memory or install convention packs | `/lucid-lab:core living-init` |
-| Run an analysis using registered datasets and `scilintr` | `/lucid-lab:analyze <name>` |
 | Audit analytical code, statistics, and results before freezing | `/lucid-lab:review` |
-| Check a completed run, audit a manuscript, or save provenance | `/lucid-lab:verify <hash>` |
 | Create an analysis folder | `/lucid-lab:new-analysis analysis/<name>: <question>` |
 | Import raw datasets with metadata and sample-ledger checks | `/lucid-lab:ingest <dataset>` |
 | Fill Quarto report or generate PDF/HTML report | `/lucid-lab:report <folder>` |
 | Resume in a fresh session (or arm cross-session handoff) | `/lucid-lab:handoff` |
 | Say which analysis this session works on | type `focus <folder>` or `/lucid-lab:where` |
-| Remind me where an analysis stands, list skills, or re-pitch | type `where` (or `/lucid-lab:where`) |
 | See what changed against the approved plan | `/lucid-lab:track-changes` |
 | Write checks before code, toy prototype, or plot-first evidence | `/lucid-lab:check-first` |
 | Find why a result looks wrong, diff tables, or inspect structure | `/lucid-lab:diagnose-result` |

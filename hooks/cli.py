@@ -31,6 +31,7 @@ COMMANDS = {
     "review-packet": ("Prepare, preview, or verify a plan-review packet", "skills/plan-review/scripts/review_packet.py"),
     "diagnose": ("Diff output tables or inspect directory structure", "skills/diagnose-result/scripts/diff_tables.py"),
     "decisions": ("Scan .living/decisions.md for unresolved or binding threads", "skills/decision-status/scripts/decision_threads.py"),
+    "sbatch": ("Wrap loop/array sbatch submissions into per-step receipts linked to sacct", "hooks/sbatch_wrap.py"),
     "where": ("Print the orientation card for the current analysis or skills list", None),
 }
 

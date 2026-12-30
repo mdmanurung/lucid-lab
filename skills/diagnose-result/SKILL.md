@@ -6,7 +6,7 @@ description: Find why an analysis result looks wrong, unstable, or slow, diff tw
 
 # Lucid Lab: Diagnose result
 
-A loop for a result that looks wrong, surprising or unstable, and for a step that fails or got slow. Build a tight check first. Everything after it only uses that check. Adapted from Matt Pocock's diagnosing-bugs skill (MIT).
+A loop for a result that looks wrong, surprising or unstable, and for a step that fails or got slow. Build a tight check first. Everything after it only uses that check. Adapted from Matt Pocock's diagnosing-bugs and improve-codebase-architecture skills (MIT).
 
 You usually have no gold standard. The signal is then a saved figure you have opened, or a difference between two states you can name. Both count, if you can run them again.
 

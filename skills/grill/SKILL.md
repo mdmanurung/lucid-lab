@@ -5,7 +5,7 @@ description: "Planning: turn a research, analysis, or software task into a sourc
 
 # Lucid Lab: Grill
 
-Turn a proposed task into a sourced, step-by-step plan before anything runs. Ask for the user's question first, retrieve, decide what the evidence supports, ask the user only what remains, then stop and wait for approval. Make no edits during this skill. The one exception is `gate off`, where the plan runs without waiting (section 4).
+Turn a proposed task into a sourced, step-by-step plan before anything runs. Ask for the user's question first, retrieve, decide what the evidence supports, ask the user only what remains, then stop and wait for approval. Make no edits during this skill. The one exception is `gate off`, where the plan runs without waiting (section 4). Adapted from Matt Pocock's wayfinder and to-questionnaire skills (MIT).
 
 ## 0. Take the question from the user's words
 

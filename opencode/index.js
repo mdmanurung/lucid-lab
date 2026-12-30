@@ -45,9 +45,10 @@ function runGate(paths, action, payload, timeout) {
     try {
       // Run in the call's folder: with no Python, hooks/llpy looks for gate.json from there.
       const cwd = payload && typeof payload.cwd === "string" && existsSync(payload.cwd) ? payload.cwd : undefined
-      child = spawn("sh", [paths.py, "--hook", paths.gate, "--host", "opencode", action], {
+      child = spawn("sh", [paths.py, "--hook", paths.gate, "--all", "--host", "opencode", action], {
         stdio: ["pipe", "pipe", "ignore"],
         cwd,
+        env: { ...process.env, LL_ALL_HOOKS: "1" },
       })
     } catch {
       resolve(null)
@@ -301,10 +302,7 @@ export default {
   async setup(ctx) {
     const derived = dirname(dirname(fileURLToPath(import.meta.url)))
     const root = (ctx.options && ctx.options.root) || derived
-    const paths = { root, py: join(root, "hooks", "py.sh"), gate: join(root, "hooks", "gate_run.py"),
-      loop: join(root, "hooks", "loop_guard.py"), companions: join(root, "hooks", "companions.py") }
-    const loopPaths = { ...paths, gate: paths.loop }
-    const companionPaths = { ...paths, gate: paths.companions }
+    const paths = { root, py: join(root, "hooks", "py.sh"), gate: join(root, "hooks", "gate_run.py") }
     if (!existsSync(paths.py) || !existsSync(paths.gate)) {
       console.error("lucid-lab: hooks not found under " + root +
         "; set the plugin option root to the lucid-lab checkout.")
@@ -360,23 +358,6 @@ export default {
         if (reason) throw new Error(reason)
         notice = toolNotice(reply)
       }
-      if (existsSync(paths.loop)) {
-        // The loop guard (hooks/loop_guard.py) is separate from the gate and silent unless gate.json sets "loops".
-        // It reads shell calls (frozen branches, the fixed command) and edit, write and patch calls (the hashed evaluator).
-        const loop = await runGate(loopPaths, "tool", toolEvent(event, cwd), TIMEOUTS.tool)
-        const loopReason = loop && denyReason(loop)
-        if (loopReason) throw new Error(loopReason)
-        // a null reply is a loop guard that crashed or timed out: say so, as for the gate itself
-        const loopNotice = loop ? toolNotice(loop) : gateFailure("loop guard")
-        if (loopNotice) notice = [notice, loopNotice].filter(Boolean).join("\n\n")
-      }
-      if (existsSync(paths.companions)) {
-        const comp = await runGate(companionPaths, "tool", toolEvent(event, cwd), TIMEOUTS.tool)
-        const compReason = comp && denyReason(comp)
-        if (compReason) throw new Error(compReason)
-        const compNotice = comp ? toolNotice(comp) : null
-        if (compNotice) notice = [notice, compNotice].filter(Boolean).join("\n\n")
-      }
       if (notice) {
         while (notes.size > 64) notes.delete(notes.keys().next().value) // drop the oldest: a before without an after (rejected permission) must not leak
         notes.set(event.id, notice)
@@ -397,12 +378,7 @@ export default {
       else payload.error = event.error && typeof event.error === "object"
         ? { message: String(event.error.message || ""), metadata: event.error.metadata } : String(event.error || "")
       const reply = await runGate(paths, "post", payload, TIMEOUTS.post)
-      let compReply = null
-      if (existsSync(paths.companions) && event.status === "completed") {
-        compReply = await runGate(companionPaths, "post", payload, TIMEOUTS.post)
-      }
-      const extra = [notice, reply ? toolNotice(reply) : gateFailure("post"),
-        compReply ? toolNotice(compReply) : null].filter(
+      const extra = [notice, reply ? toolNotice(reply) : gateFailure("post")].filter(
         (text, i, all) => typeof text === "string" && text && all.indexOf(text) === i).join("\n\n")
       // A failed call has no result to append to; the notice must still reach the session, not vanish.
       if (extra && event.status === "completed") event.result = appendContent(event.result, extra)
@@ -417,13 +393,9 @@ export default {
       } catch { /* the session may have been removed */ }
     }
 
-    const gateBlocked = new Set() // sessions whose turn the approval gate already blocked once
-    const loopBlocked = new Set() // sessions whose turn the loop guard already blocked once
-    const companionBlocked = new Set() // sessions whose turn the companion gate already blocked once
+    const stopBlocked = new Set() // sessions whose turn the unified stop lifecycle already blocked once
     await ctx.session.hook("prompt", async (event) => {
-      gateBlocked.delete(event.sessionID)
-      loopBlocked.delete(event.sessionID)
-      companionBlocked.delete(event.sessionID)
+      stopBlocked.delete(event.sessionID)
       stopped.delete(event.sessionID)
       if (!gated(place) && !findRoot(place, LEGACY_DIR)) return
       const payload = { prompt: event.prompt.text, cwd: place, session_id: event.sessionID }
@@ -434,17 +406,8 @@ export default {
         // The rewrite below reaches only the agent; the human gets the gate's own words directly.
         await tell(event.sessionID, reply.reason || message || "handled by the approval gate.")
         event.prompt.text = blockedPromptText(reply.reason || message || "handled by the approval gate.")
-      } else {
-        if (typeof message === "string" && message) {
-          event.prompt.text = event.prompt.text + "\n\n" + message
-        }
-        if (existsSync(paths.companions)) {
-          const comp = await runGate(companionPaths, "prompt", payload, TIMEOUTS.prompt)
-          const compMsg = comp ? promptMessage(comp) : null
-          if (typeof compMsg === "string" && compMsg) {
-            event.prompt.text = event.prompt.text + "\n\n" + compMsg
-          }
-        }
+      } else if (typeof message === "string" && message) {
+        event.prompt.text = event.prompt.text + "\n\n" + message
       }
     })
 
@@ -492,70 +455,25 @@ export default {
 
     async function stop(sessionID, text, allowBlock = true) {
       if (!gated(place)) return
-      if (await gateStop(sessionID, text, allowBlock)) return
-      if (await loopStop(sessionID, allowBlock)) return
-      await companionStop(sessionID, text, allowBlock)
-    }
-
-    async function companionStop(sessionID, text, allowBlock = true) {
-      if (!existsSync(paths.companions)) return false
-      const active = !allowBlock || companionBlocked.has(sessionID)
-      const reply = await runGate(companionPaths, "stop",
-        { last_assistant_message: text, cwd: place, session_id: sessionID, stop_hook_active: active }, TIMEOUTS.stop)
-      if (!reply) return false
-      if (allowBlock && reply.decision === "block") {
-        companionBlocked.add(sessionID)
-        try {
-          await ctx.session.prompt({ sessionID, text: reply.reason, delivery: "steer" })
-        } catch { /* the session may have been removed */ }
-        return true
-      }
-      companionBlocked.delete(sessionID)
-      if (typeof reply.systemMessage === "string" && reply.systemMessage) await tell(sessionID, reply.systemMessage)
-      return false
-    }
-
-    // The loop guard's Stop: one block per turn, so the repeat after its own steer passes with stop_hook_active.
-    async function loopStop(sessionID, allowBlock = true) {
-      if (!existsSync(paths.loop)) return false
-      const active = !allowBlock || loopBlocked.has(sessionID)
-      const reply = await runGate(loopPaths, "stop",
-        { cwd: place, session_id: sessionID, stop_hook_active: active }, TIMEOUTS.stop)
-      if (!reply) return false
-      if (allowBlock && reply.decision === "block") {
-        loopBlocked.add(sessionID)
-        try {
-          await ctx.session.prompt({ sessionID, text: reply.reason, delivery: "steer" })
-        } catch { /* the session may have been removed */ }
-        return true
-      }
-      loopBlocked.delete(sessionID)
-      if (typeof reply.systemMessage === "string" && reply.systemMessage) await tell(sessionID, reply.systemMessage)
-      return false
-    }
-
-    // Returns true when the gate blocked the turn (a steer prompt was sent).
-    async function gateStop(sessionID, text, allowBlock = true) {
-      const active = !allowBlock || gateBlocked.has(sessionID)
+      const active = !allowBlock || stopBlocked.has(sessionID)
       const reply = await runGate(paths, "stop",
         { last_assistant_message: text, cwd: place, session_id: sessionID, stop_hook_active: active }, TIMEOUTS.stop)
-      if (!reply) { await tell(sessionID, gateFailure("stop")); return false }
+      if (!reply) { await tell(sessionID, gateFailure("stop")); return }
       const output = hookOutput(reply)
       const notice = reply.systemMessage || output.additionalContext
       if (allowBlock && reply.decision === "block") {
-        gateBlocked.add(sessionID)
+        stopBlocked.add(sessionID)
         // Claude's Stop hook blocks a turn and re-invokes the model with the reason; a
         // finished turn is continued the same way.
         try {
           await ctx.session.prompt({ sessionID, text: reply.reason || notice,
             delivery: "steer" })
         } catch { /* the session may have been removed */ }
-        return true
+        return
       }
-      gateBlocked.delete(sessionID)
+      stopBlocked.delete(sessionID)
       // Approval cards and explore notices must reach the user.
       if (typeof notice === "string" && notice) await tell(sessionID, notice)
-      return false
     }
 
     return () => controller.abort()

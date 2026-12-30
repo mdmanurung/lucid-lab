@@ -6,7 +6,7 @@ description: Resolve contested .living/decisions.md threads, maintain GLOSSARY.m
 
 # Lucid Lab: Decision status
 
-Settle which past decision binds the current task. Retrieve only the entries the task touches, resolve what the log itself settles, ask the user about the rest, and record the user's answer as a new entry. The newest entry never wins by recency alone.
+Settle which past decision binds the current task. Retrieve only the entries the task touches, resolve what the log itself settles, ask the user about the rest, and record the user's answer as a new entry. The newest entry never wins by recency alone. Adapted from Matt Pocock's grill-with-docs skill (MIT).
 
 ## 1. Retrieve the touched thread
 

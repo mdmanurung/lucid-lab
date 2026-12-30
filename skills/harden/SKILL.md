@@ -13,7 +13,7 @@ Mikhael Manurung, which Mycelium's version was adapted from.
 
 # Lucid Lab: Harden
 
-Turn a learning the project keeps having to remember into a test that remembers it. Mycelium counts a learning as `structural` only once its check has shipped; until then it stays `ambient-awareness`, the weakest kind. This skill ships the check. One learning per run.
+Turn a learning the project keeps having to remember into a test that remembers it. Mycelium counts a learning as `structural` only once its check has shipped; until then it stays `ambient-awareness`, the weakest kind. This skill ships the check. One learning per run. Adapted from Matt Pocock's writing-for-agents skill (MIT).
 
 ## 1. Find a candidate
 

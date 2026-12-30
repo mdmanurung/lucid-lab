@@ -21,6 +21,7 @@ import sys
 # Model-invoked skills (grill, verify, plot-first, track-changes, manuscript-audit) are named
 # because the human still types them; their rows come from their own descriptions too.
 GROUPS = [
+    ("Start here: the four primary verbs", ["grill", "analyze", "verify", "where"]),
     ("I lost track", ["where", "handoff"]),
     ("I am starting something", ["new-analysis", "grill", "core", "ingest", "decision-status", "init", "ideas"]),
     ("I am exploring", ["iterate", "check-first", "analyze", "goal-run"]),

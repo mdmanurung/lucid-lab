@@ -445,17 +445,12 @@ def run(argv):
             return 0
         # A hooks.json registered before 0.9.76 runs python3 directly, and a directory marketplace keeps that
         # registration until the plugin is updated: hand the event to py.sh once instead of failing open.
-        if not os.environ.get("LUCID_LAB_REEXEC"):
-            import subprocess
-            here = os.path.dirname(os.path.abspath(__file__))
-            child = subprocess.run(["/bin/sh", os.path.join(here, "py.sh"), "--hook", os.path.join(here, "gate_run.py")]
-                                   + original[1:], input=EVENT["text"].encode("utf-8"), stdout=subprocess.PIPE,
-                                   env=dict(os.environ, LUCID_LAB_REEXEC="1"))
-            if child.returncode == 0:  # its reply stands, including its own report if py.sh found nothing newer
-                sys.stdout.write(child.stdout.decode("utf-8", "replace"))
-                return 0
-        raise RuntimeError("lucid-lab needs Python 3.12 or later, but the hook ran {} {}; install python3.12 "
-                           "or later, or set LUCID_LAB_PYTHON".format(sys.executable, sys.version.split()[0]))
+        ran, output = reexec_python312(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gate_run.py"),
+                                       original[1:], EVENT["text"])
+        if ran:  # its reply stands, including its own report if py.sh found nothing newer
+            sys.stdout.write(output)
+            return 0
+        raise python_version_error()
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import runtime
     # Host payload decoding belongs at the launcher boundary.
@@ -476,11 +471,7 @@ def run(argv):
             if reply:
                 print(json.dumps(reply))
                 sys.stdout.flush()
-            try:  # the reply is out: an Overrun now would print a second one
-                import signal
-                signal.alarm(0)
-            except (ImportError, AttributeError):
-                pass
+            disarm_watchdog()  # the reply is out: an Overrun now would print a second one
             for record in after:  # only once the reply is out: a killed hook loses nothing
                 try:
                     record()
@@ -506,35 +497,90 @@ def run(argv):
 
 
 LIMITS = {"prompt": 8, "tool": 8, "post": 17, "stop": 27, "start": 8, "end": 8}  # seconds: under hooks.json's limits
+WATCHDOG_DEADLINE = None
 
 
-def limit(event_name):
+def limit(event_name, limits=None, default=15):
     """Watchdog seconds for this hook. The test runner sets LUCID_LAB_TEST_HOOK_SCALE (a number of at
     least 1) so a loaded test machine does not trip the limit; a real host session never sets it."""
+    table = LIMITS if limits is None else limits
     try:
         scale = max(1.0, float(os.environ.get("LUCID_LAB_TEST_HOOK_SCALE", "1")))
     except ValueError:
         scale = 1.0
-    return int(math.ceil(LIMITS[event_name] * scale))
+    base = table[event_name] if limits is None else table.get(event_name, default)
+    return int(math.ceil(base * scale))
 
 
 class Overrun(BaseException):  # not Exception: gate.py's best-effort handlers must not swallow it
     """The hook used its time; main reports it through error_output so the host sees a reply, not a timeout."""
 
 
-def arm_watchdog(event_name):
+def arm_watchdog(event_name, limits=None):
     """Raise Overrun in the main thread shortly before the host would kill the hook. A hook that the host
     kills reads as a failed hook on every call; this one answers (fails open unless on_error is deny)."""
+    global WATCHDOG_DEADLINE
     import signal
-    if not hasattr(signal, "SIGALRM") or event_name not in LIMITS:
+    table = LIMITS if limits is None else limits
+    if not hasattr(signal, "SIGALRM") or event_name not in table:
+        WATCHDOG_DEADLINE = None
         return
 
-    seconds = limit(event_name)
+    seconds = limit(event_name, limits=table)
+    WATCHDOG_DEADLINE = time.monotonic() + seconds
 
     def expire(signum, frame):
         raise Overrun("the {} hook ran past {} s and was stopped".format(event_name, seconds))
     signal.signal(signal.SIGALRM, expire)
     signal.alarm(seconds)
+
+
+def disarm_watchdog():
+    """Cancel any active SIGALRM watchdog and clear its deadline."""
+    global WATCHDOG_DEADLINE
+    WATCHDOG_DEADLINE = None
+    try:
+        import signal
+        if hasattr(signal, "SIGALRM"):
+            return signal.alarm(0)
+    except Exception:
+        pass
+    return 0
+
+
+def remaining_seconds():
+    """Whole seconds remaining before the armed watchdog expires, or 0 if unarmed."""
+    if WATCHDOG_DEADLINE is None:
+        return 0
+    return max(1, int(math.ceil(WATCHDOG_DEADLINE - time.monotonic())))
+
+
+def reexec_python312(script_path, argv, raw_text, require_output=False):
+    """Re-exec `script_path` once via `py.sh --hook` when invoked under Python < 3.12.
+
+    Returns (True, stdout_text) if the re-exec succeeded, else (False, None).
+    """
+    if os.environ.get("LUCID_LAB_REEXEC"):
+        return False, None
+    import subprocess
+    here = os.path.dirname(os.path.abspath(__file__))
+    child = subprocess.run(
+        ["/bin/sh", os.path.join(here, "py.sh"), "--hook", script_path] + list(argv),
+        input=raw_text.encode("utf-8"),
+        stdout=subprocess.PIPE,
+        env=dict(os.environ, LUCID_LAB_REEXEC="1"),
+    )
+    if child.returncode == 0 and (not require_output or child.stdout.strip()):
+        return True, child.stdout.decode("utf-8", "replace")
+    return False, None
+
+
+def python_version_error():
+    """Standard error raised when the hook is running on Python < 3.12 after re-exec fallback."""
+    return RuntimeError(
+        "lucid-lab needs Python 3.12 or later, but the hook ran {} {}; install python3.12 "
+        "or later, or set LUCID_LAB_PYTHON".format(sys.executable, sys.version.split()[0])
+    )
 
 
 def main(argv):
@@ -547,11 +593,7 @@ def main(argv):
             cwd = event.get("cwd")
         except Exception:
             event, cwd = None, None
-        try:
-            import signal
-            signal.alarm(0)
-        except Exception:
-            pass
+        disarm_watchdog()
         try:  # the repository the call names, which the event's cwd may lie outside
             root = event_root(event)
         except Exception:

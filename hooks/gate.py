@@ -28,9 +28,11 @@ import math
 import os
 import posixpath
 import re
+import shlex
 import sys
 import textwrap
 import time
+import tomllib
 
 # Sibling modules resolve even when this file is loaded by path.
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -93,6 +95,7 @@ LAUNCH_SECONDS = 24 * 3600  # a launch record older than this belongs to a call 
 EXPLORE_VAR = "LUCID_LAB_EXPLORE"
 EXPLORE_VARS = (EXPLORE_VAR, "MYCELIUM_EXTRA_EXPLORE")  # the pre-rename name still marks an explore run
 APPROVE = re.compile(r"^\s*approve(?:\s+(?:plan|amendment|freeze))?(?:\s+([0-9a-f]{8}))?(?:\s+(\d{1,4}))?\s*[.!]?\s*$", re.IGNORECASE)
+APPROVE_RESUME = re.compile(r"^\s*approve\s+resume\s+([0-9a-f]{8})\s*[.!]?\s*$", re.IGNORECASE)
 EXPLORE_GRANT = re.compile(r"^\s*(?:(allow|stop)\s+explore|explore\s+(on|off))(?:\s+([0-9a-f]{8}))?\s*[.!]?\s*$", re.IGNORECASE)
 SEND_PACKET = re.compile(r"send packet ([0-9a-f]{12,64})")  # no looser than review_packet.py's consent check
 CONFIRM_WRITE = re.compile(r"confirm write ([0-9a-f]{8})")
@@ -495,6 +498,183 @@ def mycelium_pointer(value, root, cwd):
     return target + value[found.end():]
 
 
+class _PixiGap(Exception):
+    """An unparseable or complex pixi.toml task that must be reported as an explicit gap, not a silent pass."""
+
+
+def _find_pixi_manifest(root, cwd, manifest_arg=None):
+    """Return (manifest_path, is_pyproject) or (None, False). Raises _PixiGap if an explicit manifest is missing."""
+    base = str(cwd) if cwd else root
+    if manifest_arg:
+        target = os.path.normpath(os.path.join(base, expand_user(base, manifest_arg)))
+        if os.path.isdir(target):
+            for name, is_py in (("pixi.toml", False), ("pyproject.toml", True)):
+                candidate = os.path.join(target, name)
+                if os.path.isfile(candidate):
+                    return candidate, is_py
+            raise _PixiGap("manifest not found in {}".format(manifest_arg))
+        if os.path.isfile(target):
+            return target, os.path.basename(target) == "pyproject.toml"
+        raise _PixiGap("manifest not found: {}".format(manifest_arg))
+    cur = os.path.abspath(base)
+    real_root = os.path.realpath(root)
+    while True:
+        pixi_toml = os.path.join(cur, "pixi.toml")
+        if os.path.isfile(pixi_toml):
+            return pixi_toml, False
+        pyproject = os.path.join(cur, "pyproject.toml")
+        if os.path.isfile(pyproject):
+            try:
+                with open(pyproject, "rb") as handle:
+                    raw = handle.read(256 * 1024)
+                if b"pixi" in raw:
+                    return pyproject, True
+            except OSError:
+                pass
+        if os.path.realpath(cur) == real_root:
+            break
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    return None, False
+
+
+def _pixi_tasks_map(pixi_cfg, env_name):
+    """Collect task definitions from a parsed pixi config for the requested environment."""
+    tasks = {}
+    top = pixi_cfg.get("tasks")
+    if isinstance(top, dict):
+        tasks.update(top)
+    features = pixi_cfg.get("feature") if isinstance(pixi_cfg.get("feature"), dict) else {}
+    envs = pixi_cfg.get("environments") if isinstance(pixi_cfg.get("environments"), dict) else {}
+    chosen_feats = []
+    if env_name:
+        env_spec = envs.get(env_name)
+        if isinstance(env_spec, list):
+            chosen_feats = [f for f in env_spec if isinstance(f, str)]
+        elif isinstance(env_spec, dict) and isinstance(env_spec.get("features"), list):
+            chosen_feats = [f for f in env_spec["features"] if isinstance(f, str)]
+        if env_name in features and env_name not in chosen_feats:
+            chosen_feats.append(env_name)
+    elif isinstance(envs.get("default"), (list, dict)):
+        env_spec = envs["default"]
+        if isinstance(env_spec, list):
+            chosen_feats = [f for f in env_spec if isinstance(f, str)]
+        elif isinstance(env_spec.get("features"), list):
+            chosen_feats = [f for f in env_spec["features"] if isinstance(f, str)]
+    for feat in chosen_feats:
+        ftasks = (features.get(feat) or {}).get("tasks") if isinstance(features.get(feat), dict) else None
+        if isinstance(ftasks, dict):
+            tasks.update(ftasks)
+    return tasks
+
+
+def resolve_pixi_task(tokens, task_idx, root, cwd):
+    """Resolve `pixi [opts] run [opts] <task> [args...]` via pixi.toml / pyproject.toml.
+
+    Returns:
+      - None if the invocation is not a `pixi run` task (e.g. a non-run subcommand or an ungated command
+        not defined in pixi.toml),
+      - ("recurse", command_str, None, task_cwd) for a statically parseable task,
+      - ("gap", task_name, reason, cwd) for an unparseable or complex pixi.toml task (explicit gap, never silent pass).
+    """
+    prefix = tokens[:task_idx]
+    pixi_pos = next((j for j, t in enumerate(prefix) if os.path.basename(t) == "pixi"), None)
+    if pixi_pos is None or "run" not in prefix[pixi_pos + 1:]:
+        return None
+    task_name = tokens[task_idx]
+    extra_args = tokens[task_idx + 1:]
+    opts = prefix[pixi_pos + 1:]
+    manifests = flag_values(opts, ("--manifest-path",))
+    envs = flag_values(opts, ("-e", "--environment"))
+    cli_cwds = flag_values(opts, ("--cwd",))
+    try:
+        manifest, is_pyproject = _find_pixi_manifest(root, cwd, manifests[-1] if manifests else None)
+    except _PixiGap as gap:
+        return ("gap", task_name, str(gap), cwd)
+    if not manifest:
+        return None
+    manifest_dir = os.path.dirname(manifest)
+    try:
+        with open(manifest, "rb") as handle:
+            data = tomllib.loads(handle.read().decode("utf-8", "replace"))
+    except (OSError, tomllib.TOMLDecodeError) as err:
+        return ("gap", task_name, "unparseable {}: {}".format(os.path.basename(manifest), type(err).__name__), cwd)
+    pixi_cfg = (data.get("tool") or {}).get("pixi") if is_pyproject else data
+    if not isinstance(pixi_cfg, dict):
+        return None
+    tasks = _pixi_tasks_map(pixi_cfg, envs[-1] if envs else None)
+    if task_name not in tasks:
+        return None
+
+    def has_template(text):
+        return "{{" in text or "{%" in text
+
+    def expand(name, seen):
+        if name in seen or len(seen) >= 8:
+            raise _PixiGap("cyclic or deeply nested depends-on")
+        if name not in tasks:
+            raise _PixiGap("unknown depends-on task {!r}".format(name))
+        spec = tasks[name]
+        if isinstance(spec, str):
+            if has_template(spec):
+                raise _PixiGap("Jinja template in task {!r}".format(name))
+            return [(spec, manifest_dir)]
+        if not isinstance(spec, dict):
+            raise _PixiGap("unsupported task definition for {!r}".format(name))
+        if spec.get("args"):
+            raise _PixiGap("parameterized args in task {!r}".format(name))
+        raw_cwd = spec.get("cwd")
+        if raw_cwd is not None:
+            if not isinstance(raw_cwd, str) or has_template(raw_cwd):
+                raise _PixiGap("dynamic cwd in task {!r}".format(name))
+            task_dir = move_folder(manifest_dir, raw_cwd)
+        else:
+            task_dir = manifest_dir
+        deps = spec.get("depends-on") if "depends-on" in spec else spec.get("depends_on")
+        cmds = []
+        if deps is not None:
+            if isinstance(deps, str):
+                deps = [deps]
+            if not isinstance(deps, list):
+                raise _PixiGap("complex depends-on in task {!r}".format(name))
+            for dep in deps:
+                if not isinstance(dep, str) or has_template(dep):
+                    raise _PixiGap("complex depends-on entry in task {!r}".format(name))
+                cmds.extend(expand(dep, seen | {name}))
+        cmd = spec.get("cmd")
+        if cmd is not None:
+            if isinstance(cmd, str):
+                if has_template(cmd):
+                    raise _PixiGap("Jinja template in task {!r}".format(name))
+                cmds.append((cmd, task_dir))
+            elif isinstance(cmd, list) and all(isinstance(x, str) for x in cmd):
+                if any(has_template(x) for x in cmd):
+                    raise _PixiGap("Jinja template in task {!r}".format(name))
+                cmds.append((" ".join(shlex.quote(x) for x in cmd), task_dir))
+            else:
+                raise _PixiGap("unparseable cmd in task {!r}".format(name))
+        if not cmds:
+            raise _PixiGap("empty or unsupported task {!r}".format(name))
+        return cmds
+
+    try:
+        expanded = expand(task_name, set())
+    except _PixiGap as gap:
+        return ("gap", task_name, str(gap), cwd)
+    if extra_args:
+        last_cmd, last_dir = expanded[-1]
+        expanded[-1] = (last_cmd + " " + " ".join(shlex.quote(a) for a in extra_args), last_dir)
+    if cli_cwds:
+        return ("recurse", " && ".join(c for c, _ in expanded), None, cwd)
+    dirs = {d for _, d in expanded}
+    if len(dirs) == 1:
+        return ("recurse", " && ".join(c for c, _ in expanded), None, expanded[0][1])
+    parts = ["(cd {} && {})".format(shlex.quote(str(d)), c) for c, d in expanded]
+    return ("recurse", " && ".join(parts), None, cwd)
+
+
 def _classify(tokens, root, cwd, config, info=None):
     """`info`, if given, gets "head": the index of the program in `tokens` once wrappers and assignments are skipped."""
     explore = False
@@ -581,6 +761,13 @@ def _classify(tokens, root, cwd, config, info=None):
         launched = unknown_launcher(tokens, i, config)
         if launched:
             return explore, "recurse", [launched], cwd
+        if wrapper == "pixi":
+            pixi_res = resolve_pixi_task(tokens, i, root, cwd)
+            if pixi_res is not None:
+                kind, payload, detail, task_cwd = pixi_res
+                if kind == "recurse":
+                    return explore, "recurse", [payload], task_cwd
+                return explore, "pixi", ["pixi-task:{} ({})".format(payload, detail)], task_cwd
         return explore, None, [], cwd
     if i >= len(tokens):
         return explore, None, [], cwd
@@ -2557,7 +2744,7 @@ CARD_WRAP = 72     # the compact card wraps its question and checks at this widt
 CARD_ASK = re.compile(r"^\s*card ([0-9a-f]{8})(?:\s+(checks|diff|full))?\s*[.!]?\s*$", re.IGNORECASE)
 ABS_PATH = re.compile(r"(?<![\w./~-])/[^\s`|'\"]+")
 CONTROL = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|[\x00-\x1f\x7f]")
-APPROVE_WORDS = re.compile(r"approve\s+(?:plan|amendment|freeze)", re.IGNORECASE)
+APPROVE_WORDS = re.compile(r"approve\s+(?:plan|amendment|freeze|resume)", re.IGNORECASE)
 DONE_MARK = re.compile(r"\s*\(done\)", re.IGNORECASE)
 FLAG_WORDS = re.compile(r"\b(fail\w*|flag\w*|warn\w*|error\w*|diverg\w*|mismatch\w*|unverified)\b",
                         re.IGNORECASE)
@@ -4104,6 +4291,13 @@ def on_tool(event, root, config):
         lines.append("A script path that holds a shell expansion (`$VAR`, `$(...)`, a loop variable, find's `{}`) cannot be "
                      "resolved by the gate, so it is read as written and no plan covers it. Write each script "
                      "path literally.")
+    if any(label == "pixi" and any(p.startswith("pixi-task:") for p in paths) for label, paths in blocked):
+        lines.append("Unparseable or complex `pixi.toml` tasks cannot be verified statically and are blocked as an "
+                     "explicit gap rather than a silent pass. Run the underlying command directly (e.g., "
+                     "`pixi run python ...`) or simplify the task definition.")
+    if any(label == "sbatch" for label, _ in blocked) and ({"for", "while", "until"} & set(tokenize(command))):
+        lines.append("For compound `sbatch` loops, use `ll sbatch` (e.g., `hooks/ll sbatch ...`) instead of a shell "
+                     "loop so each submitted job is checked and gets its own receipt.")
     lines.append("Active approved plans (last {} h): {}.".format(config["approval_hours"], hashes))
     session = event.get("session_id") or ""
     elsewhere = [r["hash"] for r in (active_approvals(root, config) or []) if r.get("session_id") != session and (
@@ -4676,6 +4870,58 @@ def freeze_entry(root, config, digest):
     return entry, card
 
 
+def resume_approval(root, config, event, wanted):
+    """Re-bind an unexpired, unchanged-input approved plan to the current session without re-grilling."""
+    path = state_path(root, "approvals", wanted + ".json")
+    record = read_json(path, None)
+    if not isinstance(record, dict) or not isinstance(record.get("plan"), str) or not isinstance(record.get("approved_at"), (int, float)):
+        return "lucid-lab: no approved plan {} found to resume. Nothing was approved.".format(wanted)
+    horizon = time.time() - float(config["approval_hours"]) * 3600
+    if record["approved_at"] < horizon:
+        return ("lucid-lab: approved plan {} has expired (older than {} h) and cannot be resumed. "
+                "Present the plan again and approve it with `approve`.".format(wanted, config["approval_hours"]))
+    session_id = event.get("session_id")
+    if not session_id:
+        return ("lucid-lab: cannot resume plan {} because this event carried no session id; "
+                "a run is matched to its approval by session.".format(wanted))
+    budget = hash_budget(config, TOOL_HASH_SECONDS)
+    pins = record.get("pins") or {}
+    changes, skipped = changed_pins(root, pins, budget, {})
+    if changes:
+        return ("lucid-lab: cannot resume plan {} because pinned inputs changed: {}. "
+                "Re-check these inputs, present the plan again, and approve with `approve`.".format(
+                    wanted, "; ".join(changes)))
+    if record.get("validation"):
+        val_changes = blocks_module().changes(root, record["validation"])
+        if val_changes:
+            return ("lucid-lab: cannot resume plan {} because pinned validation files changed: {}. "
+                    "Present the plan again and approve with `approve`.".format(
+                        wanted, "; ".join("check {}: {} {}".format(c, p, s) for c, p, s in val_changes)))
+    if record.get("session_id") == session_id:
+        return "lucid-lab: plan {} is already active in this session; nothing to do.".format(wanted)
+    updated = dict(record)
+    updated["resumed_from_session"] = record.get("session_id")
+    updated["resumed_at"] = time.time()
+    updated["session_id"] = session_id
+    updated.setdefault("schema_version", SCHEMA_VERSION)
+    if not updated.get("instance_id"):
+        updated["instance_id"] = write_instance(root, updated, True)
+    clear_scan_memo()
+    write_json(path, updated)
+    clear_scan_memo()
+    log_approval(root, event, {
+        "hash": wanted, "text": updated["plan"], "pins": pins,
+        "scripts": updated.get("scripts") or {}, "kind": "resume",
+    }, updated["approved_at"], None)
+    remaining_h = max(0.0, (updated["approved_at"] + float(config["approval_hours"]) * 3600 - time.time()) / 3600.0)
+    skip_note = (" Pinned inputs not re-checked (limit): {}.".format(listing(skipped)) if skipped else "")
+    return ("lucid-lab: resumed approved plan {} in this session (~{:.1f} h remaining in original {} h window). "
+            "{}{}".format(
+                wanted, remaining_h, config["approval_hours"],
+                "Pinned inputs unchanged: {}.".format(listing(pins)) if pins else "No inputs pinned.",
+                skip_note))
+
+
 def focus_module():
     """hooks/focus.py (which analysis a session says it works on; advisory), imported only for a focus prompt
     or while a focus is open."""
@@ -4844,6 +5090,11 @@ def prompt_commands(event, root, config):
                 kept = [p for p in read_json(path, []) if isinstance(p, dict) and p.get("hash") != entry["hash"]]
                 write_json(path, (kept + [entry])[-10:])
         return {"decision": "block", "reason": shown}
+    resume = APPROVE_RESUME.match(prompt)
+    if resume:
+        message = resume_approval(root, config, event, resume.group(1).lower())
+        return {"systemMessage": message,
+                "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
     match = APPROVE.match(prompt)
     steps, steps_notice = checkpoint_steps(config)
     if match and match.group(2) and not steps:  # a step number answers a checkpoint question; none is open
@@ -4872,14 +5123,15 @@ def prompt_commands(event, root, config):
     known = ", ".join(p["hash"] + ("" if plan_ready(p) else " (invalid block)" if p.get("invalid") else " (preparing)")
                       for p in pending) or "none"
     if not match:
-        if re.search(r"\bapprove (?:plan|amendment|freeze)\b", prompt, re.IGNORECASE) and len(prompt) < 200:
+        if re.search(r"\bapprove (?:plan|amendment|freeze|resume)\b", prompt, re.IGNORECASE) and len(prompt) < 200:
             message = ("lucid-lab: nothing approved. To approve, send only `approve` "
-                       "(pending in this session: {}).".format(known))
+                       "(or `approve resume <8-hex>` to re-bind an active plan; pending in this session: {}).".format(known))
             return {"systemMessage": message}
         near = NEAR_COMMAND.match(prompt)
         if near and len(prompt.split()) <= 4:  # a near-miss command must not be ignored in silence; longer is prose
             message = ("lucid-lab: `{}` did not parse as a command, so nothing changed. Use `approve` "
-                       "(or `approve plan <8-hex>`, `approve amendment <hash>`, `approve freeze <hash>`), `allow explore` "
+                       "(or `approve plan <8-hex>`, `approve amendment <hash>`, `approve freeze <hash>`, "
+                       "`approve resume <8-hex>`), `allow explore` "
                        "or `allow explore <8-hex>`, `stop explore`, `send packet <hash>`, `hints on|off`, `gate on|off`, or `card "
                        "<hash> [full|checks|diff]`.".format(clean(prompt.strip(), 40)))
             return {"systemMessage": message,

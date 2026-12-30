@@ -272,7 +272,8 @@ def sacct_state(sacct, job_id, since):
     found = None
     for line in out.splitlines():
         parts = line.split("|", 6)  # SubmitLine is last, so a `|` inside it stays whole
-        if len(parts) >= 5 and re.split(r"[._]", parts[0])[0] == str(job_id):  # `N_2`: an array task
+        if len(parts) >= 5 and (parts[0] == str(job_id) or parts[0].split(".")[0] == str(job_id)
+                                or re.split(r"[._]", parts[0])[0] == str(job_id)):  # `N_2`: an array task
             state = parts[1].split()[0] if parts[1] else "UNKNOWN"
             state = exit_conflict(state, parts[2])
             end = parts[4] if re.match(r"^\d{4}-", parts[4]) else None
@@ -3516,9 +3517,243 @@ def render_reproduce(result):
 
 
 
+def changed_code_files(root, files, approved_at=None):
+    """Filter `files` to those modified in git (unstaged, staged, untracked, or committed after `approved_at`).
+    Falls back to files whose mtime >= approved_at - TOLERANCE outside git."""
+    if not files:
+        return []
+    in_git = gate.git(root, "rev-parse", "--git-dir") is not None
+    changed = set()
+    if in_git:
+        porcelain = gate.git(root, "status", "--porcelain", "-uall") or ""
+        for line in porcelain.splitlines():
+            if len(line) < 4:
+                continue
+            entry = line[3:].strip()
+            if " -> " in entry:
+                entry = entry.split(" -> ", 1)[1].strip()
+            entry = entry.strip('"').replace(os.sep, "/")
+            if entry:
+                changed.add(entry)
+        if approved_at and approved_at > 0:
+            base = (gate.git(root, "rev-list", "-1", "--before={}".format(int(approved_at)), "HEAD") or "").strip()
+            head = (gate.git(root, "rev-parse", "HEAD") or "").strip()
+            if base and head and base != head:
+                diff_out = gate.git(root, "diff", "--name-only", "{}..{}".format(base, head)) or ""
+                for line in diff_out.splitlines():
+                    rel = line.strip().replace(os.sep, "/")
+                    if rel:
+                        changed.add(rel)
+    else:
+        for rel in files:
+            try:
+                mtime = os.stat(os.path.join(root, rel)).st_mtime
+            except OSError:
+                continue
+            if not approved_at or mtime >= approved_at - TOLERANCE:
+                changed.add(rel)
+    return [f for f in files if f in changed]
+
+
+# ---------------------------------------------------------------- validation recipe (L1-L4, Tier B5)
+
+RECIPE_CHECK_RE = re.compile(r"^L([1-4])\.\d+$", re.I)
+RECIPE_PLACEHOLDERS = {"", "-", "none", "tbd", "todo", "n/a", "na", "pending", "<receipt-id>",
+                       "<receipt-id / hand-check>", "<hand-check>", "<receipt>"}
+RECIPE_STATUS_MAP = {"pass": "pass", "passed": "pass", "fail": "fail", "failed": "fail",
+                     "gap": "gap", "n/a": "n/a", "na": "n/a"}
+TEST_CMD_RE = re.compile(r"\b(?:pytest|unittest|testthat|test_local|Rscript\s+.*test)\b", re.I)
+SEED_RE = re.compile(r"\b(?:set\.seed|random\.seed|np\.random\.seed|default_rng|torch\.manual_seed|SEED\s*=)\b")
+
+
+def discover_validation_recipe(root, analysis_dir):
+    """Locate `plans/validation_recipe.md` or `validation_recipe.md` under `analysis_dir`, or None."""
+    if not analysis_dir:
+        return None
+    for rel in (os.path.join(analysis_dir, "plans", "validation_recipe.md"),
+                os.path.join(analysis_dir, "validation_recipe.md")):
+        if os.path.isfile(os.path.join(root, rel)):
+            return rel.replace(os.sep, "/")
+    return None
+
+
+def _clean_cell(text):
+    return re.sub(r"[`*]", "", (text or "").strip()).strip()
+
+
+def _is_backed_receipt(text):
+    cleaned = _clean_cell(text).lower()
+    if cleaned in RECIPE_PLACEHOLDERS:
+        return False
+    if cleaned.startswith("<") and cleaned.endswith(">"):
+        return False
+    return bool(cleaned)
+
+
+def parse_validation_recipe(path):
+    """Parse L1-L4 rows and optional Pre-Specified Claims required layers from `validation_recipe.md`."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            lines = handle.read().splitlines()
+    except OSError:
+        return None
+    required_layers = set()
+    rows = []
+    in_claims = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            in_claims = "pre-specified claims" in stripped.lower()
+            continue
+        if not stripped.startswith("|"):
+            continue
+        cells = [c.strip() for c in stripped.strip("|").split("|")]
+        if not cells or all(set(c) <= set("-: ") for c in cells):
+            continue
+        first = _clean_cell(cells[0])
+        if in_claims and len(cells) >= 4 and re.fullmatch(r"C\d+", first, re.I):
+            for layer in re.findall(r"\bL[1-4]\b", cells[-1].upper()):
+                required_layers.add(layer)
+            continue
+        m = RECIPE_CHECK_RE.match(first)
+        if not m or len(cells) < 3:
+            continue
+        check_id = first.upper()
+        layer = "L" + m.group(1)
+        desc = _clean_cell(cells[1]) if len(cells) > 1 else ""
+        raw_status = _clean_cell(cells[-1]).lower()
+        status = RECIPE_STATUS_MAP.get(raw_status, "gap")
+        raw_receipt = _clean_cell(cells[-2]) if len(cells) >= 4 else ""
+        rows.append({
+            "id": check_id,
+            "layer": layer,
+            "description": desc,
+            "declared_status": status,
+            "status": status,
+            "receipt": raw_receipt,
+            "backed": _is_backed_receipt(raw_receipt),
+            "auto_filled": False,
+        })
+    return {
+        "required_layers": sorted(required_layers) if required_layers else None,
+        "rows": rows,
+    }
+
+
+def evaluate_validation_recipe(root, analysis_dir, digest, mine, scripts, outputs, claims, validated,
+                               report, strict_layers=False):
+    """Evaluate `validation_recipe.md` (when present): auto-fill L1 from receipts, report L2-L4 without
+    blocking `CONFORMS` by default, and fail `CONFORMS` under `--strict-layers` when required L2-L4 rows
+    lack receipts/hand-checks."""
+    rel = discover_validation_recipe(root, analysis_dir)
+    if not rel:
+        return None
+    parsed = parse_validation_recipe(os.path.join(root, rel))
+    if not parsed or not parsed["rows"]:
+        return None
+    req_layers = set(parsed["required_layers"]) if parsed["required_layers"] else {"L1", "L2", "L3", "L4"}
+
+    # Gather L1 evidence from receipts, validation bindings, and claims.
+    matched_attempts = [r for r in mine if launch_kind(r) == "matched"]
+    by_attempt = {r.get("attempt_id"): r for r in mine if r.get("attempt_id")}
+    all_scripts_ok = bool(scripts) and all(s.get("complete") for s in scripts)
+    any_script_failed = any("failed" in (s.get("status") or "") or "interrupted" in (s.get("status") or "")
+                            for s in scripts)
+    all_outputs_supported = bool(outputs) and all(o.get("strength") == "supported" for o in outputs)
+    claims_mismatch = any((d.get("counts") or {}).get("mismatch", 0) > 0 for d in (claims or []))
+    claims_verified = any(((d.get("counts") or {}).get("verified", 0) + (d.get("counts") or {}).get("verified-transform", 0)) > 0
+                          for d in (claims or []))
+    test_runs = [r for r in mine if TEST_CMD_RE.search(r.get("command") or "")]
+    latest_aid = (matched_attempts[-1].get("attempt_id") if matched_attempts else
+                  (mine[-1].get("attempt_id") if mine else None)) or digest
+
+    for row in parsed["rows"]:
+        row["required"] = row["layer"] in req_layers
+        if row["layer"] != "L1":
+            continue
+        cid = row["id"]
+        if cid == "L1.1":
+            if any_script_failed:
+                row.update(status="fail", receipt=latest_aid, backed=True, auto_filled=True)
+            elif mine and (all_scripts_ok or not scripts) and (all_outputs_supported or not outputs):
+                row.update(status="pass", receipt=latest_aid, backed=True, auto_filled=True)
+        elif cid == "L1.2":
+            if validated:
+                if any(v.get("outcome") == "failed" for v in validated):
+                    aid = next((v.get("attempt_id") for v in validated if v.get("outcome") == "failed"), latest_aid)
+                    row.update(status="fail", receipt=aid or latest_aid, backed=True, auto_filled=True)
+                elif all(v.get("outcome") == "passed" for v in validated):
+                    aid = next((v.get("attempt_id") for v in validated if v.get("attempt_id")), latest_aid)
+                    row.update(status="pass", receipt=aid or latest_aid, backed=True, auto_filled=True)
+        elif cid == "L1.3":
+            if test_runs:
+                last_test = test_runs[-1]
+                aid = last_test.get("attempt_id") or latest_aid
+                if last_test.get("exit_status") == 0:
+                    row.update(status="pass", receipt=aid, backed=True, auto_filled=True)
+                elif isinstance(last_test.get("exit_status"), int) and last_test.get("exit_status") != 0:
+                    row.update(status="fail", receipt=aid, backed=True, auto_filled=True)
+        elif cid == "L1.4":
+            if claims_mismatch:
+                row.update(status="fail", receipt=latest_aid, backed=True, auto_filled=True)
+            elif all_outputs_supported and (claims_verified or not claims):
+                aid = next((o.get("producer_attempt") for o in outputs if o.get("producer_attempt")), latest_aid)
+                row.update(status="pass", receipt=aid or latest_aid, backed=True, auto_filled=True)
+        else:
+            # Custom L1.x row: auto-fill if its receipt matches a recorded attempt.
+            rec = by_attempt.get(row["receipt"])
+            if rec:
+                if rec.get("exit_status") == 0:
+                    row.update(status="pass", backed=True, auto_filled=True)
+                elif isinstance(rec.get("exit_status"), int) and rec.get("exit_status") != 0:
+                    row.update(status="fail", backed=True, auto_filled=True)
+
+    summary = {}
+    for layer in ("L1", "L2", "L3", "L4"):
+        lrows = [r for r in parsed["rows"] if r["layer"] == layer]
+        summary[layer] = {
+            "total": len(lrows),
+            "passed": sum(1 for r in lrows if r["status"] == "pass" and r["backed"]),
+            "failed": sum(1 for r in lrows if r["status"] == "fail"),
+            "gap": sum(1 for r in lrows if r["status"] == "gap"),
+            "unbacked": sum(1 for r in lrows if r["status"] == "pass" and not r["backed"]),
+        }
+
+    parts = []
+    for layer in ("L1", "L2", "L3", "L4"):
+        s = summary[layer]
+        if s["total"]:
+            parts.append("{} {}/{} passed ({} gap, {} unbacked)".format(
+                layer, s["passed"], s["total"], s["gap"], s["unbacked"]))
+    report.add("info", "Validation recipe `{}`: {}.".format(rel, "; ".join(parts)))
+
+    if strict_layers:
+        for row in parsed["rows"]:
+            if row["layer"] in ("L2", "L3", "L4") and row["required"]:
+                if row["status"] == "n/a":
+                    continue
+                if row["status"] == "fail":
+                    report.add("block", "Validation recipe `{}` ({}) failed (`--strict-layers`).".format(
+                        row["id"], row["layer"]))
+                elif row["status"] != "pass" or not row["backed"]:
+                    why = ("marked `pass` without a receipt or hand-check record"
+                           if row["status"] == "pass" and not row["backed"]
+                           else "is `{}` and lacks a receipt or hand-check".format(row["status"]))
+                    report.add("block", "Validation recipe `{}` ({}) {} (`--strict-layers`).".format(
+                        row["id"], row["layer"], why))
+
+    return {
+        "path": rel,
+        "required_layers": sorted(req_layers),
+        "strict_layers": bool(strict_layers),
+        "summary": summary,
+        "rows": parsed["rows"],
+    }
+
+
 def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=120, scilintr="scilintr",
           rscript="Rscript", claims=(), instance=None, resolve_citations=False, contact=None,
-          compare_saved=True):
+          compare_saved=True, changed_only=False, strict_layers=False):
     config = load_config(root)
     approval = read_approval(gate.state_path(root, "approvals", digest + ".json"))
     if approval is None:
@@ -4000,8 +4235,16 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
     envs = conda_snapshots(root, mine, report)
     rule_env_list = rule_envs(root, mine, report)
     wrapped_rule_env_gaps(root, smk, mine, report)
-    linted = lint(root, code_files(root, analysis_dir, planned), report, scilintr, rscript, seconds,
+    all_code = code_files(root, analysis_dir, planned)
+    lint_targets = changed_code_files(root, all_code, approved_at) if changed_only else all_code
+    linted = lint(root, lint_targets, report, scilintr, rscript, seconds,
                   choices=[(" ".join(row.values()), row.get("choice", "")) for row in plan_rows(plan)[0].values()])
+    if changed_only:
+        skipped = len(all_code) - len(lint_targets)
+        linted["changed_only"] = True
+        linted["skipped_unmodified"] = skipped
+        report.add("info", "scilintr `--changed-only`: linted {} changed file(s), skipped {} unmodified file(s).".format(
+            len(lint_targets), skipped))
     if compare_saved:  # `write` is about to replace the saved table, so it has nothing to be compared with
         compare_saved_outputs(root, analysis_dir, digest, outputs, report)
     claimed = check_claims(root, analysis_dir, outputs, claims, report, budget["bytes"])
@@ -4013,6 +4256,8 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
                     and chosen and r.get("approval_instance") != chosen)
     validated = check_validations(root, report, binding, mine, elsewhere) if binding else []
     prose_validation(plan, binding, report)
+    recipe = evaluate_validation_recipe(root, analysis_dir, digest, mine, scripts, outputs, claimed, validated,
+                                        report, strict_layers=strict_layers)
 
     launches = collections.Counter(launch_kind(r) for r in mine)
     strengths = collections.Counter(row["strength"] for row in outputs)
@@ -4036,7 +4281,7 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
             "scripts": scripts, "folders": folders, "commands": commands, "inputs": inputs,
             "outputs": outputs, "outputs_named": words, "outputs_unread": unread_output_words(plan), "findings": report.findings, "lint": linted, "envs": envs, "rule_envs": rule_env_list,
             "claims": claimed, "decisions": decided, "explain": explained, "citations": cited, "recovery": recovery, "validation": validated,
-            "validation_binding": binding, "evidence": evidence_checked,
+            "validation_binding": binding, "validation_recipe": recipe, "evidence": evidence_checked,
             "status": report.status(), "plan": plan, "plan_intact": plan_intact,
             # Kept for the record (a scaffolder call can explain a moved input), marked as not runs.
             "receipts": sorted(mine + [dict(r, not_a_run="only passed planned paths to other code")
@@ -4680,6 +4925,22 @@ def render(result, all_outputs=False, saved=False):
             lines.append("- {}: {}: {}{}".format(where, what, entry["verdict"], note))
     else:
         lines.append("- none found (a citation needs a DOI, a `PMID:` number or an `arXiv:` number to be checked).")
+    if result.get("validation_recipe"):
+        vr = result["validation_recipe"]
+        lines += ["", "## Validation recipe (L1-L4)", "",
+                  "Source: `{}` (strict layers: {}).".format(vr["path"], "on" if vr.get("strict_layers") else "off"),
+                  "", "| Layer | Passed | Total | Gap | Unbacked |", "|---|---|---|---|---|"]
+        for layer in ("L1", "L2", "L3", "L4"):
+            s = vr["summary"].get(layer) or {}
+            if s.get("total"):
+                lines.append("| {} | {} | {} | {} | {} |".format(
+                    layer, s.get("passed", 0), s.get("total", 0), s.get("gap", 0), s.get("unbacked", 0)))
+        lines += ["", "| Check | Layer | Status | Receipt / Hand-Check | Auto-filled |", "|---|---|---|---|---|"]
+        for row in vr["rows"]:
+            lines.append("| `{}` | {} | {} | {} | {} |".format(
+                cell(row["id"]), row["layer"], row["status"],
+                cell(row["receipt"] if row["backed"] else "(none)"),
+                "yes" if row.get("auto_filled") else "no"))
     lines += ["", "## Findings", ""]
     order = {"block": 0, "gap": 1, "info": 2}
     for level, text in sorted(result["findings"], key=lambda f: order[f[0]]):
@@ -5941,6 +6202,22 @@ def render_runs(result):
         lines.append("No `run_<YYYYMMDD>_<slug>` folders here.")
     if result["pointers"]:
         lines += [""] + ["`{}` -> `{}` (a pointer, not a run)".format(n, t) for n, t in result["pointers"]]
+    if result.get("validation_recipe"):
+        vr = result["validation_recipe"]
+        lines += ["", "## Validation recipe (L1-L4)", "",
+                  "Source: `{}` (strict layers: {}).".format(vr["path"], "on" if vr.get("strict_layers") else "off"),
+                  "", "| Layer | Passed | Total | Gap | Unbacked |", "|---|---|---|---|---|"]
+        for layer in ("L1", "L2", "L3", "L4"):
+            s = vr["summary"].get(layer) or {}
+            if s.get("total"):
+                lines.append("| {} | {} | {} | {} | {} |".format(
+                    layer, s.get("passed", 0), s.get("total", 0), s.get("gap", 0), s.get("unbacked", 0)))
+        lines += ["", "| Check | Layer | Status | Receipt / Hand-Check | Auto-filled |", "|---|---|---|---|---|"]
+        for row in vr["rows"]:
+            lines.append("| `{}` | {} | {} | {} | {} |".format(
+                cell(row["id"]), row["layer"], row["status"],
+                cell(row["receipt"] if row["backed"] else "(none)"),
+                "yes" if row.get("auto_filled") else "no"))
     lines += ["", "## Findings", ""]
     lines += ["- {} `{}`: {}".format(f["severity"], f["run"], f["text"]) for f in result["findings"]] or ["None."]
     lines += ["", "## Citations", ""]
@@ -6185,6 +6462,83 @@ This rehearsal measures neither scientific validity nor a person's ability to de
     return text + "After your answer, run `verify exercise reveal` in this session to see the known answer.\n"
 
 
+def changed_script_diff_summary(root, result):
+    """Build a concise diff summary for planned/changed scripts in `result`."""
+    paths = [s["path"] for s in result.get("scripts") or []]
+    lines = []
+    if result.get("git_repo") and paths:
+        stat = (gate.git(root, "diff", "--stat", "HEAD", "--", *paths) or "").strip()
+        if stat:
+            lines.append(stat)
+        untracked = (gate.git(root, "ls-files", "--others", "--exclude-standard", "--", *paths) or "").strip()
+        if untracked:
+            for rel in untracked.splitlines():
+                lines.append("  {} (untracked)".format(rel.strip()))
+    for s in result.get("scripts") or []:
+        notes = [n for n in s.get("notes") or [] if any(k in n for k in ("edited", "deleted", "unfrozen", "modified", "untracked", "froze"))]
+        if notes:
+            lines.append("  `{}`: {}".format(s["path"], "; ".join(notes)))
+    return lines or ["  No uncommitted script diffs."]
+
+
+def seed_provenance_summary(root, result):
+    """Scan planned scripts for explicit RNG seed calls; returns a concise summary string."""
+    found = []
+    for s in result.get("scripts") or []:
+        full = os.path.join(root, s["path"])
+        try:
+            text = open(full, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        hits = sorted(set(SEED_RE.findall(text)))
+        if hits:
+            found.append("`{}` ({})".format(s["path"], ", ".join(hits[:3])))
+    return ", ".join(found) if found else "none detected in planned scripts"
+
+
+def render_close_summary(root, result):
+    """Render the one-turn `ll verify close <hash>` diff + 3-core-checks summary."""
+    scripts = result.get("scripts") or []
+    done = sum(1 for s in scripts if s.get("complete"))
+    outputs = result.get("outputs") or []
+    supported = sum(1 for o in outputs if o.get("strength") == "supported")
+    claims = result.get("claims") or []
+    c_ver = sum((d.get("counts") or {}).get("verified", 0) + (d.get("counts") or {}).get("verified-transform", 0)
+                for d in claims)
+    c_mis = sum((d.get("counts") or {}).get("mismatch", 0) for d in claims)
+    c_unv = sum((d.get("counts") or {}).get("unverified", 0) for d in claims)
+    claims_line = ("{} verified, {} mismatch, {} unverified across {} doc(s)".format(c_ver, c_mis, c_unv, len(claims))
+                   if claims else "no <!-- claims --> block")
+    env_ok = bool((result.get("scope") or {}).get("environment"))
+    env_parts = []
+    if result.get("envs"):
+        env_parts.append("{} conda env(s)".format(len(result["envs"])))
+    if result.get("rule_envs"):
+        env_parts.append("{} rule env(s)".format(len(result["rule_envs"])))
+    env_detail = ", ".join(env_parts) if env_parts else ("recorded" if env_ok else "none recorded")
+    seeds = seed_provenance_summary(root, result)
+    blocks = sum(1 for lvl, _ in result.get("findings") or [] if lvl == "block")
+    gaps = sum(1 for lvl, _ in result.get("findings") or [] if lvl == "gap")
+
+    lines = [
+        "# Close plan {} ({})".format(result["hash"], result.get("analysis_dir") or "?"),
+        "",
+        "## Changed-script diff summary",
+    ] + changed_script_diff_summary(root, result) + [
+        "",
+        "## Core checks (3)",
+        "1. Plan-hash & receipts: plan {} - {} run(s), {}/{} planned script(s) completed, {}/{} output(s) supported.".format(
+            result["hash"], result.get("runs", 0), done, len(scripts), supported, len(outputs)),
+        "2. Number-to-file claims: {}.".format(claims_line),
+        "3. Environment & seed provenance: env {}; seeds {}.".format(env_detail, seeds),
+        "",
+        "Findings: {} block, {} gap.".format(blocks, gaps),
+        "Verify status: " + result["status"],
+        "Qualification: " + (result.get("qualification") or {}).get("overall", "unknown"),
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def crate_command(root, args):
     """`crate <hash> --analysis-dir DIR`: save the plan's Process Run RO-Crate beside its provenance bundle.
     A record write, so it follows `write`: the user confirms the folder first, and with `confirm_writes` on
@@ -6273,7 +6627,7 @@ def main(argv):
     parser.add_argument("--seconds", type=float, default=120)
     parser.add_argument("--seconds-each", type=float, default=EVIDENCE_SECONDS,
                         help="reproduce: the time one command run may take (default 10)")
-    parser.add_argument("action", choices=["list", "report", "write", "stale", "status", "diff", "explore",
+    parser.add_argument("action", choices=["list", "report", "write", "close", "stale", "status", "diff", "explore",
                                            "multiplicity", "runs", "refs", "disclose", "exercise", "crate", "reproduce",
                                            "knobs", "manuscript"])
     parser.add_argument("hash", nargs="?")
@@ -6300,6 +6654,12 @@ def main(argv):
     parser.add_argument("--trace", nargs="?", const="", metavar="ROW",
                         help="report: the decision trace, one line per plan row, or one row's evidence links with ROW "
                         "(put the hash first: `report <hash> --trace [ROW]`). A text view; nothing is written")
+    parser.add_argument("--yes", "-y", action="store_true",
+                        help="close: confirm and write the provenance bundle without prompting")
+    parser.add_argument("--changed-only", action="store_true",
+                        help="report/write/close: lint only code files changed in git (skip pre-existing lint debt in unmodified files)")
+    parser.add_argument("--strict-layers", action="store_true",
+                        help="report/write/close: fail CONFORMS when required L2-L4 validation_recipe.md rows lack receipts/hand-checks")
     args = parser.parse_args(argv)
     if args.plugin_root is None:
         args.plugin_root = _default_plugin_root()
@@ -6309,7 +6669,8 @@ def main(argv):
         if args.hash not in (None, "reveal") or args.new_hash or any((
                 args.json, args.trace is not None, args.analysis_dir, args.instance, args.claims,
                 args.session, args.all, args.content, args.require_reportable, args.resolve_citations,
-                args.contact, args.sha, args.scilintr, args.rscript)):
+                args.contact, args.sha, args.scilintr, args.rscript, args.yes, args.changed_only,
+                args.strict_layers)):
             parser.error("exercise takes only an optional `reveal`; it reads no project state and writes nothing")
         sys.stdout.write(review_exercise(args.hash == "reveal"))
         return 0
@@ -6382,17 +6743,66 @@ def main(argv):
     if args.action == "write" and not args.analysis_dir:
         sys.exit("verify: `write` needs --analysis-dir, confirmed by the user.")
     global SHOW_ZONE
-    SHOW_ZONE = args.action == "write"  # before the check, so findings quoted into the saved report carry it too
+    SHOW_ZONE = args.action in ("write", "close")  # before the check, so findings quoted into the saved report carry it too
     recorded = gate.lint_tools(root)
     result = check(root, args.hash, args.analysis_dir, args.sacct, args.hash_mb, args.seconds,
                    args.scilintr or recorded[0], args.rscript or recorded[1], args.claims, args.instance,
-                   args.resolve_citations, args.contact, compare_saved=args.action != "write")
+                   args.resolve_citations, args.contact, compare_saved=args.action not in ("write", "close"),
+                   changed_only=args.changed_only, strict_layers=args.strict_layers)
     result["qualification"] = qualify(root, result)
     result["rerun"] = rerun_evidence(root, result)
     if args.action == "disclose":  # read-only: a draft for the researcher to edit, never written
         sys.stdout.write(render_disclosure(root, result))
         return 0
     refusal = reportable_error(result) if args.require_reportable else None
+    if args.action == "close":
+        if not result.get("analysis_dir"):
+            sys.exit("verify: `close` could not determine the analysis folder; pass --analysis-dir DIR.")
+        if result["instance"]["selected"] != result["instance"]["current"]:
+            sys.exit("verify: `close` records the current approval instance ({}); a bundle is keyed by the plan hash, "
+                     "so writing an earlier instance would replace it.".format(result["instance"]["current"]))
+        summary_text = render_close_summary(root, result)
+        if not args.json:
+            sys.stdout.write(summary_text)
+        confirmed = args.yes
+        if not confirmed:
+            if sys.stdin.isatty():
+                sys.stdout.write("Write provenance bundle to {}/provenance/? [y/N]: ".format(result["analysis_dir"]))
+                sys.stdout.flush()
+                confirmed = sys.stdin.readline().strip().lower() in ("y", "yes")
+            if not confirmed:
+                msg = ("close: pass --yes to confirm and write the provenance bundle to {}/provenance/."
+                       .format(result["analysis_dir"]))
+                if args.json:
+                    sys.stdout.write(json.dumps({"closed": False, "reason": msg, "status": result["status"],
+                                                 "qualification": result["qualification"]["overall"]},
+                                                indent=1, sort_keys=True) + "\n")
+                else:
+                    print(msg)
+                return 1
+        try:
+            written = write(root, result)
+        except (OSError, ValueError) as error:
+            sys.exit("verify: could not write the provenance bundle: {}.".format(error))
+        note = index_outputs(root, result)
+        if args.json:
+            sys.stdout.write(json.dumps({"closed": True, "hash": result["hash"],
+                                         "analysis_dir": result["analysis_dir"], "written": written,
+                                         "indexed": target_row(result) if note is None else None,
+                                         "status": result["status"],
+                                         "qualification": result["qualification"]["overall"]},
+                                        indent=1, sort_keys=True) + "\n")
+        else:
+            for path in written:
+                print("wrote " + path)
+            print("indexed " + target_row(result) if note is None else "note: " + note)
+            if gate.git(root, "check-ignore", "-q", written[0]) is not None:
+                print("warning: git ignores {}, so these files will not be committed with the analysis."
+                      .format(os.path.dirname(written[0])))
+        if refusal:
+            sys.stderr.write(refusal + "\n")
+            return 3
+        return 0
     if args.action == "write":
         if result["instance"]["selected"] != result["instance"]["current"]:
             sys.exit("verify: `write` records the current approval instance ({}); a bundle is keyed by the plan hash, "

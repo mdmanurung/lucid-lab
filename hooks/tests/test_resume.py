@@ -92,6 +92,33 @@ class Chain(unittest.TestCase):
         run(self.d, "cancel")
         self.assertEqual(hook(self.d, "prompt", session_id="b"), {})
 
+    def test_unverified_receipt_nudge_on_handoff_and_clears_when_verified(self):
+        os.makedirs(os.path.join(self.d, ".lucid-lab"), exist_ok=True)
+        with open(os.path.join(self.d, ".lucid-lab", "receipts.jsonl"), "w", encoding="utf-8") as fh:
+            fh.write(json.dumps({"ts": 100, "paths": ["analysis/demo/code/01.py"], "plans": ["abcd1234"], "explore": False}) + "\n")
+            fh.write(json.dumps({"ts": 110, "paths": ["analysis/demo/code/02.py"], "plans": ["abcd1234"], "explore": True}) + "\n")
+        code, req_out = run(self.d, "request")
+        self.assertEqual(code, 0)
+        self.assertIn("Unverified: 1 receipt(s) for plan abcd1234", req_out)
+        hook(self.d, "post", session_id="a", tool_input={"command": "hooks/ll handoff request"})
+        time.sleep(0.05)
+        self.write()
+        code, arm_out = run(self.d, "arm")
+        self.assertEqual(code, 0)
+        self.assertIn("ll verify close abcd1234", arm_out)
+        stop_reply = hook(self.d, "stop", session_id="a")
+        self.assertIn("Unverified: 1 receipt(s)", stop_reply["systemMessage"])
+        prompt_reply = hook(self.d, "prompt", session_id="b")
+        self.assertIn("Unverified: 1 receipt(s)", prompt_reply["hookSpecificOutput"]["additionalContext"])
+
+        # Writing provenance/verify-abcd1234.md clears the nudge
+        prov = os.path.join(self.d, "analysis", "demo", "provenance")
+        os.makedirs(prov, exist_ok=True)
+        with open(os.path.join(prov, "verify-abcd1234.md"), "w", encoding="utf-8") as fh:
+            fh.write("# Verified\n")
+        _, req_after = run(self.d, "request")
+        self.assertNotIn("Unverified:", req_after)
+
 
 if __name__ == "__main__":
     unittest.main()

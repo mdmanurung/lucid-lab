@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 
 sys.dont_write_bytecode = True
@@ -399,6 +400,119 @@ def run_lifecycle(action, raw_event, host=None, after=None):
             action, type(error).__name__, error)) from error
 
 
+def find_living_root(cwd):
+    """Return (repo_root, is_symlink) if cwd is inside a git repository with a `.living` directory, else (None, False)."""
+    base = cwd or safe_cwd()
+    if not os.path.isdir(base):
+        return None, False
+    try:
+        res = subprocess.run(
+            ["git", "-C", base, "rev-parse", "--show-toplevel"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=3,
+        )
+        if res.returncode != 0:
+            return None, False
+        repo_root = res.stdout.rstrip("\n")
+    except (OSError, subprocess.SubprocessError):
+        return None, False
+    living = os.path.join(repo_root, ".living")
+    if os.path.islink(living):
+        return (repo_root, True) if os.path.isdir(living) else (None, False)
+    if os.path.isdir(living):
+        return repo_root, False
+    return None, False
+
+
+def _living_hooks_for(action, norm):
+    """Map (action, normalized tool_name) to absorbed skills/core/hooks/*.sh scripts."""
+    tool = norm.get("tool_name") or ""
+    if action == "start":
+        return ["mycelium-health.sh"]
+    if action == "tool":
+        if tool in ("Bash", "apply_patch", "Write", "Edit", "MultiEdit", "NotebookEdit"):
+            return ["mycelium-io-observer.sh"]
+        return []
+    if action == "post":
+        if tool == "Bash":
+            return ["mycelium-post-action.sh", "mycelium-data-tracker.sh"]
+        if tool in ("apply_patch", "Write", "Edit", "MultiEdit", "NotebookEdit"):
+            return ["mycelium-activity-tracker.sh", "mycelium-io-observer.sh"]
+        return []
+    if action == "stop":
+        return ["mycelium-stop-check.sh"]
+    return []
+
+
+def _mycelium_hook_host(host):
+    """Resolve MYCELIUM_HOOK_HOST contract for absorbed skills/core/hooks/ scripts."""
+    if host == "codex":
+        return "codex"
+    if host == "opencode":
+        return "opencode"
+    existing = os.environ.get("MYCELIUM_HOOK_HOST")
+    if existing in ("codex", "claude", "antigravity-ide", "antigravity-app", "antigravity-cli"):
+        return existing
+    return "claude"
+
+
+def dispatch_living_hooks(action, norm, living_root, is_symlink=False, host=None):
+    """Run absorbed skills/core/hooks/ scripts for a `.living/` repository inside run_lifecycle."""
+    if is_symlink:
+        if action == "start":
+            reason = (
+                ".living is itself a symlink. Mycelium does not keep lifecycle state in a tree "
+                "that holds symlinks, so session tracking is off until it is removed or moved out of .living/."
+            )
+            return {
+                "hookSpecificOutput": {
+                    "hookEventName": "SessionStart",
+                    "additionalContext": "MYCELIUM WARNING: Session lifecycle tracking is off for this session: " + reason,
+                }
+            }
+        return {}
+    scripts = _living_hooks_for(action, norm)
+    if not scripts:
+        return {}
+    plugin_root = resolve_plugin_root()
+    hooks_dir = os.path.join(plugin_root, "skills", "core", "hooks")
+    env = dict(os.environ)
+    env["MYCELIUM_HOOK_HOST"] = _mycelium_hook_host(host)
+    env["MYCELIUM_PLUGIN_ROOT"] = plugin_root
+    payload_text = json.dumps(norm)
+    timeout = 15 if action == "stop" else 8
+    replies = []
+    for name in scripts:
+        script = os.path.join(hooks_dir, name)
+        if not (os.path.isfile(script) and os.access(script, os.X_OK)):
+            continue
+        try:
+            proc = subprocess.run(
+                [script],
+                input=payload_text,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                cwd=living_root,
+                env=env,
+                timeout=timeout,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        out = (proc.stdout or "").strip()
+        if not out:
+            continue
+        try:
+            parsed = json.loads(out)
+        except ValueError:
+            continue
+        if isinstance(parsed, dict) and parsed:
+            replies.append(parsed)
+    return merge_replies(*replies) if replies else {}
+
+
 def _dispatch(action, raw_event, host, after=None):
     norm = normalize_event(raw_event, host=host, action=action)
     cwd = norm.get("cwd") or safe_cwd()
@@ -420,7 +534,17 @@ def _dispatch(action, raw_event, host, after=None):
     if project_root and (norm.get("host") != "codex" or action == "tool"):
         tracker_root = find_tracker_root(cwd)
 
-    # The gate goes first, then the loop guard, companions, handoff-resume and the task tracker.
+    effective_host = host or norm.get("host")
+    living_root, living_symlink = None, False
+    if (
+        effective_host != "antigravity"
+        and action in ("start", "tool", "post", "stop")
+        and project_root
+        and (os.path.isdir(os.path.join(project_root, ".living")) or os.path.islink(os.path.join(project_root, ".living")))
+    ):
+        living_root, living_symlink = find_living_root(cwd)
+
+    # The gate goes first, then the loop guard, companions, handoff-resume, task tracker, and living hooks.
     steps = []
     if gate_root and action == "start":
         steps.append(("companions", lambda: companions.handle_event("start", norm, gate_root)))
@@ -436,6 +560,9 @@ def _dispatch(action, raw_event, host, after=None):
     if tracker_root:
         name = "pre" if action == "tool" else action
         steps.append(("task tracker", lambda: task_track.handle_event(name, norm, tracker_root)))
+    if living_root:
+        steps.append(("living hooks", lambda: dispatch_living_hooks(
+            action, norm, living_root, living_symlink, host=effective_host)))
 
     replies = []
     for label, step in steps:

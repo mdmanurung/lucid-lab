@@ -738,5 +738,41 @@ class WhereGateTest(unittest.TestCase):
         self.assertEqual(sorted(set(after) - set(before)), ["now"])
 
 
+class UnverifiedReceiptNudge(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = os.path.realpath(tmp.name)
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
+        self.folder = os.path.join(self.root, "analysis", "demo")
+        os.makedirs(os.path.join(self.folder, "code"))
+        with open(os.path.join(self.folder, "DEMO.md"), "w", encoding="utf-8") as fh:
+            fh.write("# Demo\n\n## Objective\nTest nudge.\n")
+
+    def _write_receipts(self, records):
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl"), "w", encoding="utf-8") as fh:
+            for rec in records:
+                fh.write(json.dumps(rec) + "\n")
+
+    def test_nudge_shown_for_unverified_receipts_and_clears_after_verify(self):
+        self._write_receipts([
+            {"ts": 100, "paths": ["analysis/demo/code/01.py"], "plans": ["abcd1234"], "explore": False},
+            {"ts": 200, "paths": ["analysis/demo/code/02.py"], "plans": ["abcd1234"], "explore": False},
+            {"ts": 300, "paths": ["analysis/demo/code/03.py"], "plans": ["abcd1234"], "explore": True},
+            {"ts": 400, "paths": ["analysis/other/code/01.py"], "plans": ["9999aaaa"], "explore": False},
+        ])
+        card = wh.answer(self.root, self.folder, write=False)
+        short = wh.answer(self.root, self.folder, mode="short", write=False)
+        self.assertIn("Unverified: 2 receipt(s) for plan abcd1234 (run `ll verify close abcd1234`).", card)
+        self.assertIn("Unverified: 2 receipt(s) for plan abcd1234", short)
+
+        # Once provenance/verify-abcd1234.md exists, nudge disappears
+        os.makedirs(os.path.join(self.folder, "provenance"), exist_ok=True)
+        with open(os.path.join(self.folder, "provenance", "verify-abcd1234.md"), "w", encoding="utf-8") as fh:
+            fh.write("# Verified\n")
+        card_after = wh.answer(self.root, self.folder, write=False)
+        self.assertNotIn("Unverified:", card_after)
+
+
 if __name__ == "__main__":
     unittest.main()

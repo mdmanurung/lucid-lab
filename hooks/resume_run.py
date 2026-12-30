@@ -114,6 +114,70 @@ def request_for_session(root, session_id, reason=None):
     return True
 
 
+def _verified_plan_hashes(root):
+    """Plan hashes that already have a verify bundle (`provenance/verify-<hash>.md` or `complete-<hash>.json`)."""
+    verified = set()
+    skip = {".git", ".lucid-lab", ".snakemake", "outputs", "results", "node_modules", "__pycache__"}
+    top_depth = root.rstrip(os.sep).count(os.sep)
+    for here, dirs, files in os.walk(root):
+        depth = here.rstrip(os.sep).count(os.sep) - top_depth
+        if os.path.basename(here) == "provenance":
+            for name in files:
+                m = re.fullmatch(r"(?:verify-([0-9a-f]{8})\.md|complete-([0-9a-f]{8})\.json)", name)
+                if m:
+                    verified.add(m.group(1) or m.group(2))
+            dirs[:] = []
+            continue
+        if depth >= 4:
+            dirs[:] = []
+            continue
+        dirs[:] = [d for d in dirs if d not in skip and not d.startswith(".")]
+    return verified
+
+
+def unverified_receipts(root):
+    """(count, [plan_hash, ...]) of non-explore receipts in `.lucid-lab/receipts.jsonl` lacking a verify bundle."""
+    path = os.path.join(root, ".lucid-lab", "receipts.jsonl")
+    if not os.path.isfile(path):
+        return 0, []
+    verified = _verified_plan_hashes(root)
+    count = 0
+    latest_ts = {}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(rec, dict) or rec.get("explore"):
+                    continue
+                plans = [p for p in (rec.get("plans") or []) if isinstance(p, str) and re.fullmatch(r"[0-9a-f]{8}", p)]
+                if not plans or any(h in verified for h in plans):
+                    continue
+                count += 1
+                ts = rec.get("ts") if isinstance(rec.get("ts"), (int, float)) else 0
+                for h in plans:
+                    if h not in latest_ts or ts > latest_ts[h]:
+                        latest_ts[h] = ts
+    except OSError:
+        return 0, []
+    ordered = [h for h, _ in sorted(latest_ts.items(), key=lambda kv: (-kv[1], kv[0]))]
+    return count, ordered
+
+
+def unverified_nudge(root):
+    """Concise one-line nudge when receipts lack a verify bundle, or None."""
+    count, hashes = unverified_receipts(root)
+    if not count or not hashes:
+        return None
+    latest = hashes[0]
+    if len(hashes) == 1:
+        return "Unverified: {} receipt(s) for plan {} (run `ll verify close {}`).".format(count, latest, latest)
+    return "Unverified: {} receipt(s) across {} plans (latest {}; run `ll verify close {}`).".format(
+        count, len(hashes), latest, latest)
+
+
 def command(argv):
     mode = argv[0] if argv else "status"
     if mode not in ("request", "arm", "cancel", "status"):
@@ -125,6 +189,9 @@ def command(argv):
     if mode == "request":
         save(root, {"state": "requested", "requested": time.time()})
         print("handoff-resume requested; write HANDOFF.md, then run: arm")
+        nudge = unverified_nudge(root)
+        if nudge:
+            print(nudge)
         return 0
     if mode == "arm":
         problem = handoff_problem(root, (state or {}).get("requested", 0))
@@ -135,6 +202,9 @@ def command(argv):
         save(root, {"state": "armed", "armed": time.time(), "sha256": digest(os.path.join(root, HANDOFF)),
                     "owner": (state or {}).get("owner"), "pending": "## Pending plan" in text})
         print("armed. Type /clear (or open a new session in this folder), then send any message.")
+        nudge = unverified_nudge(root)
+        if nudge:
+            print(nudge)
         return 0
     if mode == "cancel":
         drop(root)
@@ -188,8 +258,12 @@ def stop_hook(event):
         if state.get("owner") == sid and not state.get("told"):
             state["told"] = True
             save(root, state)
-            return {"systemMessage": "handoff-resume armed. Type /clear, then send any message; the new session "
-                    "will read HANDOFF.md first."}
+            msg = ("handoff-resume armed. Type /clear, then send any message; the new session "
+                   "will read HANDOFF.md first.")
+            nudge = unverified_nudge(root)
+            if nudge:
+                msg += " " + nudge
+            return {"systemMessage": msg}
     return {}
 
 
@@ -214,9 +288,12 @@ def prompt_hook(event):
         action = "Read HANDOFF.md, run its Check first, then do its Next action."
     state["delivered_to"] = sid  # the marker goes when this session ends a turn, so a blocked prompt is not lost
     save(root, state)
+    nudge = unverified_nudge(root)
+    nudge_suffix = (" " + nudge) if nudge else ""
     return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext":
             "handoff-resume: this session continues the previous one. Before anything else: " + action + note
-            + " If the user's message is a different explicit task, do that task and offer the handoff after."}}
+            + " If the user's message is a different explicit task, do that task and offer the handoff after."
+            + nudge_suffix}}
 
 
 def handle_event(action, event):

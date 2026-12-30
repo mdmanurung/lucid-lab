@@ -164,8 +164,7 @@ class DocsMatchTheCode(unittest.TestCase):
         lacking = {name for name in sources
                    if not re.search(r"(?<![a-z-]){}(?![a-z-])".format(name), found)}
         lacking -= {"wizard"} if "wizard skill template" in found else set()
-        sentence = re.search(r"The parts from (.*?) have none\.", notices).group(1)
-        self.assertEqual(set(re.findall(r"`([^`]+)`", sentence)), lacking)
+        self.assertEqual(lacking, set())
 
 
 if __name__ == "__main__":

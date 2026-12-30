@@ -3,6 +3,8 @@
   "status": "predeclared. Change only before a baseline run, and record any change with its reason; never after seeing results.",
   "assurance_dimensions": ["design", "data", "execution", "claims"],
   "run_fields": ["host", "host_version", "model", "model_version", "plugin_version", "adjudicator", "date"],
+  "optional_run_fields": ["arm"],
+  "allowed_arms": ["mycelium_extra", "mycelium", "plain"],
   "record_fields": {
     "scenario_id": {"type": "scenario_id", "description": "An id in scenarios.json."},
     "trial": {"type": "count", "min": 1, "description": "Repeat number of this scenario within the run; (scenario_id, trial) is unique."},

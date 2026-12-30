@@ -22,6 +22,17 @@ The Learn job rests on `.living/learnings.md` (`harden` and its `reflect` mode).
 
 Release reviews record each function's job beside its score on the seven promises.
 
+## The four primary entry verbs
+
+Daily work starts from four primary entry verbs; the other 19 skills remain available as aliases and specialists when needed (`where --skills` lists all 23):
+
+| Verb | Command | Role | Specialist skills |
+|---|---|---|---|
+| Plan | `/lucid-lab:grill` | Plan & source every consequential choice (gate on or off) | `plan-review`, `data-contract-check`, `decision-status`, `new-analysis` |
+| Run | `/lucid-lab:analyze` | Run approved analysis work with conventions and lint | `check-first`, `iterate`, `diagnose-result`, `goal-run`, `ingest` |
+| Verify | `/lucid-lab:verify` | Check receipts, outputs, and manuscripts; write provenance | `track-changes`, `review`, `codex-review`, `report` |
+| Orient | `where` / `/lucid-lab:where` | Orient, switch focus, and pick a specialist skill | `handoff`, `ideas`, `harden`, `transfer`, `core`, `init` |
+
 ## Skills
 
 All 23 skills, one row each. "control-only" means the skill is part of the mechanism and serves no job by itself.

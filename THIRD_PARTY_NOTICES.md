@@ -4,7 +4,7 @@ Lucid Lab is MIT-licensed (see [LICENSE](LICENSE)). It adapts material from the 
 
 ## Matt Pocock's skills
 
-Eight skills here adapt skills by Matt Pocock (MIT License, Copyright (c) 2026 Matt Pocock). They are the ones [Mycelium integration](docs/mycelium-integration.md) lists. Most parts carry an "Adapted from" line in their `SKILL.md`, reference file or template. The parts from `ask-matt`, `grill-with-docs`, `improve-codebase-architecture`, `to-questionnaire`, `wayfinder` and `writing-for-agents` have none.
+Eight skills here adapt skills by Matt Pocock (MIT License, Copyright (c) 2026 Matt Pocock). They are the ones [Mycelium integration](docs/mycelium-integration.md) lists. Every adapted skill and source part carries an "Adapted from" line in its `SKILL.md`, reference file, or template.
 
 | Skill here | Adapted from |
 |---|---|

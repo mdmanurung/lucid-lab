@@ -1,6 +1,6 @@
 ---
 name: verify
-description: "Check what ran against an approved grill plan, audit manuscripts, and write provenance. Subcommands: list, report, write, stale, status, diff, explore, multiplicity, runs, refs, disclose, exercise, crate, reproduce, knobs, manuscript. Not for planning (grill) or code review."
+description: "Check what ran against an approved grill plan, audit manuscripts, and write provenance. Subcommands: list, report, write, close, stale, status, diff, explore, multiplicity, runs, refs, disclose, exercise, crate, reproduce, knobs, manuscript. Not for planning (grill) or code review."
 ---
 
 # Lucid Lab: Verify
@@ -25,10 +25,10 @@ Run `<skill-dir>/../../hooks/ll verify exercise`. Keep the printed synthetic lab
 ## 2. Check, read-only
 
 ```bash
-<skill-dir>/../../hooks/ll verify report <hash> [--analysis-dir <folder>]
+<skill-dir>/../../hooks/ll verify report <hash> [--analysis-dir <folder>] [--changed-only] [--strict-layers]
 ```
 
-(`<skill-dir>/../../hooks/ll verify <hash>` works as shorthand; `--analysis-dir` overrides folder guessing; `--json` gives raw output; `report <hash> --trace [ROW]` prints a read-only decision trace.)
+(`<skill-dir>/../../hooks/ll verify <hash>` works as shorthand; `--analysis-dir` overrides folder guessing; `--changed-only` skips pre-existing lint debt in unmodified files; `--strict-layers` fails `CONFORMS` when required L2–L4 `validation_recipe.md` rows lack receipts/hand-checks; `--json` gives raw output; `report <hash> --trace [ROW]` prints a read-only decision trace.)
 
 What `report` checks (full rules in `references/verify-details.md`):
 
@@ -91,6 +91,12 @@ Ask once whether to record this check, naming the analysis folder and status. If
 
 ```bash
 <skill-dir>/../../hooks/ll verify write <hash> --analysis-dir <folder>
+```
+
+Or run the one-turn close flow (shows changed-script diff summary, runs the 3 core checks, and writes the provenance bundle after confirmation or `--yes`):
+
+```bash
+<skill-dir>/../../hooks/ll verify close <hash> [--analysis-dir <folder>] [--yes]
 ```
 
 It writes `<folder>/provenance/` (`plan-<hash>.md`, `receipts-<hash>.jsonl`, `outputs-<hash>.tsv`, `validation-<hash>.json`, `verify-<hash>.md`, `lint-<hash>.txt`, `env-<hash>.txt`, `pip-<hash>.txt`, `PROVENANCE.md`) and updates the analysis doc's `## Outputs` table. To export a Process Run RO-Crate, confirm again and run `<skill-dir>/../../hooks/ll verify crate <hash> --analysis-dir <folder>` (`references/crate.md`).

@@ -34,14 +34,7 @@ jobs:
         env:
           # A missing h5py fails the data-contract tests; it would otherwise skip 21 of them unseen.
           LL_REQUIRE_H5PY: "1"
-        run: |
-          fail=0
-          for t in hooks/tests/test_*.py skills/*/tests/test_*.py tests/test_*.py; do
-            echo "::group::$t"
-            python3 "$t" || { echo "::error::$t failed"; fail=1; }
-            echo "::endgroup::"
-          done
-          exit $fail
+        run: python3 tests/run_suite.py --stage unit -j 4
       - name: The .h5ad tests ran (the log shows each one; a skip fails the step)
         shell: bash
         run: |
@@ -56,10 +49,9 @@ jobs:
         run: python3 tests/check_links.py $(git ls-files '*.md')
 
   gate-diff:
-    # Pull requests get it automatically, and so does every tag push, so a release tag is checked
-    # against the oracle. `gh workflow run CI` (or the Actions button) does it on demand, because the
-    # base is fixed and a push to main can drift from the oracle unnoticed.
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    # Runs on main pushes, pull requests, tag pushes, and manual dispatches so regressions against
+    # the pinned oracle never land on main or a release tag unnoticed.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     container: python:3.14-bookworm
     steps:

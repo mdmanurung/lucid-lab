@@ -40,6 +40,8 @@ VALUE_FLAGS = {"-n", "-p", "--name", "--prefix", "-e", "--environment", "--env",
 # folder; `classify` skips an option's value instead of mistaking it for the command.
 _CONDA_OPTIONS = ({"-n", "--name", "-p", "--prefix", "-r", "--root-prefix", "-a", "--attach", "--label",
                    "-e", "--environment", "--manifest-path", "--config", "--cwd"}, {"--cwd"})
+_PIXI_OPTIONS = (_CONDA_OPTIONS[0] | {"--color", "--pypi-keyring-provider", "--concurrent-solves",
+                                      "--concurrent-downloads"}, _CONDA_OPTIONS[1])
 WRAPPER_OPTIONS = {
     "xargs": ({"-n", "--max-args", "-P", "--max-procs", "-I", "-i", "--replace", "-d", "--delimiter", "-a",
                "--arg-file", "-s", "--max-chars", "-L", "--max-lines", "-E", "--eof", "--process-slot-var"}, set()),
@@ -70,7 +72,7 @@ WRAPPER_OPTIONS = {
                  "--map-group", "--monotonic", "--boottime"}, {"-w", "--wd"}),
     "chroot": ({"--userspec", "--groups"}, set()),
     "srun": (VALUE_FLAGS | {"-D", "--chdir"}, {"-D", "--chdir"}),
-    "conda": _CONDA_OPTIONS, "mamba": _CONDA_OPTIONS, "micromamba": _CONDA_OPTIONS, "pixi": _CONDA_OPTIONS,
+    "conda": _CONDA_OPTIONS, "mamba": _CONDA_OPTIONS, "micromamba": _CONDA_OPTIONS, "pixi": _PIXI_OPTIONS,
     "uv": ({"--extra", "--no-extra", "--group", "--no-group", "--only-group", "--env-file", "-w", "--with",
             "--with-editable", "--with-requirements", "--package", "--python-platform", "--index",
             "--default-index", "-i", "--index-url", "--extra-index-url", "-f", "--find-links",
@@ -84,6 +86,8 @@ WRAPPER_OPTIONS = {
 # Flags of the wrappers that take no value, so the word after one is the command, not its value.
 _CONDA_FLAGS = {"-v", "--verbose", "--dev", "--debug-wrapper-scripts", "--no-capture-output",
                 "--live-stream", "-h", "--help"}
+_PIXI_FLAGS = _CONDA_FLAGS | {"--clean-env", "--no-lockfile-update", "--frozen", "--locked", "--no-install",
+                              "--as-is", "-x", "--executable", "--dry-run", "-q", "--quiet", "--tls-no-verify"}
 WRAPPER_FLAGS = {
     "xargs": {"-0", "--null", "-r", "--no-run-if-empty", "-t", "--verbose", "-p", "--interactive", "-x", "--exit",
               "-o", "--open-tty", "--show-limits"},
@@ -117,7 +121,7 @@ WRAPPER_FLAGS = {
     "srun": {"-v", "-q", "--quiet", "-O", "--overcommit", "-s", "--oversubscribe", "-u", "--unbuffered",
              "-k", "--no-kill", "-l", "--label", "-Q", "--exact", "--exclusive", "--overlap", "--pty",
              "--contiguous", "--help", "--usage", "--verbose"},
-    "conda": _CONDA_FLAGS, "mamba": _CONDA_FLAGS, "micromamba": _CONDA_FLAGS, "pixi": _CONDA_FLAGS,
+    "conda": _CONDA_FLAGS, "mamba": _CONDA_FLAGS, "micromamba": _CONDA_FLAGS, "pixi": _PIXI_FLAGS,
     "uv": {"--all-extras", "--no-dev", "--no-default-groups", "--all-groups", "--dev", "-m", "--module",
            "--only-dev", "--no-editable", "--exact", "--inexact", "--no-env-file", "--isolated", "--active",
            "--no-sync", "--locked", "--frozen", "-s", "--script", "--gui-script", "--all-packages",

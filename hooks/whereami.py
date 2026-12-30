@@ -393,6 +393,68 @@ def mycelium_later(root, rel):
     return out
 
 
+def unverified_receipts(root, rel):
+    """(count, [plan_hash, ...]) of non-explore receipts for `rel` whose plans have no verify bundle yet.
+    Reads `.lucid-lab/receipts.jsonl` directly (no gate import); malformed lines are skipped."""
+    path = os.path.join(root, ".lucid-lab", "receipts.jsonl")
+    if not os.path.isfile(path):
+        return 0, []
+    prov = os.path.join(root, rel, "provenance")
+    verified = set()
+    if os.path.isdir(prov):
+        try:
+            for name in os.listdir(prov):
+                m = re.fullmatch(r"(?:verify-([0-9a-f]{8})\.md|complete-([0-9a-f]{8})\.json)", name)
+                if m:
+                    verified.add(m.group(1) or m.group(2))
+        except OSError:
+            pass
+    norm_rel = rel.replace(os.sep, "/").strip("/")
+    prefix = norm_rel + "/"
+    count = 0
+    latest_ts = {}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(rec, dict) or rec.get("explore"):
+                    continue
+                plans = [p for p in (rec.get("plans") or []) if isinstance(p, str) and re.fullmatch(r"[0-9a-f]{8}", p)]
+                if not plans:
+                    continue
+                paths = [p.replace(os.sep, "/").strip("/") for p in (rec.get("paths") or []) if isinstance(p, str)]
+                cwd = str(rec.get("cwd") or "").replace(os.sep, "/").strip("/")
+                belongs = any(p == norm_rel or p.startswith(prefix) for p in paths) or (
+                    cwd == norm_rel or cwd.startswith(prefix))
+                if not belongs:
+                    continue
+                if any(h in verified for h in plans):
+                    continue
+                count += 1
+                ts = rec.get("ts") if isinstance(rec.get("ts"), (int, float)) else 0
+                for h in plans:
+                    if h not in latest_ts or ts > latest_ts[h]:
+                        latest_ts[h] = ts
+    except OSError:
+        return 0, []
+    ordered = [h for h, _ in sorted(latest_ts.items(), key=lambda kv: (-kv[1], kv[0]))]
+    return count, ordered
+
+
+def unverified_nudge(count, hashes):
+    """Concise one-line nudge when receipts lack a verify bundle, or None."""
+    if not count or not hashes:
+        return None
+    latest = hashes[0]
+    if len(hashes) == 1:
+        return "Unverified: {} receipt(s) for plan {} (run `ll verify close {}`).".format(count, latest, latest)
+    return "Unverified: {} receipt(s) across {} plans (latest {}; run `ll verify close {}`).".format(
+        count, len(hashes), latest, latest)
+
+
 def facts(root, rel, budget=None, pending=None, verify=True, mycelium=None):
     """Everything the cards print, as a dict. `budget` caps the folder walks; `pending` is the list from
     `pending_entries`, read once by a caller that builds many cards; `verify` False skips the verify line
@@ -473,6 +535,8 @@ def facts(root, rel, budget=None, pending=None, verify=True, mycelium=None):
             ", ".join(left[:CAP]), " +{} more".format(len(left) - CAP) if len(left) > CAP else ""))
 
     record = verify_state(folder, now, budget, log) if verify else None
+    unver_count, unver_plans = unverified_receipts(root, rel) if verify else (0, [])
+    unver_line = unverified_nudge(unver_count, unver_plans) if verify else None
     tracker = tracker_open(folder)
     finished = marked and bool(steps) and not redo and not failed
     if finished:  # scaffold rows such as "S01: code/01_prep.R" stay todo after the step has run
@@ -555,6 +619,8 @@ def facts(root, rel, budget=None, pending=None, verify=True, mycelium=None):
             "minutes": minutes, "next": nxt, "later": later, "watch": watch, "cause": cause,
             "cause_note": "Assumes steps run in number order." if stale else None, "state": state_word,
             "truncated": budget.truncated, "verify": record["line"] if record else None,
+            "unverified_receipts": unver_count, "unverified_plans": unver_plans,
+            "unverified_nudge": unver_line,
             "run": (entry or {}).get("name") if layout == "run" else None,
             "run_status": (entry or {}).get("status") if layout == "run" else None}
 
@@ -599,6 +665,8 @@ def render_card(f):
         lines.append("  " + f["last_run"])
     if f["verify"]:
         lines.append("  " + f["verify"])
+    if f.get("unverified_nudge"):
+        lines.append("  " + f["unverified_nudge"])
     eta = "  (about {} min)".format(f["minutes"]) if f["minutes"] and f["redo"] else (
         "  (time unknown)" if f["redo"] else "")
     lines += ["", "DO NEXT" + eta] + (["  Nothing pending."] if f["next"] == ["Nothing pending"] else
@@ -621,6 +689,8 @@ def render_short(f):
     state = step_line(f) if not f["cause"] else "{} {} {}".format(step_line(f), f["cause"], f["cause_note"])
     if f["verify"]:
         state += " " + f["verify"]
+    if f.get("unverified_nudge"):
+        state += " " + f["unverified_nudge"]
     then = f["next"][1] if len(f["next"]) > 1 else (f["later"][0] if f["later"] else "nothing")
     return "\n".join([f["name"], "AIM    " + f["aim"], "STATE  " + state, "NEXT   " + f["next"][0],
                       "THEN   " + then, "BLOCK  " + (f["watch"][0] if f["watch"] else "none")])

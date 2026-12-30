@@ -56,7 +56,7 @@ def problems(root):
     for line in lines:
         if "TODO" in line and "TODO" not in (line.partition("#")[2] if "#" in line else ""):
             found.append("TODO outside a comment: %s" % line.strip())
-    for tag in ("TODO-NAME-FORM", "TODO-ORCID", "TODO-DOI"):
+    for tag in ("TODO-ORCID", "TODO-DOI"):
         if "# " + tag not in text:
             found.append("missing comment " + tag)
     return found

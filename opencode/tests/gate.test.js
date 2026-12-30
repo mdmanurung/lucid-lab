@@ -420,15 +420,18 @@ test("a failed tool call still receives the gate's notice", async () => {
   assert.match(calls.synthetic[0].text, /gate error \(tool\).*not checked/)
 })
 
-test("a loop guard that did not answer is said, not ignored (RS-03)", async () => {
-  // the gate answers {}; the loop guard process exits 1
-  const root = fakeRoot(`case "$*" in *loop_guard*) exit 1;; esac\necho '{}'`)
+test("unified --all lifecycle spawns gate_run.py once with LL_ALL_HOOKS=1", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mx-all-args-"))
+  const root = fakeRoot(`printf '%s\\nLL_ALL_HOOKS=%s\\n' "$*" "$LL_ALL_HOOKS" >> "${dir}/invocations.txt"\necho '{}'`)
   writeFileSync(join(root, "hooks", "loop_guard.py"), "")
+  writeFileSync(join(root, "hooks", "companions.py"), "")
   const { handlers } = await setupWith(root, gatedRepo())
   await handlers.before[0](SHELL("c1"))
-  const event = { ...SHELL("c1"), status: "completed", result: { content: "out" } }
-  await handlers.after[0](event)
-  assert.match(event.result.content, /gate error \(loop guard\)/)
+  const lines = readFileSync(join(dir, "invocations.txt"), "utf8").trim().split("\n")
+  assert.equal(lines.length, 2, "expected single unified spawn, got: " + lines.join(" | "))
+  assert.match(lines[0], /--all --host opencode tool$/)
+  assert.doesNotMatch(lines[0], /loop_guard|companions/)
+  assert.equal(lines[1], "LL_ALL_HOOKS=1")
 })
 
 test("a timed-out gate resolves null", async () => {

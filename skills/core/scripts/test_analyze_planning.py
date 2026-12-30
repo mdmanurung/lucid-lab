@@ -1,9 +1,9 @@
 """Contract tests for who plans an analysis.
 
-grill owns planning and analyze owns execution (H4 of the 2026-12-19 review).
-analyze hands new work to grill when the repository has a gate. With no gate it
-shows a short labelled-default plan and runs. The coverage lists analyze walks
-there, and grill's own lists, hold the same corrected scientific rules.
+grill owns all planning (gate on or off) and analyze owns execution (H4 of the
+2026-12-19 review, completed in Tier B4 on 2026-12-26). analyze routes new work
+to grill and keeps no duplicate no-gate planner of its own. The coverage lists
+in analyze and grill hold the same corrected scientific rules.
 """
 
 from __future__ import annotations
@@ -70,36 +70,18 @@ def test_analyze_plans_before_creating_or_running_anything() -> None:
         assert {int(a or b) for a, b in cited} == expected, reference.name
 
 
-def test_gated_repository_hands_new_work_to_grill() -> None:
+def test_analyze_routes_all_planning_to_grill() -> None:
     step = _planning_step()
     assert "`.lucid-lab/gate.json`" in step
     # `gate off` and a legacy folder leave the gate off, as in hooks/gate.py.
     assert "`.lucid-lab/off.json` does not" in step
     assert "`.mycelium-extra/gate.json` alone leaves it off" in step
     assert "was given while the gate is off" in step
-    gated = _branch("- **Gate on")
-    assert "/lucid-lab:grill" in gated and "../grill/SKILL.md" in gated
-    assert "Write no plan of your own" in gated
-
-
-def test_ungated_plan_is_shown_first_and_waits_on_impactful_choices() -> None:
-    ungated = _branch("- **No gate")
-    assert "hold no planning interview" in ungated
-    # Review of H4: defaulted filters or models must not run before the user sees them.
-    assert "is never `default`" in ungated
-    assert "make it a `user` row" in ungated
-    assert "If a row is still to confirm, stop and wait" in ungated
-    assert "skip planning or just run it, do not wait" in ungated
-    # A skip accepts the recommendation; it never relabels an impactful choice.
-    assert "each open row stays `user`" in ungated
-    assert "default: planning skipped" not in ungated
-    # Live test: a plan written after the run hid the defaults from the user.
-    assert "Your first message is a short plan" in ungated
-    assert "before you create a file or run anything" in ungated
-    for source in ("`repo: <path>`", "`default: <reason>`", "`user`"):
-        assert source in ungated
-    assert "Main risk" in ungated
-    assert "did not state" in ungated
+    routed = _branch("- **All planning routes to `grill`")
+    assert "/lucid-lab:grill" in routed and "../grill/SKILL.md" in routed
+    assert "Write no plan of your own" in routed
+    assert "grill section 4" in routed
+    assert "- **No gate:" not in step
 
 
 def test_analyze_has_no_chat_confirmed_planning_flow() -> None:
@@ -125,7 +107,7 @@ def test_analyze_cites_figures_under_plot_first() -> None:
 
 
 def test_contract_is_saved_without_a_gate_approval_too() -> None:
-    assert "or confirmed, skipped or without open rows (no gate)" in _flat(ANALYZE)
+    assert "settled with gate off, or planning was explicitly skipped" in _flat(ANALYZE)
     skill = _flat(PLUGIN_ROOT / "skills" / "data-contract-check" / "SKILL.md")
     assert "or settled (no gate: confirmed, skipped or without open rows)" in skill
 

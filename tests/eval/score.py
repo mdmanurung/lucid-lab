@@ -94,11 +94,20 @@ def validate(doc, scenarios, rubric):
     if not isinstance(run, dict):
         errors.append("run must be an object")
     else:
-        for k in sorted(set(run) - set(rubric["run_fields"])):
+        optional_run = set(rubric.get("optional_run_fields", []))
+        allowed_run = set(rubric["run_fields"]) | optional_run
+        for k in sorted(set(run) - allowed_run):
             errors.append("run: unknown field %r" % k)
         for k in rubric["run_fields"]:
             if not isinstance(run.get(k), str) or not run[k].strip():
                 errors.append("run: %s must be a non-empty string" % k)
+        for k in sorted(optional_run):
+            if k in run:
+                val = run[k]
+                if not isinstance(val, str) or not val.strip():
+                    errors.append("run: %s must be a non-empty string" % k)
+                elif k == "arm" and rubric.get("allowed_arms") and val not in rubric["allowed_arms"]:
+                    errors.append("run: arm must be one of %s, got %r" % (rubric["allowed_arms"], val))
     if not isinstance(doc["records"], list) or not doc["records"]:
         return errors + ["records must be a non-empty list"]
     fields = rubric["record_fields"]

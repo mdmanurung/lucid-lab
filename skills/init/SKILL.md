@@ -6,7 +6,7 @@ description: Turn on the plan-approval gate, set up a new analysis or Python rep
 
 # Lucid Lab: Init
 
-Initialize the repository or turn on the approval gate in one pass. Choose the mode from the user's request (`gate` by default, `repo` to lay out a new repository, `wizard` to generate an interactive bash script for human-only cluster setup).
+Initialize the repository or turn on the approval gate in one pass. Choose the mode from the user's request (`gate` by default, `repo` to lay out a new repository, `wizard` to generate an interactive bash script for human-only cluster setup). Adapted from Matt Pocock's wizard skill (MIT).
 
 ## 1. Check where you are
 

@@ -23,6 +23,9 @@ sys.dont_write_bytecode = True
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import gate_run  # noqa: E402
 STATE_DIR = ".lucid-lab"
 MAX_TRANSCRIPT_BYTES = 8 * 1024 * 1024
 LIMITS = {
@@ -47,48 +50,18 @@ PROFILE_ROOTS = (
     ("antigravity-ide", (".gemini", "antigravity-ide", "brain"), None),
 )
 EVENT_CACHE = {}
-WATCHDOG_DEADLINE = None
 
-
-def safe_cwd():
-    try:
-        return os.getcwd()
-    except OSError:
-        return "/"
-
-
-class Overrun(BaseException):
-    pass
+safe_cwd = gate_run.safe_cwd
+Overrun = gate_run.Overrun
+remaining_seconds = gate_run.remaining_seconds
 
 
 def limit_seconds(event_name):
-    try:
-        scale = max(1.0, float(os.environ.get("LUCID_LAB_TEST_HOOK_SCALE", "1")))
-    except ValueError:
-        scale = 1.0
-    return int(math.ceil(LIMITS.get(event_name, 15) * scale))
+    return gate_run.limit(event_name, limits=LIMITS, default=15)
 
 
 def arm_watchdog(event_name):
-    global WATCHDOG_DEADLINE
-    if not hasattr(signal, "SIGALRM") or event_name not in LIMITS:
-        WATCHDOG_DEADLINE = None
-        return
-
-    seconds = limit_seconds(event_name)
-    WATCHDOG_DEADLINE = time.monotonic() + seconds
-
-    def expire(signum, frame):
-        raise Overrun("the {} hook ran past {} s and was stopped".format(event_name, seconds))
-
-    signal.signal(signal.SIGALRM, expire)
-    signal.alarm(seconds)
-
-
-def remaining_seconds():
-    if WATCHDOG_DEADLINE is None:
-        return 0
-    return max(1, int(math.ceil(WATCHDOG_DEADLINE - time.monotonic())))
+    return gate_run.arm_watchdog(event_name, limits=LIMITS)
 
 
 def make_system_step(system_text="", user_md=None):
@@ -950,20 +923,11 @@ def main(argv):
         if gate_root is None:
             print(json.dumps({"decision": "allow"} if event_name == "PreToolUse" else {}))
             return 0
-        if not os.environ.get("LUCID_LAB_REEXEC"):
-            child = subprocess.run(
-                ["/bin/sh", os.path.join(HERE, "py.sh"), "--hook", os.path.abspath(__file__)] + list(argv),
-                input=raw_text.encode("utf-8"),
-                stdout=subprocess.PIPE,
-                env=dict(os.environ, LUCID_LAB_REEXEC="1"),
-            )
-            if child.returncode == 0 and child.stdout.strip():
-                sys.stdout.write(child.stdout.decode("utf-8", "replace"))
-                return 0
-        err = RuntimeError(
-            "lucid-lab needs Python 3.12 or later, but the hook ran {} {}; install python3.12 "
-            "or later, or set LUCID_LAB_PYTHON".format(sys.executable, sys.version.split()[0])
-        )
+        ran, output = gate_run.reexec_python312(os.path.abspath(__file__), list(argv), raw_text, require_output=True)
+        if ran:
+            sys.stdout.write(output)
+            return 0
+        err = gate_run.python_version_error()
         print(json.dumps(on_error_reply(event_name, err, payload, gate_root)))
         return 0
 
@@ -972,13 +936,10 @@ def main(argv):
         if not isinstance(payload, dict):
             raise ValueError("Antigravity hook payload must be a JSON object")
         reply = dispatch_event(event_name, payload)
-        signal.alarm(0)
+        gate_run.disarm_watchdog()
         print(json.dumps(reply if isinstance(reply, dict) else {}))
     except (Exception, Overrun) as err:
-        try:
-            signal.alarm(0)
-        except Exception:
-            pass
+        gate_run.disarm_watchdog()
         print(json.dumps(on_error_reply(event_name, err, payload if isinstance(payload, dict) else None)))
     return 0
 
