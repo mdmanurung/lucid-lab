@@ -3823,6 +3823,134 @@ class LineageAndExploreHistoryTest(unittest.TestCase):
         out = self.verify("report", digest)
         self.assertNotIn("Verify status: CONFORMS\n", out)
 
+    def test_explore_origin_unowned_output_marks_claim_explore_only_and_blocks(self):
+        digest, _ = self.scoped()
+        self.run_cmd(self.EXPLORE + "python " + FIT, writes={self.OUT: "gene\tval\nMX1\t2.5\n"})
+        self.write(
+            "analysis/a/A.md",
+            "# A\n\nMX1 is 2.5.\n\n<!-- claims\n2.5 | analysis/a/outputs/fit.tsv val MX1\n-->\n",
+        )
+        data = json.loads(self.verify("report", digest, "--json"))
+        entry = data["outputs"][0]
+        self.assertTrue(entry["explore"])
+        self.assertEqual(entry["promotion"], "not re-run under approval")
+        self.assertEqual(data["claims"][0]["claims"][0]["verdict"], "explore-only")
+        self.assertEqual(data["status"], "DOES_NOT_CONFORM")
+        out = self.verify("report", digest)
+        self.ends(out, "DOES_NOT_CONFORM")
+
+    def test_post_approval_authorized_explore_detour_is_gap_not_block(self):
+        import mode as mode_mod
+
+        digest = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "gene\tval\nMX1\t2.5\n"})
+        # Authorized post-approval explore detour (`mode explore <digest>`), zero explore-origin outputs.
+        self.hook("prompt", {"prompt": "mode explore " + digest})
+        ep = mode_mod.resolve(self.root, "s1")["episode_id"]
+        self.assertTrue(ep)
+        self.hook("prompt", {"prompt": "mode mindful"})
+
+        now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 1))
+        self.write(
+            "analysis/a/logs/decisions.tsv",
+            DECISION_HEADER + "\t".join([
+                now_iso, "detour", "Check alternative seed", "sensitivity check",
+                "analysis/a/scripts/01_fit.py", "unchanged", "explore:" + ep, "explore-pilot",
+            ]) + "\n",
+        )
+        data = json.loads(self.verify("report", digest, "--json"))
+        self.assertEqual(data["status"], "CONFORMS_WITH_GAPS")
+        self.assertFalse(any(lvl == "block" for lvl, _ in data["findings"]))
+        self.assertTrue(any(lvl == "gap" and "post-approval explore detour" in msg for lvl, msg in data["findings"]))
+
+        # Unauthorized / fake episode and `explore:session` MUST remain `block`!
+        for bad_ep in ("explore:fake-ep", "explore:session"):
+            self.write(
+                "analysis/a/logs/decisions.tsv",
+                DECISION_HEADER + "\t".join([
+                    now_iso, "detour", "Unbacked detour", "no state record",
+                    "analysis/a/scripts/01_fit.py", "ok", bad_ep, "explore-pilot",
+                ]) + "\n",
+            )
+            bad_data = json.loads(self.verify("report", digest, "--json"))
+            self.assertEqual(bad_data["status"], "DOES_NOT_CONFORM", bad_ep)
+            self.assertTrue(any(lvl == "block" for lvl, _ in bad_data["findings"]), bad_ep)
+
+        # Authorized episode with an unpromoted explore-origin output MUST remain `block`!
+        self.hook("prompt", {"prompt": "mode explore " + digest})
+        ep2 = mode_mod.resolve(self.root, "s1")["episode_id"]
+        time.sleep(1.1)
+        self.run_cmd("python " + FIT, writes={self.OUT: "gene\tval\nMX1\t9.9\n"})
+        self.hook("prompt", {"prompt": "mode mindful"})
+        self.write(
+            "analysis/a/logs/decisions.tsv",
+            DECISION_HEADER + "\t".join([
+                now_iso, "detour", "Unpromoted explore output", "wrote declared output",
+                "analysis/a/scripts/01_fit.py", "changed", "explore:" + ep2, "explore-pilot",
+            ]) + "\n",
+        )
+        unpromoted = json.loads(self.verify("report", digest, "--json"))
+        self.assertEqual(unpromoted["status"], "DOES_NOT_CONFORM")
+        self.assertTrue(any(lvl == "block" and "explore-origin outputs remain unpromoted" in msg
+                            for lvl, msg in unpromoted["findings"]))
+
+    def test_multiplicity_includes_post_approval_explore_and_missing_ts_safe(self):
+        verify = _get_verify()
+
+        # 1. `multiplicity()` counts post-approval explore runs after `mine[-1]["ts"]`, bounded by superseding plan.
+        d1 = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT))
+        self.run_cmd("python " + FIT, writes={self.OUT: "x\n"})
+        self.hook("prompt", {"prompt": "mode explore"})
+        self.run_cmd("python " + FIT)
+        self.hook("prompt", {"prompt": "mode mindful"})
+        m1 = json.loads(self.verify("multiplicity", d1, "--json"))
+        self.assertEqual(m1["counts"].get("explore after"), 1)
+
+        # A superseding plan bounds `d1`'s `explore after` so later explore runs don't bleed back into `d1`.
+        d2 = self.approve(plan("run `{}`".format(FIT), outputs=self.OUT).replace("| x |", "| y |"))
+        self.hook("prompt", {"prompt": "mode explore"})
+        self.run_cmd("python " + FIT)
+        self.hook("prompt", {"prompt": "mode mindful"})
+        m1_after = json.loads(self.verify("multiplicity", d1, "--json"))
+        self.assertEqual(m1_after["counts"].get("explore after"), 1)
+        m2 = json.loads(self.verify("multiplicity", d2, "--json"))
+        self.assertEqual(m2["counts"].get("explore after"), 1)
+
+        # 2. `decision_log()` checks `default:` on plan row even when decision source is `drift:` or `improvised:`.
+        default_plan = "\n".join([
+            "| # | Step | Choice | Source | Validation |",
+            "|---|---|---|---|---|",
+            "| 1 | run `{}` | seed 7 | default: repo standard | ok |".format(FIT),
+        ])
+        now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        self.write(
+            "analysis/a/logs/decisions.tsv",
+            DECISION_HEADER
+            + "\t".join([now_iso, "fit", "Changed seed", "drift", FIT, "ok", "1", "drift:agreement"]) + "\n"
+            + "\t".join([now_iso, "fit", "Retried solver", "improv", FIT, "ok", "1", "improvised:recovery"]) + "\n",
+        )
+        rep = verify.Report()
+        verify.decision_log(self.root, "analysis/a", default_plan, rep)
+        self.assertTrue(any(lvl == "gap" and "agreement drift" in msg for lvl, msg in rep.findings))
+        self.assertTrue(any(lvl == "info" and "runtime improvisation" in msg for lvl, msg in rep.findings))
+        self.assertEqual(sum(1 for lvl, msg in rep.findings if lvl == "info" and "`default:` row" in msg), 2)
+
+        # 3. `window()`, `started()`, `explore_origin()` tolerate missing/non-finite `ts` without crashing.
+        self.assertEqual(verify.window({}), (None, None))
+        self.assertEqual(verify.window({"ts": float("nan")}), (None, None))
+        self.assertEqual(verify.window({"ts": True}), (None, None))
+        self.assertIsNone(verify.started({}))
+        self.assertIsNone(verify.started({"ts": float("inf"), "started": 10.0}))
+        self.assertEqual(
+            verify.explore_origin(
+                [{"explore": True}, {"explore": True, "ts": float("nan")}, {"explore": True, "ts": None}],
+                [],
+                self.OUT,
+                time.time(),
+            ),
+            [],
+        )
+
 
 class QualificationTest(unittest.TestCase):
     """C10: reportable qualification, content staleness, claim coverage, prose validation, rerun evidence.

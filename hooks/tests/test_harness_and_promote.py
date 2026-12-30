@@ -748,7 +748,13 @@ class HarnessAndPromoteTest(unittest.TestCase):
             n_exp = 0
             if os.path.isfile(explore_log):
                 with open(explore_log, encoding="utf-8") as fh:
-                    n_exp = sum(1 for line in fh if line.strip())
+                    for line in fh:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        rec = json.loads(line)
+                        if isinstance(rec, dict) and isinstance(rec.get("command"), str):
+                            n_exp += 1
             return n_launch, n_repin, n_exp
 
         # 1. Downstream `goal_bridge` pause denies inside `runtime.run_lifecycle("tool", ...)` (Claude).
@@ -831,6 +837,331 @@ class HarnessAndPromoteTest(unittest.TestCase):
         capped = runtime.run_lifecycle("tool", dict(ok_ev, tool_use_id="call-cap-2"), host="claude")
         self.assertEqual(capped["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertIn("max_runs_per_approval", capped["hookSpecificOutput"]["permissionDecisionReason"])
+
+    # --- 13. `_explore/**` & `exp/**` explore-only receipts + episode lifecycle markers ---
+
+    def test_explore_dir_pilots_write_explore_receipts_only_in_native_explore(self):
+        self.write("_explore/pilot.py", "print('pilot')\n")
+        self.write("exp/v1/fit.py", "print('exp fit')\n")
+        receipts_file = os.path.join(self.root, ".lucid-lab", "receipts.jsonl")
+        explore_log = os.path.join(self.root, ".lucid-lab", "explore.log")
+
+        def run_bash(cmd, call_id):
+            pre = gate.handle_event(
+                "tool",
+                {"cwd": self.root, "session_id": self.sid, "tool_use_id": call_id,
+                 "tool_name": "Bash", "tool_input": {"command": cmd}},
+                self.root,
+            )
+            post = gate.handle_event(
+                "post",
+                {"cwd": self.root, "session_id": self.sid, "tool_use_id": call_id,
+                 "tool_name": "Bash", "tool_input": {"command": cmd},
+                 "tool_response": {"exit_code": 0}},
+                self.root,
+            )
+            return pre, post
+
+        # In Mindful mode: `_explore/pilot.py` is NOT gated (0 receipts, not blocked; Mindful gated_paths unchanged).
+        pre_m, post_m = run_bash("python3 _explore/pilot.py", "c-mindful-1")
+        self.assertIsNone(pre_m)
+        self.assertIsNone(post_m)
+        self.assertFalse(os.path.isfile(receipts_file))
+
+        # Initialize a git repo on an `exp/pilot-1` branch to verify `explore_branch` tagging.
+        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@e",
+                   GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@e")
+        subprocess.run(["git", "init", "-q", self.root], check=True, env=env)
+        subprocess.run(["git", "-C", self.root, "add", "analysis"], check=True, env=env)
+        subprocess.run(["git", "-C", self.root, "commit", "-q", "-m", "init"], check=True, env=env)
+        subprocess.run(["git", "-C", self.root, "checkout", "-q", "-b", "exp/pilot-1"], check=True, env=env)
+
+        # Enter native `mode explore`: `episode_start` marker appended to explore.log (no command, no schema token).
+        self.prompt("mode explore")
+        ep = mode.resolve(self.root, self.sid)["episode_id"]
+        self.assertTrue(os.path.isfile(explore_log))
+        with open(explore_log, encoding="utf-8") as fh:
+            raw_log = fh.read()
+        self.assertNotRegex(raw_log, r"lucid-lab\.[a-z0-9_-]+\.v[0-9]+")
+        markers = [json.loads(line) for line in raw_log.splitlines() if line.strip()]
+        self.assertEqual(len(markers), 1)
+        self.assertEqual(markers[0]["event"], "episode_start")
+        self.assertEqual(markers[0]["episode_id"], ep)
+        self.assertNotIn("command", markers[0])
+        self.assertEqual(gate.new_explore_runs(self.root, self.sid), [])
+
+        # Run `_explore/pilot.py` and `exp/v1/fit.py` in native explore -> 2 explore_scratch receipts + explore_branch.
+        run_bash("python3 _explore/pilot.py", "c-exp-1")
+        run_bash("python3 exp/v1/fit.py", "c-exp-2")
+        run_bash("python3 analysis/demo/code/01_prep.py", "c-exp-3")
+
+        with open(receipts_file, encoding="utf-8") as fh:
+            recs = [json.loads(line) for line in fh if line.strip()]
+        self.assertEqual(len(recs), 3)
+        for rec in recs:
+            self.assertTrue(rec["explore"])
+            self.assertEqual(rec["mode"], "explore")
+            self.assertEqual(rec["episode_id"], ep)
+            self.assertEqual(rec["explore_branch"], "exp/pilot-1")
+        self.assertTrue(recs[0].get("explore_scratch"))
+        self.assertTrue(recs[1].get("explore_scratch"))
+        self.assertNotIn("explore_scratch", recs[2])
+
+        # Scoped detour (`mode explore <digest>`): `_explore/**` and `exp/**` are exempt, `analysis/other/` denied!
+        self.prompt("mode mindful")
+        digest = self.approve_demo_plan()
+        self.prompt("mode explore " + digest)
+        ep_detour = mode.resolve(self.root, self.sid)["episode_id"]
+        pre_scratch, _ = run_bash("python3 _explore/pilot.py", "c-detour-1")
+        self.assertNotEqual(((pre_scratch or {}).get("hookSpecificOutput") or {}).get("permissionDecision"), "deny")
+        pre_other = gate.handle_event(
+            "tool",
+            {"cwd": self.root, "session_id": self.sid, "tool_use_id": "c-detour-deny",
+             "tool_name": "Bash", "tool_input": {"command": "python3 analysis/other/code/99_other.py"}},
+            self.root,
+        )
+        self.assertEqual(pre_other["hookSpecificOutput"]["permissionDecision"], "deny")
+
+        # Return to mindful: `episode_end` markers recorded for both episodes.
+        self.prompt("mode mindful")
+        with open(explore_log, encoding="utf-8") as fh:
+            end_events = [
+                json.loads(line) for line in fh
+                if line.strip() and json.loads(line).get("event") == "episode_end"
+            ]
+        ended_ids = {e["episode_id"] for e in end_events}
+        self.assertIn(ep, ended_ids)
+        self.assertIn(ep_detour, ended_ids)
+
+    # --- 14. `verify promote`: multi-episode isolation, multi-log, tree.jsonl, per-run unlogged_runs ---
+
+    def test_verify_promote_multi_episode_isolation_and_unlogged_count(self):
+        self.write("_explore/pilot.py", "print('pilot')\n")
+
+        def run_bash(cmd, call_id):
+            gate.handle_event(
+                "tool",
+                {"cwd": self.root, "session_id": self.sid, "tool_use_id": call_id,
+                 "tool_name": "Bash", "tool_input": {"command": cmd}},
+                self.root,
+            )
+            gate.handle_event(
+                "post",
+                {"cwd": self.root, "session_id": self.sid, "tool_use_id": call_id,
+                 "tool_name": "Bash", "tool_input": {"command": cmd},
+                 "tool_response": {"exit_code": 0}},
+                self.root,
+            )
+
+        # Episode 1: 3 runs (2 of 01_prep.py + 1 of _explore/pilot.py), 1 decision in `_explore/logs/decisions.tsv`.
+        self.prompt("mode explore")
+        ep1 = mode.resolve(self.root, self.sid)["episode_id"]
+        run_bash("python3 analysis/demo/code/01_prep.py", "ep1-1")
+        run_bash("python3 analysis/demo/code/01_prep.py", "ep1-2")
+        run_bash("python3 _explore/pilot.py", "ep1-3")
+        exp_log = os.path.join(self.root, "_explore/logs/decisions.tsv")
+        subprocess.run(
+            [sys.executable, DECISION_LOG_SCRIPT, "--mode", "explore", "--episode", ep1, "--pilot", exp_log,
+             "pilot", "Check log1p variance", "pilot ran on subset", "_explore/pilot.py", "ok"],
+            check=True, capture_output=True,
+        )
+        # Add an experiment-tree entry linked to ep1's receipt line 1 + an arena event.
+        tree_lines = [
+            json.dumps({"ev": "add", "node": "v0", "branch": "exp/v0", "question": "Baseline", "ts": 1}),
+            json.dumps({"ev": "add", "node": "v1", "branch": "exp/v1", "question": "Try scran", "ts": 1}),
+            json.dumps({"ev": "run", "node": "v1", "receipt": 1, "seen_status": "ok", "ts": 1}),
+            json.dumps({"ev": "answer", "node": "v1", "outcome": "better", "summary": "lower CV", "ts": 1}),
+            json.dumps({"ev": "arena", "nodes": ["v1", "v0"], "winner": "v1", "note": "clear win", "ts": 1}),
+        ]
+        self.write("analysis/demo/plans/tree.jsonl", "\n".join(tree_lines) + "\n")
+        self.prompt("mode mindful")
+
+        # Episode 2: 2 runs + 1 combined drift+improvised decision in `analysis/demo/logs/decisions.tsv`.
+        self.prompt("mode explore")
+        ep2 = mode.resolve(self.root, self.sid)["episode_id"]
+        run_bash("python3 analysis/demo/code/02_qc.py", "ep2-1")
+        run_bash("python3 analysis/demo/code/02_qc.py", "ep2-2")
+        demo_log = os.path.join(self.root, "analysis/demo/logs/decisions.tsv")
+        subprocess.run(
+            [sys.executable, DECISION_LOG_SCRIPT, "--mode", "explore", "--episode", ep2,
+             "--drift-from", "plan-v1", "--improvised", demo_log,
+             "qc", "Raised mito cutoff", "myeloid at 13%", "code/02_qc.py", "kept"],
+            check=True, capture_output=True,
+        )
+        self.prompt("mode mindful")
+
+        # Mindful drift rows logged after ep1 (both mapped to plan row 1 AND unmapped Mindful --drift-from).
+        subprocess.run(
+            [sys.executable, DECISION_LOG_SCRIPT, "--drift-from", "D9", demo_log,
+             "fit", "Mindful mapped drift", "changed after review", "code/01_prep.py", "ok", "1", "user"],
+            check=True, capture_output=True,
+        )
+        subprocess.run(
+            [sys.executable, DECISION_LOG_SCRIPT, "--drift-from", "D10", demo_log,
+             "fit", "Mindful unmapped drift", "changed threshold", "code/01_prep.py", "ok"],
+            check=True, capture_output=True,
+        )
+
+        # `verify promote ep1 --json`: strictly isolated to ep1 (3 runs, 1 decision, 2 unlogged, 0 leak, tree included).
+        p1 = subprocess.run(
+            [sys.executable, VERIFY_SCRIPT, "--repo", self.root, "promote", ep1, "--json"],
+            capture_output=True, text=True, check=True,
+        )
+        d1 = json.loads(p1.stdout)
+        self.assertEqual(d1["episode_id"], ep1)
+        self.assertEqual(d1["analysis_dir"], "analysis/demo")
+        self.assertEqual(d1["denominator"]["explore_runs"], 3)
+        self.assertEqual(d1["denominator"]["decision_rows"], 1)
+        self.assertEqual(d1["denominator"]["pilot_experiments"], 1)
+        self.assertEqual(d1["denominator"]["agreement_drifts"], 0)
+        self.assertEqual(d1["denominator"]["unlogged_runs"], 2)
+        self.assertEqual(d1["denominator"]["tree_nodes"], 2)  # v1 + v0 from arena
+        self.assertEqual(d1["denominator"]["tree_runs"], 1)
+        self.assertEqual(d1["denominator"]["tree_arenas"], 1)
+
+        p1_md = subprocess.run(
+            [sys.executable, VERIFY_SCRIPT, "--repo", self.root, "promote", ep1],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertIn("## Experiment tree (plans/tree.jsonl)", p1_md.stdout)
+        self.assertIn("`v1`", p1_md.stdout)
+
+        # `verify promote ep2 --json`: combined drift+improvised counted in both, deduplicated in markdown, 1 unlogged.
+        p2 = subprocess.run(
+            [sys.executable, VERIFY_SCRIPT, "--repo", self.root, "promote", ep2, "--json"],
+            capture_output=True, text=True, check=True,
+        )
+        d2 = json.loads(p2.stdout)
+        self.assertEqual(d2["episode_id"], ep2)
+        self.assertEqual(d2["denominator"]["explore_runs"], 2)
+        self.assertEqual(d2["denominator"]["decision_rows"], 1)
+        self.assertEqual(d2["denominator"]["agreement_drifts"], 1)
+        self.assertEqual(d2["denominator"]["improvisations"], 1)
+        self.assertEqual(d2["denominator"]["unlogged_runs"], 1)
+        p2_md = subprocess.run(
+            [sys.executable, VERIFY_SCRIPT, "--repo", self.root, "promote", ep2],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(p2_md.stdout.count("Raised mito cutoff"), 2)  # once in Candidate decisions, once in Drifts (not duplicated!)
+
+        # Empty-receipt episode (`ep-empty`): must NOT pull ep1/ep2 decisions via wildcard, and `latest` discovers it.
+        self.prompt("mode explore")
+        ep_empty = mode.resolve(self.root, self.sid)["episode_id"]
+        subprocess.run(
+            [sys.executable, DECISION_LOG_SCRIPT, "--mode", "explore", "--episode", ep_empty, demo_log,
+             "probe", "Zero-receipt decision", "inline check only", "stdout", "ok"],
+            check=True, capture_output=True,
+        )
+        self.prompt("mode mindful")
+        p_empty = subprocess.run(
+            [sys.executable, VERIFY_SCRIPT, "--repo", self.root, "promote", ep_empty, "--json"],
+            capture_output=True, text=True, check=True,
+        )
+        de = json.loads(p_empty.stdout)
+        self.assertEqual(de["episode_id"], ep_empty)
+        self.assertEqual(de["denominator"]["explore_runs"], 0)
+        self.assertEqual(de["denominator"]["decision_rows"], 1)
+        self.assertEqual(de["decisions"][0]["decision"], "Zero-receipt decision")
+
+        p_latest = subprocess.run(
+            [sys.executable, VERIFY_SCRIPT, "--repo", self.root, "promote", "latest", "--json"],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(json.loads(p_latest.stdout)["episode_id"], ep_empty)
+
+    # --- 15. `decision_log.py`: strict flag validation, auto-episode resolution, combo, Mindful ---
+
+    def test_decision_log_flags_strict_validation_and_episode_resolution(self):
+        log_path = os.path.join(self.root, "analysis/demo/logs/decisions.tsv")
+
+        # Unknown flag rejected (not swallowed as positional).
+        bad_flag = subprocess.run(
+            [sys.executable, DECISION_LOG_SCRIPT, "--bogus", log_path,
+             "fit", "dec", "why", "ev", "res", "1", "user"],
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(bad_flag.returncode, 0)
+        self.assertIn("unknown option", bad_flag.stderr)
+
+        # Missing value on value-taking flags & invalid --mode rejected.
+        for bad_args in (
+            ["--mode"],
+            ["--mode", "--pilot", log_path],
+            ["--mode", "rogue", log_path, "fit", "d", "w", "e", "r", "1", "user"],
+            ["--episode", "--pilot", log_path],
+            ["--drift-from"],
+            ["--figure", "--improvised", log_path],
+        ):
+            res = subprocess.run([sys.executable, DECISION_LOG_SCRIPT] + bad_args, capture_output=True, text=True)
+            self.assertNotEqual(res.returncode, 0, bad_args)
+
+        # `--drift-from X --improvised` composes BOTH tags (`drift:improvised:...`) in Mindful without plan_row!
+        combo = subprocess.run(
+            [sys.executable, DECISION_LOG_SCRIPT, "--drift-from", ".living/decisions.md#D3", "--improvised",
+             log_path, "02_qc", "Switch solver", "diverged", "logs/run.log", "-0.42"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(combo.returncode, 0, combo.stderr)
+
+        # Mindful `--improvised` without plan_row fills `"improvised"`, while plain Mindful without plan_row errors!
+        imp_only = subprocess.run(
+            [sys.executable, DECISION_LOG_SCRIPT, "--improvised",
+             log_path, "02_qc", "Increase max_iter", "slow convergence", "logs/run.log", "ok"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(imp_only.returncode, 0, imp_only.stderr)
+
+        plain_no_row = subprocess.run(
+            [sys.executable, DECISION_LOG_SCRIPT,
+             log_path, "02_qc", "Silent change", "no reason", "logs/run.log", "ok"],
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(plain_no_row.returncode, 0)
+
+        # `--mode explore` without `--episode` auto-resolves active episode_id from `.lucid-lab/mode/`!
+        self.prompt("mode explore")
+        ep = mode.resolve(self.root, self.sid)["episode_id"]
+        env_with_sid = dict(os.environ, LL_SESSION_ID=self.sid, LL_PLUGIN_ROOT=REPO)
+        auto_ep = subprocess.run(
+            [sys.executable, DECISION_LOG_SCRIPT, "--mode", "explore", "--pilot",
+             log_path, "pilot", "Auto episode check", "testing resolution", "code/01_prep.py", "ok"],
+            capture_output=True, text=True, env=env_with_sid,
+        )
+        self.assertEqual(auto_ep.returncode, 0, auto_ep.stderr)
+
+        # Stdin invocation (`python - ... < decision_log.py`) works safely both with and without LL_PLUGIN_ROOT!
+        with open(DECISION_LOG_SCRIPT, encoding="utf-8") as fh:
+            script_src = fh.read()
+        stdin_auto = subprocess.run(
+            [sys.executable, "-", log_path, "pilot", "Stdin auto mode", "from stdin", "code/01_prep.py", "ok"],
+            input=script_src, capture_output=True, text=True, env=env_with_sid,
+        )
+        self.assertEqual(stdin_auto.returncode, 0, stdin_auto.stderr)
+
+        env_no_plugin = {k: v for k, v in os.environ.items() if k not in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT")}
+        stdin_plain = subprocess.run(
+            [sys.executable, "-", "--", log_path, "fit", "-quoted-dash", "why", "ev", "ok", "1", "user"],
+            input=script_src, capture_output=True, text=True, env=env_no_plugin,
+        )
+        self.assertEqual(stdin_plain.returncode, 0, stdin_plain.stderr)
+
+        with open(log_path, encoding="utf-8") as fh:
+            rows = [line.rstrip("\n").split("\t") for line in fh]
+        # Row 1: Mindful combo `--drift-from` + `--improvised` without plan_row
+        self.assertEqual(rows[1][5], "-0.42")
+        self.assertEqual(rows[1][6], "drift")
+        self.assertEqual(rows[1][7], "drift:improvised:recovery")
+        self.assertIn("[drift from .living/decisions.md#D3]", rows[1][3])
+        # Row 2: Mindful `--improvised` without plan_row
+        self.assertEqual(rows[2][6], "improvised")
+        self.assertEqual(rows[2][7], "improvised:recovery")
+        # Row 3: `--mode explore` auto-resolved active episode_id
+        self.assertEqual(rows[3][6], "explore:" + ep)
+        self.assertEqual(rows[3][7], "explore-pilot")
+        # Row 4: stdin invocation auto-resolved active explore mode + episode_id even without `--mode explore`
+        self.assertEqual(rows[4][6], "explore:" + ep)
+        # Row 5: stdin invocation with `--` and leading `-` positional quoted safely
+        self.assertEqual(rows[5][2], "'-quoted-dash")
 
 
 if __name__ == "__main__":

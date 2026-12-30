@@ -486,6 +486,32 @@ def _write_mindful_override(root, target_path, scope, session_id=None, activated
     stateio.atomic(target_path, json.dumps(record, indent=2, sort_keys=True) + "\n")
 
 
+def _append_explore_log(root, record):
+    """Append an episode lifecycle marker to `.lucid-lab/explore.log` under a file lock.
+
+    Never writes a `"command"` key (so `gate.new_explore_runs` skips markers) and never writes a schema token.
+    """
+    log_path = os.path.join(root, STATE_DIR, "explore.log")
+    lock_path = os.path.join(root, STATE_DIR, "explore.log.lock")
+    line = json.dumps(record, sort_keys=True) + "\n"
+    try:
+        with stateio.locked(lock_path):
+            prefix = ""
+            try:
+                with open(log_path, "rb") as handle:
+                    handle.seek(0, os.SEEK_END)
+                    if handle.tell():
+                        handle.seek(-1, os.SEEK_END)
+                        if handle.read(1) != b"\n":
+                            prefix = "\n"
+            except OSError:
+                pass
+            with open(log_path, "a", encoding="utf-8") as handle:
+                handle.write(prefix + line)
+    except (OSError, ValueError):
+        pass
+
+
 def set_mode(root, target_mode, session_id=None, repo=False, plan_scope=None, safety_floor="standard", activated_by=None):
     """Write or clear mode state and return (new_state, prev_state)."""
     prev = resolve(root, session_id)
@@ -493,6 +519,7 @@ def set_mode(root, target_mode, session_id=None, repo=False, plan_scope=None, sa
         if safety_floor not in VALID_FLOORS:
             safety_floor = "standard"
         scope = "repo" if repo else "session"
+        now = time.time()
         record = {
             "schema": SCHEMA,
             "schema_version": SCHEMA_VERSION,
@@ -503,12 +530,38 @@ def set_mode(root, target_mode, session_id=None, repo=False, plan_scope=None, sa
             "plan_scope": plan_scope,
             "safety_floor": safety_floor,
             "explore_base_head": _git_head(root),
-            "activated_at": time.time(),
+            "activated_at": now,
             "activated_by": activated_by or ("mode explore --repo" if repo else "mode explore"),
         }
         os.makedirs(_mode_dir(root), exist_ok=True)
         target_path = repo_mode_path(root) if repo else session_mode_path(root, session_id)
         stateio.atomic(target_path, json.dumps(record, indent=2, sort_keys=True) + "\n")
+        supersedes = (
+            prev.get("mode") == "explore"
+            and prev.get("episode_id")
+            and ((repo and prev.get("source") == "repo") or (not repo and prev.get("source") == "session"))
+        )
+        if supersedes:
+            _append_explore_log(
+                root,
+                {
+                    "event": "episode_end",
+                    "ts": now,
+                    "episode_id": prev["episode_id"],
+                    "session_id": session_id,
+                },
+            )
+        _append_explore_log(
+            root,
+            {
+                "event": "episode_start",
+                "ts": record["activated_at"],
+                "episode_id": record["episode_id"],
+                "scope": scope,
+                "session_id": session_id,
+                "plan_scope": (plan_scope or {}).get("hash"),
+            },
+        )
         return resolve(root, session_id), prev
 
     # target_mode == "mindful":
@@ -528,7 +581,18 @@ def set_mode(root, target_mode, session_id=None, repo=False, plan_scope=None, sa
                 session_id=session_id,
                 activated_by=activated_by,
             )
-        return resolve(root, session_id), prev
+        new_state = resolve(root, session_id)
+        if new_state["mode"] == "mindful" and prev.get("episode_id") and prev.get("source") == "session":
+            _append_explore_log(
+                root,
+                {
+                    "event": "episode_end",
+                    "ts": time.time(),
+                    "episode_id": prev["episode_id"],
+                    "session_id": session_id,
+                },
+            )
+        return new_state, prev
 
     _remove_if_exists(repo_mode_path(root))
     _remove_if_exists(os.path.join(root, STATE_DIR, "off.json"))
@@ -549,7 +613,18 @@ def set_mode(root, target_mode, session_id=None, repo=False, plan_scope=None, sa
                 session_id=session_id,
                 activated_by=activated_by,
             )
-    return resolve(root, session_id), prev
+    new_state = resolve(root, session_id)
+    if new_state["mode"] == "mindful" and prev.get("episode_id") and prev.get("source") in ("session", "repo"):
+        _append_explore_log(
+            root,
+            {
+                "event": "episode_end",
+                "ts": time.time(),
+                "episode_id": prev["episode_id"],
+                "session_id": session_id,
+            },
+        )
+    return new_state, prev
 
 
 def parse_command(prompt):

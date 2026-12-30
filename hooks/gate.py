@@ -4088,6 +4088,28 @@ def note_first_runs(root, firsts, budget, commit=True):
 
 # ---------------------------------------------------------------- events
 
+EXPLORE_EXTRA_PATHS = ("_explore/**", "exp/**")
+
+
+def _effective_run_config(config, native_explore):
+    """Extend `gated_paths` with `EXPLORE_EXTRA_PATHS` ONLY during native `mode explore`."""
+    if not native_explore:
+        return config
+    extra = [p for p in EXPLORE_EXTRA_PATHS if p not in config["gated_paths"]]
+    if not extra:
+        return config
+    return dict(config, gated_paths=list(config["gated_paths"]) + extra)
+
+
+def _matches_explore_extra(rel):
+    """True when repo-relative path `rel` matches an `EXPLORE_EXTRA_PATHS` scratch pattern."""
+    for pattern in EXPLORE_EXTRA_PATHS:
+        g = pattern.replace("**", "*")
+        if fnmatch.fnmatch(rel, g) or fnmatch.fnmatch(rel + "/", g):
+            return True
+    return False
+
+
 def on_tool(event, root, config, after=None):
     tool = event.get("tool_name", "")
     tool_input = event.get("tool_input") or {}
@@ -4145,8 +4167,9 @@ def on_tool(event, root, config, after=None):
     explore_logs = []  # logged only once the whole command is allowed, so a denied run leaves no entry
     unresolved, wrap_blocked = [], []
     stale_validation, exact_refused = [], []
+    run_config = _effective_run_config(config, native_explore)
     for explore, label, paths, segment, tokens, run_cwd in analyse_command(command, root,
-                                                                            event.get("cwd") or root, config):
+                                                                            event.get("cwd") or root, run_config):
         run_scripts += [p for p in paths if p.endswith(LINT_EXT) and p not in run_scripts]
         if (explore or native_explore) and granted:
             extra = {}
@@ -4155,7 +4178,7 @@ def on_tool(event, root, config, after=None):
                 if mode_st.get("episode_id"):
                     extra["episode_id"] = mode_st["episode_id"]
             if scope:  # bounded exploration: the plan's analysis paths, and its declared protected files
-                reason, notes = scoped_explore(root, config, scope, label, paths, tokens, run_cwd)
+                reason, notes = scoped_explore(root, run_config, scope, label, paths, tokens, run_cwd)
                 if reason:
                     return deny(reason)
                 scope_notes += [n for n in notes if n not in scope_notes]
@@ -4491,8 +4514,9 @@ def scoped_explore(root, config, scope, label, paths, tokens, cwd):
             paths += wrapped_gated_paths(root, config, tokens, cwd, paths)
         if not paths:
             return [] if label in scope.get("commands", []) else [label]
-        return [p for p in paths if not any(p == g or p.startswith(g.rstrip("/") + "/")
-                                            for g in scope.get("analysis_paths", []))]
+        return [p for p in paths if not _matches_explore_extra(p)
+                and not any(p == g or p.startswith(g.rstrip("/") + "/")
+                            for g in scope.get("analysis_paths", []))]
     found = outside(label, paths)
     for other_label, other_paths in getattr(cwd, "readings", ()) if found else ():
         found = found and outside(other_label, other_paths)  # an unresolved folder counts if any reading is in scope
@@ -5685,7 +5709,8 @@ def on_post(event, root, config):
     if event.get("tool_name") != "Bash":
         return None
     command = (event.get("tool_input") or {}).get("command", "")
-    runs = list(analyse_command(command, root, event.get("cwd") or root, config))
+    run_config = _effective_run_config(config, native_explore)
+    runs = list(analyse_command(command, root, event.get("cwd") or root, run_config))
     if not runs:
         return None
     exit_rule()  # before the launch record is taken, so a load failure keeps it
@@ -5701,13 +5726,14 @@ def on_post(event, root, config):
     response = event.get("tool_response")
     output = response_text(response)
     status, source, extra = exit_status(event)
-    compound = not single_shell_command(command, root, event.get("cwd") or root, config)
+    compound = not single_shell_command(command, root, event.get("cwd") or root, run_config)
     if compound:
         extra.update(command_exit_status=status, command_exit_source=source)
         status, source, output = "unknown", None, ""
     budget = hash_budget(config)
     git = git_state(root)
     dev = dev_package_states(root, config)
+    branch_cache = {}
     approvals, unread = False, False  # approvals: read only for a run with no launch record
     notes = ["compound shell command: per-run execution, exit status, and output attribution unknown"] if compound else []
     planned, coverage = [], []
@@ -5776,6 +5802,20 @@ def on_post(event, root, config):
             ep = (launch or {}).get("episode_id") or mode_st.get("episode_id")
             if ep:
                 receipt["episode_id"] = ep
+            non_wrap_paths = [p for p in paths if not p.startswith("wrap:")]
+            if non_wrap_paths and all(
+                _matches_explore_extra(p) and gated_rel(root, root, p, config) is None
+                for p in non_wrap_paths
+            ):
+                receipt["explore_scratch"] = True
+            branch = git.get("branch") if isinstance(git, dict) else None
+            if not branch and git is not None:
+                bdir = str(cwd) if not isinstance(cwd, UnknownFolder) else root
+                if bdir not in branch_cache:
+                    branch_cache[bdir] = mode_module().current_branch(bdir)
+                branch = branch_cache[bdir]
+            if isinstance(branch, str) and branch.startswith("exp/"):
+                receipt["explore_branch"] = branch
         if limitations:
             receipt["limitations"] = limitations
         if dev:

@@ -35,8 +35,8 @@ def _make_mock_scilintr(folder):
     script = os.path.join(folder, "mock_scilintr.py")
     with open(script, "w", encoding="utf-8") as handle:
         handle.write(
-            "#!/usr/bin/env python3.12\n"
-            "import sys\n"
+            "#!{}\n".format(sys.executable)
+            + "import sys\n"
             "found = False\n"
             "for p in sys.argv[1:]:\n"
             "    if p.startswith('-'): continue\n"
@@ -177,7 +177,7 @@ class VerifyFeaturesTest(unittest.TestCase):
         return subprocess.run(
             [sys.executable, VERIFY_PY, "--plugin-root", REPO, "--repo", self.root,
              "--scilintr", self.mock_scilintr, *args],
-            capture_output=True, text=True, check=False,
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
         )
 
     # ---------------- Tier A3: `ll verify close <hash>` ----------------

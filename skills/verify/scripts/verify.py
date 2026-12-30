@@ -474,7 +474,7 @@ def lineage_join(root, action, receipts):
     for name, ok in (("session", lambda r: bool(session) and r.get("session_id") == session),
                      ("command", lambda r: any(command_matches(part, r.get("command", "")) for part in commands)),
                      ("script", lambda r: rel in ran_paths(root, r)),
-                     ("time", lambda r: window(r)[0] - TOLERANCE <= action["epoch"] <= r["ts"] + TOLERANCE)):
+                     ("time", lambda r: (lambda w: w[0] is not None and w[0] - TOLERANCE <= action["epoch"] <= w[1] + TOLERANCE)(window(r)))):
         pool = [r for r in pool if ok(r)]
         if not pool:
             return None, None, "no matched attempt shares its {}{}".format(
@@ -486,7 +486,10 @@ def lineage_join(root, action, receipts):
 
 def fits_attempt(r, mtime):
     """The file's time falls in the attempt (its report, and its start when recorded), within the clock tolerance."""
-    return r["ts"] >= mtime - TOLERANCE and (started(r) is None or mtime >= started(r) - TOLERANCE)
+    ts = _valid_ts(r)
+    if ts is None:
+        return False
+    return ts >= mtime - TOLERANCE and (started(r) is None or mtime >= started(r) - TOLERANCE)
 
 
 def lineage_for(root, rel, mtime, sha, actions, receipts):
@@ -1101,20 +1104,35 @@ def launch_kind(receipt):
     return kind if kind in ("matched", "unmatched", "ambiguous") else "legacy"
 
 
+def _valid_ts(receipt):
+    """Finite numeric `ts` from `receipt`, or None if missing, boolean, or non-finite."""
+    ts = receipt.get("ts") if isinstance(receipt, dict) else None
+    if isinstance(ts, bool) or not isinstance(ts, (int, float)) or not math.isfinite(ts):
+        return None
+    return ts
+
+
 def started(receipt):
     """The launch time the gate recorded in a receipt (`started`), or None for a receipt that has none."""
+    ts = _valid_ts(receipt)
+    if ts is None:
+        return None
     start = receipt.get("started")
     if isinstance(start, bool) or not isinstance(start, (int, float)) or not math.isfinite(start) \
-            or start > receipt["ts"]:
+            or start > ts:
         return None
     return start
 
 
 def window(receipt):
     """(start, end) of a receipt's attempt: its launch to its report. A receipt with no start is a point at its
-    report, so a run that began before another ended and was reported after it is seen only when it records a start."""
+    report, so a run that began before another ended and was reported after it is seen only when it records a start.
+    Returns (None, None) when `ts` is missing or non-finite."""
+    ts = _valid_ts(receipt)
+    if ts is None:
+        return None, None
     start = started(receipt)
-    return (receipt["ts"] if start is None else start), receipt["ts"]
+    return (ts if start is None else start), ts
 
 
 def observed_paths(receipt):
@@ -1199,8 +1217,10 @@ def grade_output(rel, mtime, file_level, since, mine, digest, jobs, abandoned, w
             if r is owner or r.get("attempt_id") == owner.get("attempt_id"):
                 continue
             start, end = window(r)
+            if start is None:
+                continue
             if r.get("job_id"):  # a job runs on after its submission is reported
-                start, end = r["ts"], (jobs.get(r["job_id"]) or {}).get("end") or time.time()
+                start, end = end, (jobs.get(r["job_id"]) or {}).get("end") or time.time()
             if start > high or end < low:
                 continue
             seen = observed_paths(r)
@@ -3215,11 +3235,80 @@ def decision_time(stamp):
         return None
 
 
-def decision_log(root, analysis_dir, plan, report, approved_at=None):
+def _read_generic_jsonl(path):
+    """Read a JSONL file of dicts (explore.log, spawns.jsonl, tree.jsonl), skipping malformed lines."""
+    rows = []
+    if path and os.path.isfile(path):
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(obj, dict):
+                    rows.append(obj)
+    return rows
+
+
+def _state_roots(root):
+    """`root` plus its git worktree common root when present."""
+    if not root:
+        return []
+    if gate is not None:
+        try:
+            return gate.mode_module()._candidate_roots(root)
+        except Exception:
+            pass
+    return [root]
+
+
+def _authorized_explore_episodes(root, receipts=None):
+    """Episode IDs backed by state-walled records: explore receipts, explore.log, spawns.jsonl, mode/*.json."""
+    episodes = set()
+    for r in (receipts or ()):
+        if isinstance(r, dict) and r.get("explore"):
+            ep = r.get("episode_id")
+            if isinstance(ep, str) and ep.strip():
+                episodes.add(ep.strip())
+    for base in _state_roots(root):
+        state_dir = os.path.join(base, gate.STATE_DIR if gate is not None else ".lucid-lab")
+        for row in _read_generic_jsonl(os.path.join(state_dir, "explore.log")):
+            ep = row.get("episode_id")
+            if isinstance(ep, str) and ep.strip():
+                episodes.add(ep.strip())
+        for row in _read_generic_jsonl(os.path.join(state_dir, "spawns.jsonl")):
+            if row.get("mode") == "explore":
+                ep = row.get("episode_id")
+                if isinstance(ep, str) and ep.strip():
+                    episodes.add(ep.strip())
+        mode_dir = os.path.join(state_dir, "mode")
+        if os.path.isdir(mode_dir):
+            for name in sorted(os.listdir(mode_dir)):
+                if not name.endswith(".json"):
+                    continue
+                rec = gate.read_json(os.path.join(mode_dir, name), None) if gate is not None else None
+                if rec is None:
+                    try:
+                        with open(os.path.join(mode_dir, name), encoding="utf-8") as handle:
+                            rec = json.load(handle)
+                    except (OSError, ValueError):
+                        rec = None
+                if isinstance(rec, dict) and rec.get("mode") == "explore":
+                    ep = rec.get("episode_id")
+                    if isinstance(ep, str) and ep.strip():
+                        episodes.add(ep.strip())
+    return episodes
+
+
+def decision_log(root, analysis_dir, plan, report, approved_at=None, receipts=None, outputs=None):
     """The run's decision log (`<analysis>/logs/decisions.tsv`) against the approved plan. The log is one
     append-only file kept across runs, so only rows written at or after `approved_at` are judged; earlier rows
     are an info count, and a row whose `ts` does not parse is a gap. A row whose `plan_row` is empty or names no
-    plan row is an unplanned choice (block); a plan row used twice cannot be matched (gap); a row linked to a
+    plan row is an unplanned choice (block), except a post-approval authorized `explore:<ep>` detour when zero
+    approved outputs are explore-origin (gap); a plan row used twice cannot be matched (gap); a row linked to a
     `default:` row is info, because an impactful choice is never a default. A missing log is a gap when the plan
     has a `user` or `inherited:` row, else nothing is said. `user`/`inherited:` rows with no decision row get
     one info line. `start` rows only mark a run. Returns the rows judged."""
@@ -3261,6 +3350,8 @@ def decision_log(root, analysis_dir, plan, report, approved_at=None):
             earlier += 1
             continue
         entries.append(entry)
+    auth_episodes = None
+    has_explore_outputs = any(bool(o.get("explore")) for o in (outputs or ()))
     for entry in entries:
         where = "decision log line {} (`{}`)".format(entry["line"], cut(entry["decision"], 60))
         key = entry["plan_row"].strip()
@@ -3268,18 +3359,35 @@ def decision_log(root, analysis_dir, plan, report, approved_at=None):
         if key in unusable:
             report.add("gap", "{}: plan row `{}` cannot be matched ({}).".format(where, key, unusable[key]))
         elif not key or key not in rows:
-            report.add("block", "{}: no plan row{} - a run decision the approved plan did not list; an unplanned "
-                                "impactful choice stops the run for the researcher's answer.".format(
-                                    where, " `{}`".format(key) if key else ""))
-        elif re.match(r"^drift:", src, re.I):
-            report.add("gap", "{}: recorded agreement drift ({}) against plan row {} — confirm explicitly before reporting.".format(
-                where, cut(src, 40), key))
-        elif re.match(r"^improvised:", src, re.I):
-            report.add("info", "{}: runtime improvisation recorded ({}) within plan row {} — review at handback.".format(
-                where, cut(src, 40), key))
-        elif re.match(r"^default", rows[key].get("source", ""), re.I):
-            report.add("info", "{}: linked to plan row {}, a `default:` row. Check it is not an impactful choice, "
-                               "which is never a default.".format(where, key))
+            if key.startswith("explore:"):
+                ep = key.split(":", 1)[1].strip()
+                if auth_episodes is None:
+                    auth_episodes = _authorized_explore_episodes(root, receipts)
+                if ep and ep != "session" and ep in auth_episodes and not has_explore_outputs:
+                    report.add("gap", "{}: post-approval explore detour (`{}`) recorded — carries multiplicity; "
+                                      "confirm or re-approve before reporting.".format(where, key))
+                else:
+                    why_block = (
+                        "explore-origin outputs remain unpromoted"
+                        if (ep and ep != "session" and ep in auth_episodes and has_explore_outputs)
+                        else "explore episode `{}` is not an authorized state-walled episode".format(ep or "(empty)")
+                    )
+                    report.add("block", "{}: no plan row `{}` ({}) — explore decisions are not reportable under an "
+                                        "approved plan.".format(where, key, why_block))
+            else:
+                report.add("block", "{}: no plan row{} - a run decision the approved plan did not list; an unplanned "
+                                    "impactful choice stops the run for the researcher's answer.".format(
+                                        where, " `{}`".format(key) if key else ""))
+        else:
+            if re.match(r"^drift:", src, re.I):
+                report.add("gap", "{}: recorded agreement drift ({}) against plan row {} — confirm explicitly before reporting.".format(
+                    where, cut(src, 40), key))
+            elif re.match(r"^improvised:", src, re.I):
+                report.add("info", "{}: runtime improvisation recorded ({}) within plan row {} — review at handback.".format(
+                    where, cut(src, 40), key))
+            if re.match(r"^default", rows[key].get("source", ""), re.I):
+                report.add("info", "{}: linked to plan row {}, a `default:` row. Check it is not an impactful choice, "
+                                   "which is never a default.".format(where, key))
     if earlier:
         report.add("info", "Decision log: {} row(s) in `{}` were written before this approval and were not "
                            "judged.".format(earlier, os.path.join(analysis_dir, DECISION_LOG)))
@@ -3372,7 +3480,7 @@ def explain_producer(root, analysis_dir, figure, outputs, receipts, mine):
         mtime = os.stat(os.path.join(root, rel)).st_mtime
     except OSError:
         return "figure found", ""
-    if explore_origin(receipts, mine, rel, mtime):
+    if explore_origin(receipts, mine, rel, mtime, root=root):
         return "figure from an explore run", "which an explore run drew; an explore figure is not a result"
     return "figure unproduced", "which no run of this plan is recorded as writing it"
 
@@ -3648,7 +3756,7 @@ def parse_validation_recipe(path):
 
 
 def evaluate_validation_recipe(root, analysis_dir, digest, mine, scripts, outputs, claims, validated,
-                               report, strict_layers=False):
+                               report, strict_layers=False, extra_receipts=()):
     """Evaluate `validation_recipe.md` (when present): auto-fill L1 from receipts, report L2-L4 without
     blocking `CONFORMS` by default, and fail `CONFORMS` under `--strict-layers` when required L2-L4 rows
     lack receipts/hand-checks."""
@@ -3661,8 +3769,9 @@ def evaluate_validation_recipe(root, analysis_dir, digest, mine, scripts, output
     req_layers = set(parsed["required_layers"]) if parsed["required_layers"] else {"L1", "L2", "L3", "L4"}
 
     # Gather L1 evidence from receipts, validation bindings, and claims.
+    all_plan_receipts = sorted(list(mine) + list(extra_receipts or ()), key=lambda r: _valid_ts(r) or 0)
     matched_attempts = [r for r in mine if launch_kind(r) == "matched"]
-    by_attempt = {r.get("attempt_id"): r for r in mine if r.get("attempt_id")}
+    by_attempt = {r.get("attempt_id"): r for r in all_plan_receipts if r.get("attempt_id")}
     all_scripts_ok = bool(scripts) and all(s.get("complete") for s in scripts)
     any_script_failed = any("failed" in (s.get("status") or "") or "interrupted" in (s.get("status") or "")
                             for s in scripts)
@@ -3670,7 +3779,7 @@ def evaluate_validation_recipe(root, analysis_dir, digest, mine, scripts, output
     claims_mismatch = any((d.get("counts") or {}).get("mismatch", 0) > 0 for d in (claims or []))
     claims_verified = any(((d.get("counts") or {}).get("verified", 0) + (d.get("counts") or {}).get("verified-transform", 0)) > 0
                           for d in (claims or []))
-    test_runs = [r for r in mine if TEST_CMD_RE.search(r.get("command") or "")]
+    test_runs = [r for r in all_plan_receipts if TEST_CMD_RE.search(r.get("command") or "")]
     latest_aid = (matched_attempts[-1].get("attempt_id") if matched_attempts else
                   (mine[-1].get("attempt_id") if mine else None)) or digest
 
@@ -4151,7 +4260,7 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
                 if grade["gap"]:
                     report.add("gap", grade["gap"])
                 supported = grade["strength"] == "supported"
-                origin = [] if supported else explore_origin(receipts, mine, rel, mtime)
+                origin = [] if supported else explore_origin(receipts, mine, rel, mtime, root=root)
                 if origin:
                     report.add("gap", "Output `{}` was written inside the window of explore attempt(s) {} and was not "
                                       "re-observed under a matched approved attempt: not re-run under approval. Promotion "
@@ -4165,7 +4274,7 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
                                 "producer_attempt": grade["producer_attempt"], "evidence_method": grade["evidence_method"],
                                 "strength": grade["strength"], "candidates": grade["candidates"], "reason": grade["reason"],
                                 "fingerprint": gate.describe(fingerprint), "record": fingerprint,
-                                "lineage": grade["lineage"], "explore": bool(owner and owner.get("explore"))})
+                                "lineage": grade["lineage"], "explore": bool((owner and owner.get("explore")) or origin)})
                 if origin:
                     outputs[-1].update(promotion="not re-run under approval",
                                        explore_attempts=[explore_attempt(r) for r in origin])
@@ -4243,11 +4352,12 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
     rule_env_list = rule_envs(root, mine, report)
     wrapped_rule_env_gaps(root, smk, mine, report)
     all_code = code_files(root, analysis_dir, planned)
-    lint_targets = changed_code_files(root, all_code, approved_at) if changed_only else all_code
+    lintable_code = [f for f in all_code if os.path.splitext(f)[1] in LINT_LANGUAGES or f.endswith(NOTEBOOK_EXT)]
+    lint_targets = changed_code_files(root, lintable_code, approved_at) if changed_only else all_code
     linted = lint(root, lint_targets, report, scilintr, rscript, seconds,
                   choices=[(" ".join(row.values()), row.get("choice", "")) for row in plan_rows(plan)[0].values()])
     if changed_only:
-        skipped = len(all_code) - len(lint_targets)
+        skipped = len(lintable_code) - len(lint_targets)
         linted["changed_only"] = True
         linted["skipped_unmodified"] = skipped
         report.add("info", "scilintr `--changed-only`: linted {} changed file(s), skipped {} unmodified file(s).".format(
@@ -4255,7 +4365,7 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
     if compare_saved:  # `write` is about to replace the saved table, so it has nothing to be compared with
         compare_saved_outputs(root, analysis_dir, digest, outputs, report)
     claimed = check_claims(root, analysis_dir, outputs, claims, report, budget["bytes"])
-    decided = decision_log(root, analysis_dir, plan, report, approved_at)
+    decided = decision_log(root, analysis_dir, plan, report, approved_at, receipts=receipts, outputs=outputs)
     knob_coverage(root, planned, plan, report)
     explained = explain_blocks(root, analysis_dir, outputs, claims, report, receipts, mine)
     cited = check_citations(root, analysis_dir, outputs, claims, report, resolve_citations, contact)
@@ -4263,8 +4373,10 @@ def check(root, digest, analysis_dir=None, sacct="sacct", hash_mb=2000, seconds=
                     and chosen and r.get("approval_instance") != chosen)
     validated = check_validations(root, report, binding, mine, elsewhere) if binding else []
     prose_validation(plan, binding, report)
+    test_handed = [r for r in handed if (_valid_ts(r) or 0) >= start - TOLERANCE
+                   and (not chosen or r.get("approval_instance") in (None, chosen))]
     recipe = evaluate_validation_recipe(root, analysis_dir, digest, mine, scripts, outputs, claimed, validated,
-                                        report, strict_layers=strict_layers)
+                                        report, strict_layers=strict_layers, extra_receipts=test_handed)
 
     launches = collections.Counter(launch_kind(r) for r in mine)
     strengths = collections.Counter(row["strength"] for row in outputs)
@@ -5549,14 +5661,37 @@ def explore_attempt(r):
             "exit_status": r.get("exit_status"), "script": path, "script_sha256": sha}
 
 
-def explore_origin(receipts, mine, rel, mtime):
+def _matches_recorded_after(root, receipt, rel):
+    """True unless `root` is given, `receipt` recorded `outputs_after[rel]`, and the file on disk now differs."""
+    after = (receipt.get("outputs_after") or {}).get(rel)
+    if not root or not isinstance(after, list) or len(after) != 2:
+        return True
+    try:
+        info = os.stat(os.path.join(root, rel))
+        return [info.st_size, info.st_mtime_ns] == after
+    except OSError:
+        return False
+
+
+def explore_origin(receipts, mine, rel, mtime, root=None):
     """The explore receipts whose attempt window holds the write time of output `rel`, when no matched attempt of
-    the plan saw it change: such an output is the exploration's, not re-run under approval. Neither the gate nor a
-    receipt records an explore run's output hash, so "the same content" is judged by the file's write time falling
-    inside the explore attempt (the file is unchanged since); an approved rerun that rewrote the bytes moved the time."""
-    if any(rel in (observed_paths(r) or ()) and fits_attempt(r, mtime) for r in mine):
+    the plan saw it change (and still matches its recorded `outputs_after` when `root` is given): such an output is
+    the exploration's, not re-run under approval. Neither the gate nor a receipt records an explore run's output hash,
+    so "the same content" is judged by the file's write time falling inside the explore attempt (the file is unchanged
+    since); an approved rerun that rewrote the bytes moved the time."""
+    if any(
+        rel in (observed_paths(r) or ()) and fits_attempt(r, mtime) and _matches_recorded_after(root, r, rel)
+        for r in mine
+    ):
         return []
-    return [r for r in receipts if r.get("explore") and window(r)[0] - TOLERANCE <= mtime <= r["ts"] + TOLERANCE]
+    found = []
+    for r in receipts:
+        if not r.get("explore"):
+            continue
+        lo, hi = window(r)
+        if lo is not None and lo - TOLERANCE <= mtime <= hi + TOLERANCE:
+            found.append(r)
+    return found
 
 
 def explore_runs(root, session, hash_mb, seconds):
@@ -5788,6 +5923,154 @@ def diff_plans(root, old, new):
     return "\n".join(lines) + "\n"
 
 
+def _read_numbered_receipts(path):
+    """Return `[(1-based line_no, receipt_dict), ...]` for valid receipts in `path`."""
+    found = []
+    if path and os.path.isfile(path):
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            for line_no, line in enumerate(handle, 1):
+                try:
+                    record = json.loads(line)
+                    if not isinstance(record, dict) or _valid_ts(record) is None \
+                            or not isinstance(record.get("command", ""), str):
+                        continue
+                    datetime.datetime.fromtimestamp(record["ts"])
+                    found.append((line_no, record))
+                except (ValueError, OverflowError, OSError):
+                    continue
+    return found
+
+
+def _candidate_promote_files(root, resolved_analysis, explicit_analysis_dir, rel_subpath):
+    """Deduplicated list of existing `<dir>/<rel_subpath>` paths across analysis and `_explore` folders."""
+    candidates = []
+    if resolved_analysis:
+        candidates.append(os.path.join(root, resolved_analysis, rel_subpath))
+    candidates.append(os.path.join(root, "_explore", rel_subpath))
+    candidates.extend(sorted(glob.glob(os.path.join(root, "_explore", "*", rel_subpath))))
+    if not explicit_analysis_dir:
+        candidates.extend(sorted(glob.glob(os.path.join(root, "analysis", "*", rel_subpath))))
+        candidates.extend(sorted(glob.glob(os.path.join(root, "nbs", "*", rel_subpath))))
+    seen, found = set(), []
+    for path in candidates:
+        if not os.path.isfile(path):
+            continue
+        real = os.path.realpath(path)
+        if real in seen:
+            continue
+        seen.add(real)
+        found.append(path)
+    return found
+
+
+def _read_decision_rows(root, paths):
+    """Read non-`start` decision rows across `paths`, attaching `log_path` and 1-based `line`."""
+    rows = []
+    for dpath in paths:
+        lines = read_text(dpath).splitlines()
+        if not lines or tuple(lines[0].split("\t")) != DECISION_COLUMNS:
+            continue
+        rel = rel_or_abs(root, dpath)
+        for number, line in enumerate(lines[1:], 2):
+            cells = line.split("\t")
+            if len(cells) != len(DECISION_COLUMNS):
+                continue
+            row = dict(zip(DECISION_COLUMNS, cells), line=number, log_path=rel)
+            if row["phase"] == "start":
+                continue
+            rows.append(row)
+    return rows
+
+
+def _cite_matches_script(cite_text, script_path):
+    """True when `cite_text` explicitly references `script_path`, a trailing subpath, or its basename."""
+    if not cite_text or not script_path:
+        return False
+    norm = script_path.replace(os.sep, "/")
+    if norm in cite_text:
+        return True
+    parts = [p for p in norm.split("/") if p]
+    for k in range(1, len(parts)):
+        suffix = "/".join(parts[k:])
+        if suffix and re.search(r"(?<![A-Za-z0-9_./-])" + re.escape(suffix) + r"(?![A-Za-z0-9_.-])", cite_text):
+            return True
+    base = os.path.basename(norm)
+    return bool(base and re.search(r"(?<![A-Za-z0-9_.-])" + re.escape(base) + r"(?![A-Za-z0-9_.-])", cite_text))
+
+
+def _compute_unlogged_runs(root, matched_receipts, dec_rows):
+    """Greedy per-run decision-to-receipt pairing: returns count of uncovered explore receipts."""
+    if not matched_receipts:
+        return 0
+    if not dec_rows:
+        return len(matched_receipts)
+    rec_meta = []
+    all_script_keys = []
+    for idx, r in enumerate(matched_receipts):
+        paths = []
+        sp = (r.get("script") or {}).get("path")
+        if isinstance(sp, str) and sp:
+            paths.append(sp)
+        for p in ran_paths(root, r):
+            if p not in paths:
+                paths.append(p)
+        for p in paths:
+            if p not in all_script_keys:
+                all_script_keys.append(p)
+        rec_meta.append({
+            "idx": idx,
+            "paths": paths,
+            "attempt_id": r.get("attempt_id") if isinstance(r.get("attempt_id"), str) and r.get("attempt_id") else None,
+            "ts": _valid_ts(r) or 0,
+        })
+    ordered_decisions = sorted(
+        enumerate(dec_rows),
+        key=lambda item: (decision_time(item[1].get("ts") or "") or 0, item[0]),
+    )
+    covered = set()
+
+    def _pick_receipt(candidates, d_ts):
+        if not candidates:
+            return None
+        if d_ts is not None:
+            preceding = [m for m in candidates if m["ts"] <= d_ts + 5]
+            if preceding:
+                return max(preceding, key=lambda m: (m["ts"], m["idx"]))["idx"]
+            return min(candidates, key=lambda m: (abs(m["ts"] - d_ts), m["idx"]))["idx"]
+        return max(candidates, key=lambda m: (m["ts"], m["idx"]))["idx"]
+
+    for _, d in ordered_decisions:
+        cite_text = " ".join([
+            d.get("evidence") or "",
+            d.get("decision") or "",
+            d.get("why") or "",
+            d.get("result") or "",
+        ])
+        d_ts = decision_time(d.get("ts") or "")
+        explicit_hit = False
+        # 1. Explicit attempt_id citations
+        for m in rec_meta:
+            if m["attempt_id"] and m["attempt_id"] in cite_text:
+                explicit_hit = True
+                covered.add(m["idx"])
+        # 2. Explicit distinct script path/basename citations (1 unpaired receipt per cited distinct script)
+        cited_scripts = [p for p in all_script_keys if _cite_matches_script(cite_text, p)]
+        if cited_scripts:
+            explicit_hit = True
+            for sp in cited_scripts:
+                cands = [m for m in rec_meta if m["idx"] not in covered and sp in m["paths"]]
+                chosen = _pick_receipt(cands, d_ts)
+                if chosen is not None:
+                    covered.add(chosen)
+        # 3. Uncited decision (e.g. cites a figure/log): pair 1-to-1 with latest preceding unpaired receipt
+        if not explicit_hit:
+            cands = [m for m in rec_meta if m["idx"] not in covered]
+            chosen = _pick_receipt(cands, d_ts)
+            if chosen is not None:
+                covered.add(chosen)
+    return len(matched_receipts) - len(covered)
+
+
 def promote(root, episode_id=None, analysis_dir=None):
     """Aggregate an `explore` episode into an anti-laundering Promotion Brief (read-only).
 
@@ -5795,59 +6078,268 @@ def promote(root, episode_id=None, analysis_dir=None):
     and experiment-tree nodes so `mode mindful` -> `/lucid-lab:grill` preserves the exploration denominator.
     """
     config = load_config(root)
-    receipts = [r for r in read_jsonl(gate.state_path(root, "receipts.jsonl"))
-                if is_run(root, r, config["gated_commands"]) and r.get("explore")]
+    all_numbered = _read_numbered_receipts(gate.state_path(root, "receipts.jsonl"))
+    explore_receipts = [
+        (ln, r) for ln, r in all_numbered
+        if is_run(root, r, config["gated_commands"]) and r.get("explore")
+    ]
+    explore_log_rows = _read_generic_jsonl(gate.state_path(root, "explore.log"))
+    all_spawns = [
+        s for s in _read_generic_jsonl(gate.state_path(root, "spawns.jsonl"))
+        if s.get("mode") == "explore"
+    ]
+    active_mode_episodes = {}
+    mode_dir = gate.state_path(root, "mode")
+    if os.path.isdir(mode_dir):
+        for name in sorted(os.listdir(mode_dir)):
+            if not name.endswith(".json"):
+                continue
+            rec = gate.read_json(os.path.join(mode_dir, name), None)
+            if isinstance(rec, dict) and rec.get("mode") == "explore":
+                ep = rec.get("episode_id")
+                if isinstance(ep, str) and ep.strip():
+                    act = rec.get("activated_at")
+                    ts_val = act if (isinstance(act, (int, float)) and not isinstance(act, bool) and math.isfinite(act)) else None
+                    prev_ts = active_mode_episodes.get(ep.strip())
+                    if prev_ts is None or (ts_val is not None and ts_val < prev_ts):
+                        active_mode_episodes[ep.strip()] = ts_val
+
+    ep_log_starts, ep_log_ends = {}, {}
+    for row in explore_log_rows:
+        ep = row.get("episode_id")
+        ts_val = _valid_ts(row)
+        if not isinstance(ep, str) or not ep.strip() or ts_val is None:
+            continue
+        ep = ep.strip()
+        ev_kind = row.get("event")
+        if ev_kind == "episode_end":
+            ep_log_ends[ep] = max(ep_log_ends[ep], ts_val) if ep in ep_log_ends else ts_val
+        else:
+            ep_log_starts[ep] = min(ep_log_starts[ep], ts_val) if ep in ep_log_starts else ts_val
+
+    explicit_analysis = rel_or_abs(root, analysis_dir) if analysis_dir else None
+    pre_dec_paths = _candidate_promote_files(root, explicit_analysis, bool(explicit_analysis), DECISION_LOG)
+    pre_dec_rows = _read_decision_rows(root, pre_dec_paths)
+
     ep_target = None if (not episode_id or episode_id == "latest") else str(episode_id).strip()
     if ep_target is None:
-        dated = [r.get("episode_id") for r in receipts if isinstance(r.get("episode_id"), str) and r.get("episode_id")]
-        ep_target = dated[-1] if dated else None
-    matched_receipts = [
-        r for r in receipts
+        latest_by_ep = {}
+        order = 0
+
+        def _note_ep(ep_val, ts_val):
+            nonlocal order
+            if not isinstance(ep_val, str):
+                return
+            ep_clean = ep_val.strip()
+            if not ep_clean or ep_clean == "session":
+                return
+            order += 1
+            key = (float(ts_val) if ts_val is not None else 0.0, order)
+            if ep_clean not in latest_by_ep or key > latest_by_ep[ep_clean]:
+                latest_by_ep[ep_clean] = key
+
+        for _, r in explore_receipts:
+            _note_ep(r.get("episode_id"), _valid_ts(r))
+        for row in explore_log_rows:
+            _note_ep(row.get("episode_id"), _valid_ts(row))
+        for s in all_spawns:
+            _note_ep(s.get("episode_id"), _valid_ts(s))
+        for ep_val, ts_val in active_mode_episodes.items():
+            _note_ep(ep_val, ts_val)
+        for row in pre_dec_rows:
+            pr = row["plan_row"].strip()
+            if pr.startswith("explore:"):
+                _note_ep(pr.split(":", 1)[1], decision_time(row["ts"]))
+        if latest_by_ep:
+            ep_target = max(latest_by_ep.items(), key=lambda kv: kv[1])[0]
+
+    matched_numbered = [
+        (ln, r) for ln, r in explore_receipts
         if (ep_target and r.get("episode_id") == ep_target) or (ep_target is None)
     ]
+    matched_receipts = [r for _, r in matched_numbered]
+    matched_receipt_lines = {ln for ln, _ in matched_numbered}
 
     spawns = [
-        s for s in read_jsonl(gate.state_path(root, "spawns.jsonl"))
-        if isinstance(s, dict) and s.get("mode") == "explore"
-        and (ep_target is None or s.get("episode_id") == ep_target)
+        s for s in all_spawns
+        if ep_target is None or s.get("episode_id") == ep_target
     ]
+
+    # Compute start timestamps across all known episodes to bound `[ep_start, ep_end]`.
+    episode_starts = {}
+
+    def _add_start(ep_val, ts_val):
+        if not isinstance(ep_val, str) or not ep_val.strip() or ts_val is None:
+            return
+        ep_clean = ep_val.strip()
+        if ep_clean not in episode_starts or ts_val < episode_starts[ep_clean]:
+            episode_starts[ep_clean] = ts_val
+
+    for ep_val, ts_val in ep_log_starts.items():
+        _add_start(ep_val, ts_val)
+    for ep_val, ts_val in active_mode_episodes.items():
+        _add_start(ep_val, ts_val)
+    for _, r in explore_receipts:
+        lo, _ = window(r)
+        _add_start(r.get("episode_id"), lo)
+    for s in all_spawns:
+        _add_start(s.get("episode_id"), _valid_ts(s))
+
+    ep_start, ep_end, dec_upper = None, None, None
+    if ep_target:
+        ep_start = episode_starts.get(ep_target)
+        later_starts = [
+            ts_val for ep_val, ts_val in episode_starts.items()
+            if ep_val != ep_target and ep_start is not None and ts_val > ep_start
+        ]
+        next_start = min(later_starts) if later_starts else None
+        if ep_target in ep_log_ends:
+            ep_end = ep_log_ends[ep_target]
+            dec_upper = int(ep_end)
+            if next_start is not None and int(next_start) > int(ep_start or 0):
+                dec_upper = min(dec_upper, int(next_start) - 1)
+        elif next_start is not None:
+            ep_end = next_start - 1e-6
+            dec_upper = ep_end
+        elif ep_target in active_mode_episodes:
+            ep_end = time.time()
+            dec_upper = ep_end + 60
+        else:
+            end_cands = [t for t in ([_valid_ts(r) for r in matched_receipts] + [_valid_ts(s) for s in spawns]) if t is not None]
+            if end_cands:
+                ep_end = max(end_cands) + 60
+                dec_upper = ep_end
+            elif ep_start is not None:
+                ep_end = ep_start + 60
+                dec_upper = ep_end
 
     all_paths = []
     for r in matched_receipts:
         for p in ran_paths(root, r):
             if p not in all_paths:
                 all_paths.append(p)
-    resolved_analysis = analysis_dir or guess_analysis_dir(all_paths)
+    non_scratch_paths = [p for p in all_paths if not (p.startswith("_explore/") or p.startswith("exp/"))]
+    resolved_analysis = explicit_analysis or guess_analysis_dir(non_scratch_paths) or guess_analysis_dir(all_paths)
 
+    dec_paths = _candidate_promote_files(root, resolved_analysis, bool(explicit_analysis), DECISION_LOG)
+    candidate_dec_rows = _read_decision_rows(root, dec_paths)
     dec_rows = []
-    dec_path = os.path.join(root, resolved_analysis, DECISION_LOG) if resolved_analysis else None
-    if dec_path and os.path.isfile(dec_path):
-        lines = read_text(dec_path).splitlines()
-        if lines and tuple(lines[0].split("\t")) == DECISION_COLUMNS:
-            for number, line in enumerate(lines[1:], 2):
-                cells = line.split("\t")
-                if len(cells) != len(DECISION_COLUMNS):
-                    continue
-                row = dict(zip(DECISION_COLUMNS, cells), line=number)
-                if row["phase"] == "start":
-                    continue
-                pr = row["plan_row"].strip()
-                src = row["source"].strip()
-                if ep_target:
-                    if pr == "explore:" + ep_target or (
-                        pr.startswith("explore:") and not matched_receipts
-                    ) or (
-                        (src.lower().startswith(("explore", "improvised:", "drift:", "pilot:"))
-                         and matched_receipts
-                         and (decision_time(row["ts"]) or 0) >= int(min(r.get("ts", 0) for r in matched_receipts)) - 60)
-                    ):
-                        dec_rows.append(row)
-                elif pr.startswith("explore:") or src.lower().startswith(("explore", "improvised:", "drift:", "pilot:")):
+    for row in candidate_dec_rows:
+        pr = row["plan_row"].strip()
+        src = row["source"].strip()
+        src_low = src.lower()
+        written = decision_time(row["ts"])
+        if ep_target:
+            if pr.startswith("explore:"):
+                if pr == "explore:" + ep_target:
                     dec_rows.append(row)
+            elif pr == "" and src_low.startswith(("explore", "pilot:", "improvised:", "drift:")):
+                if ep_start is not None and dec_upper is not None and written is not None and (int(ep_start) - 5) <= written <= dec_upper:
+                    dec_rows.append(row)
+            elif pr in ("improvised", "drift") and ("explore" in src_low or src_low.startswith("pilot:")):
+                if ep_start is not None and dec_upper is not None and written is not None and (int(ep_start) - 5) <= written <= dec_upper:
+                    dec_rows.append(row)
+        else:
+            if pr.startswith("explore:") or (
+                pr == "" and src_low.startswith(("explore", "pilot:", "improvised:", "drift:"))
+            ) or (
+                pr in ("improvised", "drift") and ("explore" in src_low or src_low.startswith("pilot:"))
+            ):
+                dec_rows.append(row)
+
+    # Aggregate experiment-tree (`plans/tree.jsonl`) nodes, runs, and arenas for this episode.
+    tree_paths = _candidate_promote_files(root, resolved_analysis, bool(explicit_analysis), os.path.join("plans", "tree.jsonl"))
+    tree_nodes, tree_arenas, tree_runs_count = [], [], 0
+
+    def _in_ep_window(ets):
+        if ep_target is None:
+            return True
+        if ets is None or ep_start is None:
+            return False
+        if dec_upper is not None:
+            return (int(ep_start) - 5) <= ets <= dec_upper
+        return ets >= int(ep_start) - 5
+
+    for tpath in tree_paths:
+        events = _read_generic_jsonl(tpath)
+        if not events:
+            continue
+        trel = rel_or_abs(root, tpath)
+        adds, answers, repairs_by_node = {}, {}, collections.Counter()
+        matched_runs_by_node = collections.defaultdict(list)
+        foreign_only_runs = set()
+        window_slugs = set()
+        node_order = []
+        arenas_here = []
+        for ev in events:
+            kind = ev.get("ev")
+            slug = ev.get("node") if isinstance(ev.get("node"), str) else None
+            ets = _valid_ts(ev)
+            if slug and slug not in node_order:
+                node_order.append(slug)
+            if kind == "add" and slug:
+                adds[slug] = ev
+                if _in_ep_window(ets):
+                    window_slugs.add(slug)
+            elif kind == "answer" and slug:
+                answers[slug] = ev
+                if _in_ep_window(ets):
+                    window_slugs.add(slug)
+            elif kind == "repair" and slug:
+                repairs_by_node[slug] += 1
+                if _in_ep_window(ets):
+                    window_slugs.add(slug)
+            elif kind == "run" and slug:
+                rno = ev.get("receipt")
+                if isinstance(rno, int) and not isinstance(rno, bool):
+                    if ep_target is None or rno in matched_receipt_lines:
+                        matched_runs_by_node[slug].append(ev)
+                    else:
+                        foreign_only_runs.add(slug)
+                elif _in_ep_window(ets):
+                    matched_runs_by_node[slug].append(ev)
+            elif kind == "arena":
+                arenas_here.append(ev)
+
+        matched_slugs = set(matched_runs_by_node) | (window_slugs - foreign_only_runs)
+        for ev in arenas_here:
+            nodes_list = [n for n in (ev.get("nodes") or []) if isinstance(n, str)]
+            if _in_ep_window(_valid_ts(ev)) or any(n in matched_slugs for n in nodes_list):
+                for n in nodes_list:
+                    if n not in foreign_only_runs or n in matched_runs_by_node:
+                        matched_slugs.add(n)
+                        if n not in node_order:
+                            node_order.append(n)
+                tree_arenas.append({
+                    "tree": trel,
+                    "nodes": nodes_list,
+                    "winner": ev.get("winner"),
+                    "note": ev.get("note") or "",
+                    "ts": ev.get("ts"),
+                })
+        for slug in node_order:
+            if slug not in matched_slugs:
+                continue
+            sruns = matched_runs_by_node.get(slug, [])
+            tree_runs_count += len(sruns)
+            add_ev = adds.get(slug) or {}
+            ans_ev = answers.get(slug) or {}
+            tree_nodes.append({
+                "node": slug,
+                "tree": trel,
+                "parent": add_ev.get("parent"),
+                "branch": add_ev.get("branch"),
+                "kind": add_ev.get("kind"),
+                "question": add_ev.get("question") or "",
+                "runs": len(sruns),
+                "repairs": repairs_by_node.get(slug, 0),
+                "outcome": ans_ev.get("outcome"),
+                "summary": ans_ev.get("summary"),
+            })
 
     pilot_rows = [d for d in dec_rows if "pilot" in d["source"].lower() or "pilot" in d["phase"].lower()]
-    improvised_rows = [d for d in dec_rows if d["source"].lower().startswith("improvised:")]
-    drift_rows = [d for d in dec_rows if d["source"].lower().startswith("drift:")]
+    improvised_rows = [d for d in dec_rows if re.search(r"(?:^|:)improvised(?::|$)", d["source"], re.I)]
+    drift_rows = [d for d in dec_rows if re.search(r"(?:^|:)drift(?::|$)", d["source"], re.I)]
     failed_runs = sum(1 for r in matched_receipts
                       if isinstance(r.get("exit_status"), int) and not isinstance(r.get("exit_status"), bool)
                       and r["exit_status"] != 0)
@@ -5855,7 +6347,7 @@ def promote(root, episode_id=None, analysis_dir=None):
         (r.get("script") or {}).get("path") or (r.get("paths") or [r.get("command")])[0]
         for r in matched_receipts if (r.get("script") or {}).get("path") or r.get("paths") or r.get("command")
     })
-    unlogged_runs = len(matched_receipts) if (matched_receipts and not dec_rows) else 0
+    unlogged_runs = _compute_unlogged_runs(root, matched_receipts, dec_rows)
 
     return {
         "episode_id": ep_target or "untagged",
@@ -5870,12 +6362,17 @@ def promote(root, episode_id=None, analysis_dir=None):
             "improvisations": len(improvised_rows),
             "agreement_drifts": len(drift_rows),
             "unlogged_runs": unlogged_runs,
+            "tree_nodes": len(tree_nodes),
+            "tree_runs": tree_runs_count,
+            "tree_arenas": len(tree_arenas),
         },
         "scripts": unique_scripts,
         "decisions": dec_rows,
         "pilots": pilot_rows,
         "improvisations": improvised_rows,
         "drifts": drift_rows,
+        "tree_nodes": tree_nodes,
+        "tree_arenas": tree_arenas,
     }
 
 
@@ -5894,11 +6391,26 @@ def render_promote(data):
         "- Decision rows: {} (pilots: {}, improvisations: {}, agreement drifts: {})".format(
             d["decision_rows"], d["pilot_experiments"], d["improvisations"], d["agreement_drifts"]),
     ]
+    if d.get("tree_nodes") or d.get("tree_runs") or d.get("tree_arenas"):
+        lines.append("- Experiment tree: {} node(s), {} run(s), {} arena(s)".format(
+            d.get("tree_nodes", 0), d.get("tree_runs", 0), d.get("tree_arenas", 0)))
     if d["unlogged_runs"]:
         lines.append("- GAP: {} explore run(s) have no matching row in `logs/decisions.tsv`; "
                      "reconcile choices before promoting.".format(d["unlogged_runs"]))
     if data["scripts"]:
         lines += ["", "## Scripts touched during explore"] + ["- `{}`".format(s) for s in data["scripts"][:15]]
+    if data.get("tree_nodes") or data.get("tree_arenas"):
+        lines += ["", "## Experiment tree (plans/tree.jsonl)"]
+        for node in (data.get("tree_nodes") or [])[:20]:
+            detail = node.get("summary") or node.get("question") or ""
+            rep = ", {} repair(s)".format(node["repairs"]) if node.get("repairs") else ""
+            lines.append("- `{}` ({}, {} run(s){}){}".format(
+                node["node"], node.get("outcome") or "open", node.get("runs", 0), rep,
+                " — " + detail if detail else ""))
+        for arena in (data.get("tree_arenas") or [])[:10]:
+            note = " — " + arena["note"] if arena.get("note") else ""
+            lines.append("- arena [{}] -> winner `{}`{}".format(
+                ", ".join(arena.get("nodes") or []), arena.get("winner") or "none", note))
     if data["decisions"]:
         lines += ["", "## Candidate `[from explore:{}]*` decisions & pilots".format(ep)]
         for row in data["decisions"][:20]:
@@ -5907,7 +6419,12 @@ def render_promote(data):
                 row["result"] or "open", row["source"]))
     if data["improvisations"] or data["drifts"]:
         lines += ["", "## Improvisations & Agreement Drifts (explicit sign-off required)"]
+        seen_keys = set()
         for row in data["drifts"] + data["improvisations"]:
+            key = (row.get("log_path"), row.get("line"), row.get("ts"), row.get("decision"))
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
             lines.append("- `{}` [{}] {} — {}".format(row["source"], row["phase"], row["decision"], row["why"]))
     lines += [
         "",
@@ -5963,7 +6480,10 @@ def multiplicity(root, digest):
                         and (scripts(r) & named or outputs(r) & made)), key=lambda r: froze[r.get("hash", "?")])
     analysis_dir = guess_analysis_dir(sorted(named))
     end = mine[-1]["ts"] if mine else start
-    runs = [r for r in receipts if r.get("ts", 0) <= end and any(
+    later_plans = [froze[h] for h, r in approvals.items() if h != digest and froze[h] > start
+                   and (scripts(r) & named or outputs(r) & made)]
+    explore_end = min(later_plans) if later_plans else float("inf")
+    runs = [r for r in receipts if r.get("ts", 0) <= (explore_end if r.get("explore") else end) and any(
         p in named or (analysis_dir and under(p, analysis_dir)) for p in ran_paths(root, r))]
     code = {}  # the code version of each script as this plan last ran it
     for r in mine:
