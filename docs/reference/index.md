@@ -14,25 +14,21 @@ Every skill is a slash command in Claude Code, OpenCode and Antigravity (`/lucid
 | [data-contract-check](skills/data-contract-check.md) | Test a plan's data assumptions against the sample table | nothing by default |
 | [decision-status](skills/decision-status.md) | Work out which past decision binds, manage `GLOSSARY.md`, or write a cited note | `.living/decisions.md`, `GLOSSARY.md` |
 | [init](skills/init.md) | Turn the approval gate on, configure harness defaults, set up a repo, or build a setup wizard | `.lucid-lab/gate.json`, `.lucid-lab/harness.json`, `.gitignore`, `setup/<topic>.sh` |
-| [core](skills/core.md) | Initialize and maintain `.living/` decisions, learnings, findings, and conventions | `.living/`, `MYCELIUM.md`, manifests |
+| [core](skills/core.md) | Initialize and maintain `.living/` memory, conventions, dataset ingestion, and learning transfers | `.living/`, `MYCELIUM.md`, `data/`, manifests |
 | [new-analysis](skills/new-analysis.md) | Scaffold an analysis folder | the new folder |
-| [ingest](skills/ingest.md) | Import raw datasets with provenance, validation, and manifest updates | `data/raw/`, `data/metadata/`, `DATA_MANIFEST.md` |
 | [analyze](skills/analyze.md) | Run analyses using registered datasets, conventions, and validation checks | analysis outputs, `.living/` logs |
 | [explore](skills/explore.md) | Route ungated `mode explore` goals to empirical pilot tests, prototypes, hillclimbing, or blinded arenas | `_explore/`, `exp/<slug>`, `logs/decisions.tsv` |
 | [goal-run](skills/goal-run.md) | Run an approved plan hash as a bounded `/goal` contract on Antigravity | `.lucid-lab/goal/<session>.json` |
-| [check-first](skills/check-first.md) | Write known-answer checks before code, prototype on toys, enforce plot-first evidence | a check file or prototype |
 | [diagnose-result](skills/diagnose-result.md) | Find why a result looks wrong, diff tables, or audit folder structure | tagged debug files in a scratch folder, removed after |
 | [iterate](skills/iterate.md) | Run a tree of experiments, package check loop, or engine search | `plans/tree.jsonl`, `exp/<slug>` git branches |
 | [review](skills/review.md) | Audit analytical code, statistics, bioinformatics, and stated results | `.living/outputs/reviews/` |
-| [codex-review](skills/codex-review.md) | Fix Codex PR review findings with a branch-wide error-pattern sweep | code fixes, branch tests, PR reply |
 | [verify](skills/verify.md) | Check what ran against the approved plan, promote explore episodes, audit manuscripts, and record provenance | `provenance/` on `write` / `close` |
 | [track-changes](skills/track-changes.md) | Show what changed in one analysis since its approved plan | `.lucid-lab/track-changes/`, `<analysis>/journal/checkpoints/` |
 | [where](skills/where.md) | Show an analysis orientation card, focus folder, skills router, or re-pitch | `.lucid-lab/now/`, `.lucid-lab/focus/` |
 | [handoff](skills/handoff.md) | Write `HANDOFF.md` and arm the next session to resume | `HANDOFF.md`, `.lucid-lab/resume.json` |
 | [report](skills/report.md) | Fill the scaffolded Quarto report or build a PDF/HTML report | `reports/<name>.qmd`, one `## Outputs` row |
 | [ideas](skills/ideas.md) | Park ideas in `todo/`, triage open ideas, or brainstorm directions | `todo/`, `analysis/ideas/` |
-| [harden](skills/harden.md) | Reflect on a stretch and ship a learning's check as a test | a test file and `.living/learnings.md` |
-| [transfer](skills/transfer.md) | Cross-pollinate `.living/learnings.md` across related projects | target `.living/learnings.md`, transfer report |
+| [harden](skills/harden.md) | Reflect on a stretch, run seam-TDD checks, and ship a learning's check as a test | a test or check file and `.living/learnings.md` |
 <!-- END:gen:reference_index_skills -->
 
 ## Gate and files
@@ -75,15 +71,12 @@ skills/decision-status
 skills/init
 skills/core
 skills/new-analysis
-skills/ingest
 skills/analyze
 skills/explore
 skills/goal-run
-skills/check-first
 skills/diagnose-result
 skills/iterate
 skills/review
-skills/codex-review
 skills/verify
 skills/track-changes
 skills/where
@@ -91,7 +84,6 @@ skills/handoff
 skills/report
 skills/ideas
 skills/harden
-skills/transfer
 ```
 <!-- END:gen:reference_index_toctree -->
 

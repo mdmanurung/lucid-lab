@@ -56,7 +56,6 @@ class DocsTest(unittest.TestCase):
             "init",
             "decision-status",
             "grill",
-            "check-first",
             "iterate",
             "review",
             "harden",

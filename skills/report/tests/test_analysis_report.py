@@ -515,7 +515,7 @@ class SkillTextTest(unittest.TestCase):
         self.assertIn("lucid-evidence-auditor", skill)
 
     def test_plot_first_puts_the_marker_before_the_tag(self):
-        text = self.text("check-first", "SKILL.md")
+        text = self.text("verify", "references", "plot-first.md")
         self.assertIn("before its fact tag so the tag still ends the line", text)
         self.assertNotIn("after the conclusion in the same document", text)
 

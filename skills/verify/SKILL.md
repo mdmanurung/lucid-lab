@@ -38,7 +38,7 @@ What `report` checks (full rules in `references/verify-details.md`):
 - **Claims (`<!-- claims`)**: checks `value | file column [row]` in `<NAME>.md`, `Outputs:` Markdown files, or `--claims <path>` docs. Rounded matches pass; truncated matches are `verified-truncated`; contradictions or explore outputs block.
 - **Citations**: checks DOIs, `PMID: <n>`, and `arXiv: <id>`. Offline is `not checked (offline)` (gap); `report <hash> --resolve-citations [--contact <email>]` queries Crossref, NCBI, and arXiv.
 - **Decisions (`logs/decisions.tsv`)**: checks post-approval rows against plan IDs; empty/unmapped `plan_row` blocks as an unplanned impactful choice. A post-approval `explore:<ep>` detour row from an authorized episode with no explore-origin outputs records a `gap` (`CONFORMS_WITH_GAPS`, disclosing multiplicity), while an unauthorized episode or any unpromoted explore-origin output `BLOCK`s (`DOES_NOT_CONFORM`).
-- **Explain (`<!-- explain -->`)**: checks `number | factor | figure path` against matched runs; explore figures block.
+- **Explain (`<!-- explain -->`) & plot-first evidence**: checks `number | factor | figure path` against matched runs per [references/plot-first.md](references/plot-first.md) (and [../core/references/visualization-style.md](../core/references/visualization-style.md)); explore figures block.
 - **Validation, Plan evidence, Recovery, Qualification**: evaluates `<!-- validation-bindings -->`, `<!-- plan-evidence -->`, multi-attempt recovery, and produces the **Qualification** table (`qualified` / `not qualified`) and `Verify status:` (`CONFORMS`, `CONFORMS_WITH_GAPS`, `DOES_NOT_CONFORM`).
 
 Other read-only modes (see `references/verify-details.md` and `references/manuscript-audit.md`):

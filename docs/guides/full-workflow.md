@@ -11,7 +11,7 @@ flowchart TD
     subgraph prepare["1. Set up and plan"]
         question["Analysis question + available data"]
         setup["Install Lucid Lab; enable hooks; init once per repository"]
-        inputs["lucid-lab:ingest or your usual data setup<br/>Register inputs and inspect the sample table"]
+        inputs["lucid-lab:core ingest or your usual data setup<br/>Register inputs and inspect the sample table"]
         folder["Use an existing analysis folder<br/>or create one with new-analysis"]
         plan["grill: read project evidence and draft a plan<br/>decision-status + data-contract-check when needed"]
         approval["You approve the displayed plan hash"]

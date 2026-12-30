@@ -61,25 +61,21 @@ Claude Code, OpenCode, and Antigravity: `/lucid-lab:<skill>`. Codex: `$lucid-lab
 | `data-contract-check` | Checks a plan's data assumptions against the sample table or H5AD, read-only. |
 | `decision-status` (you) | Resolves contested `.living/decisions.md` and `logs/decisions.tsv` (`--decisions-tsv`) threads, maintains `GLOSSARY.md`/`ITERATIONS.md`, and drafts cited research notes. |
 | `init` (you) | Turns on the approval gate (`--preset standard|strict|minimal`, `--harness default|supervised|airlock`), diagnoses installs (`--diagnose`), lays out repos, builds setup wizards, or migrates legacy repos (`hooks/ll migrate`). |
-| `core` | Initializes and maintains `.living/` decisions, learnings, findings, convention packs, and targeted `recall`. |
+| `core` | Initializes and maintains `.living/` decisions, learnings, findings, convention packs, targeted `recall`, raw dataset ingestion (`core ingest`), and cross-project transfers (`core transfer`). |
 | `new-analysis` (you) | Scaffolds an analysis folder with stubs, plot theme, plan, Snakefile, and `run.sh`. |
-| `ingest` | Imports raw datasets with immutable storage, metadata, sample-ledger checks, and `DATA_MANIFEST.md` updates. |
 | `analyze` | Executes approved analyses using registered datasets, installed convention packs, `scilintr`, Mindful `mode harness` scope, and plot-first evidence. |
 | `explore` | Routes ungated `mode explore` goals to empirical pilot tests, throwaway prototypes, hillclimbing (`iterate`), or blinded arenas; outputs stay non-reportable until promoted. |
 | `goal-run` (you) | Runs an approved plan hash as a bounded `/goal` contract on Antigravity with `L1`–`L4` checks, auto-handoff, and optional SLURM watch. |
-| `check-first` | Writes known-answer checks before code, prototypes on toy datasets, and enforces plot-first evidence. |
 | `diagnose-result` (you) | Ranks hypotheses for surprising/failing results, diffs tables, and audits folder layout. |
 | `iterate` (you) | Runs experiment trees on one fixed command, package check loops (`check_summary.py`), or external search engines (`--mode method`). |
 | `review` | Audits analytical code, statistical methods, bioinformatics pipelines, and stated results against output tables, `logs/decisions.tsv`, and seven checklists. |
-| `codex-review` | Addresses `@codex` PR review comments with a branch-wide error-pattern sweep and confirmed reply. |
 | `verify` | Checks what ran against the approved plan, assembles explore promotion packets (`verify promote`), audits manuscripts (`verify manuscript --config <contract>`), and writes provenance (`write`, `close`, `disclose`, `crate`). |
 | `track-changes` | Shows what changed against the approved plan, read-only. |
 | `where` (you) | Shows the orientation card for one analysis, switches focused folders (`focus`), prints the skills router (`where --skills`), and re-pitches summaries. |
 | `handoff` (you) | Writes a short `HANDOFF.md`, arms cross-session resume (`handoff request|arm`), runs cold-reader checks (`handoff test`), and prints `handoff bg`. |
 | `report` (you) | Fills the Quarto report after a run (`report artifact` builds a private evaluation page) or builds LaTeX/HTML reports with claim-ledger checks. |
 | `ideas` | Parks ideas in `todo/`, triages `todo/TODO_REGISTRY.md`, and brainstorms research directions. |
-| `harden` (you) | Reflects on a stretch to propose `.living/learnings.md` entries and ships structural mitigations as tests. |
-| `transfer` | Cross-pollinates `.living/learnings.md` across sibling projects in a meta-project, writing only after confirmation. |
+| `harden` (you) | Reflects on a stretch to propose `.living/learnings.md` entries, writes known-answer seam-TDD checks before code, and ships structural mitigations as tests. |
 <!-- END:gen:commands_skills -->
 
 ## Limits

@@ -24,14 +24,13 @@ CRITERION = re.compile(
 # A numbered list under one of these headings is a format or a set of kinds, not a sequence of steps.
 NOT_STEPS = re.compile(r"format|types?\b|kinds?\b|options|families|rules|columns|fields|parts|what you get", re.I)
 DUP_MIN_WORDS = 8
-# Wave 2 baseline ratchet ceilings (tighten sprawl/orphans/dups in Wave 3).
-# orphan_references=4 reflects 2 in core + 2 in analyze orphaned by rc.2 (2e569797).
+# Wave 3 tightened ratchet ceilings (20 consolidated skills).
 RATCHET_DEFAULTS = {
     "over_cap": 0,
     "weak_leading_word": 0,
-    "sprawl": 3,
-    "orphan_references": 4,
-    "duplicate_sentences": 104,
+    "sprawl": 0,
+    "orphan_references": 0,
+    "duplicate_sentences": 32,
 }
 RATCHET_FLAGS = {
     "--max-over-cap": "over_cap",

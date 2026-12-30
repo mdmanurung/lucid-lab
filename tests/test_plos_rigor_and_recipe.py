@@ -35,8 +35,6 @@ EXTENDED_SKILLS = (
     "grill",
     "new-analysis",
     "plan-review",
-    "codex-review",
-    "check-first",
     "verify",
     "diagnose-result",
     "report",
@@ -235,14 +233,10 @@ class ExtendedSkillsTests(unittest.TestCase):
         self.assertIn("default:", plan_review)
         self.assertIn("Five Safes", plan_review)
 
-        codex_review = read_repo_file("skills", "codex-review", "SKILL.md")
-        self.assertIn("default:", codex_review)
-        self.assertIn("Five Safes", codex_review)
-        self.assertIn("/lucid-lab:harden", codex_review)
-
-        check_first = read_repo_file("skills", "check-first", "SKILL.md")
-        self.assertIn("Five Safes", check_first)
-        self.assertIn("gap", check_first)
+        harden = read_repo_file("skills", "harden", "SKILL.md")
+        self.assertIn("Five Safes", harden)
+        self.assertIn("gap", harden)
+        self.assertIn("scientific-rigor.md", harden)
 
     def test_verify_and_lifecycle_skills_extensions(self):
         verify_skill = read_repo_file("skills", "verify", "SKILL.md")
@@ -290,9 +284,11 @@ class VisualizationTargetsAndReadmeTests(unittest.TestCase):
         self.assertRegex(viz, re.compile(r"bare violin", re.IGNORECASE))
         self.assertRegex(viz, re.compile(r"diverging", re.IGNORECASE))
 
-        for skill in ("core", "new-analysis", "analyze", "check-first", "report"):
+        for skill in ("core", "new-analysis", "analyze", "verify", "report"):
             text = read_repo_file("skills", skill, "SKILL.md")
             self.assertIn("visualization-style.md", text, f"skills/{skill}/SKILL.md missing visualization-style.md link")
+        plot_first = read_repo_file("skills", "verify", "references", "plot-first.md")
+        self.assertIn("visualization-style.md", plot_first)
 
     def test_workflow_guide_documents_targets_rules(self):
         wf = read_repo_file("skills", "core", "references", "workflow-guide.md")

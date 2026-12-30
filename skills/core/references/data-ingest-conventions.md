@@ -1,14 +1,24 @@
-# Data Ingestion Conventions
+# Data Ingestion Conventions (`/lucid-lab:core ingest`)
 
-How to bring new data into a mycelium-enabled repository.
+How to import and register new raw datasets into a Lucid Lab living repository (`.living/`). Resolve bundled `skills/` and `network/` paths relative to the Lucid Lab plugin root (two directories above `skills/core/SKILL.md`); keep `data/` and `.living/` paths relative to the user's repository.
 
 ## Core Principle: Raw Data Is Immutable
 
-Files in `data/raw/` are **never modified** after initial placement. If raw data has issues, document them in the metadata and create a corrected version in `data/processed/`. This ensures you can always trace back to the original source.
+Files in `data/raw/` are **never modified** after initial placement. If raw data has issues, document them in the metadata and create a corrected version in `data/processed/` so you can always trace back to the original source.
 
 ## Ingestion Workflow
 
-### 1. Place raw data
+### 1. Read manifests and check domain conventions
+
+- Read `data/DATA_MANIFEST.md` and inspect `data/raw/` to understand existing datasets.
+- Read `.living/conventions/ACTIVE_CONVENTIONS.yaml` to see installed domain packs (`bioinformatics`, `image-analysis`, etc.) that may add required QC metrics or metadata fields.
+
+### 2. Confirm data type, source, and format
+
+- Ask the user if not already clear: what is the data, where did it come from, and what format is it in (CSV, TSV, FASTQ, XLSX, TIFF, JSON, H5AD, FCS, etc.)?
+- For large files (too large for git), plan `.gitignore` plus download/checksum documentation (see Large Files below).
+
+### 3. Place raw data
 
 ```
 data/raw/[dataset-name]/
@@ -17,65 +27,54 @@ data/raw/[dataset-name]/
 └── DATASET_NAME.md    # UPPER_SNAKE_CASE of folder name
 ```
 
-Each dataset gets its own subdirectory. Include a documentation file (named in UPPER_SNAKE_CASE of the folder name, e.g., `PATIENT_COHORT_2024.md`) noting where the data came from and when.
+Each dataset gets its own subdirectory with an `UPPER_SNAKE_CASE.md` documentation file (e.g., `PATIENT_COHORT_2024.md`) noting where the data came from and when. Never modify files in `data/raw/` after placement.
 
-### 2. Create metadata
+### 4. Create metadata and sample ledger
 
 ```
 data/metadata/[dataset-name]/
-├── schema.yaml        # Column descriptions, types, units
-├── provenance.md      # Full source details, acquisition method, contact
-├── summary_stats.md   # Row counts, column distributions, missing data summary
-├── samples.tsv        # Data with samples: one row per sample (the sample ledger)
+├── schema.yaml         # Column descriptions, types, units
+├── provenance.md       # Full source details, acquisition method, contact
+├── summary_stats.md    # Row counts, column distributions, missing data summary
+├── samples.tsv         # Data with samples: one row per sample (the sample ledger)
 └── samples.ledger.json # Which ledger columns are the id, group, replication levels, batches
 ```
 
-A dataset with samples gets a **sample ledger**. `samples.tsv` has one row per sample: its id, its group, every replication level from coarse to fine (line, derivation, preparation, dish, library), and the crossed batch variables. `samples.ledger.json` names those columns, starting from `skills/core/templates/samples.ledger.json`. `data_contract_check.py --ledger` then checks, at ingest:
+Use `skills/core/templates/schema.yaml`, `skills/core/templates/provenance.md`, and `skills/core/templates/summary_stats.md` as starting points. Required fields: **Source**, **Date acquired**, **Schema/column descriptions (with units)**, **Known issues**, and **Access restrictions**.
 
-- unique sample ids;
-- that each level nests in the one above it;
-- at least two replication units per group;
-- each batch variable against the group;
-- any declared pairing, and with it each batch variable against the
-  within-unit contrast (advisory: pairs split across batches in step with it warn).
+**When the data has samples, write a sample ledger.** Write `samples.tsv` with one row per sample (id, group, every replication level coarse-to-fine such as line, derivation, preparation, dish, library, plus crossed batch variables) and `samples.ledger.json` starting from `skills/core/templates/samples.ledger.json` and `samples.tsv`. Point `schema.yaml`'s `sample_ledger:` at the spec, then validate:
 
-Analyses start their data contracts from it (`--emit-contract`).
+```bash
+<skill-dir>/../../hooks/llpy <skill-dir>/scripts/data_contract_check.py --ledger data/metadata/[dataset-name]/samples.ledger.json
+```
 
-Use the templates at `skills/core/templates/schema.yaml`, `skills/core/templates/provenance.md`, and `skills/core/templates/summary_stats.md` as starting points for each file.
+`--ledger` checks unique sample ids, nesting of each level in the one above it, at least two replication units per group, each batch variable against the group, and any declared pairing (including each batch variable against the within-unit contrast, advisory in this release). Fix a block in the ledger or data, or record it as a known issue — never loosen the spec to make it pass. Nested preparation instances belong in `nesting`, calendar batches in `batch`. Analyses start their data contracts from it (`--emit-contract`).
 
-**Required metadata fields:**
-- **Source**: Where the data came from (URL, database, collaborator, instrument)
-- **Date acquired**: When the data was obtained
-- **Schema/column descriptions**: What each field means, including units
-- **Known issues**: Missing data, encoding problems, known errors
-- **Access restrictions**: Any data use agreements or privacy considerations
+### 5. Update `data/DATA_MANIFEST.md`
 
-See `skills/core/templates/provenance.md` for the complete field list and format.
+Add a new entry using `skills/core/templates/dataset-manifest-entry.yaml` (both YAML block and prose description).
 
-### 3. Update the manifest
+### 6. Log decisions, learnings, and validate structure
 
-Add an entry to `data/DATA_MANIFEST.md` using the `dataset-manifest-entry.yaml` template. Include both the YAML block and a prose description.
+- Append ingestion choices (excluded records, format conversions, encoding fixes) to `.living/decisions.md`.
+- Append unexpected gotchas to `.living/learnings.md` using `skills/core/templates/learning-entry.md` (deriving `mitigation_type` by its rule).
+- Run the post-action protocol (see `/lucid-lab:core`) and validate repository structure:
 
-### 4. Log decisions
-
-If any choices were made during ingestion (e.g., excluding certain records, choosing one format over another), log them in `.living/decisions.md`.
+```bash
+<skill-dir>/../../hooks/llpy <skill-dir>/scripts/validate_structure.py
+```
 
 ## Processing Conventions
 
 Processed data lives in `data/processed/[dataset-name]/`:
-
-- Document the processing steps in the dataset's documentation file or processing script
-- Record the provenance: which raw dataset, what transformations, any parameters
-- If the processing is tied to a specific analysis, the processing script can live in the analysis's `scripts/` directory instead
+- Document processing steps and provenance (source raw dataset, transformations, parameters) in the dataset's documentation file or processing script.
+- Processing tied to a single analysis may live in that analysis's `code/` or `scripts/` folder instead.
 
 ## Large Files
 
 For files too large to commit to git:
-
-1. Add them to `.gitignore`
-2. Document how to obtain them in the dataset's UPPER_SNAKE_CASE.md file
-3. Include download scripts if possible
-4. Note the expected file sizes and checksums (SHA256) for verification
+1. Add them to `.gitignore`.
+2. Document download steps, expected size, and SHA256 checksum in the dataset's `UPPER_SNAKE_CASE.md` (and include a download script when possible).
 
 ```markdown
 # data/raw/large-dataset/LARGE_DATASET.md
@@ -92,24 +91,18 @@ This dataset is too large for git. To obtain:
 
 ## Domain-Specific Validation
 
-If a domain skill is active, check its conventions for additional validation requirements:
-
-- **Bioinformatics**: QC metrics (read quality, mapping rates, library complexity)
-- **Image analysis**: Image quality checks, metadata extraction, format validation
-
-Domain skills may add required metadata fields or validation steps to the standard ingestion workflow.
+Active domain conventions add requirements on top of this workflow:
+- **Bioinformatics**: read quality, mapping rates, library complexity QC metrics.
+- **Image analysis**: image quality checks, metadata extraction, format validation.
 
 ## Manifest Entry Checklist
 
 Before considering ingestion complete:
 
-- [ ] Raw data placed in `data/raw/[dataset-name]/`
-- [ ] Metadata created in `data/metadata/[dataset-name]/`
-- [ ] Schema documented with column descriptions and types
-- [ ] Metadata files created from templates (`schema.yaml`, `provenance.md`, `summary_stats.md`)
-- [ ] Data with samples: `samples.tsv` and `samples.ledger.json` written, and `data_contract_check.py --ledger` run with no block (or the block recorded as a known issue)
-- [ ] Provenance documented (source, date, method)
-- [ ] Known issues documented
-- [ ] `data/DATA_MANIFEST.md` updated with new entry
-- [ ] Any decisions logged in `.living/decisions.md`
-- [ ] Large files handled appropriately (gitignored + documented)
+- [ ] Raw data placed in `data/raw/[dataset-name]/` with `UPPER_SNAKE_CASE.md`
+- [ ] Metadata created in `data/metadata/[dataset-name]/` from templates (`schema.yaml`, `provenance.md`, `summary_stats.md`)
+- [ ] Data with samples: `samples.tsv` and `samples.ledger.json` written, `schema.yaml` points to `sample_ledger:`, and `data_contract_check.py --ledger` run with no unresolved block
+- [ ] Provenance, schema/units, known issues, and access restrictions documented
+- [ ] `data/DATA_MANIFEST.md` updated and decisions/learnings logged in `.living/`
+- [ ] Large files gitignored with download instructions and SHA256 checksums
+- [ ] `validate_structure.py` passed via `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/validate_structure.py`

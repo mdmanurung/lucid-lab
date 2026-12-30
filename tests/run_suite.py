@@ -438,7 +438,7 @@ def run_release_runtime_checks(root, python, scratch, timeout=1800, *, which=Non
                 break
         checks.append({"name": "opencode-node", "status": status, "detail": detail})
 
-    # 3. mycelium-core (ignore knowledge_map while present until Wave 3 removes it)
+    # 3. mycelium-core
     pytest_cmd = None
     if find_spec("pytest") is not None:
         pytest_cmd = [python, "-m", "pytest", "-q"]
@@ -455,8 +455,6 @@ def run_release_runtime_checks(root, python, scratch, timeout=1800, *, which=Non
         checks.append({"name": "mycelium-core", "status": "skipped", "detail": "bash not installed"})
     else:
         pytest_argv = list(pytest_cmd) + ["skills/core/scripts"]
-        if os.path.isdir(os.path.join(root, "skills", "core", "scripts", "knowledge_map")):
-            pytest_argv.append("--ignore=skills/core/scripts/knowledge_map")
         steps = (
             ("pytest skills/core/scripts", pytest_argv, None),
             ("test_stop_hook.sh", [bash_bin, "skills/core/hooks/test_stop_hook.sh"], None),

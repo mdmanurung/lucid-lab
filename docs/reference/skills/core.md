@@ -18,7 +18,9 @@ Invoke with `/lucid-lab:core [mode]` (Claude Code, OpenCode, Antigravity) or `$l
 | `contribute` | Package a local `.living/generated-conventions/<name>/` into an anonymized convention pack | Writes only inside the repository. |
 | `file-issue` | Draft a structured convention-gap or improvement report | Read-only draft until confirmed. |
 | `knowledge-init` | Populate `~/.mycelium/knowledge/` and rebuild `.living/INDEX.md` | Idempotent. |
-| `ingest`, `transfer`, `migrate`, `decision-status`, `todo-idea` | Delegate to the dedicated owning skill (`ingest`, `transfer`, `init` migrate, `decision-status`, `ideas`) | `migrate` runs `--dry-run` first and writes only on confirmation. |
+| `core ingest` | Import raw datasets with immutable storage (`data/raw/`), metadata, sample-ledger checks (`--ledger`), and `DATA_MANIFEST.md` updates | User-invoked (`/lucid-lab:core ingest`); follows `skills/core/references/data-ingest-conventions.md`. |
+| `core transfer` | Cross-pollinate `.living/learnings.md` across sibling projects in a meta-project (`>=2` `.living/` siblings) | User-invoked (`/lucid-lab:core transfer`); proposes entries first and writes only after confirmation. |
+| `migrate`, `decision-status`, `todo-idea` | Delegate to the dedicated owning skill (`init` migrate, `decision-status`, `ideas`) | `migrate` runs `--dry-run` first and writes only on confirmation. |
 
 ## Reads
 
@@ -31,6 +33,7 @@ Invoke with `/lucid-lab:core [mode]` (Claude Code, OpenCode, Antigravity) or `$l
 | Living-repo scaffold | `.living/`, `MYCELIUM.md`, `CLAUDE.md`, `AGENTS.md`, manifests, `todo/` | `living-init` after you confirm |
 | Convention packs | `.living/conventions/<name>/`, `ACTIVE_CONVENTIONS.yaml` | `install-convention` |
 | Findings & conventions | `.living/findings/`, `.living/generated-conventions/` | `crystallize`, `crystallize-findings` |
+| Datasets & transfers | `data/raw/`, `data/metadata/`, `DATA_MANIFEST.md`, target `.living/learnings.md` | `core ingest`; `core transfer` (after confirmation) |
 
 ## Confirmation
 

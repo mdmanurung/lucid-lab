@@ -33,7 +33,7 @@ The full list is in [what it does not guarantee](../concepts/not-guaranteed.md).
 
 ## Provenance: Mycelium and adapted skills
 
-Lucid Lab is a standalone package. Its `.living/` project-memory layer, convention packs, data lineage, and living-repository skills (`core`, `analyze`, `review`, `ingest`, `transfer`, `codex-review`) were absorbed and adapted from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) (0.11.0, MIT) by the Mycelium Contributors (Arjun Raj Laboratory). Everything in the planning, gate, and verification loop works in an ordinary git repository without `.living/`, and `/lucid-lab:core living-init` enables `.living/` when you want persistent project memory. See [Provenance and absorbed Mycelium architecture](../mycelium-integration.md).
+Lucid Lab is a standalone package. Its `.living/` project-memory layer, convention packs, data lineage, and living-repository skills (`core`, `analyze`, `review`) were absorbed and adapted from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) (0.11.0, MIT) by the Mycelium Contributors (Arjun Raj Laboratory). Everything in the planning, gate, and verification loop works in an ordinary git repository without `.living/`, and `/lucid-lab:core living-init` enables `.living/` when you want persistent project memory. See [Provenance and absorbed Mycelium architecture](../mycelium-integration.md).
 
 ## Next
 

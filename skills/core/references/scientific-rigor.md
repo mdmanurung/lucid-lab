@@ -29,7 +29,7 @@ Every computational artifact—whether an exploratory notebook, a study-specific
    Do not accept unconfirmed `default:` statistical tests, multiplicity corrections, or priors. Never compute or report p-values, confidence intervals, effect sizes, or sample counts in prose—derive them from executed scripts. Flag AI-assisted p-hacking, circularity, and data leakage.
 
 7. **Audit methods, APIs, formulas, versions & licenses first.**
-   Verify external packages, function signatures, statistical formulas, pinned versions, and licenses via `check-first` against primary sources before relying on them. Flag any unverified item as `gap` on the `card`.
+   Verify external packages, function signatures, statistical formulas, pinned versions, and licenses via check-first seam-TDD (`/lucid-lab:harden`) against primary sources before relying on them. Flag any unverified item as `gap` on the `card`.
 
 8. **Respect Five Safes & least privilege.**
    Enforce the Five Safes (safe projects, people, settings, data, outputs) and least-privilege access. Never expose restricted data, credentials, or unapproved identifiers in logs, prompts, or outputs.

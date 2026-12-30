@@ -11,7 +11,7 @@ Invoke with `/lucid-lab:analyze <analysis-name or task>` (Claude Code, OpenCode,
 1. **Orient first.** Reads `ANALYSIS_MANIFEST.md`, `.living/INDEX.md`, `ACTIVE_CONVENTIONS.yaml`, and the target folder's analysis doc.
 2. **Plan before the first run.** [grill](grill.md) owns all planning (whether the gate is on or off). `analyze` checks for a `grill` plan covering new work (or a `**Planning**: discussed|skipped` record) and routes unplanned new work to `/lucid-lab:grill` before creating files or running steps.
 3. **Check data contracts.** Validates dataset assumptions with [data-contract-check](data-contract-check.md) before fitting models.
-4. **Lint and plot first.** Runs `scilintr` after code writes (zero unresolved findings or justified `ANALYSIS_OK[category]: ...` waivers) and cites a saved figure for every conclusion ([check-first](check-first.md)).
+4. **Lint and plot first.** Runs `scilintr` after code writes (zero unresolved findings or justified `ANALYSIS_OK[category]: ...` waivers) and cites a saved figure for every conclusion (plot-first evidence in [verify](verify.md)).
 5. **Update project records.** Records claim-ledger snapshots (`<!-- claim:C1 -->`), updates `analysis/ANALYSIS_MANIFEST.md`, logs decisions and learnings to `.living/`, and runs `validate_structure.py`.
 
 ## Reads

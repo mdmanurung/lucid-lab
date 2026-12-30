@@ -11,9 +11,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 # Retired names that are not also a mode or a typed word of a current skill (those, e.g. `focus`, may stay).
 # `idea-triage` is also a confirm_write.py kind, so lines about that consent are skipped.
-RETIRED = ("analysis-map", "analysis-report", "ask-extra", "develop", "engine-loop", "grill-visual", "handoff-resume",
-           "idea", "idea-triage", "improve-structure", "lifecycle-audit", "manuscript-audit", "package-loop",
-           "plot-first", "prototype-analysis", "repo-setup", "setup-wizard", "skill-style")
+RETIRED = ("analysis-map", "analysis-report", "ask-extra", "check-first", "codex-review", "develop", "engine-loop",
+           "grill-visual", "handoff-resume", "idea", "idea-triage", "improve-structure", "ingest", "lifecycle-audit",
+           "manuscript-audit", "package-loop", "plot-first", "prototype-analysis", "repo-setup", "setup-wizard",
+           "skill-style", "transfer")
 RETIRED_SPAN = re.compile(r"`(" + "|".join(RETIRED) + r")( [^`]*)?`")
 COMMAND = re.compile(r"[/$]lucid-lab:([a-z][a-z0-9-]*)")
 # `idea` is also the priority and category value `ideas` writes.

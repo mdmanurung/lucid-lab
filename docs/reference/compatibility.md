@@ -138,13 +138,11 @@ The old names `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are still rea
 ### (g) Skill names
 
 <!-- BEGIN:gen:compat_skills -->
-1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 24.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 20.
 
 | Skill |
 |---|
 | `analyze` |
-| `check-first` |
-| `codex-review` |
 | `core` |
 | `data-contract-check` |
 | `decision-status` |
@@ -155,7 +153,6 @@ The old names `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are still rea
 | `handoff` |
 | `harden` |
 | `ideas` |
-| `ingest` |
 | `init` |
 | `iterate` |
 | `new-analysis` |
@@ -163,7 +160,6 @@ The old names `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are still rea
 | `report` |
 | `review` |
 | `track-changes` |
-| `transfer` |
 | `verify` |
 | `where` |
 <!-- END:gen:compat_skills -->

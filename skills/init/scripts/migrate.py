@@ -38,6 +38,7 @@ SKILL_REMAP = {
     "analysis-map": "grill",
     "analysis-report": "report",
     "ask-extra": "where",
+    "check-first": "harden",
     "engine-loop": "iterate",
     "focus": "where",
     "glossary": "decision-status",
@@ -46,10 +47,11 @@ SKILL_REMAP = {
     "idea": "ideas",
     "idea-triage": "ideas",
     "improve-structure": "diagnose-result",
+    "ingest": "core",
     "manuscript-audit": "verify",
     "package-loop": "iterate",
-    "plot-first": "check-first",
-    "prototype-analysis": "check-first",
+    "plot-first": "verify",
+    "prototype-analysis": "explore",
     "questionnaire": "grill",
     "re-pitch": "where",
     "reflect": "harden",
@@ -57,10 +59,11 @@ SKILL_REMAP = {
     "research-note": "decision-status",
     "setup-wizard": "init",
     "skill-style": "harden",
+    "transfer": "core",
 }
 
 # Skills with no successor: the reference is left as written and listed for the user.
-RETIRED_SKILLS = ("develop", "lifecycle-audit")
+RETIRED_SKILLS = ("codex-review", "develop", "lifecycle-audit")
 
 # State the gate trusts: it grants approval, records a run or names a program to run. In an
 # already gated repository it is never merged from a legacy folder, which the gate does not protect.

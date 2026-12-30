@@ -151,19 +151,19 @@ SKILLS = [
         "name": "core",
         "primary_verb": "orient",
         "group": "Setup, data & project memory",
-        "modes_note": "(`living-init`, `install-convention`, `crystallize`, `crystallize-findings`, `recall`, `contribute`, `knowledge-init`)",
-        "common_prompt": ("Initialize `.living/` project memory or install convention packs", "`/lucid-lab:core living-init`"),
+        "modes_note": "(`living-init`, `core ingest`, `core transfer`, `install-convention`, `crystallize`, `crystallize-findings`, `recall`, `contribute`, `knowledge-init`)",
+        "common_prompt": ("Initialize `.living/` project memory, import raw datasets (`core ingest`), or transfer learnings (`core transfer`)", "`/lucid-lab:core living-init`"),
         "commands_summary": (
-            "Initializes and maintains `.living/` decisions, learnings, findings, "
-            "convention packs, and targeted `recall`."
+            "Initializes and maintains `.living/` decisions, learnings, findings, convention packs, "
+            "targeted `recall`, raw dataset ingestion (`core ingest`), and cross-project transfers (`core transfer`)."
         ),
         "job": "Stay oriented, Leave a record",
         "jobs_summary": (
-            "Initializes and maintains `.living/` decisions, learnings, findings, "
-            "conventions, and data lineage."
+            "Initializes and maintains `.living/` decisions, learnings, findings, conventions, "
+            "data ingestion (`core ingest`), cross-project transfers (`core transfer`), and data lineage."
         ),
-        "ref_one_line": "Initialize and maintain `.living/` decisions, learnings, findings, and conventions",
-        "ref_writes": "`.living/`, `MYCELIUM.md`, manifests",
+        "ref_one_line": "Initialize and maintain `.living/` memory, conventions, dataset ingestion, and learning transfers",
+        "ref_writes": "`.living/`, `MYCELIUM.md`, `data/`, manifests",
     },
     {
         "name": "new-analysis",
@@ -178,24 +178,6 @@ SKILLS = [
         "jobs_summary": "Scaffolds one analysis layout that every skill reads.",
         "ref_one_line": "Scaffold an analysis folder",
         "ref_writes": "the new folder",
-    },
-    {
-        "name": "ingest",
-        "primary_verb": "run",
-        "group": "Setup, data & project memory",
-        "modes_note": None,
-        "common_prompt": ("Import raw datasets with metadata and sample-ledger checks", "`/lucid-lab:ingest <dataset>`"),
-        "commands_summary": (
-            "Imports raw datasets with immutable storage, metadata, sample-ledger checks, "
-            "and `DATA_MANIFEST.md` updates."
-        ),
-        "job": "Leave a record",
-        "jobs_summary": (
-            "Imports raw datasets with metadata, provenance, schema validation, "
-            "and `DATA_MANIFEST.md` updates."
-        ),
-        "ref_one_line": "Import raw datasets with provenance, validation, and manifest updates",
-        "ref_writes": "`data/raw/`, `data/metadata/`, `DATA_MANIFEST.md`",
     },
     {
         "name": "analyze",
@@ -255,24 +237,6 @@ SKILLS = [
         "ref_writes": "`.lucid-lab/goal/<session>.json`",
     },
     {
-        "name": "check-first",
-        "primary_verb": "run",
-        "group": "Execution, checking & iteration",
-        "modes_note": "(`prototype`)",
-        "common_prompt": ("Write checks before code, toy prototype, or plot-first evidence", "`/lucid-lab:check-first`"),
-        "commands_summary": (
-            "Writes known-answer checks before code, prototypes on toy datasets, "
-            "and enforces plot-first evidence."
-        ),
-        "job": "Check, Decide",
-        "jobs_summary": (
-            "Writes known-answer checks before code, prototypes on toy datasets, "
-            "and enforces plot-first evidence for conclusions."
-        ),
-        "ref_one_line": "Write known-answer checks before code, prototype on toys, enforce plot-first evidence",
-        "ref_writes": "a check file or prototype",
-    },
-    {
         "name": "diagnose-result",
         "primary_verb": "run",
         "group": "Execution, checking & iteration",
@@ -311,7 +275,7 @@ SKILLS = [
         "name": "review",
         "primary_verb": "verify",
         "group": "Scientific review & provenance",
-        "modes_note": "(`grill`, tripwires)",
+        "modes_note": "(tripwires)",
         "common_prompt": ("Audit analytical code, statistics, and results before freezing", "`/lucid-lab:review`"),
         "commands_summary": (
             "Audits analytical code, statistical methods, bioinformatics pipelines, "
@@ -324,22 +288,6 @@ SKILLS = [
         ),
         "ref_one_line": "Audit analytical code, statistics, bioinformatics, and stated results",
         "ref_writes": "`.living/outputs/reviews/`",
-    },
-    {
-        "name": "codex-review",
-        "primary_verb": "verify",
-        "group": "Scientific review & provenance",
-        "modes_note": None,
-        "common_prompt": ("Address `@codex` PR review comments across a branch", "`/lucid-lab:codex-review`"),
-        "commands_summary": (
-            "Addresses `@codex` PR review comments with a branch-wide error-pattern sweep and confirmed reply."
-        ),
-        "job": "Check",
-        "jobs_summary": (
-            "Fixes Codex PR review comments with a branch-wide error-pattern sweep and verified reply."
-        ),
-        "ref_one_line": "Fix Codex PR review findings with a branch-wide error-pattern sweep",
-        "ref_writes": "code fixes, branch tests, PR reply",
     },
     {
         "name": "verify",
@@ -448,36 +396,19 @@ SKILLS = [
         "name": "harden",
         "primary_verb": "orient",
         "group": "Orientation, reporting, ideas & learning",
-        "modes_note": "(`reflect`)",
-        "common_prompt": ("Reflect on a stretch or ship a learning's check as a test", "`/lucid-lab:harden`"),
+        "modes_note": "(`reflect`, seam-TDD)",
+        "common_prompt": ("Reflect on a stretch, write seam-TDD checks, or ship a learning's check as a test", "`/lucid-lab:harden`"),
         "commands_summary": (
-            "Reflects on a stretch to propose `.living/learnings.md` entries and ships structural mitigations as tests."
+            "Reflects on a stretch to propose `.living/learnings.md` entries, writes known-answer seam-TDD checks "
+            "before code, and ships structural mitigations as tests."
         ),
         "job": "Learn",
         "jobs_summary": (
-            "Reflects on a work stretch to propose `.living/learnings.md` entries "
-            "and ships structural mitigations as tests."
+            "Reflects on a work stretch to propose `.living/learnings.md` entries, "
+            "runs seam-TDD checks before code, and ships structural mitigations as tests."
         ),
-        "ref_one_line": "Reflect on a stretch and ship a learning's check as a test",
-        "ref_writes": "a test file and `.living/learnings.md`",
-    },
-    {
-        "name": "transfer",
-        "primary_verb": "orient",
-        "group": "Orientation, reporting, ideas & learning",
-        "modes_note": None,
-        "common_prompt": ("Cross-pollinate `.living/learnings.md` across sibling projects", "`/lucid-lab:transfer`"),
-        "commands_summary": (
-            "Cross-pollinates `.living/learnings.md` across sibling projects in a meta-project, "
-            "writing only after confirmation."
-        ),
-        "job": "Learn",
-        "jobs_summary": (
-            "Proposes `.living/learnings.md` transfers across related subprojects, "
-            "and writes them after you confirm."
-        ),
-        "ref_one_line": "Cross-pollinate `.living/learnings.md` across related projects",
-        "ref_writes": "target `.living/learnings.md`, transfer report",
+        "ref_one_line": "Reflect on a stretch, run seam-TDD checks, and ship a learning's check as a test",
+        "ref_writes": "a test or check file and `.living/learnings.md`",
     },
 ]
 

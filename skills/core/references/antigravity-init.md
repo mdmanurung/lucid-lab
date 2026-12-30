@@ -38,7 +38,7 @@ set -e
 ```
 
 The initializer creates the standard directories and manifests, living layer,
-portable guidance, core convention packs, skillpacks directory and existing-host
+portable guidance, core convention packs, and existing-host
 compatibility hooks. Do not manually recreate those outputs or reinstall the
 same packs. The native Antigravity IDE, App or CLI plugin already supplies its hooks;
 initialization does not need another entry in the user's `.agents/hooks.json`.
@@ -52,8 +52,8 @@ Check the command results and initialized files before reporting success. Record
 any convention the user requested, generate the knowledge index again if that
 changes its inputs, and complete the normal session protocol if a native
 transaction started. The core skill's global knowledge bootstrap applies if
-needed; domain choices and optional external skillpack clones follow their
-normal authorization and can be listed as deferred choices after base setup.
+needed; domain choices follow their normal authorization and can be listed as
+deferred choices after base setup.
 Then settle the scientific linters (the core skill's step 4a): ask the user,
 recommending yes, and record the answer with
 `"$MYCELIUM_PLUGIN_ROOT/hooks/llpy" "$MYCELIUM_PLUGIN_ROOT/skills/core/scripts/setup_linters.py" --target-dir "$MYCELIUM_WORKSPACE" enable`

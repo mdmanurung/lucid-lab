@@ -27,7 +27,7 @@ Start a new analysis or continue an existing one, routing to the appropriate con
 
 5. **Route to installed conventions**:
    - Read `.living/conventions/ACTIVE_CONVENTIONS.yaml` to see what's installed.
-   - **Always consult** the core references: `skills/core/references/analysis-conventions.md` (structure) and `skills/core/references/statistical-conventions.md` (methodology). These are the baseline.
+   - **Always consult** the core references: `skills/core/references/analysis-conventions.md` (structure), `skills/core/references/statistical-conventions.md` (methodology), [../grill/references/analysis-decisions.md](../grill/references/analysis-decisions.md) (decision checklist), and [../grill/references/llm-failure-modes.md](../grill/references/llm-failure-modes.md) (failure-mode guards). These are the baseline.
    - **If `robust-analysis` is installed** (check `.living/conventions/robust-analysis/`): Follow its conventions as the primary execution guide. Read `.living/conventions/robust-analysis/analysis-conventions.md` as the entry point — it links to detail files for strict execution, validation checks, sensitivity sweeps, null hypothesis testing, and adversarial probing. These conventions are non-negotiable when installed.
    - **If a domain convention is installed** (e.g., `bioinformatics`, `image-analysis`): Consult its `analysis-conventions.md` for domain-specific methodology. Domain conventions layer on top of robust-analysis.
    - **If multiple conventions apply**, follow the cascade: repo-local (`.living/conventions.md`) > domain > core.
@@ -51,11 +51,11 @@ Start a new analysis or continue an existing one, routing to the appropriate con
    - **Before declaring the analysis complete**, run `scilintr` on the full analysis directory (e.g., `scilintr analysis/<name>/`) to catch cross-file rules (duplicate-parameter-source, shadow-overwrite, definition drift).
    - This is complementary to `/lucid-lab:review`, not a substitute. Lint catches structural patterns cheaply; review catches semantic and statistical issues.
 
-9. **Cite a figure for each conclusion.** Follow the plot-first evidence rule in [../check-first/SKILL.md](../check-first/SKILL.md) and the plot-category rules (`PaCMAP`, `PCA`, `boxplots`, `violins`, `scatter`, `heatmaps`) in [../core/references/visualization-style.md](../core/references/visualization-style.md), in chat replies and in the analysis doc: open the saved figure and name its path, or write `table fallback: <reason>` or `unsupported: no inspected figure`.
+9. **Cite a figure for each conclusion.** Follow the plot-first evidence rule in [../verify/references/plot-first.md](../verify/references/plot-first.md) and the plot-category rules (`PaCMAP`, `PCA`, `boxplots`, `violins`, `scatter`, `heatmaps`) in [../core/references/visualization-style.md](../core/references/visualization-style.md), in chat replies and in the analysis doc: open the saved figure and name its path, or write `table fallback: <reason>` or `unsupported: no inspected figure`.
 
 10. **Run the post-action hook protocol** after significant steps (see `/lucid-lab:core` for the full protocol):
    - Update `analysis/ANALYSIS_MANIFEST.md`
    - Update the analysis documentation file
    - Log decisions to `.living/decisions.md`
-   - Log learnings to `.living/learnings.md`. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.
-   - Run `skills/core/scripts/validate_structure.py`
+   - Log learnings to `.living/learnings.md` using `skills/core/templates/learning-entry.md` (deriving `mitigation_type` by its rule).
+   - Run `<skill-dir>/../../hooks/llpy <skill-dir>/../core/scripts/validate_structure.py`

@@ -37,7 +37,7 @@ Detailed step-by-step protocols for `/lucid-lab:core` modes. Resolve `skills/` a
 
 ## Mode: `ingest`
 
-Follow `<skill-dir>/../ingest/SKILL.md`. It owns the steps.
+Follow `<skill-dir>/references/data-ingest-conventions.md`. It owns the steps.
 
 ---
 
@@ -72,7 +72,7 @@ Follow `<skill-dir>/../ingest/SKILL.md`. It owns the steps.
 
 > Dormant unless nested in or acting as a meta-project with >=2 `.living/` sibling projects.
 
-Follow `<skill-dir>/../transfer/SKILL.md` as a background subagent. It owns the steps. Propose each transfer first and write only what the user confirms.
+Follow `<skill-dir>/references/transfer.md` as a background subagent. It owns the steps. Propose each transfer first and write only what the user confirms.
 
 ---
 

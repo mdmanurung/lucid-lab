@@ -15,12 +15,12 @@ Each tier builds on the previous one. These are workflow choices, not settings, 
 
 ## Jobs
 
-Five jobs, and the skills that serve each. The [jobs page](concepts/jobs.md) maps all 24 skills.
+Five jobs, and the skills that serve each. The [jobs page](concepts/jobs.md) maps all 20 skills.
 
 | Job | Skills | Guide |
 |---|---|---|
 | Decide | `grill`, `plan-review`, `decision-status` | [Plan an analysis](guides/plan-an-analysis.md) |
-| Check | `verify`, `track-changes`, `check-first` | [Verify and record provenance](guides/verify-and-provenance.md) |
+| Check | `verify`, `track-changes`, `review` | [Verify and record provenance](guides/verify-and-provenance.md) |
 | Stay oriented | `where` (with `focus`), `handoff` | [Stay oriented](guides/stay-oriented.md) |
 | Leave a record | `report`, `new-analysis`, `handoff` | [Hand off](guides/hand-off.md) |
 | Learn | `harden` (with `reflect` mode), `decision-status` (with `glossary` mode) | [Harden against repeats](guides/harden-against-repeats.md) |

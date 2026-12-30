@@ -37,7 +37,7 @@ See the [Quickstart](docs/start/first-plan.md) for your first 10 minutes, and [I
 ## The four primary verbs
 
 <!-- BEGIN:gen:readme_verb_summary -->
-Start with four entry verbs; the remaining 20 skills stay available as specialist commands and aliases (`where --skills` lists all 24).
+Start with four entry verbs; the remaining 16 skills stay available as specialist commands and aliases (`where --skills` lists all 20).
 <!-- END:gen:readme_verb_summary -->
 
 | Verb | You type | What happens |
@@ -63,7 +63,7 @@ The approval gate denies a covered run that no approval names, of the command fo
 - **[Visualization style](skills/core/references/visualization-style.md)** & **[Declared workflows](skills/core/references/workflow-guide.md)** — plot-category rules (`PaCMAP`, `PCA`, `boxplots`, `violins`, `scatter`, `heatmaps`) and Snakemake / DVC / R `{targets}` (`_targets.R`) pipelines.
 - **[Walkthrough](docs/walkthrough.md)** & **[Worked example](docs/example.md)** — one simulated study from question to verified provenance.
 <!-- BEGIN:gen:readme_all_skills_bullet -->
-- **[All 24 skills](docs/concepts/jobs.md)**, **[Commands](docs/commands.md)** & **[Package development](docs/guides/develop-a-package.md)** — full skill map, typed commands, and iterative tool development.
+- **[All 20 skills](docs/concepts/jobs.md)**, **[Commands](docs/commands.md)** & **[Package development](docs/guides/develop-a-package.md)** — full skill map, typed commands, and iterative tool development.
 <!-- END:gen:readme_all_skills_bullet -->
 - **[Development](docs/development.md)** & **[Decisions](docs/decisions.md)** — test suite, release steps, and design choices.
 

@@ -6,7 +6,7 @@ description: "Run a tree of experiments on one fixed command, one git branch per
 
 # Lucid Lab: Iterate
 
-Try a variant, measure it, keep or drop it, repeat, without losing track. Each variant is a node in a tree, kept in `plans/tree.jsonl`. Node runs go through the plan gate. The winner is promoted through `grill` and checked by `verify`.
+Try a variant, measure it, keep or drop it, repeat, without losing track. This user-invoked structured experiment-tree engine (also routed from `/lucid-lab:explore` `hillclimb` and `arena`) keeps each variant as a node in `plans/tree.jsonl`. Node runs go through the plan gate. The winner is promoted through `grill` and checked by `verify`.
 
 Ideas from OpenResearch (MIT, alphaXiv). The tree state is this plugin's own; no OpenResearch code is used.
 
@@ -34,7 +34,7 @@ Commit the change on the node's branch, then run the fixed command as an explore
 
 Status is not a result. Open the log and check that it names the variant and its config, then quote the lines that hold the readout. Record it: `tree.py run` takes `--readout-value` and `--log`. Each turn that ran nodes ends with `tree.py summary`, one line per node, and you confirm the readout line matches the node you ran. Idea from OpenResearch (MIT, alphaXiv): read results from logs, not status.
 
-Every conclusion cites a saved figure you opened ([../check-first/SKILL.md](../check-first/SKILL.md), plot-first evidence). A conclusion with none is written `unsupported: no inspected figure`.
+Every conclusion cites a saved figure you opened ([../verify/references/plot-first.md](../verify/references/plot-first.md), plot-first evidence). A conclusion with none is written `unsupported: no inspected figure`.
 
 ## 5. Answer, repair or branch
 
@@ -74,7 +74,7 @@ Ideas from tusoskill, rewritten here with no copied code or text. If the repo al
 
 ## Package-loop & engine-loop modes
 
-Whenever iterating on an R/Python package or reusable bioinformatics tool, read [references/package-lifecycle.md](references/package-lifecycle.md) (Avila et al. 2026, `doi:10.1371/journal.pcbi.1015015`) and enforce all five stages (`Foundation -> Scope -> Evidence -> Rigor -> Delivery`), ten tips, four V&V levels, three oversight levels (`Oversight Level A/B/C`), and three release maturity levels (`experimental | maintained | deprecated`): pre-register the seven evaluation criteria and donor/batch/site/study-partitioned split before optimization (Tip 5), allow `"no code change necessary"` maintenance outcomes (Tip 4), report condition-specific performance and default-parameter sensitivity (Tips 7–8), treat `--ultracode` multi-agent reviews strictly as human-verified leads (Tip 9), and require clean-environment CI + third-party reproduction before promoting past `experimental` (Tip 10).
+Whenever iterating on an R/Python package or reusable bioinformatics tool, read [references/package-lifecycle.md](references/package-lifecycle.md) (Avila et al. 2026, `doi:10.1371/journal.pcbi.1015015`) and enforce all five stages (`Foundation -> Scope -> Evidence -> Rigor -> Delivery`), ten tips, four V&V levels, three oversight levels (`Oversight Level A/B/C`), and three release maturity levels (`experimental | maintained | deprecated`): pre-register the seven evaluation criteria and donor/batch/site/study-partitioned split before optimization (Tip 5), allow `"no code change necessary"` maintenance outcomes (Tip 4), report condition-specific performance and default-parameter sensitivity (Tips 7–8), treat multi-agent reviews (`/lucid-lab:review`, `/lucid-lab:plan-review`, `/lucid-lab:explore` `arena`) strictly as human-verified leads (Tip 9), and require clean-environment CI + third-party reproduction before promoting past `experimental` (Tip 10).
 
 - **Package loop (`iterate package`)**: For R/Python package checks (`devtools::test()`, `rcmdcheck`, `pytest`, `ruff`), parse verbose check output with `<skill-dir>/../../hooks/llpy - --exit-code < <skill-dir>/scripts/check_summary.py` (`set -o pipefail` / `PIPESTATUS` so the check exit status is kept for `tree.py run <slug> --exit <check exit>`). Distinguishes `no tests` from `fail` vs `pass`. `tree.py repair` refuses when a command exited 0 without a summary (`references/check-rows.md`).
-- **Engine loop (`iterate engine`)**: Runs an external optimization engine (`auto-optimize-code`, `references/engine-rows.md`, `references/ultracode.md`) under the same five-row plan and `loop_guard.py`.
+- **Engine loop (`iterate engine`)**: Runs an external optimization engine (`auto-optimize-code`, `references/engine-rows.md`) under the same five-row plan and `loop_guard.py`.

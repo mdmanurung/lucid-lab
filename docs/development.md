@@ -427,7 +427,7 @@ search, coverage and presentation/export invariance checks honestly.
 
 ## Living layer (`skills/core/` and `network/conventions/`)
 
-The absorbed Mycelium living layer lives directly under `skills/core/`, `skills/{analyze,review,ingest,transfer,codex-review}/`, `network/conventions/`, and `hooks/mycelium-codex-dispatch.sh`. Keep personal paths, names, and machine details out of committed files.
+The absorbed Mycelium living layer lives directly under `skills/core/`, `skills/{analyze,review}/`, `network/conventions/`, and `hooks/mycelium-codex-dispatch.sh`. Keep personal paths, names, and machine details out of committed files.
 
 The `Living layer tests` job in CI runs its tests. To run the Python ones by hand, use an environment with `pytest pytest-xdist pyyaml pandas jsonschema h5py`:
 

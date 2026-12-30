@@ -24,7 +24,7 @@ Invoke with `/lucid-lab:data-contract-check`. Run from the project root, stdin f
 
 ## Which checker runs
 
-There is one checker, `skills/data-contract-check/scripts/data_contract_check.py`. `skills/core/scripts/data_contract_check.py` is a shim for it, which `analyze` and `ingest` run by path. `.mycelium/plugin-root` and `LUCID_LAB_CHECKER` no longer choose anything. It accepts `lucid-lab.`, `mycelium.` and `mycelium-extra.data_contract.v1`.
+There is one checker, `skills/data-contract-check/scripts/data_contract_check.py`. `skills/core/scripts/data_contract_check.py` is a shim for it, which `analyze` and `core ingest` run by path. `.mycelium/plugin-root` and `LUCID_LAB_CHECKER` no longer choose anything. It accepts `lucid-lab.`, `mycelium.` and `mycelium-extra.data_contract.v1`. This skill stays strictly read-only; to register new raw datasets (`data/raw/`, `data/metadata/`, `DATA_MANIFEST.md`), use `/lucid-lab:core ingest` ([core](core.md)).
 
 ## The check kinds
 

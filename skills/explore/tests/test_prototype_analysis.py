@@ -44,9 +44,10 @@ class SkillFiles(unittest.TestCase):
         front = text.split("---")[1]
         self.assertNotIn("disable-model-invocation", front)
         self.assertEqual(len([l for l in front.splitlines() if l.startswith("description:")]), 1)
-        self.assertIn("Adapted from Matt Pocock's prototype skill (MIT)", text)
+        proto = open(os.path.join(SKILL, "references", "playbooks", "prototype.md"), encoding="utf-8").read()
+        self.assertIn("Adapted from Matt Pocock's prototype skill (MIT)", proto)
         for ref in ("data-branch.md", "figure-branch.md"):
-            self.assertIn("references/" + ref, text)
+            self.assertIn(ref, proto)
             self.assertTrue(os.path.isfile(os.path.join(SKILL, "references", ref)))
 
     def test_openai_yaml_allows_implicit(self):

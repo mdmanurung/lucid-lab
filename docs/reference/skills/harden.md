@@ -27,6 +27,10 @@ Reads `.living/learnings.md`, test setup files, `README`, `AGENTS.md`, `CLAUDE.m
 
 On when invoked.
 
+## Seam-TDD mode
+
+Before writing analysis or package code, `harden` also supports lean seam-TDD (`skills/harden/references/seams-and-slices.md`, `skills/harden/references/independent-truth.md`, and runnable example `skills/harden/examples/paired_check.py`): agree output seams first, derive expected values independently of the code under test, watch the check fail (red) before writing code (green), and keep verification (V&V Levels 1–3) distinct from biological validation (Level 4).
+
 ## Enforced versus the agent's instruction
 
 Nothing is enforced. Asking before writing the test, asking before editing the learning, keeping out of gated paths and leaving analysis code alone are the skill's instructions to the agent. The gate does not block a test written under a gated path or an edit to `.living/`. Check the diff. Each caught failure is also mapped to a **4-Layer Validation Recipe layer (`L1`–`L4`)** ([Validation recipes](../../validation-recipes.md)) with a reusable regression check recorded in `.living/`.

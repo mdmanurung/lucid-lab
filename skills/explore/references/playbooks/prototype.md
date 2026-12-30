@@ -1,6 +1,8 @@
 # Playbook: Empirical Pilot & Throwaway Prototype
 
-Settle an open design, modeling, or visualization fork with empirical evidence instead of guessing.
+Settle an open design, modeling, or visualization fork with empirical evidence instead of guessing. Adapted from Matt Pocock's prototype skill (MIT).
+
+Use [../data-branch.md](../data-branch.md) when testing whether a method, threshold, or model behaves sensibly on a synthetic known-answer toy table (`examples/prototype_paired_toy.py` — run with `<skill-dir>/../../hooks/llpy <skill-dir>/examples/prototype_paired_toy.py`), or [../figure-branch.md](../figure-branch.md) when comparing three radically different plot geometries side by side. Print state after each action, flag impactful choices as `[human-stated]`/`user`, and remember synthetic prototypes establish V&V Levels 1–3 functional behavior, never Level 4 biological validity.
 
 ## Steps
 

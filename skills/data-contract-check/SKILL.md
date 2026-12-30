@@ -60,6 +60,7 @@ For all three, a pass means only the stated comparison held.
 - `batch_estimability`: `{"kind": "batch_estimability", "batch": ["date", "run"], "contrast": "group"}`. Blocks when adjusting for all the batch columns together leaves a contrast level inestimable.
 - `unit_scope` (on `unit_of_replication` and `pairing`) and `batch_scope` (on `batch_confounding`) name the parent columns that qualify a local label; `rows: "samples"` allows several rows per unit on a sample ledger.
 - `--ledger samples.ledger.json [--emit-contract PATH [--overwrite]]` builds and runs the contract a sample ledger implies; `skills/core/references/data-contract-check.md` describes it.
+- **Read-only `--ledger` check (never writes to the repo here):** run `<skill-dir>/../../hooks/llpy - --ledger data/metadata/<dataset>/samples.ledger.json < <skill-dir>/scripts/data_contract_check.py` to validate unique IDs, nesting, units per group, batch confounding, and pairing without touching any file. Pass `--emit-contract` only to a temp path outside the repository before approval. To register a new raw dataset (`data/raw/`, `data/metadata/`, `samples.tsv`, `DATA_MANIFEST.md`), use `/lucid-lab:core ingest` ([../core/references/data-ingest-conventions.md](../core/references/data-ingest-conventions.md)).
 - Any check may carry `note` or `reason` as free text.
 
 Values of a check's identity and filter columns that differ only in surrounding whitespace block.

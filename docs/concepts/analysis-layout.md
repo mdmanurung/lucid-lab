@@ -130,7 +130,7 @@ Surfaces a person reads say the same five words. `verify` keeps its machine word
 | not verified | no `provenance/` entry | — | — | nothing has checked it |
 | routine | — | — | `routine` | not a verdict: read-only or outside the plan |
 
-`check-first` writes `unsupported: no inspected figure` for a conclusion with no figure; that is a `gap` on every surface.
+The plot-first evidence rule ([verify](../reference/skills/verify.md)) writes `unsupported: no inspected figure` for a conclusion with no figure; that is a `gap` on every surface.
 
 ## Who reads and writes what
 

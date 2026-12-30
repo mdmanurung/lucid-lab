@@ -106,17 +106,16 @@ def test_all_skills_have_codex_metadata():
     skill_dirs = sorted(path.parent for path in (PLUGIN_ROOT / "skills").glob("*/SKILL.md"))
     assert {path.name for path in skill_dirs} == {
         "analyze",
-        "check-first",
-        "codex-review",
         "core",
         "data-contract-check",
         "decision-status",
         "diagnose-result",
+        "explore",
+        "goal-run",
         "grill",
         "handoff",
         "harden",
         "ideas",
-        "ingest",
         "init",
         "iterate",
         "new-analysis",
@@ -124,7 +123,6 @@ def test_all_skills_have_codex_metadata():
         "report",
         "review",
         "track-changes",
-        "transfer",
         "verify",
         "where",
     }

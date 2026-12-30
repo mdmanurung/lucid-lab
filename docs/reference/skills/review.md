@@ -9,7 +9,6 @@ Invoke with `/lucid-lab:review [scope] [options]` (Claude Code, OpenCode, Antigr
 | Option / Mode | Meaning |
 |---|---|
 | Default (PR, commit, working tree, `analysis/<name>`) | Builds a read-only context pack, runs seven specialist checklists across subagents, and synthesizes one prioritized report. |
-| `grill` | Walks you through consequential analytical decisions conversationally, one question per turn. |
 | `--focus <items>` | Scopes the review to specific conclusion IDs or paths. |
 | `--cleared <items>` | Boundary context for `--focus` runs. |
 | `--all-frontier` | Runs all specialists on the primary model. |
@@ -36,5 +35,5 @@ Target diff or `analysis/<name>/` directory, `UPPER_SNAKE_CASE.md`, `.living/dec
 ## Notes
 
 - `review` judges methods, code, and interpretation; [verify](verify.md) checks only whether the execution record matches the approved plan. Run `review` before `freeze <hash>` for reportable work.
+- For interactive pre-run planning, use [grill](grill.md).
 - When reviewing R/Python packages or reusable tools, pair the checklists with [Develop a package](../../guides/develop-a-package.md) (buried defaults, AI test quality, dependencies/citations, operational boundaries, release status).
-- For automated `@codex` pull-request review comments, use [codex-review](codex-review.md).

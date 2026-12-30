@@ -8,7 +8,7 @@ You can use Lucid Lab in any plain git repository with no `.living/` setup. Run 
 
 In earlier releases, `mycelium-extra` sat alongside a separate `mycelium` plugin. Since `1.0.0-rc.1`, Lucid Lab integrates Mycelium 0.11.0 directly into `skills/`, `network/conventions/`, and `hooks/` under its [MIT notice](https://github.com/mdmanurung/lucid-lab/blob/main/THIRD_PARTY_NOTICES.md):
 
-- **Core memory & workflow skills:** `core`, `analyze`, `review`, `ingest`, `transfer`, and `codex-review` live directly in `skills/` alongside Lucid Lab's planning, gating, verification, and orientation skills.
+- **Core memory & workflow skills:** `core` (including `core ingest` and `core transfer` modes), `analyze`, and `review` live directly in `skills/` alongside Lucid Lab's planning, gating, verification, and orientation skills.
 - **Merged capabilities:** `harden`, `report`, and `ideas` combine Lucid Lab's gate-aware workflows with `.living/` learnings, claim-ledger PDF/HTML reporting, and `todo/` registry updates.
 - **Legacy migration:** `/lucid-lab:init` reads `.mycelium/plugin-root` in older repositories and prints a note when a project still points at an older standalone Mycelium release; run `hooks/ll migrate` to upgrade legacy `mycelium` or `mycelium-extra` repositories in place.
 
@@ -118,4 +118,4 @@ The bundled template retains the
 [scilintr](https://github.com/arjunrajlaboratory/scilintr) supplies scientific
 linting; data-contract alerts use ClawBio's expected/observed/evidence format.
 
-Matt Pocock's skills (MIT, Copyright (c) 2026 Matt Pocock) are the source for `tdd`, `diagnosing-bugs`, `improve-codebase-architecture`, `grill-with-docs`, `prototype`, `research`, `wayfinder`, `chief-of-staff`, `wizard`, `wait-what`, `writing-for-agents`, `ask-matt`, `handoff` and `claude-handoff`. The skills `check-first`, `decision-status`, `diagnose-result`, `grill`, `handoff`, `harden`, `init` and `where` adapt them.
+Matt Pocock's skills (MIT, Copyright (c) 2026 Matt Pocock) are the source for `tdd`, `diagnosing-bugs`, `improve-codebase-architecture`, `grill-with-docs`, `prototype`, `research`, `wayfinder`, `chief-of-staff`, `wizard`, `wait-what`, `writing-for-agents`, `ask-matt`, `handoff` and `claude-handoff`. The skills `decision-status`, `diagnose-result`, `explore`, `grill`, `handoff`, `harden`, `init` and `where` adapt them.

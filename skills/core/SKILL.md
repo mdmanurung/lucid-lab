@@ -13,12 +13,10 @@ Dedicated companion skills:
 - `/lucid-lab:analyze` — start or continue an analysis
 - `/lucid-lab:report` — generate a structured report
 - `/lucid-lab:ideas` — park or triage `todo/` ideas and brainstorm
-- `/lucid-lab:transfer` — cross-pollinate learnings across sibling projects
-- `/lucid-lab:harden` — turn a learning's `structural_mitigation_candidate` into a test
+- `/lucid-lab:harden` — turn a learning's `structural_mitigation_candidate` into a test or run seam-TDD
 - `/lucid-lab:review` — review code/analysis changes against scientific checklists
-- `/lucid-lab:codex-review` — respond to Codex PR review comments
 
-Consult `references/modes-detail.md` for full step-by-step protocols of each mode and `references/post-action-protocol.md` for the full Post-Action Hook Protocol, verification table, and troubleshooting. Consult [references/scientific-rigor.md](references/scientific-rigor.md) for the PLOS Computational Biology Scientific Rigor & Anti-Slop Operating Standard and [references/visualization-style.md](references/visualization-style.md) for plot-category rules (`PaCMAP`, `PCA`, `boxplots`, `violins`, `scatter`, `heatmaps`).
+Consult `references/modes-detail.md` for full step-by-step protocols of each mode, `references/post-action-protocol.md` for the full Post-Action Hook Protocol, verification table, and troubleshooting, and [references/data-lineage.md](references/data-lineage.md) / [references/provenance-schema.json](references/provenance-schema.json) for execution data-lineage and provenance schemas. Consult [references/scientific-rigor.md](references/scientific-rigor.md) for the PLOS Computational Biology Scientific Rigor & Anti-Slop Operating Standard and [references/visualization-style.md](references/visualization-style.md) for plot-category rules (`PaCMAP`, `PCA`, `boxplots`, `violins`, `scatter`, `heatmaps`).
 
 ---
 
@@ -27,11 +25,11 @@ Consult `references/modes-detail.md` for full step-by-step protocols of each mod
 | Mode | Trigger | Purpose & Key Command |
 |---|---|---|
 | `living-init` | "set up living repo", "initialize living repo", "restructure this repo" | Also answers to its old name `init`. Not the `init` skill (the approval gate). It writes hooks into `.claude/settings.local.json`, so say so and wait for a yes before running it. Scaffold `.living/`, manifests, `MYCELIUM.md`/`CLAUDE.md`/`AGENTS.md`, core convention pack (`robust-analysis`; `report-generator` is opt-in via `install-convention`), linters (`setup_linters.py`), workflow (`setup_workflow.py`), claim ledger (`claim_ledger.py init`), `todo/`, and `INDEX.md`. Run `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/init_repo.py` and confirm with `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/validate_structure.py`. (Antigravity: follow `skills/core/references/antigravity-init.md`.) |
-| `ingest` | "ingest dataset", "add data", "import data" | Follow `../ingest/SKILL.md`. |
+| `ingest` | "ingest dataset", "add data", "import data" | User-invoked (`/lucid-lab:core ingest`): register raw datasets with provenance, sample-ledger checks, and `DATA_MANIFEST.md` updates via [references/data-ingest-conventions.md](references/data-ingest-conventions.md). |
 | `install-convention` | "install convention", "add bioinformatics conventions" | Copy a domain pack from `network/conventions/` into `.living/conventions/[name]/` and register it in `ACTIVE_CONVENTIONS.yaml` via `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/install_convention.py` (`skills/core/references/marketplace-guide.md`). |
 | `crystallize` | "crystallize learnings", "review learnings" | Surface recurring patterns (3+ entries) via `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/detect_recurrence.py --living-dir .living/`, promote transferable patterns to `~/.mycelium/knowledge/{domain}.md` (`status: unreviewed`), and draft local conventions in `.living/generated-conventions/` (`skills/core/references/skill-generation-guide.md`). |
 | `crystallize-findings` | "crystallize findings", "log findings" | Extract empirical findings from `.living/log/`, gate via `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/claim_ledger.py gate-crystallize <ids>`, write topic files in `.living/findings/`, upsert `FINDINGS_REGISTRY.md` via `upsert_table_row.py`, and rebuild `INDEX.md` with `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/crystallize_findings.py`. |
-| `transfer` | "transfer knowledge", "cross-pollinate", "sync learnings" | Meta-project only (>=2 `.living/` siblings): delegate to `../transfer/SKILL.md` as a background subagent. |
+| `transfer` | "transfer knowledge", "cross-pollinate", "sync learnings" | User-invoked (`/lucid-lab:core transfer`, meta-project only with >=2 `.living/` siblings): run [references/transfer.md](references/transfer.md) as a background subagent, proposing transfers before writing. |
 | `contribute` | "contribute convention", "share back" | Package `.living/generated-conventions/[name]/` into `.living/generated-conventions/[name]/pack/` in the user's repository with anonymized provenance. |
 | `file-issue` | "file issue", "report convention gap" | Capture context and draft a structured convention-gap/improvement issue for review. |
 | `recall` | "what do we know about X", "fetch entry L-42", "/recall" | Targeted lookup without whole-file reads: `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/recall_lessons.py --living-dir .living/ [--tag <t>] [--term '<text>'] [--follow] [--id L-42|D-7] [--since YYYY-MM-DD]`. Check `.living/INDEX.md` (`By tag`) first. |

@@ -129,7 +129,7 @@ Keep the Lucid Lab marker in the record. Use the lucid-writer marker only in the
 
 ## Living project memory (absorbed from Mycelium)
 
-Lucid Lab is a standalone package that ships its own `.living/` project-memory layer, convention packs (`network/conventions/`), and living-repository skills (`core`, `analyze`, `review`, `ingest`, `transfer`, `codex-review`), absorbed and adapted from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) (0.11.0, MIT). No separate Mycelium plugin is needed. For repositories initialized by earlier standalone Mycelium releases, Lucid Lab is tested against Mycelium 0.9.3 and 0.11.0; 0.11.0 is the copy it ships.
+Lucid Lab is a standalone package that ships its own `.living/` project-memory layer, convention packs (`network/conventions/`), and living-repository skills (`core`, `analyze`, `review`), absorbed and adapted from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) (0.11.0, MIT). No separate Mycelium plugin is needed. For repositories initialized by earlier standalone Mycelium releases, Lucid Lab is tested against Mycelium 0.9.3 and 0.11.0; 0.11.0 is the copy it ships.
 
 ## Upgrading from Mycelium or mycelium-extra
 

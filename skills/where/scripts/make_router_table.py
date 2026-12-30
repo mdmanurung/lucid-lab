@@ -23,12 +23,12 @@ import sys
 GROUPS = [
     ("Start here: the four primary verbs", ["grill", "analyze", "verify", "where"]),
     ("I lost track", ["where", "handoff"]),
-    ("I am starting something", ["new-analysis", "grill", "core", "ingest", "decision-status", "init", "ideas"]),
+    ("I am starting something", ["new-analysis", "grill", "core", "decision-status", "init", "ideas"]),
     ("I am running approved work", ["analyze", "goal-run"]),
-    ("I am exploring", ["explore", "iterate", "check-first"]),
-    ("Something looks wrong", ["diagnose-result", "verify", "track-changes", "data-contract-check", "decision-status", "review", "codex-review"]),
+    ("I am exploring", ["explore", "iterate"]),
+    ("Something looks wrong", ["diagnose-result", "verify", "track-changes", "data-contract-check", "decision-status", "review"]),
     ("I want to report", ["report", "verify"]),
-    ("I want the structure cleaner", ["diagnose-result", "harden", "plan-review", "transfer"]),
+    ("I want the structure cleaner", ["diagnose-result", "harden", "plan-review"]),
 ]
 
 # Typed words the gate answers, shown instead of the slash form.

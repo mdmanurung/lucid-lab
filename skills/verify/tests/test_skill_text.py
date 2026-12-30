@@ -63,7 +63,7 @@ class SkillText(unittest.TestCase):
         self.assertIn('"--config", required=True', read("skills", "verify", "scripts", "manuscript_audit.py"))
 
     def test_transfer_waits_for_confirmation(self):
-        text = read("skills", "transfer", "SKILL.md")
+        text = read("skills", "core", "references", "transfer.md")
         self.assertNotRegex(text, r"(?i)automatically[* ]+(apply|append)")
         self.assertIn("Wait for the answer", text)
 
@@ -77,18 +77,23 @@ class SkillText(unittest.TestCase):
                 if line.startswith("| `")}
         self.assertIn("/lucid-lab:decision-status", rows["decision-status"])
         self.assertIn("../ideas/SKILL.md", rows["todo-idea"])
-        self.assertIn("../ingest/SKILL.md", rows["ingest"])
+        self.assertIn("references/data-ingest-conventions.md", rows["ingest"])
+        self.assertIn("references/transfer.md", rows["transfer"])
         self.assertIn("wait for a yes", rows["living-init"])
         self.assertNotIn("network/community-contributed", read("skills", "core", "references", "modes-detail.md"))
         for rel in ("skills/core/references/decision-status.md", "skills/ideas/SKILL.md"):
             self.assertRegex(read(rel), r"confirm_write\.py prepare --kind (decision-status|idea-triage)", rel)
 
-
     def test_core_mode_details_point_at_their_owner(self):
         text = read("skills", "core", "references", "modes-detail.md")
-        for mode, owner in (("ingest", "ingest"), ("transfer", "transfer"), ("migrate", "init"), ("todo-idea", "ideas")):
+        for mode, target in (
+            ("ingest", "<skill-dir>/references/data-ingest-conventions.md"),
+            ("transfer", "<skill-dir>/references/transfer.md"),
+            ("migrate", "<skill-dir>/../init/SKILL.md"),
+            ("todo-idea", "<skill-dir>/../ideas/SKILL.md"),
+        ):
             section = text.split("## Mode: `%s`" % mode)[1].split("## Mode:")[0]
-            self.assertIn("<skill-dir>/../%s/SKILL.md" % owner, section, mode)
+            self.assertIn(target, section, mode)
             self.assertNotRegex(section, r"(?m)^\d\. ", mode)
 
     def test_core_migrate_writes_only_on_request(self):

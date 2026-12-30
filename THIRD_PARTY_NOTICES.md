@@ -8,12 +8,12 @@ Eight skills here adapt skills by Matt Pocock (MIT License, Copyright (c) 2026 M
 
 | Skill here | Adapted from |
 |---|---|
-| `check-first` | `tdd`, `prototype` |
 | `decision-status` | `grill-with-docs`, `domain-modeling`, `grilling`, `research` |
 | `diagnose-result` | `diagnosing-bugs`, `improve-codebase-architecture`, `codebase-design` |
+| `explore` | `prototype` |
 | `grill` | `wayfinder`, `chief-of-staff`, `to-questionnaire` |
 | `handoff` | `handoff`, `claude-handoff` |
-| `harden` | `writing-for-agents` |
+| `harden` | `writing-for-agents`, `tdd` |
 | `init` | `wizard` (the template `skills/init/templates/template.sh` too) |
 | `where` | `wait-what`, `ask-matt` |
 
@@ -45,7 +45,7 @@ SOFTWARE.
 
 ## Mycelium
 
-The `.living/` memory layer, convention packs (`network/conventions/`), Codex hook dispatcher (`hooks/mycelium-codex-dispatch.sh`), and skills `core`, `analyze`, `review`, `ingest`, `transfer`, and `codex-review` absorb and adapt [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 by the Mycelium Contributors (Arjun Raj Laboratory), from commit `53772de118c8df9c79dd6bc282efd7eb9fec13b4` (harden is merged into `skills/harden`, `develop` and `lifecycle-audit` were retired, and `init`/`migrate` update legacy hooks).
+The `.living/` memory layer, convention packs (`network/conventions/`), Codex hook dispatcher (`hooks/mycelium-codex-dispatch.sh`), and skills `core` (including `core ingest` and `core transfer` modes), `analyze`, and `review` absorb and adapt [Mycelium](https://github.com/arjunrajlaboratory/mycelium) 0.11.0 by the Mycelium Contributors (Arjun Raj Laboratory), from commit `53772de118c8df9c79dd6bc282efd7eb9fec13b4` (harden is merged into `skills/harden`, `ingest` and `transfer` are modes of `skills/core`, `develop`, `lifecycle-audit`, and `codex-review` were retired, and `init`/`migrate` update legacy hooks).
 
 The analysis template that `new-analysis` copies in a repository without a Mycelium setup comes from Mycelium 0.7.2. Its notice is in [skills/new-analysis/templates/MYCELIUM_LICENSE](skills/new-analysis/templates/MYCELIUM_LICENSE).
 

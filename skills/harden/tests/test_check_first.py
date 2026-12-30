@@ -42,7 +42,8 @@ class CheckFirstExample(unittest.TestCase):
         for rel in ("SKILL.md", "agents/openai.yaml", "references/independent-truth.md", "references/seams-and-slices.md"):
             self.assertTrue(os.path.exists(os.path.join(root, rel)), rel)
         text = open(os.path.join(root, "SKILL.md")).read()
-        self.assertNotIn("disable-model-invocation", text)
+        self.assertIn("disable-model-invocation: true", text)
+        self.assertIn("Adapted from Matt Pocock's tdd skill (MIT)", text)
         self.assertIn("Matt Pocock", text)
 
 
