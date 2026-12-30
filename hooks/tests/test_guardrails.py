@@ -287,13 +287,210 @@ class GuardrailsTest(unittest.TestCase):
         kill_unknown = guardrails.handle_event("tool", self.tool_event("swarm", {"action": "kill", "name": "ghost"}), self.root)
         self.assertEqual(kill_unknown["decision"], "force_ask")
 
-        # Unlanded receipt matching inherit child triggers force_ask.
+        # Inherit worker writes directly into gate_root; killing it NEVER blocks on parent receipts!
         receipt_path = os.path.join(self.root, ".lucid-lab", "receipts.jsonl")
         with open(receipt_path, "w", encoding="utf-8") as handle:
             handle.write(json.dumps({"schema": "lucid-lab.receipt.v1", "session_id": child_id, "ts": time.time()}) + "\n")
-        kill_receipt = guardrails.handle_event("tool", self.tool_event("swarm", {"action": "kill", "name": "reader"}), self.root)
-        self.assertEqual(kill_receipt["decision"], "force_ask")
-        self.assertIn("receipt", kill_receipt["reason"])
+        kill_inherit_receipt = guardrails.handle_event("tool", self.tool_event("swarm", {"action": "kill", "name": "reader"}), self.root)
+        self.assertEqual(kill_inherit_receipt["decision"], "allow")
+
+        # Merging exp/editor into gate_root HEAD lands the commit -> kill is now allowed!
+        subprocess.run(["git", "-C", self.root, "merge", "-q", "exp/editor", "-m", "merge editor"], check=True, env=env)
+        kill_merged = guardrails.handle_event("tool", self.tool_event("swarm", {"action": "kill", "name": "editor"}), self.root)
+        self.assertEqual(kill_merged["decision"], "allow")
+
+        # Unlanded ephemeral receipt in <wt>/.lucid-lab/receipts.jsonl triggers force_ask until copied to gate_root!
+        ephemeral_rec = {"schema": "lucid-lab.receipt.v1", "attempt_id": "att-wt-1", "session_id": child2, "ts": time.time()}
+        wt_receipt_path = os.path.join(wt, ".lucid-lab", "receipts.jsonl")
+        os.makedirs(os.path.dirname(wt_receipt_path), exist_ok=True)
+        with open(wt_receipt_path, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(ephemeral_rec) + "\n")
+        kill_wt_rec = guardrails.handle_event("tool", self.tool_event("swarm", {"action": "kill", "name": "editor"}), self.root)
+        self.assertEqual(kill_wt_rec["decision"], "force_ask")
+        self.assertIn("receipt", kill_wt_rec["reason"])
+
+        with open(receipt_path, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(ephemeral_rec) + "\n")
+        kill_landed_rec = guardrails.handle_event("tool", self.tool_event("swarm", {"action": "kill", "name": "editor"}), self.root)
+        self.assertEqual(kill_landed_rec["decision"], "allow")
+
+    def test_hardened_data_writes_exported_helper_and_bypass_probes(self):
+        raw_dir = os.path.join(self.root, "data", "raw")
+        proc_dir = os.path.join(self.root, "data", "processed")
+        os.makedirs(proc_dir, exist_ok=True)
+
+        # 1. Cwd inside data/raw/ with command not mentioning "data" (defeats old `"data" not in cmd` shortcut!).
+        hit_cwd = guardrails.check_data_writes("Bash", {"command": "rm -f counts.csv"}, raw_dir, self.root, raw_only=True)
+        self.assertIsNotNone(hit_cwd)
+        self.assertEqual(hit_cwd[0], "force_ask")
+        self.assertIsNotNone(
+            guardrails.check_data_writes("run_command", {"CommandLine": "rm -f counts.csv", "Cwd": raw_dir}, self.root, self.root, raw_only=True)
+        )
+        # Safe read inside data/raw/ remains allowed.
+        self.assertIsNone(guardrails.check_data_writes("Bash", {"command": "cat counts.csv"}, raw_dir, self.root, raw_only=True))
+
+        # 2. apply_patch across all 5 payload keys.
+        patch_body = "*** Update File: data/raw/counts.csv\n@@\n-1,2\n+3,4\n"
+        for key in ("command", "patchText", "patch", "Patch", "content"):
+            hit = guardrails.check_data_writes("apply_patch", {key: patch_body}, self.root, self.root, raw_only=True)
+            self.assertIsNotNone(hit, key)
+            self.assertEqual(hit[0], "force_ask")
+
+        # 3. Segment-aware redirections, Word.subs, cd -P / pushd / env -C, and all hardened shell writers.
+        for cmd in (
+            "cd data/raw && echo x > counts.csv",
+            "cd -P data/raw && rm counts.csv",
+            "pushd data/raw && echo x >> counts.csv",
+            "env -C data/raw rm counts.csv",
+            "env --chdir=data/raw rm counts.csv",
+            "echo x >| data/raw/counts.csv",
+            "echo x &> data/raw/counts.csv",
+            "echo $(rm -rf data/raw/counts.csv)",
+            "echo $(echo x > data/raw/counts.csv)",
+            "cat <<EOF\n$(rm -f data/raw/counts.csv)\nEOF",
+            "dd if=/dev/zero of=data/raw/counts.csv bs=1 count=1",
+            "cp -t data/raw /tmp/evil.csv",
+            "cp -tdata/raw /tmp/evil.csv",
+            "cp --target-directory=data/raw /tmp/evil.csv",
+            "mv -t data/raw /tmp/evil.csv",
+            "ln -s -t data/raw /tmp/evil.csv",
+            "install -t data/raw /tmp/evil.csv",
+            "rsync -av /tmp/evil.csv data/raw/ --exclude '*.tmp'",
+            "find data/raw -delete",
+            "find data/raw -type f -exec rm -f {} \\;",
+            "find data/raw -exec sh -c 'rm \"$1\"' _ {} \\;",
+            "tar -xf /tmp/a.tar.gz -C data/raw",
+            "tar xzf /tmp/a.tar.gz -Cdata/raw",
+            "tar -czf data/raw/out.tar.gz analysis/",
+            "unzip /tmp/a.zip -d data/raw",
+            "python3 -c \"open('data/raw/counts.csv','w').write('x')\"",
+            "cd data/raw && python3 -c \"open('counts.csv','w').write('x')\"",
+            "Rscript -e 'unlink(\"data/raw/counts.csv\")'",
+            "R --slave -e 'write.csv(mtcars, \"data/raw/counts.csv\")'",
+            "perl -e 'unlink \"data/raw/counts.csv\"'",
+            "perl -pi -e 's/1/2/' data/raw/counts.csv",
+            "node -e \"require('fs').writeFileSync('data/raw/counts.csv','x')\"",
+            "ruby -e 'File.write(\"data/raw/counts.csv\",\"x\")'",
+            "rm -rf data",
+        ):
+            hit = guardrails.check_data_writes("Bash", {"command": cmd}, self.root, self.root, raw_only=True)
+            self.assertIsNotNone(hit, cmd)
+            self.assertEqual(hit[0], "force_ask", cmd)
+
+        # 4. Safe read-only commands and non-raw writes under raw_only=True remain allowed.
+        for safe_cmd in (
+            "grep '>' data/raw/counts.csv",
+            "cat <<'EOF'\n$(rm -f data/raw/counts.csv)\nEOF",
+            "dd if=data/raw/counts.csv of=/tmp/copy.csv",
+            "rsync -t data/raw/counts.csv /tmp/",
+            "find data/raw -exec cat {} \\;",
+            "tar -tf /tmp/a.tar.gz -C data/raw",
+            "tar -czf /tmp/backup.tar.gz data/raw/",
+            "unzip -l data/raw/a.zip",
+            "python3 -c \"print(open('data/raw/counts.csv').read())\"",
+            "Rscript -e 'cat(nrow(read.csv(\"data/raw/counts.csv\")))'",
+            "echo x > data/processed/norm.csv",
+            "cp /tmp/x data/processed/norm.csv",
+        ):
+            self.assertIsNone(
+                guardrails.check_data_writes("Bash", {"command": safe_cmd}, self.root, self.root, raw_only=True),
+                safe_cmd,
+            )
+
+    def test_hardened_destructive_git_exported_helper_explore_fuse_and_mindful(self):
+        env = self.init_git()
+        subprocess.run(["git", "-C", self.root, "checkout", "-q", "-B", "main"], check=True, env=env)
+
+        # Mindful mode: +ref as first positional, --repo, -o, Word.subs, checkout . without --.
+        for cmd in (
+            "git push +HEAD:main",
+            "git push --repo=origin +main",
+            "git push --repo origin +main",
+            "git push -o ci.skip +HEAD:main",
+            "git push --force-with-lease origin main",
+            "git push --force-with-lease=main:abc origin",
+            "git checkout .",
+            "git checkout HEAD .",
+            "echo $(git reset --hard)",
+            "echo $(git push +HEAD:main)",
+            "git -C{} reset --hard".format(self.root),
+        ):
+            hit = guardrails.check_destructive_git(cmd, self.root, self.root, explore_fuse=False)
+            self.assertIsNotNone(hit, cmd)
+            self.assertEqual(hit[0], "force_ask", cmd)
+
+        # Explore fuse: allow force-push / +ref / --force-with-lease ONLY when EVERY target is exp/* or detour/*.
+        for allowed_exp in (
+            "git push --force origin exp/test",
+            "git push -f origin detour/try",
+            "git push origin +HEAD:exp/test",
+            "git push --repo=origin +exp/test",
+            "git push --force-with-lease origin exp/test",
+            "git push origin main",
+        ):
+            self.assertIsNone(
+                guardrails.check_destructive_git(allowed_exp, self.root, self.root, explore_fuse=True),
+                allowed_exp,
+            )
+
+        for blocked_exp in (
+            "git push +HEAD:main",
+            "git push --repo=origin +main",
+            "git push --force origin exp/test main",
+            "git push --force --all",
+            "git push --force --mirror",
+            "git push --force",  # current branch is main
+            "git push --force-with-lease origin main",
+            "git push --force-with-lease origin feat",
+            "git push --force-with-lease=main:abc origin exp/test",
+            "echo $(git reset --hard)",
+        ):
+            hit = guardrails.check_destructive_git(blocked_exp, self.root, self.root, explore_fuse=True)
+            self.assertIsNotNone(hit, blocked_exp)
+            self.assertEqual(hit[0], "force_ask", blocked_exp)
+
+        # On exp/test branch, bare `git push --force` and `git reset --hard` are allowed in explore fuse!
+        subprocess.run(["git", "-C", self.root, "checkout", "-q", "-b", "exp/test"], check=True, env=env)
+        self.assertIsNone(guardrails.check_destructive_git("git push --force", self.root, self.root, explore_fuse=True))
+        self.assertIsNone(guardrails.check_destructive_git("git reset --hard HEAD", self.root, self.root, explore_fuse=True))
+        # Still blocked if explicitly targeting main or --all!
+        self.assertIsNotNone(guardrails.check_destructive_git("git push --force origin main", self.root, self.root, explore_fuse=True))
+        self.assertIsNotNone(guardrails.check_destructive_git("git push --force --all", self.root, self.root, explore_fuse=True))
+
+    def test_scan_workflow_agents_aliases_kwargs_and_compat_wrapper(self):
+        aliased = 'f = agent\nawait f("edit", {"type": "string"}, workspace="share")'
+        agents, editing, unresolved, err = guardrails.scan_workflow_agents({"Script": aliased}, self.root)
+        self.assertIsNone(err)
+        self.assertEqual(editing, ["share"])
+        self.assertEqual(unresolved, 0)
+        self.assertEqual(len(agents), 1)
+        self.assertEqual(agents[0]["workspace"], "share")
+        self.assertEqual(
+            guardrails.handle_event("tool", self.tool_event("run_workflow", {"Description": "d", "Script": aliased}), self.root)["decision"],
+            "deny",
+        )
+
+        imported = 'from wf import agent as run_ag\nawait run_ag("judge", {"type": "string"}, role="verifier", workspace="branch", model="gemini-2.5-pro")'
+        agents2, editing2, unresolved2, err2 = guardrails.scan_workflow_agents({"Script": imported}, self.root)
+        self.assertIsNone(err2)
+        self.assertEqual(editing2, ["branch"])
+        self.assertEqual(unresolved2, 0)
+        self.assertEqual(agents2[0]["role"], "verifier")
+        self.assertEqual(agents2[0]["model"], "gemini-2.5-pro")
+
+        kwargs_script = 'await agent("judge", **opts)'
+        agents3, editing3, unresolved3, err3 = guardrails.scan_workflow_agents({"Script": kwargs_script}, self.root)
+        self.assertIsNone(err3)
+        self.assertEqual(editing3, [])
+        self.assertEqual(unresolved3, 1)
+        self.assertTrue(agents3[0]["has_kwargs"])
+        self.assertFalse(agents3[0]["model_resolved"])
+        self.assertEqual(
+            guardrails.handle_event("tool", self.tool_event("run_workflow", {"Description": "d", "Script": kwargs_script}), self.root)["decision"],
+            "deny",
+        )
+        # Backward-compat alias still returns 3-tuple.
+        self.assertEqual(guardrails.scan_workflow_workspaces({"Script": aliased}, self.root), (["share"], 0, None))
 
     def test_auto_route_swarm_overwrite_opt_in_only(self):
         self.write(".lucid-lab/models.json", json.dumps({

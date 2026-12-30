@@ -161,20 +161,24 @@ def expand_variables(word, values):
 
 def simple_commands(command, folder, env=frozenset(), depth=0):
     """Yield (words, folder, env) for each simple command: wrappers and block words stripped, `sh -c` bodies,
-    shell heredocs and container `exec` commands followed, `cd` tracked, and a `( ... )` subshell scoped. `env` is
-    the set of variable names assigned in front of the command, by `env`, by an earlier `export`, by a bare
+    shell heredocs, `$(...)`/backtick/`<(...)` substitutions and container `exec` commands followed, `cd`/`pushd`/
+    `popd` and folder-moving wrapper options (`env -C`, `--chdir=`, etc.) tracked, and a `( ... )` subshell scoped.
+    `env` is the set of variable names assigned in front of the command, by `env`, by an earlier `export`, by a bare
     assignment of a variable that is already exported, or by an outer command."""
     import shellwords
     env, exported, stack = set(env), set(), []
     values, assigned, allexport = {}, set(), False  # literal values of bare assignments; shell-only variable names
-    # a `( ... )` subshell keeps its own exports, assignments and `set -a`; they end with it
+    dir_stack = []
+    # a `( ... )` subshell keeps its own exports, assignments, directory stack and `set -a`; they end with it
     for tokens, opened, closed, heredocs, _before in shellwords.scoped_segments(command):
         for _ in range(closed):
             if stack:
-                folder, env, values, exported, assigned, allexport = stack.pop()
+                folder, env, values, exported, assigned, allexport, dir_stack = stack.pop()
         for _ in range(opened):
-            stack.append((folder, set(env), dict(values), set(exported), set(assigned), allexport))
+            stack.append((folder, set(env), dict(values), set(exported), set(assigned), allexport, list(dir_stack)))
         words, own, own_values = list(tokens), set(), {}
+        cmd_folder = folder
+        split_bodies = []
         while words:
             word = words[0]
             if shellwords.is_assignment(word):
@@ -190,16 +194,51 @@ def simple_commands(command, folder, env=frozenset(), depth=0):
                 if wrapper in RUN_SUBCOMMAND and words[:1] == ["run"]:
                     words.pop(0)
                 value_flags = wrapper_value_flags(wrapper)
+                folder_flags = shellwords.WRAPPER_OPTIONS.get(wrapper, (set(), set()))[1]
                 while words and (words[0].startswith("-") or shellwords.DURATION.match(words[0])
                                  or (wrapper == "env" and shellwords.is_assignment(words[0]))):
-                    if shellwords.is_assignment(words[0]):
-                        own.add(words[0].split("=", 1)[0])
-                    value = words[0] in value_flags
-                    words.pop(0)
-                    if value and words:
+                    w0 = words[0]
+                    if w0 == "--":
                         words.pop(0)
+                        break
+                    if wrapper == "env" and shellwords.is_assignment(w0):
+                        own.add(w0.split("=", 1)[0])
+                        words.pop(0)
+                        continue
+                    flag, attached = shellwords.split_option(w0, value_flags)
+                    if flag is not None:
+                        words.pop(0)
+                        val = attached
+                        if val is None and words:
+                            val = words.pop(0)
+                        if flag in folder_flags and val is not None:
+                            cmd_folder = shellwords.move_folder(cmd_folder, expand_variables(val, values))
+                        elif wrapper == "env" and flag in ("-S", "--split-string") and val is not None:
+                            split_bodies.append((val, cmd_folder))
+                        continue
+                    _letters, bflag, battached = shellwords.bundled_option(w0, wrapper)
+                    if bflag is not None:
+                        words.pop(0)
+                        val = battached
+                        if val is None and words:
+                            val = words.pop(0)
+                        if bflag in folder_flags and val is not None:
+                            cmd_folder = shellwords.move_folder(cmd_folder, expand_variables(val, values))
+                        elif wrapper == "env" and bflag == "-S" and val is not None:
+                            split_bodies.append((val, cmd_folder))
+                        continue
+                    words.pop(0)
             else:
                 break
+        if depth < 4:
+            for tok in tokens:
+                for sub in getattr(tok, "subs", ()):
+                    yield from simple_commands(sub, folder, env | own, depth + 1)
+            for hd in heredocs:
+                for sub in getattr(hd, "subs", ()):
+                    yield from simple_commands(sub, folder, env | own, depth + 1)
+            for body, body_folder in split_bodies:
+                yield from simple_commands(body, body_folder, env | own, depth + 1)
         if not words:
             # a bare `A=1` sets a shell variable for the commands after it; the child sees it only when A is
             # already exported (by the host's environment or an earlier `export A`)
@@ -224,27 +263,42 @@ def simple_commands(command, folder, env=frozenset(), depth=0):
                     allexport = False
             if "allexport" in words[1:] and "-o" in words[1:]:
                 allexport = True
-        elif head == "cd" and len(words) > 1:
-            folder = os.path.normpath(os.path.join(folder, os.path.expanduser(words[1])))
+        elif head == "cd":
+            folder = shellwords.cd_target(folder, words)
+            cmd_folder = folder
+        elif head == "pushd":
+            if len(words) == 1:
+                if dir_stack:
+                    folder, dir_stack[-1] = dir_stack[-1], folder
+                else:
+                    folder = shellwords.move_folder(folder, "$OLDPWD")
+            elif words[1] != "-n":
+                dir_stack.append(folder)
+                folder = shellwords.cd_target(folder, words)
+            cmd_folder = folder
+        elif head == "popd":
+            if len(words) == 1 or words[1] != "-n":
+                folder = dir_stack.pop() if dir_stack else shellwords.move_folder(folder, "$OLDPWD")
+            cmd_folder = folder
         elif head in shellwords.SHELLS and depth < 4:
             inline = False
             for i, word in enumerate(words[1:], 1):
                 if shellwords.SHELL_C.match(word) and i + 1 < len(words):
                     inline = True
-                    yield from simple_commands(words[i + 1], folder, env | own, depth + 1)
+                    yield from simple_commands(words[i + 1], cmd_folder, env | own, depth + 1)
                     break
             if not inline and any(heredocs):  # `bash <<'EOF' ... EOF` runs the heredoc as a script
-                yield from simple_commands("\n".join(heredocs), folder, env | own, depth + 1)
+                yield from simple_commands("\n".join(heredocs), cmd_folder, env | own, depth + 1)
         elif head == "eval" and depth < 4:
-            yield from simple_commands(" ".join(words[1:]), folder, env | own, depth + 1)
+            yield from simple_commands(" ".join(words[1:]), cmd_folder, env | own, depth + 1)
         elif head in shellwords.CONTAINERS and depth < 4:  # `apptainer exec IMG CMD`: CMD runs with the host's env
             import shlex
             for j, word in enumerate(words[1:], 1):
                 if os.path.basename(word) == "git" or shellwords.RUNNERS.match(os.path.basename(word)):
-                    yield from simple_commands(" ".join(shlex.quote(w) for w in words[j:]), folder, env | own,
+                    yield from simple_commands(" ".join(shlex.quote(w) for w in words[j:]), cmd_folder, env | own,
                                                depth + 1)
                     break
-        yield words, folder, env | own
+        yield words, cmd_folder, env | own
 
 
 def git_calls(command, cwd):
@@ -255,6 +309,9 @@ def git_calls(command, cwd):
         where, git_dir, aliases, i = folder, None, {}, 1
         while i < len(words) and words[i].startswith("-"):
             word = words[i]
+            if word == "--":
+                i += 1
+                break
             if word in ("-C", "-c") and i + 1 < len(words):
                 if word == "-C":
                     where = os.path.normpath(os.path.join(where, os.path.expanduser(words[i + 1])))
@@ -262,12 +319,21 @@ def git_calls(command, cwd):
                     name, value = words[i + 1][6:].split("=", 1)
                     aliases[name] = value
                 i += 2
+            elif word.startswith("-C") and len(word) > 2:
+                where = os.path.normpath(os.path.join(where, os.path.expanduser(word[2:])))
+                i += 1
+            elif word.startswith("-c") and len(word) > 2:
+                cfg_val = word[2:]
+                if cfg_val.lower().startswith("alias.") and "=" in cfg_val:
+                    name, value = cfg_val[6:].split("=", 1)
+                    aliases[name] = value
+                i += 1
             elif word in GIT_VALUE_OPTIONS and i + 1 < len(words):
-                git_dir = os.path.join(where, os.path.expanduser(words[i + 1])) if word == "--git-dir" else git_dir
+                git_dir = os.path.normpath(os.path.join(where, os.path.expanduser(words[i + 1]))) if word == "--git-dir" else git_dir
                 i += 2
             else:
                 if word.startswith("--git-dir="):
-                    git_dir = os.path.join(where, os.path.expanduser(word.split("=", 1)[1]))
+                    git_dir = os.path.normpath(os.path.join(where, os.path.expanduser(word.split("=", 1)[1])))
                 i += 1
         if i < len(words):
             yield where, git_dir, words[i], words[i + 1:], aliases

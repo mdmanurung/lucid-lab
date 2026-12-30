@@ -410,6 +410,68 @@ class LoopGuardTest(unittest.TestCase):
             self.assertEqual(loop_guard.main(["tool"]), 0)
         self.assertEqual(out.getvalue(), "")
 
+    def test_word_subs_heredoc_subs_cd_flags_env_chdir_and_attached_git_short_opts(self):
+        sys.path.insert(0, os.path.join(PLUGIN, "hooks"))
+        import loop_guard
+
+        self.freeze_a()
+        os.makedirs(os.path.join(self.root, "sub"), exist_ok=True)
+
+        # 1. Word.subs recursion on tokens (command sub, backticks, process sub, bare assignment, nested)
+        #    and unquoted heredoc bodies (while quoted heredocs / single quotes stay inert).
+        for command in (
+            "echo $(git commit -m x)",
+            "echo `git commit -m x`",
+            "cat <(git commit -m x)",
+            "X=$(git commit -m x)",
+            "echo $(echo $(git commit -m x))",
+            "cat <<EOF\n$(git commit -m x)\nEOF",
+        ):
+            self.assertTrue(self.denied(self.bash(command)), command)
+        for safe in (
+            "echo '$(git commit -m x)'",
+            "cat <<'EOF'\n$(git commit -m x)\nEOF",
+        ):
+            self.assertEqual(self.bash(safe), {}, safe)
+
+        # 2. Attached git -CDIR and -cKEY=VAL short options.
+        other = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, other)
+        subprocess.run(["git", "-C", other, "init", "-q", "-b", "other"], check=True, stdout=subprocess.PIPE)
+        self.assertEqual(self.bash("git -C{} commit -m x".format(other)), {})
+        self.assertTrue(self.denied(self.bash("git -C{} commit -m x".format(self.root))))
+        self.assertTrue(self.denied(self.bash("git -calias.ci=commit ci -m x")))
+        calls = list(loop_guard.git_calls("git -Csub -calias.ci=commit ci -m x", self.root))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], os.path.join(self.root, "sub"))
+        self.assertEqual(calls[0][4], {"ci": "commit"})
+
+        # 3. cd -P / cd -L / pushd / popd and env -C / --chdir folder tracking (scoped to wrapped cmd).
+        cmds_cd_p = [(w, f) for w, f, _ in loop_guard.simple_commands("cd -P sub && rm x", self.root)]
+        self.assertEqual(cmds_cd_p[-1], (["rm", "x"], os.path.join(self.root, "sub")))
+        cmds_cd_l = [(w, f) for w, f, _ in loop_guard.simple_commands("cd -L sub && rm x", self.root)]
+        self.assertEqual(cmds_cd_l[-1], (["rm", "x"], os.path.join(self.root, "sub")))
+        cmds_pushd = [(w, f) for w, f, _ in loop_guard.simple_commands("pushd sub && rm a && popd && rm b", self.root)]
+        self.assertEqual([x for x in cmds_pushd if x[0][0] == "rm"], [
+            (["rm", "a"], os.path.join(self.root, "sub")),
+            (["rm", "b"], self.root),
+        ])
+        for env_cmd in (
+            "env -C sub rm a && rm b",
+            "env -Csub rm a && rm b",
+            "env --chdir=sub rm a && rm b",
+            "env --chdir sub rm a && rm b",
+            "env -iC sub rm a && rm b",
+        ):
+            found = [(w, f) for w, f, _ in loop_guard.simple_commands(env_cmd, self.root)]
+            self.assertEqual(found, [
+                (["rm", "a"], os.path.join(self.root, "sub")),
+                (["rm", "b"], self.root),
+            ], env_cmd)
+        # env -C into the external non-frozen repo lets git commit pass; env -C into self.root denies.
+        self.assertEqual(self.bash("env -C {} git commit -m x".format(other)), {})
+        self.assertTrue(self.denied(self.bash("env --chdir={} git commit -m x".format(self.root))))
+
 
 if __name__ == "__main__":
     unittest.main()
