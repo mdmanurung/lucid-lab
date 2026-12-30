@@ -5,14 +5,14 @@ description: "Route ungated auto/explore goals to pilot experiments, throwaway p
 
 # Lucid Lab: Auto/Explore Router
 
-One front door for free optimization, creative prototyping, and empirical exploration in `mode explore`. Confirm `mode explore` is active first (`hooks/ll mode status`); if the repo is in `mindful` mode, ask the user to type `mode explore` (or switch to `/lucid-lab:grill` for reportable work).
+One front door for free optimization, creative prototyping, and empirical exploration in `mode explore`. Confirm `mode explore` is active first (`<skill-dir>/../../hooks/ll mode status`); if the repo is in `mindful` mode, ask the user to type `mode explore` (or switch to `/lucid-lab:grill` for reportable work).
 
 ## Operating Contract
 
 Done when every uncertain fork is settled by pilot evidence, every impactful decision/improvisation is logged, and the closing feedback brief is delivered.
 
 1. **Test empirically with pilot runs.** When existing files, docs, or domain knowledge leave a choice uncertain, run a fast pilot test (small data slice, synthetic known-answer case, or shuffled-label null) and decide from observed outputs rather than speculation.
-2. **Record every impactful decision and improvisation.** Log each analytical fork, pilot outcome, fallback recovery, or departure from a prior agreement via `hooks/ll decide --mode explore --episode <ep>` (add `--pilot`, `--improvised`, `--drift-from <ref>`, or `--figure <path>`). Keep the trail append-only so nothing changes silently.
+2. **Record every impactful decision and improvisation.** Log each analytical fork, pilot outcome, fallback recovery, or departure from a prior agreement via `<skill-dir>/../../hooks/ll decide --mode explore --episode <ep> [--pilot] [--improvised] [--drift-from <ref>] [--figure <path>] <log> <phase> <decision> <why> <evidence> <result>` (optional `[plan_row] [source]`; see [decision-log.md](../grill/references/decision-log.md)). Keep the trail append-only so nothing changes silently.
 3. **Improvise to finish, then ask for feedback.** Prioritize completing the exploratory goal end-to-end. When an unexpected snag occurs, improvise a clean recovery inside isolated scratch/worktree paths, log it immediately, and finish the deliverable before asking the user for feedback.
 4. **Keep outputs non-reportable and isolated.** Write throwaway work under `_explore/`, `exp/*` branches/worktrees, or `.lucid-lab-artifacts/prototypes/` stamped `EXPLORE / THROWAWAY — NOT REPORTABLE`. Protect `data/raw/` and any frozen evaluator.
 
@@ -33,4 +33,4 @@ Done when every decision is logged and the closing feedback brief is printed:
 
 1. **Deliver the result first** with exact paths, metrics, and inspected figures.
 2. **Raise a `Decisions, Pilots & Improvisations for Feedback` block** summarizing every recorded choice, empirical pilot result, runtime improvisation, and departure from prior agreements so the user can steer afterwards.
-3. **Give the promotion path** if the user wants reportable results: `hooks/ll verify promote <episode_id>`, then `mode mindful` and `/lucid-lab:grill`.
+3. **Give the promotion path** if the user wants reportable results: `<skill-dir>/../../hooks/ll verify promote <episode_id>`, then `mode mindful` and `/lucid-lab:grill`.

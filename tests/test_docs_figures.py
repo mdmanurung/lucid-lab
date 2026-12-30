@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(REPO, "docs", "scenario", "make_figures.py")
+LLPY = os.path.join(REPO, "hooks", "llpy")
 FIGURES = os.path.join(REPO, "docs", "figures", "scenario")
 FACTS = os.path.join(REPO, "docs", "scenario", "facts.json")
 NAMES = ["paired-change.svg", "samples.svg", "session-timeline.svg", "verify-outcome.svg", "volcano.svg"]
@@ -30,7 +31,8 @@ class DocsFigures(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="mx-figures-")
-        proc = subprocess.run([sys.executable, SCRIPT, cls.tmp], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        runner = sys.executable if sys.version_info >= (3, 12) else LLPY
+        proc = subprocess.run([runner, SCRIPT, cls.tmp], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if proc.returncode != 0:
             raise AssertionError("make_figures.py failed:\n" + proc.stdout.decode("utf-8", "replace"))
 

@@ -331,7 +331,7 @@ Follow `skills/core/references/review/synthesis.md`:
 2. Calibrate severity (**Major** = invalid/misleading/insecure; **Minor** = worthwhile improvement; drop linter nits).
 3. Include **Key decisions in this analysis** (consequential choices) and 3–5 **Questions for the analyst**.
 4. Group by the 7 categories (Major before Minor), compute the Finding tally from final `##### F<n>.` headings, and validate deterministically before reporting:
-   `python3 "<plugin-root>/skills/core/scripts/validate_review_report.py" <report>`
+   `<skill-dir>/../../hooks/llpy <skill-dir>/../core/scripts/validate_review_report.py <report>`
 
 ### Step 4 — Render the report
 Write `.living/outputs/reviews/YYYY-MM-DD-<scope-slug>.md` using the exact template in `references/review-report-format.md`. Summarize validator-confirmed Major counts and key decisions in chat.

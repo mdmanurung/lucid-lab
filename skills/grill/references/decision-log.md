@@ -38,7 +38,7 @@ Path: `<analysis>/logs/decisions.tsv`, committed with the analysis. A step folde
 <skill-dir>/../../hooks/ll decide --mode explore --episode <episode_id> [--pilot] [--improvised] [--drift-from REF] [--figure PATH] <analysis>/logs/decisions.tsv PHASE DECISION WHY EVIDENCE RESULT
 ```
 
-The stdin form (`hooks/llpy - ... < decision_log.py`) still works identically. It writes the header once, stamps UTC time, flattens tabs and newlines, quotes leading spreadsheet-formula characters (`=`, `+`, `@`, non-numeric `-`), and keeps negative numbers intact.
+The stdin form (`<skill-dir>/../../hooks/llpy - ... < <skill-dir>/../verify/scripts/decision_log.py`) still works identically. It writes the header once, stamps UTC time, flattens tabs and newlines, quotes leading spreadsheet-formula characters (`=`, `+`, `@`, non-numeric `-`), and keeps negative numbers intact.
 
 ## What it does not show
 

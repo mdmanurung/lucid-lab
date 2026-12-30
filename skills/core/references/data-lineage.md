@@ -714,9 +714,9 @@ entry.
 sessions for one checkout:
 
 ```bash
-python3 "$(cat .mycelium/plugin-root)/skills/core/scripts/lineage_index.py" query --hash <sha256>
-python3 "$(cat .mycelium/plugin-root)/skills/core/scripts/lineage_index.py" query --path data/processed/x.csv
-python3 "$(cat .mycelium/plugin-root)/skills/core/scripts/lineage_index.py" query --event <event_id>
+"$(cat .mycelium/plugin-root)/hooks/llpy" "$(cat .mycelium/plugin-root)/skills/core/scripts/lineage_index.py" query --hash <sha256>
+"$(cat .mycelium/plugin-root)/hooks/llpy" "$(cat .mycelium/plugin-root)/skills/core/scripts/lineage_index.py" query --path data/processed/x.csv
+"$(cat .mycelium/plugin-root)/hooks/llpy" "$(cat .mycelium/plugin-root)/skills/core/scripts/lineage_index.py" query --event <event_id>
 ```
 
 **Sources.** It reads every manifest and every local observation store.
@@ -885,6 +885,6 @@ Both hooks deliberately use plain regex (not AST) so they can scan inline
 1. Add a `re.compile(...)` to the relevant list in `extract_data_lineage_event.py`
    (`INPUT_REGEXES`, `OUTPUT_REGEXES`, `SEED_REGEXES`, or the R lists `R_INPUT_REGEXES`, `R_OUTPUT_REGEXES`, `R_SEED_REGEXES`).
 2. Add a test case to `test_extract_data_lineage_event.py`.
-3. Run `python3 -m pytest skills/core/scripts/test_extract_data_lineage_event.py -v`.
+3. Run `./hooks/llpy -m pytest skills/core/scripts/test_extract_data_lineage_event.py -v`.
 
 Capture group 1 of each regex is treated as the matched path/expression.

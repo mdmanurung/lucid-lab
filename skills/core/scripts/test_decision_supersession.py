@@ -194,7 +194,8 @@ def test_post_action_directive_names_the_template_and_supersedes() -> None:
 # ---------------------------------------------------------------------------
 
 RECALL_ACCESSOR = (
-    'python3 "$(cat .mycelium/plugin-root)/skills/core/scripts/recall_lessons.py"'
+    '"$(cat .mycelium/plugin-root)/hooks/llpy"'
+    ' "$(cat .mycelium/plugin-root)/skills/core/scripts/recall_lessons.py"'
 )
 
 

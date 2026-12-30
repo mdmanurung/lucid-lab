@@ -17,7 +17,10 @@ import json
 import math
 import os
 import re
+import shlex
+import shutil
 import sys
+import tempfile
 from xml.sax.saxutils import escape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -61,8 +64,19 @@ def load_step2(project):
 
 def replay():
     """Drive the real hooks and read back their state files. Returns plain data."""
-    p = harness.Project.fresh(r=False)
+    # Ensure bare `python3` inside the e2e harness resolves to this 3.12+ interpreter
+    # (on HPC/RHEL8 `/usr/bin/python3` can be 3.6 while `sys.executable` is 3.12+ via hooks/llpy),
+    # without changing the recorded command strings (`python3 ...`) in facts.json.
+    shim_dir = tempfile.mkdtemp(prefix="mx-py3-shim-")
+    shim_py = os.path.join(shim_dir, "python3")
+    with open(shim_py, "w", encoding="utf-8") as handle:
+        handle.write("#!/bin/sh\nexec {} \"$@\"\n".format(shlex.quote(sys.executable)))
+    os.chmod(shim_py, 0o755)
+    old_path = os.environ.get("PATH")
+    os.environ["PATH"] = shim_dir + (os.pathsep + old_path if old_path else "")
+    p = None
     try:
+        p = harness.Project.fresh(r=False)
         text = harness.plan_text()
         # plan shown (Stop hook), then a run before approval, then the approval prompt
         shown = p.hook("stop", {"last_assistant_message": text, "stop_hook_active": False,
@@ -110,7 +124,13 @@ def replay():
             "receipts": p.receipts(), "scrub": (p.root, p.tmp),
         }
     finally:
-        p.close()
+        if p is not None:
+            p.close()
+        if old_path is None:
+            os.environ.pop("PATH", None)
+        else:
+            os.environ["PATH"] = old_path
+        shutil.rmtree(shim_dir, ignore_errors=True)
 
 
 # ---------------------------------------------------------------- facts

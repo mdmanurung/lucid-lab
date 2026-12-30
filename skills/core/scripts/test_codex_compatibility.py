@@ -2234,7 +2234,8 @@ def test_documented_data_contract_command_opens_no_bookkeeping(tmp_path):
     script = repo / "analysis" / "check.py"
     script.parent.mkdir()
     script.write_text("import pandas as pd\npd.read_csv('input.csv')\n")
-    user_command = command.split('"', 2)[0] + "analysis/check.py " + command.split('" ', 1)[1]
+    tail = command.rsplit('"', 1)[1].lstrip()
+    user_command = f"python3 analysis/check.py {tail}"
     result = _run_hook(
         "mycelium-post-action.sh",
         repo,

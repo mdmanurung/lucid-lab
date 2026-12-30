@@ -250,7 +250,7 @@ self-skipped, which gets `0 | 0 | 0`) and a bold Total row, and derive both row 
 global counts from those headings. Run:
 
 ```bash
-python3 "<plugin-root>/skills/core/scripts/validate_review_report.py" <report>
+"<plugin-root>/hooks/llpy" "<plugin-root>/skills/core/scripts/validate_review_report.py" <report>
 ```
 
 Resolve `<plugin-root>` from the active skill bundle (the directory that holds

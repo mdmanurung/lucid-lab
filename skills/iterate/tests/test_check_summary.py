@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -158,8 +159,9 @@ class FableFixTest(unittest.TestCase):
 
 
 class CliTest(unittest.TestCase):
-    def run_cli(self, *args, stdin=""):
+    def run_cli(self, *args, stdin="", cwd=None):
         return subprocess.run([sys.executable, SCRIPT] + list(args), input=stdin,
+                              cwd=cwd,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               universal_newlines=True)
 
@@ -171,6 +173,41 @@ class CliTest(unittest.TestCase):
         path = os.path.join(HERE, "samples", "devtools_error.txt")
         self.assertEqual(self.run_cli("--exit-code", path).returncode, 1)
         self.assertEqual(self.run_cli(path).returncode, 0)
+
+    def test_exit_code_flag_stdin_pass_fail_and_no_tests(self):
+        passed = self.run_cli("--exit-code", stdin=sample("pytest_quiet_pass.txt"))
+        self.assertEqual((passed.returncode, passed.stdout), (0, "pytest: 11 passed in 0.42s\n"))
+        failed = self.run_cli("--exit-code", stdin=sample("pytest_fail.txt"))
+        self.assertEqual((failed.returncode, failed.stdout), (1, "pytest: 2 failed, 10 passed, 1 skipped in 1.23s\n"))
+        none = self.run_cli("--exit-code", stdin=sample("pytest_none.txt"))
+        self.assertEqual((none.returncode, none.stdout), (1, "pytest: no tests ran\n"))
+
+    def test_unknown_exit_flag_exits_2_not_filenotfound(self):
+        r = self.run_cli("--exit", "1", stdin=sample("pytest_quiet_pass.txt"))
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(r.stdout, "")
+        self.assertIn("unknown option '--exit'", r.stderr)
+        self.assertIn("--exit-code", r.stderr)
+        self.assertNotIn("FileNotFoundError", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+
+        short = self.run_cli("-z", stdin=sample("pytest_quiet_pass.txt"))
+        self.assertEqual(short.returncode, 2)
+        self.assertIn("unknown option '-z'", short.stderr)
+
+        missing_kind = self.run_cli("--kind")
+        self.assertEqual(missing_kind.returncode, 2)
+        self.assertIn("--kind requires a value", missing_kind.stderr)
+
+    def test_double_dash_option_terminator(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dash_log = os.path.join(tmp, "-exit.log")
+            with open(dash_log, "w", encoding="utf-8") as fh:
+                fh.write(sample("pytest_fail.txt"))
+            r = self.run_cli("--exit-code", "--", "-exit.log", cwd=tmp)
+            self.assertEqual(r.returncode, 1)
+            self.assertEqual(r.stdout, "pytest: 2 failed, 10 passed, 1 skipped in 1.23s\n")
+            self.assertEqual(r.stderr, "")
 
     def test_unrelated_text_exits_2(self):
         r = self.run_cli(stdin=sample("unrelated.txt"))

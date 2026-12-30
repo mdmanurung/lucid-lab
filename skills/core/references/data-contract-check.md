@@ -251,7 +251,7 @@ tables that hold no samples (expression matrices, layers, Seurat objects).
 From the project root:
 
 ```bash
-python3 "$(cat .mycelium/plugin-root)/skills/core/scripts/data_contract_check.py" \
+"$(cat .mycelium/plugin-root)/hooks/llpy" "$(cat .mycelium/plugin-root)/skills/core/scripts/data_contract_check.py" \
   --contract analysis/<name>/data_contract.json
 ```
 
@@ -267,7 +267,7 @@ plus `samples.ledger.json`; see the ingest skill) gets its structural checks
 from the ledger itself:
 
 ```bash
-python3 "$(cat .mycelium/plugin-root)/skills/core/scripts/data_contract_check.py" \
+"$(cat .mycelium/plugin-root)/hooks/llpy" "$(cat .mycelium/plugin-root)/skills/core/scripts/data_contract_check.py" \
   --ledger data/metadata/<dataset>/samples.ledger.json \
   --emit-contract analysis/<name>/data_contract.json
 ```

@@ -17,7 +17,7 @@ If the same person continues soon, `where` shows the live state for free; write 
 - If the conversation's last grill brief ended `Plan status: READY` or `READY_WITH_ASSUMPTIONS` and the user has not approved it, do not summarise it. Where the approval gate is on, its Stop hook stored the brief word for word; find it by content (a parallel session may have stopped later, so not by the newest file). From the project root, pass a distinctive line of the brief (its `> Question:` line, or its Objective if the question was declined):
 
   ```bash
-  python3 - '<distinctive line>' <<'EOF'
+  <skill-dir>/../../hooks/llpy - '<distinctive line>' <<'EOF'
   import glob, json, os, sys
   hits = []
   for path in glob.glob(".lucid-lab/pending/*.json"):
@@ -63,7 +63,7 @@ Run `git log --oneline <hash>..HEAD` and `git status --short`, with `<hash>` fro
 
 ## Pending plan
 - `<hash>` not approved; stored word for word in `<pending file>`. Re-present it unchanged; do not re-grill. Print it with:
-  `python3 -c "import json;print(next(e['text'] for e in json.load(open('<pending file>')) if isinstance(e, dict) and e.get('hash')=='<hash>'))"`
+  `<skill-dir>/../../hooks/llpy -c "import json;print(next(e['text'] for e in json.load(open('<pending file>')) if isinstance(e, dict) and e.get('hash')=='<hash>'))"`
 
 ## State
 - Uncommitted: <files, or "clean">

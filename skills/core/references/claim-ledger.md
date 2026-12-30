@@ -127,21 +127,22 @@ the Mycelium plugin root (`$MYCELIUM_PLUGIN_ROOT`, the ancestor containing
 `.claude-plugin/` and `.codex-plugin/`):
 
 ```bash
+LLPY="$(cat .mycelium/plugin-root)/hooks/llpy"
 CLAIM_LEDGER="$MYCELIUM_PLUGIN_ROOT/skills/core/scripts/claim_ledger.py"
 
-python3 "$CLAIM_LEDGER" init --analysis my-analysis
-python3 "$CLAIM_LEDGER" check
-python3 "$CLAIM_LEDGER" plan-review --analysis-dir analysis/my-analysis --write
+"$LLPY" "$CLAIM_LEDGER" init --analysis my-analysis
+"$LLPY" "$CLAIM_LEDGER" check
+"$LLPY" "$CLAIM_LEDGER" plan-review --analysis-dir analysis/my-analysis --write
 # run the review; its report header carries **Claim ledger snapshot:** sha256:...
-python3 "$CLAIM_LEDGER" ingest-review .living/outputs/reviews/YYYY-MM-DD-review.md \
+"$LLPY" "$CLAIM_LEDGER" ingest-review .living/outputs/reviews/YYYY-MM-DD-review.md \
   --bind F1=C8:epistemic --bind F15=:hygiene --clear C1 --write
-python3 "$CLAIM_LEDGER" accept-assumption C8 a1 --by "PI Name" --write
-python3 "$CLAIM_LEDGER" resolve C8 F1 --status accepted_contingent --assumption a1 \
+"$LLPY" "$CLAIM_LEDGER" accept-assumption C8 a1 --by "PI Name" --write
+"$LLPY" "$CLAIM_LEDGER" resolve C8 F1 --status accepted_contingent --assumption a1 \
   --review .living/outputs/reviews/YYYY-MM-DD-review.md --write
-python3 "$CLAIM_LEDGER" flag-asset skcm_mut_count --caveat "44% 8-oxoG artifact" --by "PI Name" --write
-python3 "$CLAIM_LEDGER" unflag-asset skcm_mut_count --by "PI Name" \
+"$LLPY" "$CLAIM_LEDGER" flag-asset skcm_mut_count --caveat "44% 8-oxoG artifact" --by "PI Name" --write
+"$LLPY" "$CLAIM_LEDGER" unflag-asset skcm_mut_count --by "PI Name" \
   --note "re-called with the artifact filter" --write
-python3 "$CLAIM_LEDGER" gate-crystallize C1 C8
+"$LLPY" "$CLAIM_LEDGER" gate-crystallize C1 C8
 ```
 
 The first `ingest-review` of a report pins the evidence of every claim whose

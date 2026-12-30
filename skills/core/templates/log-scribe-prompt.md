@@ -52,7 +52,7 @@ SCRIBE_EOF
    - Tags: (empty)
    - Log link: [log]({{SESSION_ID}}-{{PROJECT_SLUG}}.md)
 8. Run:
-   `python3 {{UPSERT_SCRIPT}} {{REGISTRY_PATH}} {{SESSION_ID}} '<the constructed row>'`
+   `"$(cat .mycelium/plugin-root)/hooks/llpy" {{UPSERT_SCRIPT}} {{REGISTRY_PATH}} {{SESSION_ID}} '<the constructed row>'`
    The script atomically upserts (replace-if-exists, else append). The hook resolves the correct path to upsert_registry_row.py so this works whether mycelium is installed in-repo, via symlink, or in a sibling location.
 9. Return exactly one line to stdout:
    `log-scribe: <upserted|appended> session {{SESSION_ID}} | Summary: <first 60 chars>...`

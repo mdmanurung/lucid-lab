@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""usage: check_summary.py [--kind auto|rcheck|testthat|pytest|ruff] [--notes] [--exit-code] [LOG ...]
+"""usage: check_summary.py [--kind auto|rcheck|testthat|pytest|ruff] [--notes] [--exit-code] [--] [LOG ...]
 
 Turn package check output into one readout line for `tree.py run --readout-value`.
 
@@ -154,8 +154,16 @@ def main(argv):
     args = list(argv)
     while args:
         a = args.pop(0)
-        if a == "--kind" and args:
+        if a == "--":
+            files.extend(args)
+            break
+        if a == "--kind":
+            if not args:
+                print("check_summary: --kind requires a value", file=sys.stderr)
+                return 2
             kind = args.pop(0)
+        elif a.startswith("--kind="):
+            kind = a.split("=", 1)[1]
         elif a == "--notes":
             want_notes = True
         elif a == "--exit-code":
@@ -163,6 +171,13 @@ def main(argv):
         elif a in ("-h", "--help"):
             print(__doc__)
             return 0
+        elif a.startswith("-"):
+            hint = " (did you mean --exit-code?)" if a == "--exit" else ""
+            print(
+                "check_summary: unknown option {!r}{}; use -- before filenames starting with '-'".format(a, hint),
+                file=sys.stderr,
+            )
+            return 2
         else:
             files.append(a)
     if kind not in ("auto", "rcheck", "testthat", "pytest", "ruff"):

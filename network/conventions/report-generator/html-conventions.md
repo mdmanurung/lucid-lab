@@ -20,7 +20,7 @@ Reference implementation: `assets/html-example/` is a complete synthetic report 
 ## Prerequisites
 
 ```bash
-python skills/core/scripts/check_linter_versions.py "scitexlintr>=0.2"   # installed vs latest; never installs
+"$(cat .mycelium/plugin-root)/hooks/llpy" "$(cat .mycelium/plugin-root)/skills/core/scripts/check_linter_versions.py" "scitexlintr>=0.2"   # installed vs latest; never installs
 python -m pip install "scitexlintr>=0.2"   # only if the check says missing or too old (pinned git install: CONVENTION_PACK.yaml)
 which pdftocairo                            # only needed when a registered figure is a PDF
 ```
@@ -183,7 +183,7 @@ The same contract holds: data only from the figure's `data-sci-data` block, a me
 First run Phase 7 steps 1–2 (sync, then `--write`) so the reviewers see real values, not placeholder span text. Then pass the sub-agents a **reviewer copy** of the report in place of the `.tex` sources, with the same input lists and output contract (`references/phase-prompts.md`). Inlined figures and data make lines hundreds of kilobytes long; the reviewer copy replaces each inlined region with a one-line placeholder and keeps line numbers, so `file:line` findings point into the real report:
 
 ```bash
-python skills/core/scripts/sync_html_report.py [name]-report.html --manifest .manifest.json --reviewer-copy /tmp/[name]-review.html
+"$(cat .mycelium/plugin-root)/hooks/llpy" "$(cat .mycelium/plugin-root)/skills/core/scripts/sync_html_report.py" [name]-report.html --manifest .manifest.json --reviewer-copy /tmp/[name]-review.html
 ```
  Tell each reviewer to read only `<main>` — the text inside `<div id="deck">` is the slide deck, which Phase 9 reviews separately. In Phase 6, the "compiled PDF" input is the rendered page: give the reviewer the `.html` path and, when a browser is available, screenshots of each figure. Display-faithfulness checks compare each span's text to the manifest value through `unit` / `precision` / `display_html`, which scitexlintr already enforces; the reviewer's job there is the label next to the span.
 
@@ -195,12 +195,12 @@ The Phase 6.5 final prose pass reads a reviewer copy too, but not the one the Ph
 
 Run in order; the gate **must not proceed** past a failing step.
 
-1. **Record the linter version, then sync figures and data.** `python skills/core/scripts/check_linter_versions.py --record analysis/[name]/reports/.manifest.json "scitexlintr>=0.2"` writes the installed version into the manifest's `linters` object (it fails, recording nothing, if the linter is missing or below 0.2). Then:
-   `python skills/core/scripts/sync_html_report.py analysis/[name]/reports/[name]-report.html --manifest analysis/[name]/reports/.manifest.json`
+1. **Record the linter version, then sync figures and data.** `"$(cat .mycelium/plugin-root)/hooks/llpy" "$(cat .mycelium/plugin-root)/skills/core/scripts/check_linter_versions.py" --record analysis/[name]/reports/.manifest.json "scitexlintr>=0.2"` writes the installed version into the manifest's `linters` object (it fails, recording nothing, if the linter is missing or below 0.2). Then:
+   `"$(cat .mycelium/plugin-root)/hooks/llpy" "$(cat .mycelium/plugin-root)/skills/core/scripts/sync_html_report.py" analysis/[name]/reports/[name]-report.html --manifest analysis/[name]/reports/.manifest.json`
    A sha256 mismatch means a figure or data file changed after the manifest was built: re-run the analysis step if needed, refresh Phase 1, and sync again. Sync also checks every hash-linked number (`numbers[*].source`). A `stale-value`, `source-missing` or `source-invalid` number blocks it. The fix is to rerun the analysis that registers the number and redo Phase 1, never to edit the recorded hash.
 2. **Fill values.** `scitexlintr [name]-report.html --manifest=.manifest.json --write --fail-on=error` rewrites stale span text from the manifest. Review the diff — it is the list of numbers that changed.
 3. **Lint.** `scitexlintr [name]-report.html --manifest=.manifest.json --fail-on=error` must exit 0: no error-severity finding remains after waivers. (Without `--fail-on=error` the CLI exits 1 on warnings too.) Warnings follow the TeX gate's policy: fix real drift risks, and list intentional leftovers in the compile log — `--summary` counts them by rule. Two things the linter does not check: an integer percent typed as text (`95%`, skipped as typographic), and a typed figure number.
-4. **Structure.** `python skills/core/scripts/check_html_report.py --report-only --manifest .manifest.json [name]-report.html` must report zero errors (`--manifest` adds the hash-linked number freshness findings, the same as `check_report_values.py`) — `--report-only` skips the deck rules while the deck is still empty (before Phase 9); drop the flag once the slides exist. It checks placeholders, self-containment (no external scripts, styles, frames, or media — hyperlinks are fine), the runtime block, and every slide rule below. Its summary line reports the **main-text word count**, which stands in for the TeX page count in the shape budget at one conversion, about 500 words per page (the same one Phase 4 uses):
+4. **Structure.** `"$(cat .mycelium/plugin-root)/hooks/llpy" "$(cat .mycelium/plugin-root)/skills/core/scripts/check_html_report.py" --report-only --manifest .manifest.json [name]-report.html` must report zero errors (`--manifest` adds the hash-linked number freshness findings, the same as `check_report_values.py`) — `--report-only` skips the deck rules while the deck is still empty (before Phase 9); drop the flag once the slides exist. It checks placeholders, self-containment (no external scripts, styles, frames, or media — hyperlinks are fine), the runtime block, and every slide rule below. Its summary line reports the **main-text word count**, which stands in for the TeX page count in the shape budget at one conversion, about 500 words per page (the same one Phase 4 uses):
    - **Overview**: 2–5 pages → target 1,000–2,500 words; flag above 3,000.
    - **Overview + supplement** (DEFAULT): ≤ 12 pages of main text → target ≤ 6,000 words; flag above 7,000.
    - **Comprehensive**: flag below 2,500 words (under 5 pages).

@@ -29,7 +29,7 @@ Read only the entries connected to the task.
 - The `L-N` and `D-N` IDs in `INDEX.md` are positional: N is the heading's order when the index was generated. They are not written in the files, so `rg 'L-42'` usually finds nothing, and some headings carry older ID text that no longer matches. Search by title or tag instead, for example `rg -n '^#{2,3} .*<term>' .living/decisions.md` or `rg -n '^\*\*Tags\*\*:.*<tag>' .living/`.
 - Findings differ: topic files use `## F-NNN: Claim` headings, and `FINDINGS_REGISTRY.md` is a table keyed by the same IDs. `F-NNN` is written in the file and stable, so `rg -n 'F-036' .living/findings/` works.
 - In the brief, cite a decision or learning by heading title and line number, and a finding by `F-NNN` and topic file.
-- Optional helper: `python3 "$(cat .mycelium/plugin-root)/skills/core/scripts/recall_lessons.py" --living-dir .living/ --tag <tag>` (also `--id`, `--since`). Try it at most once. The pointer may be missing or point at an old install, and the script needs Python 3.7 or newer. On any error, fall back to direct reads; do not debug or repair Mycelium during grilling.
+- Optional helper: `"$(cat .mycelium/plugin-root)/hooks/llpy" "$(cat .mycelium/plugin-root)/skills/core/scripts/recall_lessons.py" --living-dir .living/ --tag <tag>` (also `--id`, `--since`). Try it at most once. The pointer may be missing or point at an old install, and the script needs Python 3.7 or newer. On any error, fall back to direct reads; do not debug or repair Mycelium during grilling.
 
 ## Stay hook-safe
 
