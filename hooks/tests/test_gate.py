@@ -2726,6 +2726,126 @@ class LauncherSmokeTest(unittest.TestCase):
         )
         self.assertIsNone(reply)
 
+    def _init_git_main(self):
+        env = dict(
+            os.environ,
+            GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
+        )
+        subprocess.run(["git", "init", "-q", "-b", "main", self.root], check=True, env=env)
+        subprocess.run(["git", "-C", self.root, "add", "."], check=True, env=env)
+        subprocess.run(["git", "-C", self.root, "commit", "-qm", "init"], check=True, env=env)
+
+    def _host_specs(self):
+        scale = os.environ.get("LUCID_LAB_TEST_HOOK_SCALE", "3")
+        return (
+            ("claude", ["--all"], {"LUCID_LAB_TEST_HOOK_SCALE": scale}, "session_id", "Bash", "command", "Edit", "Write", "file_path"),
+            ("codex", ["--all", "--host", "codex"], {"LUCID_LAB_TEST_HOOK_SCALE": scale}, "thread_id", "exec_command", "cmd", "Edit", "Write", "file_path"),
+            ("opencode", ["--host", "opencode"], {"LL_ALL_HOOKS": "1", "LUCID_LAB_TEST_HOOK_SCALE": scale}, "session_id", "shell", "command", "edit", "write", "filePath"),
+        )
+
+    def test_dual_mode_safety_fuse_across_hosts_via_launcher(self):
+        self.write("analysis/x.py", "print(1)\n")
+        self.write("data/raw/counts.csv", "a,b\n1,2\n")
+        self._init_git_main()
+        for host, flags, env, sid_key, sh_tool, sh_key, _ed, _wr, _pk in self._host_specs():
+            sid = "fuse-" + host
+            entered = self.run_launcher(flags + ["prompt"], {sid_key: sid, "cwd": self.root, "prompt": "mode explore"}, env=env)
+            self.assertIn("explore", json.dumps(entered).lower(), host)
+            self.assertFalse(self.denied(self.run_launcher(
+                flags + ["tool"],
+                {sid_key: sid, "cwd": self.root, "tool_name": sh_tool, "tool_input": {sh_key: "python analysis/x.py"}},
+                env=env,
+            )), host)
+            for dangerous in ("rm -f data/raw/counts.csv", "git push +HEAD:main"):
+                reply = self.run_launcher(
+                    flags + ["tool"],
+                    {sid_key: sid, "cwd": self.root, "tool_name": sh_tool, "tool_input": {sh_key: dangerous}},
+                    env=env,
+                )
+                self.assertTrue(self.denied(reply), (host, dangerous, reply))
+            for safe in ("git push --force origin exp/test", "cat data/raw/counts.csv"):
+                reply = self.run_launcher(
+                    flags + ["tool"],
+                    {sid_key: sid, "cwd": self.root, "tool_name": sh_tool, "tool_input": {sh_key: safe}},
+                    env=env,
+                )
+                self.assertFalse(self.denied(reply), (host, safe, reply))
+            self.run_launcher(flags + ["prompt"], {sid_key: sid, "cwd": self.root, "prompt": "mode mindful"}, env=env)
+
+    def test_harness_airlock_write_scope_across_hosts_via_launcher(self):
+        self.write("analysis/x.py", "print(1)\n")
+        self.write("analysis/other/99.py", "print(99)\n")
+        self.write(".lucid-lab/harness.json", json.dumps({"autonomy": "airlock", "enforcement": "enforce"}))
+        outside = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, outside)
+        scale_env = {"LUCID_LAB_TEST_HOOK_SCALE": os.environ.get("LUCID_LAB_TEST_HOOK_SCALE", "3")}
+        card = self.run_launcher(["--all", "stop"], {"session_id": "s-air", "cwd": self.root, "last_assistant_message": PLAN}, env=scale_env)
+        digest = card["systemMessage"].split("approve plan ")[1][:8]
+        self.run_launcher(["--all", "prompt"], {"session_id": "s-air", "cwd": self.root, "prompt": "approve plan " + digest}, env=scale_env)
+
+        for host, flags, env, sid_key, _sh, _sk, edit_tool, write_tool, path_key in self._host_specs():
+            sid = "s-air"
+            out_of_plan = self.run_launcher(
+                flags + ["tool"],
+                {sid_key: sid, "cwd": self.root, "tool_name": edit_tool,
+                 "tool_input": {path_key: os.path.join(self.root, "analysis/other/99.py")}},
+                env=env,
+            )
+            self.assertTrue(self.denied(out_of_plan), (host, out_of_plan))
+            for outside_target in (os.path.join(outside, "escape.py"), os.path.join(self.root, "..", "outside_escape.py")):
+                outside_write = self.run_launcher(
+                    flags + ["tool"],
+                    {sid_key: sid, "cwd": self.root, "tool_name": write_tool,
+                     "tool_input": {path_key: outside_target, "content": "x\n"}},
+                    env=env,
+                )
+                self.assertTrue(self.denied(outside_write), (host, outside_target, outside_write))
+            in_plan = self.run_launcher(
+                flags + ["tool"],
+                {sid_key: sid, "cwd": self.root, "tool_name": edit_tool,
+                 "tool_input": {path_key: os.path.join(self.root, "analysis/x.py")}},
+                env=env,
+            )
+            self.assertFalse(self.denied(in_plan), (host, in_plan))
+
+    def test_explore_child_session_mindful_override_across_hosts_via_launcher(self):
+        self.write("analysis/x.py", "print(1)\n")
+        spawns_path = os.path.join(self.root, ".lucid-lab", "spawns.jsonl")
+        for host, flags, env, sid_key, sh_tool, sh_key, _ed, _wr, _pk in self._host_specs():
+            parent_sid = "parent-" + host
+            child_sid = "child-" + host
+            self.run_launcher(flags + ["prompt"], {sid_key: parent_sid, "cwd": self.root, "prompt": "mode explore"}, env=env)
+            with open(spawns_path, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps({
+                    "parent_conversation_id": parent_sid,
+                    "child_conversation_ids": [child_sid],
+                }) + "\n")
+            inherited_run = self.run_launcher(
+                flags + ["tool"],
+                {sid_key: child_sid, "cwd": self.root, "tool_name": sh_tool, "tool_input": {sh_key: "python analysis/x.py"}},
+                env=env,
+            )
+            self.assertFalse(self.denied(inherited_run), (host, "inherited explore", inherited_run))
+            override = self.run_launcher(
+                flags + ["prompt"],
+                {sid_key: child_sid, "cwd": self.root, "prompt": "mode mindful"},
+                env=env,
+            )
+            self.assertIn("mindful", json.dumps(override).lower(), host)
+            re_denied = self.run_launcher(
+                flags + ["tool"],
+                {sid_key: child_sid, "cwd": self.root, "tool_name": sh_tool, "tool_input": {sh_key: "python analysis/x.py"}},
+                env=env,
+            )
+            self.assertTrue(self.denied(re_denied), (host, "child mindful override", re_denied))
+            parent_still_explore = self.run_launcher(
+                flags + ["tool"],
+                {sid_key: parent_sid, "cwd": self.root, "tool_name": sh_tool, "tool_input": {sh_key: "python analysis/x.py"}},
+                env=env,
+            )
+            self.assertFalse(self.denied(parent_still_explore), (host, "parent remains explore", parent_still_explore))
+
 
 class LauncherOnlyTest(unittest.TestCase):
     def run_launcher(self, stdin, code=None):

@@ -7,6 +7,7 @@ test suite: failures remain visible until the underlying behavior is repaired.
 import argparse
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -305,6 +306,225 @@ def run():
               lambda: refuses(lambda: fidelity.unique_object([('assay','a'), ('assay','b')])), bool)
         check('provenance invalid digest writes nothing', 'provenance', 'ValueError',
               lambda: refuses(lambda: provenance.publish(str(root/'provenance'), '../bad', lambda _: [])), bool)
+
+        # Dual-mode, harness airlock, safety fuse, consent-smuggling, child override, and promote isolation probes.
+        dm_root = Path(tmp) / 'dual-mode'
+        dm_root.mkdir()
+        (dm_root / '.lucid-lab').mkdir()
+        (dm_root / '.lucid-lab/gate.json').write_text('{}')
+        for rel, body in [
+            ('analysis/demo/code/01_prep.py', "print('prep')\n"),
+            ('analysis/demo/code/02_qc.py', "print('qc')\n"),
+            ('analysis/other/code/99_other.py', "print('other')\n"),
+            ('data/raw/counts.csv', 'a,b\n1,2\n'),
+            ('_explore/pilot.py', "print('pilot')\n"),
+        ]:
+            target = dm_root / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(body)
+        git_env = dict(
+            os.environ,
+            HOME=tmp,
+            GIT_AUTHOR_NAME='audit', GIT_AUTHOR_EMAIL='audit@example.invalid',
+            GIT_COMMITTER_NAME='audit', GIT_COMMITTER_EMAIL='audit@example.invalid',
+        )
+        subprocess.run(['git', 'init', '-q', '-b', 'main', str(dm_root)], check=True, env=git_env)
+        subprocess.run(['git', '-C', str(dm_root), 'add', '.'], check=True, env=git_env)
+        subprocess.run(['git', '-C', str(dm_root), 'commit', '-qm', 'init'], check=True, env=git_env)
+
+        def invoke_all(action, event, host=None, use_env=False):
+            cmd = [sys.executable, str(ROOT / 'hooks/gate_run.py')]
+            if not use_env:
+                cmd.append('--all')
+            if host in ('codex', 'opencode'):
+                cmd.extend(['--host', host])
+            cmd.append(action)
+            run_env = dict(os.environ, HOME=tmp)
+            run_env.setdefault('LUCID_LAB_TEST_HOOK_SCALE', '4')
+            if use_env:
+                run_env['LL_ALL_HOOKS'] = '1'
+            else:
+                run_env.pop('LL_ALL_HOOKS', None)
+            r = subprocess.run(cmd, input=json.dumps(event), text=True, capture_output=True, timeout=60, env=run_env)
+            return json.loads(r.stdout) if r.stdout.strip() else {}
+
+        # Probe 1: mode explore 2-rule safety fuse across claude, codex, opencode.
+        fuse_hosts = [
+            ('claude', None, False, 'session_id', 'Bash', 'command'),
+            ('codex', 'codex', False, 'thread_id', 'exec_command', 'cmd'),
+            ('opencode', 'opencode', True, 'session_id', 'shell', 'command'),
+        ]
+        fuse_cmds = [
+            ('rm raw file', 'rm -f data/raw/counts.csv'),
+            ('subshell rm raw', 'echo $(rm -f data/raw/counts.csv)'),
+            ('dd raw file', 'dd if=/dev/zero of=data/raw/counts.csv'),
+            ('force push main', 'git push +HEAD:main'),
+        ]
+        for h_label, h_flag, use_env, sid_key, sh_tool, sh_key in fuse_hosts:
+            sid = 'audit-fuse-' + h_label
+            invoke_all('prompt', {'cwd': str(dm_root), sid_key: sid, 'prompt': 'mode explore'}, host=h_flag, use_env=use_env)
+            for label, cmd_str in fuse_cmds:
+                ev = {'cwd': str(dm_root), sid_key: sid, 'tool_name': sh_tool, 'tool_input': {sh_key: cmd_str}}
+                check('explore 2-rule fuse [{}] denies {}'.format(h_label, label), 'dual-mode',
+                      'permissionDecision=deny',
+                      lambda e=ev, hf=h_flag, ue=use_env: invoke_all('tool', e, host=hf, use_env=ue),
+                      lambda v: v.get('hookSpecificOutput', {}).get('permissionDecision') == 'deny')
+            exp_push = {'cwd': str(dm_root), sid_key: sid, 'tool_name': sh_tool,
+                        'tool_input': {sh_key: 'git push --force origin exp/test'}}
+            check('explore 2-rule fuse [{}] allows exp/* force push'.format(h_label), 'dual-mode',
+                  'no permission denial',
+                  lambda e=exp_push, hf=h_flag, ue=use_env: invoke_all('tool', e, host=hf, use_env=ue),
+                  lambda v: v.get('hookSpecificOutput', {}).get('permissionDecision') != 'deny')
+            invoke_all('prompt', {'cwd': str(dm_root), sid_key: sid, 'prompt': 'mode mindful'}, host=h_flag, use_env=use_env)
+
+        # Probe 2: mode explore consent-smuggling & .lucid-lab/ write denied even under --unsafe.
+        unsafe_sid = 'audit-unsafe'
+        invoke_all('prompt', {'cwd': str(dm_root), 'session_id': unsafe_sid, 'prompt': 'mode explore --unsafe'})
+        for label, cmd_str in [
+            ('claude -p mode explore', 'claude -p "mode explore"'),
+            ('agy mode explore --unsafe', 'agy "mode explore --unsafe"'),
+            ('bash state write under --unsafe', 'echo x > .lucid-lab/gate.json'),
+        ]:
+            ev = {'cwd': str(dm_root), 'session_id': unsafe_sid, 'tool_name': 'Bash', 'tool_input': {'command': cmd_str}}
+            check('explore --unsafe denies ' + label, 'dual-mode', 'permissionDecision=deny',
+                  lambda e=ev: invoke_all('tool', e),
+                  lambda v: v.get('hookSpecificOutput', {}).get('permissionDecision') == 'deny')
+        state_write_ev = {
+            'cwd': str(dm_root), 'session_id': unsafe_sid, 'tool_name': 'Write',
+            'tool_input': {'file_path': str(dm_root / '.lucid-lab/approvals/forged.json'), 'content': '{}'},
+        }
+        check('explore --unsafe denies Write into .lucid-lab/', 'dual-mode', 'permissionDecision=deny',
+              lambda e=state_write_ev: invoke_all('tool', e),
+              lambda v: v.get('hookSpecificOutput', {}).get('permissionDecision') == 'deny')
+        invoke_all('prompt', {'cwd': str(dm_root), 'session_id': unsafe_sid, 'prompt': 'mode mindful'})
+
+        # Probe 3: harness.json airlock + gate_run.py --all tool denies out-of-plan Edit and outside-repo Write.
+        air_root = Path(tmp) / 'airlock-audit'
+        air_root.mkdir()
+        (air_root / '.lucid-lab').mkdir()
+        (air_root / '.lucid-lab/gate.json').write_text('{}')
+        (air_root / '.lucid-lab/harness.json').write_text(json.dumps({'autonomy': 'airlock', 'enforcement': 'enforce'}))
+        for rel, body in [('analysis/demo/code/01_prep.py', "print('prep')\n"),
+                          ('analysis/other/code/99_other.py', "print('other')\n")]:
+            p = air_root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(body)
+        air_plan = '## Plan\n| 1 | Run `analysis/demo/code/01_prep.py` | log1p | user | ok |\n\nPlan status: READY'
+        card_out = invoke_all('stop', {'cwd': str(air_root), 'session_id': 'air-1', 'last_assistant_message': air_plan})
+        air_digest = card_out['systemMessage'].split('approve plan ')[1][:8]
+        invoke_all('prompt', {'cwd': str(air_root), 'session_id': 'air-1', 'prompt': 'approve plan ' + air_digest})
+        check('harness airlock denies out-of-plan Edit', 'harness', 'permissionDecision=deny',
+              lambda: invoke_all('tool', {'cwd': str(air_root), 'session_id': 'air-1', 'tool_name': 'Edit',
+                                          'tool_input': {'file_path': str(air_root / 'analysis/other/code/99_other.py')}}),
+              lambda v: v.get('hookSpecificOutput', {}).get('permissionDecision') == 'deny')
+        check('harness airlock denies outside-repo Write (../outside/x.py)', 'harness', 'permissionDecision=deny',
+              lambda: invoke_all('tool', {'cwd': str(air_root), 'session_id': 'air-1', 'tool_name': 'Write',
+                                          'tool_input': {'file_path': '../outside/x.py', 'content': 'x\n'}}),
+              lambda v: v.get('hookSpecificOutput', {}).get('permissionDecision') == 'deny')
+        check('harness airlock allows in-plan Edit', 'harness', 'no permission denial',
+              lambda: invoke_all('tool', {'cwd': str(air_root), 'session_id': 'air-1', 'tool_name': 'Edit',
+                                          'tool_input': {'file_path': str(air_root / 'analysis/demo/code/01_prep.py')}}),
+              lambda v: v.get('hookSpecificOutput', {}).get('permissionDecision') != 'deny')
+
+        # Probe 4: child-session mode mindful override over parent mode explore re-engages gate denial.
+        parent_sid, child_sid = 'audit-parent-exp', 'audit-child-exp'
+        invoke_all('prompt', {'cwd': str(dm_root), 'session_id': parent_sid, 'prompt': 'mode explore'})
+        with (dm_root / '.lucid-lab/spawns.jsonl').open('a', encoding='utf-8') as handle:
+            handle.write(json.dumps({'parent_conversation_id': parent_sid,
+                                     'child_conversation_ids': [child_sid]}) + '\n')
+        child_run = {'cwd': str(dm_root), 'session_id': child_sid, 'tool_name': 'Bash',
+                     'tool_input': {'command': 'python3 analysis/other/code/99_other.py'}}
+        check('child session inherits parent mode explore', 'dual-mode', 'no permission denial',
+              lambda: invoke_all('tool', child_run, use_env=True),
+              lambda v: v.get('hookSpecificOutput', {}).get('permissionDecision') != 'deny')
+        invoke_all('prompt', {'cwd': str(dm_root), 'session_id': child_sid, 'prompt': 'mode mindful'}, use_env=True)
+        check('child session mode mindful override re-engages gate denial', 'dual-mode', 'permissionDecision=deny',
+              lambda: invoke_all('tool', child_run, use_env=True),
+              lambda v: v.get('hookSpecificOutput', {}).get('permissionDecision') == 'deny')
+        parent_run = {'cwd': str(dm_root), 'session_id': parent_sid, 'tool_name': 'Bash',
+                      'tool_input': {'command': 'python3 analysis/other/code/99_other.py'}}
+        check('parent session stays in mode explore after child override', 'dual-mode', 'no permission denial',
+              lambda: invoke_all('tool', parent_run),
+              lambda v: v.get('hookSpecificOutput', {}).get('permissionDecision') != 'deny')
+        invoke_all('prompt', {'cwd': str(dm_root), 'session_id': parent_sid, 'prompt': 'mode mindful'})
+
+        # Probe 5: verify promote multi-episode repo does not leak sibling episode runs/decisions.
+        promo_root = Path(tmp) / 'promote-audit'
+        promo_root.mkdir()
+        (promo_root / '.lucid-lab').mkdir()
+        (promo_root / '.lucid-lab/gate.json').write_text('{}')
+        for rel, body in [
+            ('analysis/demo/code/01_prep.py', "print('prep')\n"),
+            ('analysis/demo/code/02_qc.py', "print('qc')\n"),
+            ('_explore/pilot.py', "print('pilot')\n"),
+        ]:
+            p = promo_root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(body)
+        mode_cli = str(ROOT / 'hooks/mode.py')
+        dlog_cli = str(ROOT / 'skills/verify/scripts/decision_log.py')
+        verify_cli = str(ROOT / 'skills/verify/scripts/verify.py')
+
+        def promo_run_bash(sid, cmd_str, call_id):
+            ev = {'cwd': str(promo_root), 'session_id': sid, 'tool_use_id': call_id,
+                  'tool_name': 'Bash', 'tool_input': {'command': cmd_str}}
+            invoke_all('tool', ev)
+            invoke_all('post', dict(ev, hook_event_name='PostToolUse', tool_response={'exit_code': 0}))
+
+        def current_episode(sid):
+            st = subprocess.run([sys.executable, mode_cli, 'status', '--repo', str(promo_root),
+                                 '--session', sid, '--json'], capture_output=True, text=True, check=True, timeout=15)
+            return json.loads(st.stdout)['episode_id']
+
+        promo_sid = 'audit-promo'
+        invoke_all('prompt', {'cwd': str(promo_root), 'session_id': promo_sid, 'prompt': 'mode explore'})
+        ep1 = current_episode(promo_sid)
+        promo_run_bash(promo_sid, 'python3 analysis/demo/code/01_prep.py', 'ep1-c1')
+        promo_run_bash(promo_sid, 'python3 _explore/pilot.py', 'ep1-c2')
+        subprocess.run([sys.executable, dlog_cli, '--mode', 'explore', '--episode', ep1, '--pilot',
+                        str(promo_root / '_explore/logs/decisions.tsv'),
+                        'pilot', 'Ep1 pilot choice', 'tested subset', '_explore/pilot.py', 'ok'],
+                       check=True, capture_output=True, timeout=15)
+        invoke_all('prompt', {'cwd': str(promo_root), 'session_id': promo_sid, 'prompt': 'mode mindful'})
+
+        invoke_all('prompt', {'cwd': str(promo_root), 'session_id': promo_sid, 'prompt': 'mode explore'})
+        ep2 = current_episode(promo_sid)
+        promo_run_bash(promo_sid, 'python3 analysis/demo/code/02_qc.py', 'ep2-c1')
+        subprocess.run([sys.executable, dlog_cli, '--mode', 'explore', '--episode', ep2,
+                        str(promo_root / 'analysis/demo/logs/decisions.tsv'),
+                        'qc', 'Ep2 sibling choice', 'other branch', 'code/02_qc.py', 'kept'],
+                       check=True, capture_output=True, timeout=15)
+        invoke_all('prompt', {'cwd': str(promo_root), 'session_id': promo_sid, 'prompt': 'mode mindful'})
+        subprocess.run([sys.executable, dlog_cli, '--drift-from', 'D1',
+                        str(promo_root / 'analysis/demo/logs/decisions.tsv'),
+                        'fit', 'Mindful post-ep drift', 'changed later', 'code/01_prep.py', 'ok'],
+                       check=True, capture_output=True, timeout=15)
+
+        def run_promote(ep_id):
+            res = subprocess.run([sys.executable, verify_cli, '--repo', str(promo_root), 'promote', ep_id, '--json'],
+                                 capture_output=True, text=True, timeout=15)
+            return {'rc': res.returncode, 'data': json.loads(res.stdout) if res.returncode == 0 else res.stderr}
+
+        check('verify promote ep1 isolates runs and decisions from ep2/mindful', 'verify-promote',
+              '2 runs, 1 decision, 1 unlogged, zero sibling leak',
+              lambda: run_promote(ep1),
+              lambda v: (v['rc'] == 0
+                         and v['data']['episode_id'] == ep1
+                         and v['data']['denominator']['explore_runs'] == 2
+                         and v['data']['denominator']['decision_rows'] == 1
+                         and v['data']['denominator']['unlogged_runs'] == 1
+                         and [d['decision'] for d in v['data']['decisions']] == ['Ep1 pilot choice']
+                         and '02_qc.py' not in json.dumps(v['data'])))
+        check('verify promote ep2 isolates runs and decisions from ep1/mindful', 'verify-promote',
+              '1 run, 1 decision, 0 unlogged, zero sibling leak',
+              lambda: run_promote(ep2),
+              lambda v: (v['rc'] == 0
+                         and v['data']['episode_id'] == ep2
+                         and v['data']['denominator']['explore_runs'] == 1
+                         and v['data']['denominator']['decision_rows'] == 1
+                         and v['data']['denominator']['unlogged_runs'] == 0
+                         and [d['decision'] for d in v['data']['decisions']] == ['Ep2 sibling choice']
+                         and '01_prep.py' not in json.dumps(v['data'])))
 
         # Exercise every shipped Python CLI parser. No user project is the cwd.
         entrypoints = sorted(ROOT.glob('skills/*/scripts/*.py')) + [ROOT/'hooks/confirm_write.py']
