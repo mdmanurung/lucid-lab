@@ -54,7 +54,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 ### (a) Typed commands
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: [Commands](../commands.md), "Typed commands". The gate reads each from your prompt in `hooks/gate.py`, `hooks/focus.py` and `hooks/whereami.py`.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: [Commands](../commands.md), "Typed commands". The gate reads each from your prompt in `hooks/gate.py`, `hooks/mode.py`, `hooks/focus.py` and `hooks/whereami.py`.
 
 | You type | Meaning |
 |---|---|
@@ -65,6 +65,12 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `approve <number>` | Answer the comprehension question when `checkpoint_steps` is set. |
 | `card <hash>` | Show the full card. Add `checks` or `diff` for one part. |
 | `freeze <hash>` | Show the freeze card: scripts changed since approval, with diffs. |
+| `mode explore` | Enter session-scoped ungated `explore` mode (no approval cards, no `LUCID_LAB_EXPLORE=1` prefix; auto-returns to `mindful` on new sessions). |
+| `mode explore <hash>` | Enter session-scoped `explore` detour bounded to an active approved plan's analysis paths. |
+| `mode explore --repo` | Enter repo-wide ungated `explore` mode while keeping `where`, `focus`, and `mode status` active. |
+| `mode explore --unsafe` | Enter session-scoped `explore` mode without the 2-rule catastrophic fuse (keeps `.lucid-lab/` approval-forgery wall). |
+| `mode mindful` | Return to gated `mindful` harness mode and run the Re-Entry Airlock check. |
+| `mode status` | Show the deterministic active mode, scope, safety floor, and host-enforced capabilities. |
 | `allow explore`, `explore on` | Allow exploratory runs (prefixed `LUCID_LAB_EXPLORE=1`) for this session. |
 | `allow explore <hash>`, `explore on <hash>` | The same, limited to that plan's analysis paths. |
 | `stop explore`, `explore off` | End the explore permission. |

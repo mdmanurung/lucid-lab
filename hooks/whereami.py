@@ -807,19 +807,33 @@ def save(root, rel, text):
     return os.path.relpath(path, root)
 
 
+def _mode_prefix(root, session_id=None, cwd=None, config=None):
+    if not root or not os.path.isdir(os.path.join(root, ".lucid-lab")):
+        return ""
+    try:
+        import mode as mode_mod
+        st = mode_mod.resolve(root, session_id, cwd)
+        if st["mode"] == "explore":
+            return mode_mod.badge(st, config) + "\n"
+    except Exception:
+        pass
+    return ""
+
+
 def answer(root, cwd, mode=None, session_id=None, config=None, write=True):
     """The text for one `where` request."""
+    prefix = _mode_prefix(root, session_id, cwd, config)
     if mode == "all":
-        return render_all(root, config, cwd)
+        return prefix + render_all(root, config, cwd)
     rel = locate(root, cwd, session_id)
     if rel is None:
-        return ("No analysis found here. Type `focus <folder>`, or `where all` to list them.")
+        return prefix + ("No analysis found here. Type `focus <folder>`, or `where all` to list them.")
     if not os.path.isdir(os.path.join(root, rel)):  # the open focus names a folder that was moved or deleted
-        return ("The focused folder {} no longer exists. Type `focus end` to close the focus, "
-                "or `focus switch <folder>` to pick another.".format(rel))
+        return prefix + ("The focused folder {} no longer exists. Type `focus end` to close the focus, "
+                         "or `focus switch <folder>` to pick another.".format(rel))
     f = facts(root, rel)
     card = render_card(f)
-    out = render_short(f) if mode == "short" else card
+    out = prefix + (render_short(f) if mode == "short" else card)
     saved = save(root, rel, card) if write else None
     return out + ("\n\nSaved: " + saved if saved else "")
 

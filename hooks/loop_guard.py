@@ -880,7 +880,18 @@ def handle_event(action, event, root=None, after=None):
             return {}
         if HERE not in sys.path:
             sys.path.insert(0, HERE)
-        reply = tool_hook(event, mode, root) if action == "tool" else stop_hook(event, mode, root, pending)
+        import mode as mode_mod
+        if mode_mod.is_native_explore(root, event.get("session_id"), event.get("cwd")):
+            if action == "stop":
+                return {}
+            # In explore mode keep only hashed evaluator protection (prevents reward hacking if user froze an evaluator).
+            if edit_targets(event):
+                problems = evaluator_problems(event, root)
+                reply = respond(problems, mode) if problems else {}
+            else:
+                reply = {}
+        else:
+            reply = tool_hook(event, mode, root) if action == "tool" else stop_hook(event, mode, root, pending)
     except Exception as err:
         print("loop guard: {}: {}".format(type(err).__name__, err), file=sys.stderr)
         try:

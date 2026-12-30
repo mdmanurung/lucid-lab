@@ -878,6 +878,11 @@ def handle_event(action, event, root, after=None):
     """Dispatch one companion lifecycle event; fails open ({}) on disabled mode or missing root."""
     if not root or companions_mode(root) == "off":
         return {}
+    import mode as mode_mod
+    sid = event.get("session_id") if isinstance(event, dict) else None
+    cwd = event.get("cwd") if isinstance(event, dict) else None
+    if mode_mod.is_ungated(root, sid, cwd):
+        return {}
     mode = companions_mode(root)
     host = event.get("host") if isinstance(event, dict) else None
     import lucid_coder

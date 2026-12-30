@@ -38,7 +38,8 @@ The `.jsonl` logs and `explore.log` only grow. Nothing trims them.
 | `explore-grants/<session>.json` | gate, on `allow explore` | gate | the session's explore permission, with its scope if bounded | No |
 | `explore.log` | gate | gate (Stop notice) | one line per explore run | No |
 | `hints.json` | gate, on `hints on` | gate | the hints switch | No: hint rules are not frozen |
-| `off.json` | gate, on `gate off` | gate | the gate switch; while it exists the gate hooks are silent (the task tracker has its own switch) | No |
+| `off.json` | gate, on `gate off` | gate, `hooks/mode.py` | legacy gate switch; while it exists the gate hooks are silent (`mode explore --repo` is the dual-mode equivalent) | No |
+| `mode/<session>.json`, `mode/repo.json` | `hooks/mode.py`, on your `mode explore` / `mode mindful` commands | `hooks/mode.py` and all lifecycle hooks (`gate.py`, `runtime.py`, `antigravity.py`, `guardrails.py`, `companions.py`, `loop_guard.py`, `task_track.py`, `whereami.py`) | active dual-mode state (`lucid-lab.mode.v1`, `schema_version: 1`: `mindful` or `explore`, scope, `episode_id`, optional `plan_scope`, `safety_floor`, `explore_base_head`) | No |
 | `goal/<session>.json` | gate on `/goal <condition>`, or `hooks/goal_bridge.py` (`ll goal`) | gate, `hooks/goal_bridge.py` | legacy Claude Code goal pause (no `mode` key) or Antigravity gated `/goal` contract (`mode: "gated"`, `schema_version: 1`, `state`, `owner`, `plan_hash`, caps, `sticky_companion_blockers`, `slurm_watch`) | No |
 | `tools.json` | `init --tools` | gate, `verify` | where `scilintr` and an `Rscript` with scilintr are | Yes |
 | `models.json` | you (optional) | `hooks/model_tier.py`, `hooks/guardrails.py`, Antigravity workflows | optional model-tier routing (`lucid-lab.models.v1`, `schema_version: 1`) | No |

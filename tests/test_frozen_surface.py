@@ -19,7 +19,7 @@ PAGE = os.path.join(REPO, "docs", "reference", "compatibility.md")
 STATE_PAGE = os.path.join(REPO, "docs", "reference", "state-files.md")
 QUESTIONS_PAGE = os.path.join(REPO, "skills", "grill", "references", "questions-schema.md")
 ENV_VARS = ("LUCID_LAB_PYTHON", "LUCID_LAB_EXPLORE", "LUCID_LAB_REEXEC")
-PROMPT_FILES = ("hooks/gate.py", "hooks/focus.py", "hooks/whereami.py")
+PROMPT_FILES = ("hooks/gate.py", "hooks/mode.py", "hooks/focus.py", "hooks/whereami.py")
 
 
 def read(rel):

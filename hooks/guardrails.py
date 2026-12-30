@@ -33,6 +33,7 @@ if HERE not in sys.path:
 
 import gate  # noqa: E402
 import loop_guard  # noqa: E402
+import mode as mode_mod  # noqa: E402
 import model_tier  # noqa: E402
 import task_track  # noqa: E402
 
@@ -126,10 +127,10 @@ def _clean_pre_reply(reply):
     return out
 
 
-def _is_gate_active(gate_root):
+def _is_gate_active(gate_root, session_id=None, cwd=None):
     if not gate_root:
         return False
-    return not os.path.isfile(os.path.join(gate_root, ".lucid-lab", "off.json"))
+    return not mode_mod.is_ungated(gate_root, session_id, cwd)
 
 
 def _read_tail_jsonl(path, max_bytes=MAX_TAIL_BYTES):
@@ -279,7 +280,7 @@ def _check_approved_plan(gate_root, session_id):
 
 
 def _check_editing_worker_gate(tool_name, args, cwd, gate_root, session_id):
-    if not _is_gate_active(gate_root):
+    if not _is_gate_active(gate_root, session_id, cwd):
         return None
     if tool_name == "swarm":
         if args.get("action") != "add":
@@ -494,7 +495,13 @@ def _resolve_git_subcommand(where, git_dir, sub, rest, inline, alias_cache):
     return sub, rest
 
 
-def _check_destructive_git(command, cwd, gate_root):
+def _is_disposable_explore_branch(branch):
+    if not isinstance(branch, str) or not branch:
+        return False
+    return branch.startswith("exp/") or branch.startswith("detour/")
+
+
+def _check_destructive_git(command, cwd, gate_root, explore_fuse=False):
     if not gate_root or not isinstance(command, str) or not command.strip():
         return None
     alias_cache = {}
@@ -507,7 +514,12 @@ def _check_destructive_git(command, cwd, gate_root):
 
         matched_rules = []
         if real_sub == "reset" and "--hard" in opts:
-            matched_rules.append(GIT_P0_MAP["reset_hard"])
+            if explore_fuse:
+                branch = mode_mod.current_branch(where)
+                if not _is_disposable_explore_branch(branch):
+                    matched_rules.append(GIT_P0_MAP["reset_hard"])
+            else:
+                matched_rules.append(GIT_P0_MAP["reset_hard"])
         elif real_sub == "push" and not (opts & {"--dry-run", "-n"}):
             positional = [w for w in real_rest if w != "--" and not w.startswith("-")]
             has_short_f = any(
@@ -517,31 +529,31 @@ def _check_destructive_git(command, cwd, gate_root):
             has_plus_ref = any(w.startswith("+") and len(w) > 1 for w in positional[1:])
             if "--force" in opts or has_short_f or has_plus_ref:
                 matched_rules.append(GIT_P0_MAP["push_force"])
-            elif any(w == "--force-with-lease" or w.startswith("--force-with-lease=") for w in opts):
+            elif not explore_fuse and any(w == "--force-with-lease" or w.startswith("--force-with-lease=") for w in opts):
                 if any(w in PROTECTED_BRANCHES or w.endswith(":main") or w.endswith(":master") for w in positional[1:]):
                     matched_rules.append(GIT_P1_MAP["push_force_with_lease_main"])
                 else:
                     matched_rules.append(GIT_P1_MAP["push_force_with_lease"])
-        elif real_sub == "clean" and not (opts & {"--dry-run", "-n"}):
+        elif not explore_fuse and real_sub == "clean" and not (opts & {"--dry-run", "-n"}):
             has_f = "--force" in opts or any(
                 w.startswith("-") and not w.startswith("--") and "f" in w[1:]
                 for w in opts
             )
             if has_f:
                 matched_rules.append(GIT_P1_MAP["clean_force"])
-        elif real_sub == "checkout":
+        elif not explore_fuse and real_sub == "checkout":
             if "--" in real_rest:
                 after = real_rest[real_rest.index("--") + 1 :]
                 if "." in after:
                     matched_rules.append(GIT_P1_MAP["checkout_dot"])
-        elif real_sub == "restore":
+        elif not explore_fuse and real_sub == "restore":
             positional = [w for w in real_rest if w != "--" and not w.startswith("-")]
             if "." in positional:
                 matched_rules.append(GIT_P1_MAP["restore_dot"])
-        elif real_sub == "branch":
+        elif not explore_fuse and real_sub == "branch":
             if "-D" in opts or any(w.startswith("-") and not w.startswith("--") and "D" in w[1:] for w in opts):
                 matched_rules.append(GIT_P1_MAP["branch_delete_force"])
-        elif real_sub == "stash":
+        elif not explore_fuse and real_sub == "stash":
             positional = [w for w in real_rest if not w.startswith("-")]
             if positional and positional[0] == "drop":
                 matched_rules.append(GIT_P1_MAP["stash_drop"])
@@ -584,13 +596,15 @@ def _file_tool_targets(tool_name, args):
     return targets
 
 
-def _check_data_writes(tool_name, args, cwd, gate_root):
+def _check_data_writes(tool_name, args, cwd, gate_root, raw_only=False):
     if not gate_root:
         return None
+    def _matches(hit):
+        return (hit == "data/raw") if raw_only else bool(hit)
     if tool_name in EDIT_FILE_TOOLS:
         for target in _file_tool_targets(tool_name, args):
             hit = _is_under_data(target, cwd, gate_root)
-            if hit:
+            if _matches(hit):
                 return {
                     "decision": "force_ask",
                     "reason": "Write under {}/ ({}) requires explicit confirmation.".format(hit, target),
@@ -609,7 +623,7 @@ def _check_data_writes(tool_name, args, cwd, gate_root):
         if dest.startswith("&") or dest in ("/dev/null", "/dev/stdout", "/dev/stderr"):
             continue
         hit = _is_under_data(dest, cwd, gate_root)
-        if hit:
+        if _matches(hit):
             return {
                 "decision": "force_ask",
                 "reason": "Shell redirection writes under {}/ ({}); confirm explicitly.".format(hit, dest),
@@ -626,7 +640,7 @@ def _check_data_writes(tool_name, args, cwd, gate_root):
                 if arg.startswith("-"):
                     continue
                 hit = _is_under_data(arg, folder, gate_root)
-                if hit:
+                if _matches(hit):
                     return {
                         "decision": "force_ask",
                         "reason": "{} targets {}/ ({}); confirm explicitly.".format(exe, hit, arg),
@@ -636,7 +650,7 @@ def _check_data_writes(tool_name, args, cwd, gate_root):
             if len(non_opts) >= 2:
                 dest = non_opts[-1]
                 hit = _is_under_data(dest, folder, gate_root)
-                if hit:
+                if _matches(hit):
                     return {
                         "decision": "force_ask",
                         "reason": "{} writes to {}/ ({}); confirm explicitly.".format(exe, hit, dest),
@@ -647,7 +661,7 @@ def _check_data_writes(tool_name, args, cwd, gate_root):
                     if arg.startswith("-"):
                         continue
                     hit = _is_under_data(arg, folder, gate_root)
-                    if hit:
+                    if _matches(hit):
                         return {
                             "decision": "force_ask",
                             "reason": "{} -i modifies {}/ ({}) in place; confirm explicitly.".format(exe, hit, arg),
@@ -658,7 +672,7 @@ def _check_data_writes(tool_name, args, cwd, gate_root):
                     paths = grest[grest.index("--") + 1 :] if "--" in grest else [w for w in grest if not w.startswith("-")]
                     for arg in paths:
                         hit = _is_under_data(arg, where, gate_root)
-                        if hit:
+                        if _matches(hit):
                             return {
                                 "decision": "force_ask",
                                 "reason": "git {} modifies {}/ ({}); confirm explicitly.".format(sub, hit, arg),
@@ -677,6 +691,7 @@ def _prompt_has_consent_phrase(prompt_text):
             gate.APPROVE.match(stripped)
             or gate.EXPLORE_GRANT.match(stripped)
             or gate.GATE_TOGGLE.match(stripped)
+            or mode_mod.MODE_CMD.match(stripped)
             or gate.SEND_PACKET.search(stripped)
             or gate.CONFIRM_WRITE.search(stripped)
         ):
@@ -684,7 +699,7 @@ def _prompt_has_consent_phrase(prompt_text):
     return None
 
 
-def _check_schedule(args, gate_root, session_id):
+def _check_schedule(args, gate_root, session_id, check_runaway=True):
     prompt_text = args.get("Prompt") or ""
     consent_hit = _prompt_has_consent_phrase(prompt_text)
     if consent_hit:
@@ -692,7 +707,7 @@ def _check_schedule(args, gate_root, session_id):
             "decision": "deny",
             "reason": "schedule Prompt cannot contain gate consent phrase ({!r}).".format(consent_hit),
         }
-    if not _is_gate_active(gate_root):
+    if not check_runaway:
         return None
     is_daemon = bool(args.get("IsDaemon"))
     has_cron = isinstance(args.get("CronExpression"), str) and bool(args["CronExpression"].strip())
@@ -708,7 +723,7 @@ def _check_schedule(args, gate_root, session_id):
             kind = "daemon schedule" if is_daemon else "unbounded cron schedule (MaxIterations unset or > {})".format(MAX_SCHEDULE_ITERATIONS)
             return {
                 "decision": "force_ask",
-                "reason": "{} on a gated repository without an approved plan requires explicit confirmation.".format(kind),
+                "reason": "{} without an approved plan requires explicit confirmation.".format(kind),
             }
     return None
 
@@ -826,11 +841,14 @@ def _record_spawn(payload, gate_root, records):
             "prompt_preview": redacted,
         }
 
+    mode_st = mode_mod.resolve(gate_root, parent_cid, payload.get("cwd"))
     row = {
         "schema": SPAWN_SCHEMA,
         "schema_version": SPAWN_SCHEMA_VERSION,
         "ts": time.time(),
         "host": "antigravity",
+        "mode": mode_st["mode"],
+        "episode_id": mode_st.get("episode_id"),
         "parent_conversation_id": parent_cid,
         "step_idx": step_idx,
         "call_id": call.get("id"),
@@ -877,20 +895,33 @@ def handle_event(action, payload, gate_root, state=None, records=None):
     cwd = args.get("Cwd") or payload.get("cwd") or gate_root
     session_id = payload.get("conversationId") or ""
 
+    mode_st = mode_mod.resolve(gate_root, session_id, cwd)
+    ungated = mode_st["mode"] == "explore" and not mode_st["legacy_prefix_required"]
+    native_explore = mode_st["mode"] == "explore" and mode_st["source"] in ("session", "parent_session", "repo")
+    unsafe_floor = native_explore and mode_st.get("safety_floor") == "unsafe"
+
     result = {"decision": "allow"}
-    if tool_name in ("swarm", "run_workflow", "invoke_subagent"):
+    if not ungated and tool_name in ("swarm", "run_workflow", "invoke_subagent"):
         result = merge_decisions(result, _check_editing_worker_gate(tool_name, args, cwd, gate_root, session_id))
         if result["decision"] == "deny":
             return result
-    if tool_name == "swarm" and args.get("action") == "kill":
+    if not ungated and tool_name == "swarm" and args.get("action") == "kill":
         result = merge_decisions(result, _check_swarm_kill(args, gate_root))
     if tool_name == "schedule":
-        result = merge_decisions(result, _check_schedule(args, gate_root, session_id))
+        check_runaway = (not ungated) or (native_explore and not unsafe_floor)
+        result = merge_decisions(result, _check_schedule(args, gate_root, session_id, check_runaway=check_runaway))
         if result["decision"] == "deny":
             return result
-    if tool_name == "run_command":
-        result = merge_decisions(result, _check_destructive_git(args.get("CommandLine") or "", cwd, gate_root))
-    result = merge_decisions(result, _check_data_writes(tool_name, args, cwd, gate_root))
+    if not unsafe_floor:
+        if tool_name == "run_command":
+            result = merge_decisions(
+                result,
+                _check_destructive_git(args.get("CommandLine") or "", cwd, gate_root, explore_fuse=native_explore),
+            )
+        result = merge_decisions(
+            result,
+            _check_data_writes(tool_name, args, cwd, gate_root, raw_only=native_explore),
+        )
 
     if result["decision"] != "deny":
         overwrite, model_err = _maybe_route_swarm_model(tool_name, args, gate_root)

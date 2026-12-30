@@ -589,9 +589,16 @@ def _dispatch(action, raw_event, host, after=None):
     if action == "start":
         reply = merge_replies(*replies) if replies else {}
         import gate_run
+        import mode as mode_mod
         ours = (gate_root or os.path.isdir(os.path.join(project_root or "", ".living"))
                 or gate_run.event_root(norm, gate_run.LEGACY_DIR))
-        notes = _old_plugin_notes() if ours else []
+        notes = []
+        if gate_root:
+            banner = mode_mod.session_banner(gate_root, norm.get("session_id"), host=norm.get("host"))
+            if banner:
+                notes.append(banner)
+        if ours:
+            notes.extend(_old_plugin_notes())
         if notes:
             reply["systemMessage"] = "\n".join(filter(None, [reply.get("systemMessage"), *notes]))
         return reply

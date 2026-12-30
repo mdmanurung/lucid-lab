@@ -35,12 +35,18 @@ ACCEPT = re.compile(r"^\s*accept(?:\s+task)?(?:\s+([\w.-]+))?\s*[.!]?\s*$", re.I
 NOTE = re.compile(r"^\s*note:\s*(\S.*)$", re.IGNORECASE | re.DOTALL)
 TOGGLE = re.compile(r"^\s*tracker\s+(off|on)\s*[.!]?\s*$", re.IGNORECASE)
 CONTROL_PROMPT = re.compile(
-    r"^\s*(?:approve(?:\s+(?:plan|amendment))?(?:\s+[0-9a-f]{8})?|"
+    r"^\s*(?:approve(?:\s+(?:plan|amendment|freeze|resume))?(?:\s+[0-9a-f]{8})?(?:\s+\d{1,4})?|"
     r"(?:allow|stop)\s+explore(?:\s+[0-9a-f]{8})?|"
+    r"explore\s+(?:on|off)(?:\s+[0-9a-f]{8})?|"
+    r"mode\s+(?:explore|mindful|status)(?:\s+[^\n]+)?|"
     r"(?:gate|hints)\s+(?:on|off)|"
     r"freeze(?:\s+[0-9a-f]{8})?|"
+    r"card\s+[0-9a-f]{8}(?:\s+(?:full|checks|diff))?|"
     r"confirm\s+write\s+[0-9a-f]{8}|"
-    r"where(?:\s+(?:short|all))?)\s*[.!]?\s*$",
+    r"send\s+packet\s+[0-9a-f]{12,64}|"
+    r"focus(?:\s+[^\n]+)?|"
+    r"/goal(?:\s+[^\n]+)?|"
+    r"where(?:\s+am\s+i)?(?:\s+(?:short|all))?)\s*[?.!]?\s*$",
     re.IGNORECASE,
 )
 ITEM = re.compile(r"^\s*(\d+)\.\s+\[([ xX])\]\s+(.*)$")
@@ -696,6 +702,9 @@ def on_post(root, event):
 
 
 def on_stop(root, event):
+    import mode as mode_mod
+    if mode_mod.is_native_explore(root, event.get("session_id"), event.get("cwd")):
+        return None
     state = session_state(root, event.get("session_id"))
     slug = state.get("task")
     if not slug or not os.path.isfile(task_path(root, slug)):

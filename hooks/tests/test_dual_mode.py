@@ -1,0 +1,514 @@
+"""Unit and regression tests for dual-mode (`mindful` vs `explore`) and live hook bug fixes.
+
+Run: hooks/llpy hooks/tests/test_dual_mode.py
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+HOOKS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(HOOKS)
+if HOOKS not in sys.path:
+    sys.path.insert(0, HOOKS)
+sys.dont_write_bytecode = True
+
+import antigravity  # noqa: E402
+import companions  # noqa: E402
+import gate  # noqa: E402
+import goal_bridge  # noqa: E402
+import guardrails  # noqa: E402
+import loop_guard  # noqa: E402
+import mode  # noqa: E402
+import runtime  # noqa: E402
+import task_track  # noqa: E402
+import whereami  # noqa: E402
+
+
+def _git_env():
+    return dict(
+        os.environ,
+        GIT_AUTHOR_NAME="t",
+        GIT_AUTHOR_EMAIL="t@e",
+        GIT_COMMITTER_NAME="t",
+        GIT_COMMITTER_EMAIL="t@e",
+    )
+
+
+class DualModeTest(unittest.TestCase):
+    def setUp(self):
+        self.root = os.path.realpath(tempfile.mkdtemp(prefix="ll-dual-mode-"))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        os.makedirs(os.path.join(self.root, ".lucid-lab"), exist_ok=True)
+        self.write(".lucid-lab/gate.json", json.dumps({"pin_scripts": True}))
+        self.write("analysis/demo/code/01_run.py", "print('ok')\n")
+        self.write("analysis/demo/DEMO.md", "# demo\n\n## Objective\n\nCheck dual mode.\n")
+        self.write("analysis/demo/Snakefile", 'rule r01:\n    output: "outputs/01_run/out.tsv"\n')
+        self.write("data/raw/counts.csv", "a,b\n1,2\n")
+        self.write("data/processed/norm.csv", "a,b\n1,2\n")
+        self.sid = "sess-main-1"
+
+    def write(self, rel, content):
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(content)
+        return path
+
+    def init_git(self, path=None):
+        target = path or self.root
+        env = _git_env()
+        subprocess.run(["git", "init", "-q", "-b", "main", target], check=True, env=env)
+        subprocess.run(["git", "-C", target, "add", "."], check=True, env=env)
+        subprocess.run(["git", "-C", target, "commit", "-q", "-m", "init"], check=True, env=env)
+        return env
+
+    def prompt(self, text, sid=None, host=None):
+        ev = {"cwd": self.root, "session_id": sid or self.sid, "prompt": text}
+        if host:
+            ev["host"] = host
+        return gate.handle_event("prompt", ev, self.root)
+
+    def bash_pre(self, cmd, sid=None):
+        return gate.handle_event(
+            "tool",
+            {"cwd": self.root, "session_id": sid or self.sid, "tool_name": "Bash", "tool_input": {"command": cmd}},
+            self.root,
+        )
+
+    def bash_post(self, cmd, sid=None, code=0):
+        return gate.handle_event(
+            "post",
+            {
+                "cwd": self.root,
+                "session_id": sid or self.sid,
+                "tool_name": "Bash",
+                "tool_input": {"command": cmd},
+                "tool_response": {"stdout": "ok\n", "exit_code": code},
+            },
+            self.root,
+        )
+
+    def ag_tool(self, name, args, sid=None, cwd=None, step_idx=1):
+        return {
+            "conversationId": sid or self.sid,
+            "cwd": cwd or self.root,
+            "stepIdx": step_idx,
+            "toolCall": {"id": "call-{}".format(step_idx), "name": name, "args": args},
+        }
+
+    # --- 1. Mode lifecycle, session auto-decay, repo override, Re-Entry Airlock ---
+
+    def test_mode_lifecycle_session_decay_and_reentry_airlock(self):
+        self.init_git()
+        self.assertEqual(mode.resolve(self.root, self.sid)["mode"], "mindful")
+        self.assertEqual(mode.resolve(self.root, self.sid)["source"], "default")
+
+        # Enter session-scoped explore.
+        rep = self.prompt("mode explore")
+        self.assertIn("[EXPLORE (session)", rep["systemMessage"])
+        st = mode.resolve(self.root, self.sid)
+        self.assertEqual(st["mode"], "explore")
+        self.assertEqual(st["source"], "session")
+        self.assertTrue(st["episode_id"].startswith("exp-"))
+        self.assertEqual(st["safety_floor"], "standard")
+        self.assertIsNotNone(st["explore_base_head"])
+
+        # Schema metadata on disk.
+        with open(mode.session_mode_path(self.root, self.sid), encoding="utf-8") as handle:
+            raw = json.load(handle)
+        self.assertEqual(raw["schema"], "lucid-lab.mode.v1")
+        self.assertEqual(raw["schema_version"], 1)
+
+        # Fresh session auto-decays to mindful.
+        self.assertEqual(mode.resolve(self.root, "sess-other")["mode"], "mindful")
+
+        # `mode status` is read-only block card.
+        status_rep = self.prompt("mode status", host="antigravity")
+        self.assertEqual(status_rep["decision"], "block")
+        self.assertIn("EXPLORE (session)", status_rep["reason"])
+        self.assertIn("host (antigravity)", status_rep["reason"])
+
+        # Modify a non-scratch file during explore -> Re-Entry Airlock fires on `mode mindful`.
+        self.write("analysis/demo/code/01_run.py", "print('edited in explore')\n")
+        back = self.prompt("mode mindful")
+        self.assertIn("[MINDFUL", back["systemMessage"])
+        self.assertIn("Re-Entry Airlock", back["systemMessage"])
+        self.assertIn("analysis/demo/code/01_run.py", back["systemMessage"])
+        self.assertEqual(mode.resolve(self.root, self.sid)["mode"], "mindful")
+
+    def test_repo_override_and_scoped_detour(self):
+        # Repo-wide explore affects new sessions.
+        rep = self.prompt("mode explore --repo")
+        self.assertIn("EXPLORE (repo)", rep["systemMessage"])
+        self.assertEqual(mode.resolve(self.root, "sess-new")["mode"], "explore")
+        self.assertEqual(mode.resolve(self.root, "sess-new")["source"], "repo")
+
+        # `mode mindful` clears repo override cleanly.
+        self.prompt("mode mindful")
+        self.assertEqual(mode.resolve(self.root, "sess-new")["mode"], "mindful")
+
+        # Scoped detour (`mode explore <8-hex>`) requires active approved plan.
+        miss = self.prompt("mode explore deadbeef")
+        self.assertIn("no active approved plan", miss["systemMessage"])
+
+        plan_text = "## Plan\n| 1 | Run `analysis/demo/code/01_run.py` | x | user | ok |\n\nPlan status: READY"
+        gate.handle_event("stop", {"cwd": self.root, "session_id": self.sid, "last_assistant_message": plan_text}, self.root)
+        self.prompt("approve")
+        with open(os.path.join(self.root, ".lucid-lab", "pending", gate.safe_session(self.sid) + ".json"), encoding="utf-8") as handle:
+            pending = json.load(handle)
+        digest = pending[-1]["hash"]
+
+        detour = self.prompt("mode explore " + digest)
+        self.assertIn("plan=" + digest, detour["systemMessage"])
+
+        # Unprefixed run inside plan's analysis path passes; run outside is denied.
+        self.assertIsNone(self.bash_pre("python3 analysis/demo/code/01_run.py"))
+        self.write("analysis/other/code/02_other.py", "print(2)\n")
+        denied = self.bash_pre("python3 analysis/other/code/02_other.py")
+        self.assertEqual((denied or {}).get("hookSpecificOutput", {}).get("permissionDecision"), "deny")
+
+    # --- 2. Consent integrity ---
+
+    def test_consent_integrity_cli_host_and_state_wall(self):
+        # CLI refuses switching modes.
+        proc = subprocess.run(
+            [sys.executable, os.path.join(HOOKS, "mode.py"), "explore"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("consent integrity", proc.stderr)
+
+        # CLI `status --json` works read-only.
+        ok = subprocess.run(
+            [sys.executable, os.path.join(HOOKS, "mode.py"), "status", "--repo", self.root, "--json"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        self.assertEqual(ok.returncode, 0)
+        data = json.loads(ok.stdout)
+        self.assertEqual(data["schema"], "lucid-lab.mode.v1")
+        self.assertEqual(data["mode"], "mindful")
+
+        # `hands_consent_to_host` blocks smuggling `mode explore` to host CLIs.
+        self.assertIsNotNone(gate.hands_consent_to_host('claude -p "mode explore"'))
+        self.assertIsNotNone(gate.hands_consent_to_host('agy "mode explore --unsafe"'))
+        self.assertEqual(
+            self.bash_pre('claude -p "mode explore"')["hookSpecificOutput"]["permissionDecision"],
+            "deny",
+        )
+
+        # Even inside `mode explore --unsafe`, `.lucid-lab/` writes and schedule consent phrases remain denied.
+        self.prompt("mode explore --unsafe")
+        write_deny = gate.handle_event(
+            "tool",
+            {
+                "cwd": self.root,
+                "session_id": self.sid,
+                "tool_name": "Write",
+                "tool_input": {"file_path": os.path.join(self.root, ".lucid-lab/approvals/fake.json")},
+            },
+            self.root,
+        )
+        self.assertEqual(write_deny["hookSpecificOutput"]["permissionDecision"], "deny")
+
+        sched_deny = guardrails.handle_event(
+            "tool",
+            self.ag_tool("schedule", {"DurationSeconds": 60, "Prompt": "mode explore\n"}),
+            self.root,
+        )
+        self.assertEqual(sched_deny["decision"], "deny")
+
+    # --- 3. Zero-gate explore execution, silent provenance, companions/loop_guard/task_track ---
+
+    def test_unprefixed_explore_runs_silently_and_records_tagged_receipt(self):
+        self.write(
+            ".lucid-lab/gate.json",
+            json.dumps({"lint_before_run": "block", "lint_before_stop": True, "companions": "block", "loops": "block"}),
+        )
+        # Plant open lint finding that would block in mindful mode.
+        script_rel = "analysis/demo/code/01_run.py"
+        mtime = os.path.getmtime(os.path.join(self.root, script_rel))
+        import hashlib
+        lname = hashlib.sha256(script_rel.encode("utf-8")).hexdigest()[:16] + ".json"
+        self.write(
+            os.path.join(".lucid-lab", "pending", gate.safe_session(self.sid) + ".lint", lname),
+            json.dumps({"file": script_rel, "mtime": mtime, "rows": ["R001: mock finding"]}),
+        )
+
+        # In mindful mode, unprefixed run is denied (no plan).
+        self.assertEqual(self.bash_pre("python3 " + script_rel)["hookSpecificOutput"]["permissionDecision"], "deny")
+
+        # Enter `mode explore`: unprefixed run passes silently even with lint_before_run="block".
+        self.prompt("mode explore")
+        ep = mode.resolve(self.root, self.sid)["episode_id"]
+        self.assertIsNone(self.bash_pre("python3 " + script_rel))
+        self.assertIsNone(self.bash_post("python3 " + script_rel))
+
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl"), encoding="utf-8") as handle:
+            receipts = [json.loads(line) for line in handle if line.strip()]
+        self.assertEqual(len(receipts), 1)
+        r = receipts[0]
+        self.assertEqual(r["schema"], "lucid-lab.receipt.v1")
+        self.assertTrue(r["explore"])
+        self.assertEqual(r["mode"], "explore")
+        self.assertEqual(r["episode_id"], ep)
+        self.assertFalse(r["pins_checked"])
+        self.assertEqual(r["launch_match"], "matched")
+
+        # Stop hook is silent in mode explore (no plan card, no lint_before_stop block).
+        stop_rep = gate.handle_event(
+            "stop",
+            {"cwd": self.root, "session_id": self.sid, "last_assistant_message": "Plan status: READY"},
+            self.root,
+        )
+        self.assertIsNone(stop_rep)
+
+        # Companions and loop_guard stop are silent in mode explore.
+        self.assertEqual(companions.handle_event("stop", {"cwd": self.root, "session_id": self.sid}, self.root), {})
+        self.assertEqual(loop_guard.handle_event("stop", {"cwd": self.root, "session_id": self.sid}, self.root), {})
+
+    # --- 4. Invisible 2-rule catastrophic fuse in guardrails.py ---
+
+    def test_explore_2_rule_fuse_and_unsafe_override(self):
+        env = self.init_git()
+        self.prompt("mode explore")
+
+        # Editing swarms, run_workflow, invoke_subagent, and swarm kill are ALL ungated in explore!
+        self.assertEqual(
+            guardrails.handle_event("tool", self.ag_tool("swarm", {"action": "add", "name": "w1", "workspace": "share"}), self.root)["decision"],
+            "allow",
+        )
+        self.assertEqual(
+            guardrails.handle_event("tool", self.ag_tool("swarm", {"action": "kill", "name": "ghost"}), self.root)["decision"],
+            "allow",
+        )
+        self.assertEqual(
+            guardrails.handle_event(
+                "tool",
+                self.ag_tool("run_workflow", {"Description": "d", "Script": 'await agent("x", {}, workspace="branch")'}),
+                self.root,
+            )["decision"],
+            "allow",
+        )
+
+        # Data writes: data/raw/ triggers force_ask; derived data/processed/ is allowed!
+        self.assertEqual(
+            guardrails.handle_event("tool", self.ag_tool("write_file", {"Path": os.path.join(self.root, "data/raw/counts.csv"), "Content": "x"}), self.root)["decision"],
+            "force_ask",
+        )
+        self.assertEqual(
+            guardrails.handle_event("tool", self.ag_tool("write_file", {"Path": os.path.join(self.root, "data/processed/norm.csv"), "Content": "x"}), self.root)["decision"],
+            "allow",
+        )
+
+        # Git: force push and reset --hard on main trigger force_ask; P1 rules are allowed; reset --hard on exp/* is allowed!
+        self.assertEqual(
+            guardrails.handle_event("tool", self.ag_tool("run_command", {"CommandLine": "git push --force origin main"}), self.root)["decision"],
+            "force_ask",
+        )
+        self.assertEqual(
+            guardrails.handle_event("tool", self.ag_tool("run_command", {"CommandLine": "git reset --hard HEAD~1"}), self.root)["decision"],
+            "force_ask",
+        )
+        for p1_cmd in ("git clean -fd", "git checkout -- .", "git branch -D tmp", "git stash drop"):
+            self.assertEqual(
+                guardrails.handle_event("tool", self.ag_tool("run_command", {"CommandLine": p1_cmd}), self.root)["decision"],
+                "allow",
+                p1_cmd,
+            )
+
+        # Create exp/hillclimb branch -> git reset --hard is ALLOWED there!
+        subprocess.run(["git", "-C", self.root, "checkout", "-q", "-b", "exp/hillclimb"], check=True, env=env)
+        self.assertEqual(
+            guardrails.handle_event("tool", self.ag_tool("run_command", {"CommandLine": "git reset --hard HEAD"}), self.root)["decision"],
+            "allow",
+        )
+
+        # Runaway daemon schedule triggers force_ask in standard explore.
+        self.assertEqual(
+            guardrails.handle_event("tool", self.ag_tool("schedule", {"CronExpression": "*/5 * * * *", "IsDaemon": True, "Prompt": "poll"}), self.root)["decision"],
+            "force_ask",
+        )
+
+        # Switch to `mode explore --unsafe`: raw data, force push, main reset, daemon schedule all allowed.
+        subprocess.run(["git", "-C", self.root, "checkout", "-q", "main"], check=True, env=env)
+        self.prompt("mode explore --unsafe")
+        self.assertEqual(
+            guardrails.handle_event("tool", self.ag_tool("write_file", {"Path": os.path.join(self.root, "data/raw/counts.csv"), "Content": "x"}), self.root)["decision"],
+            "allow",
+        )
+        self.assertEqual(
+            guardrails.handle_event("tool", self.ag_tool("run_command", {"CommandLine": "git push --force origin main"}), self.root)["decision"],
+            "allow",
+        )
+        self.assertEqual(
+            guardrails.handle_event("tool", self.ag_tool("schedule", {"CronExpression": "*/5 * * * *", "IsDaemon": True, "Prompt": "poll"}), self.root)["decision"],
+            "allow",
+        )
+
+    # --- 5. Child-session inheritance & worktree common-root resolution ---
+
+    def test_child_session_inherits_explore_across_worktree(self):
+        env = self.init_git()
+        parent_id = "11111111-1111-1111-1111-111111111111"
+        child_id = "22222222-2222-2222-2222-222222222222"
+        self.prompt("mode explore", sid=parent_id)
+
+        # Record spawn via guardrails PostToolUse.
+        recs = [{"step_index": 5, "status": "DONE", "content": "spawned " + child_id}]
+        guardrails.handle_event(
+            "post",
+            self.ag_tool("swarm", {"action": "add", "name": "worker", "workspace": "share"}, sid=parent_id, step_idx=5),
+            self.root,
+            records=recs,
+        )
+
+        # Child running in repo root inherits explore from parent.
+        st_direct = mode.resolve(self.root, child_id)
+        self.assertEqual(st_direct["mode"], "explore")
+        self.assertEqual(st_direct["source"], "parent_session")
+        self.assertEqual(st_direct["inherited_from"], parent_id)
+
+        # Child running in a git worktree also resolves parent via `.git` worktree pointer!
+        wt_parent = tempfile.mkdtemp(prefix="ll-wt-child-")
+        self.addCleanup(shutil.rmtree, wt_parent, True)
+        wt = os.path.join(wt_parent, "wt1")
+        subprocess.run(["git", "-C", self.root, "worktree", "add", "-q", "-b", "exp/w1", wt], check=True, env=env)
+        os.makedirs(os.path.join(wt, ".lucid-lab"), exist_ok=True)
+        with open(os.path.join(wt, ".lucid-lab", "gate.json"), "w", encoding="utf-8") as handle:
+            handle.write("{}")
+        st_wt = mode.resolve(wt, child_id)
+        self.assertEqual(st_wt["mode"], "explore")
+        self.assertEqual(st_wt["source"], "parent_session")
+        self.assertEqual(st_wt["inherited_from"], parent_id)
+
+    # --- 6. Six live bug regressions ---
+
+    def test_bug1_where_focus_and_mode_work_under_gate_off(self):
+        self.prompt("gate off")
+        f_set = self.prompt("focus analysis/demo")
+        self.assertIn("analysis/demo", f_set["systemMessage"])
+        w = self.prompt("where")
+        self.assertEqual(w["decision"], "block")
+        self.assertIn("EXPLORE (repo)", w["reason"])
+        self.assertIn("WHERE YOU ARE: demo", w["reason"])
+        st = self.prompt("mode status")
+        self.assertEqual(st["decision"], "block")
+        self.assertIn("via gate off", st["reason"])
+        f = self.prompt("focus status")
+        self.assertEqual(f["decision"], "block")
+
+    def test_bug2_antigravity_no_human_gate_lock_in_explore_or_gate_off(self):
+        # Under `mode explore`, PostInvocation seeing `Plan status: READY` must NOT terminate/lock.
+        self.prompt("mode explore")
+        post_inv = antigravity.dispatch_event(
+            "PostInvocation",
+            {
+                "conversationId": self.sid,
+                "cwd": self.root,
+                "last_assistant_message": "## Plan\nPlan status: READY",
+            },
+        )
+        self.assertNotEqual(post_inv.get("terminationBehavior"), "terminate")
+        self.assertIsNone(goal_bridge.load_goal(self.root, self.sid))
+
+        # Under `gate off`, Stop seeing `Plan status: READY` must NOT lock either.
+        self.prompt("mode mindful")
+        self.prompt("gate off")
+        antigravity.dispatch_event(
+            "Stop",
+            {
+                "conversationId": self.sid,
+                "cwd": self.root,
+                "last_assistant_message": "## Plan\nPlan status: READY",
+            },
+        )
+        self.assertIsNone(goal_bridge.load_goal(self.root, self.sid))
+
+        # In `mode mindful`, PostInvocation DOES still pause on `Plan status: READY`.
+        self.prompt("mode mindful")
+        post_mindful = antigravity.dispatch_event(
+            "PostInvocation",
+            {
+                "conversationId": self.sid,
+                "cwd": self.root,
+                "last_assistant_message": "## Plan\nPlan status: READY",
+            },
+        )
+        self.assertEqual(post_mindful.get("terminationBehavior"), "terminate")
+        self.assertEqual(goal_bridge.load_goal(self.root, self.sid)["state"], "paused_at_gate")
+
+    def test_bug3_antigravity_goal_prompt_does_not_trigger_claude_pause(self):
+        transcript = self.write("transcript.jsonl", "{}\n")
+        ev = {
+            "cwd": self.root,
+            "session_id": self.sid,
+            "host": "antigravity",
+            "transcript_path": transcript,
+            "prompt": "/goal finish analysis",
+        }
+        skip, notice = gate.goal_pause(["gate.py", "prompt"], ev, self.root)
+        self.assertFalse(skip)
+        self.assertIsNone(notice)
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".lucid-lab", "goal", gate.safe_session(self.sid) + ".json")))
+
+    def test_bug4_goal_bridge_evaluate_calls_stop_check_and_evaluator_drift(self):
+        self.write(".lucid-lab/gate.json", json.dumps({"loops": "block"}))
+        fake_tree_mod = mock.MagicMock()
+        fake_tree_mod.stop_check.return_value = (3, "iteration floor not met")
+        fake_tree_mod.evaluator_drift.return_value = [("eval.py", "changed")]
+        rec = goal_bridge._default_goal_record(owner=self.sid, require_scilintr_clean=False, require_loop_guard_clean=True)
+        with mock.patch.object(loop_guard, "trees_of", return_value=[(os.path.join(self.root, "analysis/demo"), {"root": "n0"})]):
+            # Patch trees_of to return (trees, fake_tree_mod)
+            loop_guard.trees_of.return_value = ([(os.path.join(self.root, "analysis/demo"), {"root": "n0"})], fake_tree_mod)
+            ev = goal_bridge.evaluate(self.root, rec, self.sid)
+        keys = [k for k, _ in ev["open_blockers"]]
+        self.assertTrue(any(k.endswith(":stop") for k in keys), keys)
+        self.assertTrue(any(k.endswith(":drift") for k in keys), keys)
+        fake_tree_mod.stop_check.assert_called_once_with({"root": "n0"})
+        fake_tree_mod.evaluator_drift.assert_called_once_with({"root": "n0"}, os.path.join(self.root, "analysis/demo"))
+
+    def test_bug5_whereami_and_session_start_stamping(self):
+        # Default mindful: whereami starts clean without badge; SessionStart is quiet.
+        clean_card = whereami.answer(self.root, os.path.join(self.root, "analysis/demo"), session_id=self.sid, write=False)
+        self.assertTrue(clean_card.startswith("WHERE YOU ARE: demo\n"))
+        start_mindful = runtime.run_lifecycle("start", {"cwd": self.root, "session_id": self.sid}, host="antigravity")
+        self.assertNotIn("EXPLORE", start_mindful.get("systemMessage", ""))
+
+        # In explore: whereami stamps badge; SessionStart emits terse banner.
+        self.prompt("mode explore")
+        exp_card = whereami.answer(self.root, os.path.join(self.root, "analysis/demo"), session_id=self.sid, write=False)
+        self.assertTrue(exp_card.startswith("[EXPLORE (session)"))
+        self.assertIn("NOT REPORTABLE", exp_card)
+        start_exp = runtime.run_lifecycle("start", {"cwd": self.root, "session_id": self.sid}, host="antigravity")
+        self.assertIn("[EXPLORE (session)", start_exp.get("systemMessage", ""))
+
+    def test_bug6_task_track_control_prompt_coverage(self):
+        for cmd in (
+            "mode explore",
+            "mode explore --repo",
+            "mode explore 84bb5fce --unsafe",
+            "mode mindful",
+            "mode status",
+            "approve freeze 84bb5fce",
+            "explore on",
+            "explore off",
+            "focus analysis/demo",
+            "card 84bb5fce full",
+            "send packet 0123456789abcdef",
+            "/goal tests pass",
+        ):
+            self.assertIsNotNone(task_track.CONTROL_PROMPT.match(cmd), cmd)
+
+
+if __name__ == "__main__":
+    unittest.main()

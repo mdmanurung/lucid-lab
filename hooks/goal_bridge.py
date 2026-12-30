@@ -598,11 +598,11 @@ def evaluate(root, rec, cid, companion_block_reasons=None, budget=GOAL_STOP_BUDG
                     if time.monotonic() >= deadline:
                         break
                     if hasattr(tree_mod, "stop_check"):
-                        sc_code, sc_msg = tree_mod.stop_check(analysis, tree)
+                        sc_code, sc_msg = tree_mod.stop_check(tree)
                         if sc_code == 3:
                             blockers.append(("loop:{}:stop".format(analysis), "loop_guard stop-check open for {}: {}".format(analysis, sc_msg)))
-                    if hasattr(loop_guard, "evaluator_drift"):
-                        drifted = loop_guard.evaluator_drift(root, analysis, tree)
+                    if hasattr(tree_mod, "evaluator_drift"):
+                        drifted = tree_mod.evaluator_drift(tree, analysis)
                         if drifted:
                             blockers.append(("loop:{}:drift".format(analysis), "hashed evaluator drifted for {}".format(analysis)))
             except Exception:

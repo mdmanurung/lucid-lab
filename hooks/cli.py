@@ -27,6 +27,7 @@ COMMANDS = {
     "iterate": ("Manage an experiment tree (add, run, answer, freeze-evaluator)", "skills/iterate/scripts/tree.py"),
     "handoff": ("Manage handoff-resume marker or stage cold-reader test", "hooks/resume_run.py"),
     "goal": ("Manage gated /goal execution contracts", "hooks/goal_bridge.py"),
+    "mode": ("Inspect active lucid-lab mode (mindful or explore) and host capabilities", "hooks/mode.py"),
     "ideas": ("Capture or manage ideas in todo/TODO_REGISTRY.md", "skills/ideas/scripts/capture.py"),
     "review-packet": ("Prepare, preview, or verify a plan-review packet", "skills/plan-review/scripts/review_packet.py"),
     "diagnose": ("Diff output tables or inspect directory structure", "skills/diagnose-result/scripts/diff_tables.py"),

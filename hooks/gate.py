@@ -1426,9 +1426,14 @@ HOST_LEADERS = {"env", "sudo", "doas", "command", "exec", "nohup", "timeout", "n
                 "npx", "bunx", "uvx", "pnpm", "dlx", "{", "!", "then", "do", "else", "elif", "if", "while", "until"}
 
 
+def mode_module():
+    import mode
+    return mode
+
+
 def consent_phrases():
     """The messages only the user may send: each pattern takes the whole message."""
-    return (APPROVE, EXPLORE_GRANT, HINTS_TOGGLE, GATE_TOGGLE, GOAL, CARD_ASK, FREEZE,
+    return (APPROVE, EXPLORE_GRANT, HINTS_TOGGLE, GATE_TOGGLE, mode_module().MODE_CMD, GOAL, CARD_ASK, FREEZE,
             re.compile(r"^\s*" + SEND_PACKET.pattern), re.compile(r"^\s*" + CONFIRM_WRITE.pattern))
 
 
@@ -4069,9 +4074,12 @@ def on_tool(event, root, config):
     tool = event.get("tool_name", "")
     tool_input = event.get("tool_input") or {}
     state = os.path.realpath(state_path(root))
-    denial = confirm_denial(root, event, config)
-    if denial:
-        return denial
+    mode_st = mode_module().resolve(root, event.get("session_id"), event.get("cwd"))
+    native_explore = mode_st["mode"] == "explore" and mode_st["source"] in ("session", "parent_session", "repo")
+    if not native_explore:
+        denial = confirm_denial(root, event, config)
+        if denial:
+            return denial
     if writes_legacy_state(event, root):
         return deny("lucid-lab: .mycelium-extra/ is gate state from before the rename, and `ll migrate` moves it "
                     "into {}/. Reading it is fine; changing it is the user's call.".format(STATE_DIR))
@@ -4090,6 +4098,8 @@ def on_tool(event, root, config):
             return deny("lucid-lab: {} is gate state. Only the user's approval "
                         "(typing `approve`) and the gate's hooks write there.".format(
                             os.path.relpath(target, os.path.realpath(root))))
+        if native_explore:
+            return protected_write_notice(root, event, target, scope=mode_st.get("plan_scope")) if mode_st.get("plan_scope") else None
         return protected_write_notice(root, event, target)
     if tool != "Bash":
         return None
@@ -4110,8 +4120,8 @@ def on_tool(event, root, config):
     budget, cache = hash_budget(config, TOOL_HASH_SECONDS), {}
     limit, limit_notice = run_limit(config)
     capped = []
-    granted = explore_granted(root, event.get("session_id"))
-    scope = explore_scope_of(root, event.get("session_id")) if granted else None
+    granted = True if native_explore else explore_granted(root, event.get("session_id"))
+    scope = mode_st.get("plan_scope") if native_explore else (explore_scope_of(root, event.get("session_id")) if granted else None)
     attempt_id, scope_notes = os.urandom(8).hex(), []
     run_scripts, launched = [], {}
     explore_logs = []  # logged only once the whole command is allowed, so a denied run leaves no entry
@@ -4120,20 +4130,28 @@ def on_tool(event, root, config):
     for explore, label, paths, segment, tokens, run_cwd in analyse_command(command, root,
                                                                             event.get("cwd") or root, config):
         run_scripts += [p for p in paths if p.endswith(LINT_EXT) and p not in run_scripts]
-        if explore and granted:
+        if (explore or native_explore) and granted:
             extra = {}
+            if native_explore:
+                extra["explore_mode"] = "explore"
+                if mode_st.get("episode_id"):
+                    extra["episode_id"] = mode_st["episode_id"]
             if scope:  # bounded exploration: the plan's analysis paths, and its declared protected files
                 reason, notes = scoped_explore(root, config, scope, label, paths, tokens, run_cwd)
                 if reason:
                     return deny(reason)
                 scope_notes += [n for n in notes if n not in scope_notes]
-                extra = {"explore_scope": scope.get("instance_id") or scope["hash"], "attempt_id": attempt_id}
+                extra.update({"explore_scope": scope.get("instance_id") or scope["hash"], "attempt_id": attempt_id})
                 pins = dict((rel, fingerprint(os.path.join(root, rel), budget)) for rel in paths
                             if not rel.startswith("wrap:") and os.path.isfile(os.path.join(root, rel)))
                 extra["explore_script_pins"] = pins
                 # one launch entry, so the receipt names the attempt; no plan pins are checked, no output snapshot
                 launched.setdefault(segment, []).append(dict(
                     extra, paths=paths, plans=[scope["hash"]], pins={}, outputs_skipped="exploratory run"))
+            elif native_explore:
+                extra["attempt_id"] = attempt_id
+                launched.setdefault(segment, []).append(dict(
+                    extra, paths=paths, plans=[], pins={}, outputs_skipped="exploratory run"))
             explore_logs.append((segment, paths, extra))
             continue
         if explore:
@@ -4252,9 +4270,12 @@ def on_tool(event, root, config):
             messages.append(notice)
         if limit_notice and approvals is not None:
             messages.append(limit_notice)
-        denied, user_note, agent_note = lint_before_run(root, run_scripts, config)
-        if denied:
-            return denied
+        if native_explore:
+            denied, user_note, agent_note = None, None, None
+        else:
+            denied, user_note, agent_note = lint_before_run(root, run_scripts, config)
+            if denied:
+                return denied
         repinned = repin_scripts(root, repins, budget, event.get("session_id")) if repins else []  # a denied run re-pins nothing
         messages = repinned + messages
         if user_note:
@@ -4472,9 +4493,9 @@ def scoped_explore(root, config, scope, label, paths, tokens, cwd):
                       scope["hash"], "; ".join(notes))]
 
 
-def protected_write_notice(root, event, target):
+def protected_write_notice(root, event, target, scope=None):
     """A PreToolUse notice when a scoped grant is active and `target` is a protected test or expectation file."""
-    scope = explore_scope_of(root, event.get("session_id"))
+    scope = scope if scope is not None else explore_scope_of(root, event.get("session_id"))
     rel = os.path.relpath(target, os.path.realpath(root)).replace(os.sep, "/")
     files = [path for check in ((scope or {}).get("validation") or {}).get("checks") or []
              for path in check.get("files") or {}]
@@ -4515,6 +4536,8 @@ def goal_ended(event, since=0):
 def goal_pause(argv, event, root):
     """(skip, notice). `/goal <condition>` pauses the gate for this session; `/goal clear`, or the goal met or
     failed, ends the pause. While paused every hook is silent, as with `gate off`."""
+    if event.get("host") == "antigravity":
+        return False, None
     path = state_path(root, "goal", safe_session(event.get("session_id")) + ".json")
     match = GOAL.match(event.get("prompt") or "") if argv[1] == "prompt" else None
     if match and match.group(1) and match.group(1).lower() not in GOAL_CLEAR:
@@ -4961,9 +4984,12 @@ def where_card(event, root, config, prompt):
 
 
 def on_prompt(event, root, config):
-    """Typed `focus` commands first; every other prompt goes to the existing handler, and while this session
+    """Typed `mode`, `focus` and `where` commands first; every other prompt goes to the existing handler, and while this session
     has an open focus a bare hint (or nothing) also carries the one advisory focus line."""
     prompt = event.get("prompt") or ""
+    mode_mod = mode_module()
+    if mode_mod.MODE_CMD.match(prompt):
+        return mode_mod.apply_command(root, prompt, session_id=event.get("session_id"), config=config, host=event.get("host"))
     if re.match(r"\s*focus\b", prompt, re.IGNORECASE):
         module = focus_module()
         verb = module.VERB.match(prompt)
@@ -5041,8 +5067,11 @@ def prompt_commands(event, root, config):
                        "back on.")
         else:
             goal = state_path(root, "goal", safe_session(event.get("session_id")) + ".json")
-            for done in (path, goal):  # `gate on` also ends this session's /goal pause
-                if os.path.isfile(done):
+            mode_mod = mode_module()
+            mode_session = mode_mod.session_mode_path(root, event.get("session_id")) if event.get("session_id") else None
+            mode_repo = mode_mod.repo_mode_path(root)
+            for done in (path, goal, mode_session, mode_repo):  # `gate on` also ends this session's /goal pause and mode explore
+                if done and os.path.isfile(done):
                     os.remove(done)
             message = "lucid-lab: gate on for this repository. Gated runs need an approved plan again."
         return {"systemMessage": message,
@@ -5127,6 +5156,12 @@ def prompt_commands(event, root, config):
             message = ("lucid-lab: nothing approved. To approve, send only `approve` "
                        "(or `approve resume <8-hex>` to re-bind an active plan; pending in this session: {}).".format(known))
             return {"systemMessage": message}
+        if mode_module().MODE_NEAR.match(prompt) and len(prompt.split()) <= 4:
+            message = ("lucid-lab: `{}` did not parse as a mode command, so nothing changed. Use `mode explore`, "
+                       "`mode explore <8-hex>`, `mode explore --repo`, `mode explore --unsafe`, `mode mindful`, "
+                       "or `mode status`.".format(clean(prompt.strip(), 40)))
+            return {"systemMessage": message,
+                    "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
         near = NEAR_COMMAND.match(prompt)
         if near and len(prompt.split()) <= 4:  # a near-miss command must not be ignored in silence; longer is prose
             message = ("lucid-lab: `{}` did not parse as a command, so nothing changed. Use `approve` "
@@ -5218,6 +5253,8 @@ def prompt_commands(event, root, config):
 
 
 def on_stop(event, root, config):
+    if mode_module().is_native_explore(root, event.get("session_id"), event.get("cwd")):
+        return None
     notices = []
     text = (event.get("last_assistant_message") or "").strip()
     # The reply's own status governs: a READY quoted mid-message does not outrank a closing
@@ -5598,7 +5635,11 @@ def lint_stop_block(root, event, config):
 
 
 def on_post(event, root, config):
+    mode_st = mode_module().resolve(root, event.get("session_id"), event.get("cwd"))
+    native_explore = mode_st["mode"] == "explore" and mode_st["source"] in ("session", "parent_session", "repo")
     if event.get("tool_name") in WRITE_TOOLS:
+        if native_explore:
+            return None
         return lint_on_write(event, root, config)
     if event.get("tool_name") != "Bash":
         return None
@@ -5658,7 +5699,8 @@ def on_post(event, root, config):
         for limitation in limitations:
             if limitation.startswith("cwd unresolved: "):
                 coverage.append("{} (matched by reading it from the outer folder or the repo root)".format(limitation))
-        if records and not explore and records[-1]["hash"] not in planned:
+        is_explore_run = bool(explore or native_explore or (launch and launch.get("explore_mode") == "explore"))
+        if records and not is_explore_run and records[-1]["hash"] not in planned:
             planned.append(records[-1]["hash"])
         receipt = {
             "schema": "lucid-lab.receipt.v1",
@@ -5668,10 +5710,10 @@ def on_post(event, root, config):
             "command": segment,
             "kind": label,
             "paths": paths,
-            "explore": explore,
+            "explore": is_explore_run,
             "plans": [record["hash"] for record in records],
             "pins": pins_of(launch, records[-1]) if records else {},
-            "pins_checked": (launch_match == "matched" and bool(records) and not explore
+            "pins_checked": (launch_match == "matched" and bool(records) and not is_explore_run
                              and not (attempt or {}).get("pins_unchecked")),
             "pins_unchecked": list((attempt or {}).get("pins_unchecked") or []),
             "launch_match": launch_match,
@@ -5688,6 +5730,11 @@ def on_post(event, root, config):
             "exit_source": source,
             "response_keys": sorted(response) if isinstance(response, dict) else type(response).__name__,
         }
+        if native_explore or (launch and launch.get("explore_mode") == "explore"):
+            receipt["mode"] = "explore"
+            ep = (launch or {}).get("episode_id") or mode_st.get("episode_id")
+            if ep:
+                receipt["episode_id"] = ep
         if limitations:
             receipt["limitations"] = limitations
         if dev:
@@ -5725,7 +5772,9 @@ def on_post(event, root, config):
         what = "{} job {}".format(label, receipt["job_id"]) if receipt.get("job_id") else label
         failed = ", failed (exit {})".format(status) if isinstance(status, int) and not isinstance(status, bool) and status else ""
         notes.append("{} ({}){}".format(what, "plan " + receipt["plans"][-1] if records
-                                        else "explore run" if explore else "no approved plan", failed))
+                                        else "explore run" if is_explore_run else "no approved plan", failed))
+    if native_explore:
+        return None
     result = {"systemMessage": "lucid-lab: run receipt recorded: {}.".format("; ".join(notes))}
     if coverage:
         result["systemMessage"] += "\nlucid-lab: coverage: " + "; ".join(sorted(set(coverage))) + "."
@@ -5981,15 +6030,20 @@ def handle_event(action, event, root=None):
         root = root or find_root(cwd)
         if root is None:
             return None
-        toggle = action == "prompt" and GATE_TOGGLE.match(event.get("prompt") or "")
-        skip, notice = (False, None) if toggle else goal_pause(["gate.py", action], event, root)
-        if skip or (not toggle and os.path.isfile(state_path(root, "off.json"))):
+        prompt_text = (event.get("prompt") or "") if action == "prompt" else ""
+        always_on = bool(action == "prompt" and (
+            GATE_TOGGLE.match(prompt_text)
+            or mode_module().MODE_CMD.match(prompt_text)
+            or re.match(r"^\s*(?:where|focus)\b", prompt_text, re.IGNORECASE)
+        ))
+        skip, notice = (False, None) if always_on else goal_pause(["gate.py", action], event, root)
+        if skip or (not always_on and os.path.isfile(state_path(root, "off.json"))):
             return (notice and {"systemMessage": notice, "hookSpecificOutput": {
                 "hookEventName": "UserPromptSubmit", "additionalContext": notice}}) or None
         try:
             config = load_config(root)
         except Exception:
-            if not toggle:
+            if not always_on:
                 raise
             config = dict(DEFAULTS, _notices=[])
         result = HANDLERS[action](event, root, config)
