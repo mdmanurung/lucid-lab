@@ -41,6 +41,7 @@ Each cell comes from the code. `none found` means a search of the repository fou
 | `lucid-lab.review-packet.v1` | `skills/plan-review/scripts/review_packet.py` `prepare` | `skills/plan-review/scripts/review_packet.py` `load` | `.lucid-lab/review-packets/<digest>/manifest.json` | yes |
 | `lucid-lab.rule-envs.v1` | `skills/verify/scripts/records.py` `_write_bundle` | none found | `<analysis>/provenance/rule-envs-<hash>.json` | yes |
 | `lucid-lab.run-crate.v1` | `skills/verify/scripts/crate.py` `build` (as `mx:schema` inside the crate) | none found | `<analysis>/provenance/crate-<hash>/ro-crate-metadata.json` | yes |
+| `lucid-lab.sample_ledger.v1` | none found (written by hand, starting from `skills/core/templates/samples.ledger.json`) | `skills/data-contract-check/scripts/data_contract_check.py` `ledger_contract` (also accepts the `mycelium.` and `mycelium-extra.` ids) | the path given to `--ledger` | no |
 | `lucid-lab.spawn.v1` | `hooks/guardrails.py` `_record_spawn` | `hooks/guardrails.py` `_check_swarm_kill` | `.lucid-lab/spawns.jsonl` | yes |
 | `lucid-lab.track-changes.v1` | `skills/track-changes/scripts/track_changes.py` `collect` | none found | printed by `track_changes.py --json`; `write_outputs` saves it as `.lucid-lab/track-changes/<analysis>/snapshot.json` | yes |
 | `lucid-lab.validation-record.v1` | `skills/verify/scripts/records.py` `_write_bundle` | `skills/verify/scripts/verify.py` `refs` (reads the file; no check of the marker found) | `<analysis>/provenance/validation-<hash>.json` | yes |

@@ -215,5 +215,64 @@ class FalsePositives(unittest.TestCase):
         self.assertEqual(kinds(item, "fan_in"), [])  # 06b, 07 and 08 have no script here
 
 
+class ScriptsLayout(unittest.TestCase):
+    """Analyses using Mycelium's scripts/ folder scan cleanly alongside code/ analyses."""
+
+    def test_scripts_layout_clean_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "clean_scripts")
+            shutil.copytree(CLEAN, target)
+            os.rename(os.path.join(target, "code"), os.path.join(target, "scripts"))
+            item = findings(target)
+            self.assertEqual(item["findings"], [])
+            self.assertEqual(item["hot_spots"], [])
+            self.assertTrue(item["files"])
+
+    def test_folder_holding_both_code_and_scripts_analyses(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(CLEAN, os.path.join(tmp, "a_code"))
+            b = os.path.join(tmp, "b_scripts")
+            shutil.copytree(CLEAN, b)
+            os.rename(os.path.join(b, "code"), os.path.join(b, "scripts"))
+            proc, result = scan(tmp)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(sorted(os.path.basename(a["path"]) for a in result["analyses"]), ["a_code", "b_scripts"])
+
+    def test_scripts_layout_checks_changes_md_and_git_hot_spots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            analysis = os.path.join(tmp, "proj")
+            os.makedirs(os.path.join(analysis, "scripts"))
+            os.makedirs(os.path.join(analysis, "logs"))
+            with open(os.path.join(analysis, "Snakefile"), "w") as handle:
+                handle.write("rule fit:\n    input: 'scripts/01_fit.R'\n")
+            with open(os.path.join(analysis, "scripts", "01_fit.R"), "w") as handle:
+                handle.write("x <- 1\n")
+            with open(os.path.join(analysis, "scripts", "check_01_fit.R"), "w") as handle:
+                handle.write("stopifnot(TRUE)\n")
+            with open(os.path.join(analysis, "logs", "CHANGES.md"), "w") as handle:
+                handle.write("# Changes\n\n- `scripts/01_fit.R` run 1\n- scripts/01_fit.R run 2\n")
+            item = findings(analysis)
+            self.assertEqual(kinds(item, "no_check"), [])
+            self.assertEqual(kinds(item, "no_rule"), [])
+            self.assertEqual(item["hot_spots"], [{"file": "scripts/01_fit.R", "git_commits": 0, "changes_md_entries": 2}])
+            if shutil.which("git") is not None:
+                env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                           GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+                subprocess.run(["git", "-C", analysis, "init", "-q"], check=True, env=env)
+                for n in range(2):
+                    with open(os.path.join(analysis, "scripts", "01_fit.R"), "w") as handle:
+                        handle.write("x <- {}\n".format(n + 2))
+                    subprocess.run(["git", "-C", analysis, "add", "-A"], check=True, env=env)
+                    subprocess.run(["git", "-C", analysis, "commit", "-q", "-m", "c{}".format(n)], check=True, env=env)
+                item = findings(analysis)
+                self.assertEqual(item["hot_spots"], [{"file": "scripts/01_fit.R", "git_commits": 2, "changes_md_entries": 2}])
+
+    def test_no_code_or_scripts_error_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc, _ = scan(tmp)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("(no folder with code/ or scripts/)", proc.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

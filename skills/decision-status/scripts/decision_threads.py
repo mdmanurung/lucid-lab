@@ -38,6 +38,7 @@ HINT_WORDS = re.compile(
     re.IGNORECASE,
 )
 TEMPLATE_STATUS = re.compile(r"\w+\s*\|\s*\w+")
+DECISION_TSV_COLUMNS = ("ts", "phase", "decision", "why", "evidence", "result", "plan_row", "source")
 
 
 def split_heading(text):
@@ -105,6 +106,68 @@ def parse_entries(path):
     return entries
 
 
+def parse_decisions_tsv(path):
+    """Extract non-`start` drift/improvised/explore rows from an analysis `logs/decisions.tsv`."""
+    entries = []
+    with open(path, encoding="utf-8-sig", errors="replace") as handle:
+        lines = handle.read().splitlines()
+    if not lines or tuple(lines[0].split("\t")) != DECISION_TSV_COLUMNS:
+        print("gap: {} does not start with header {}; skipped".format(
+            path, "\t".join(DECISION_TSV_COLUMNS)), file=sys.stderr)
+        return entries
+    for number, line in enumerate(lines[1:], start=2):
+        if not line.strip():
+            continue
+        cells = line.split("\t")
+        if len(cells) != len(DECISION_TSV_COLUMNS):
+            print("gap: {}:{} has {} cells, expected {}; skipped".format(
+                path, number, len(cells), len(DECISION_TSV_COLUMNS)), file=sys.stderr)
+            continue
+        row = dict(zip(DECISION_TSV_COLUMNS, cells))
+        phase = row["phase"].strip()
+        if phase.lower() == "start":
+            continue
+        plan_row = row["plan_row"].strip()
+        source = row["source"].strip()
+        is_drift = bool(re.match(r"^drift:", source, re.I)) or plan_row.lower() == "drift"
+        is_improvised = bool(re.search(r"(?:^|:)improvised(?::|$)", source, re.I)) or plan_row.lower() == "improvised"
+        is_explore = plan_row.lower().startswith("explore:") or source.lower().startswith("explore")
+        if not (is_drift or is_improvised or is_explore):
+            continue
+        ts = row["ts"].strip()
+        date_match = DATE.search(ts)
+        decision = row["decision"].strip()
+        why = row["why"].strip()
+        evidence = row["evidence"].strip()
+        result = row["result"].strip()
+        tags = []
+        if is_drift:
+            tags.append("drift")
+        if is_improvised:
+            tags.append("improvised")
+        if is_explore:
+            tags.append("explore")
+        entries.append({
+            "kind": "decisions_tsv",
+            "file": path,
+            "line": number,
+            "date": date_match.group(1) if date_match else None,
+            "ts": ts,
+            "phase": phase,
+            "title": decision,
+            "why": why,
+            "evidence": evidence,
+            "result": result,
+            "plan_row": plan_row,
+            "source": source,
+            "positional_ids": POSITIONAL_ID.findall(decision + " " + why),
+            "tags": tags,
+            "hints": sorted({w.lower() for w in HINT_WORDS.findall(decision)}),
+            "_body": ["\t".join([ts, phase, decision, why, evidence, result, plan_row, source])],
+        })
+    return entries
+
+
 def matches(entry, tags, terms):
     if tags and set(tags) & set(entry["tags"]):
         return True
@@ -118,6 +181,25 @@ def sort_key(entry):
 
 
 def render(entry):
+    if entry.get("kind") == "decisions_tsv":
+        label = "[{}] {}".format(entry["phase"], entry["title"]) if entry.get("phase") else entry["title"]
+        parts = [
+            "{}:{}".format(entry["file"], entry["line"]),
+            entry["date"] or "undated",
+            label,
+        ]
+        lines = ["  ".join(parts)]
+        extras = []
+        for key in ("ts", "source", "plan_row", "why", "evidence", "result"):
+            if entry.get(key):
+                extras.append("{}: {}".format(key, entry[key]))
+        if entry["hints"]:
+            extras.append("hints: " + ", ".join(entry["hints"]))
+        if entry["positional_ids"]:
+            extras.append("positional ids (do not resolve): " + ", ".join(entry["positional_ids"]))
+        extras.append("tags: " + (", ".join(entry["tags"]) if entry["tags"] else "(none)"))
+        lines.extend("    " + extra for extra in extras)
+        return "\n".join(lines)
     parts = [
         "{}:{}".format(entry["file"], entry["line"]),
         entry["date"] or "undated",
@@ -140,6 +222,8 @@ def render(entry):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--living-dir", default=".living")
+    parser.add_argument("--decisions-tsv", action="append", default=[], metavar="PATH",
+                        help="analysis logs/decisions.tsv to extract drift/improvised/explore rows from; repeatable")
     parser.add_argument("--tag", action="append", default=[],
                         help="exact tag, case-insensitive; repeatable")
     parser.add_argument("--term", action="append", default=[],
@@ -155,13 +239,24 @@ def main(argv=None):
 
     names = ["decisions.md"] + (["learnings.md"] if args.include_learnings else [])
     entries = []
+    sources_read = 0
     for name in names:
         path = os.path.join(args.living_dir, name)
         if os.path.isfile(path):
+            sources_read += 1
             entries.extend(parse_entries(path))
-        else:
+        elif not args.decisions_tsv:
             print("missing: " + path, file=sys.stderr)
-    if not entries:
+    for tsv_path in args.decisions_tsv:
+        if os.path.isfile(tsv_path):
+            sources_read += 1
+            entries.extend(parse_decisions_tsv(tsv_path))
+        else:
+            print("missing: " + tsv_path, file=sys.stderr)
+    if args.decisions_tsv:
+        if not sources_read:
+            return 1
+    elif not entries:
         return 1
 
     tags = [t.lower() for t in args.tag]

@@ -1877,7 +1877,7 @@ def run_contract(contract, base_dir, inputs=None):
                                    expected=">= 1 row", cause="no_rows",
                                    observed="0 of {} rows".format(len(cache[path][1])),
                                    evidence=[json.dumps(f, sort_keys=True) for f in filters]))
-            if rows:
+            if rows or kind == "schema":
                 found.extend(CHECKS[kind](check, columns, rows, ctx))
             if kind in ADVISORY_KINDS:
                 found = [a for a in found if a["kind"] != kind] + \
@@ -1902,7 +1902,9 @@ def run_contract(contract, base_dir, inputs=None):
         alerts.extend(found)
     return summaries, alerts
 
-LEDGER_SCHEMA = "mycelium.sample_ledger.v1"
+LEDGER_SCHEMA = "lucid-lab.sample_ledger.v1"
+# Ledgers written under either older name run unchanged.
+ACCEPTED_LEDGER_SCHEMAS = (LEDGER_SCHEMA, "mycelium.sample_ledger.v1", "mycelium-extra.sample_ledger.v1")
 LEDGER_KEYS = {"schema", "file", "sample_id", "group", "unit_of_replication", "nesting",
                "local_labels", "batch", "pairing"} | set(NOTES)
 
@@ -1920,7 +1922,7 @@ def ledger_contract(spec, spec_dir):
     """
     if not isinstance(spec, dict):
         raise ContractError("the ledger spec must be a JSON object")
-    if spec.get("schema") != LEDGER_SCHEMA:
+    if spec.get("schema") not in ACCEPTED_LEDGER_SCHEMAS:
         raise ContractError("ledger schema must be " + LEDGER_SCHEMA)
     reject_unknown("ledger", spec, LEDGER_KEYS)
     for key in ("file", "sample_id", "group", "unit_of_replication"):
@@ -2336,10 +2338,10 @@ def profile_table(path, spec):
                         missing[column] += 1
                         if group_by and not overflow:
                             group_missing[column][group] += 1
-                if unit_key:
-                    units.add(record[at[unit_key]])
-                if row_key:
-                    row_keys.add(record[at[row_key]])
+                if unit_key and not is_missing(record[at[unit_key]]):
+                    units.add(record[at[unit_key]].strip())
+                if row_key and not is_missing(record[at[row_key]]):
+                    row_keys.add(record[at[row_key]].strip())
     except UnicodeDecodeError as error:
         raise TableGap("the table is not valid UTF-8 (byte {} at offset {})".format(
             error.object[error.start:error.start + 1], error.start))
@@ -2382,16 +2384,27 @@ def profile_result(spec, stats, error=None):
         else:
             descriptive["group_counts"] = [dict(zip(spec["group_by"], key), count=n) for key, n in sorted(groups.items())]
     descriptive["missingness"] = []
+    rows = stats["rows"]
     for column in spec["missingness_columns"]:
-        entry = {"column": column, "inspected": stats["rows"], "missing": stats["missing"][column]}
-        by_group = stats["group_missing"][column]
-        if spec["group_by"] and descriptive.get("group_counts") is not None:
-            if any(0 < n < limit for n in by_group.values()):
-                entry["by_group"] = None
-                entry["by_group_omitted"] = "a count is smaller than {}".format(limit)
-                privacy["applied"] = True
-            else:
-                entry["by_group"] = [dict(zip(spec["group_by"], key), missing=by_group[key]) for key in sorted(groups)]
+        m = stats["missing"][column]
+        if (0 < m < limit) or (0 < (rows - m) < limit):
+            entry = {
+                "column": column,
+                "inspected": rows,
+                "missing": None,
+                "missing_omitted": "a count or complement is smaller than {}".format(limit),
+            }
+            privacy["applied"] = True
+        else:
+            entry = {"column": column, "inspected": rows, "missing": m}
+            by_group = stats["group_missing"][column]
+            if spec["group_by"] and descriptive.get("group_counts") is not None:
+                if any((0 < by_group[k] < limit) or (0 < (groups[k] - by_group[k]) < limit) for k in groups):
+                    entry["by_group"] = None
+                    entry["by_group_omitted"] = "a count or complement is smaller than {}".format(limit)
+                    privacy["applied"] = True
+                else:
+                    entry["by_group"] = [dict(zip(spec["group_by"], key), missing=by_group[key]) for key in sorted(groups)]
         descriptive["missingness"].append(entry)
     result["descriptive"], result["privacy"] = descriptive, privacy
     return result
@@ -2419,12 +2432,16 @@ def render_profile(result):
             lines.append("Groups   " + "; ".join("{} {}".format(" / ".join(str(v) for k, v in g.items() if k != "count"), g["count"])
                                                 for g in desc["group_counts"]) + (" (inspected rows only)" if result["inspection"] == "partial" else ""))
     for entry in desc["missingness"]:
-        line = "Missing  {}: {} / {}".format(entry["column"], entry["missing"], entry["inspected"])
-        if entry.get("by_group"):
-            line += "; " + ", ".join("{} {}".format(" / ".join(str(v) for k, v in g.items() if k != "missing"), g["missing"])
-                                     for g in entry["by_group"])
-        elif "by_group_omitted" in entry:
-            line += "; by-group breakdown omitted ({})".format(entry["by_group_omitted"])
+        if entry["missing"] is None:
+            line = "Missing  {}: omitted ({})".format(
+                entry["column"], entry.get("missing_omitted", "small cell"))
+        else:
+            line = "Missing  {}: {} / {}".format(entry["column"], entry["missing"], entry["inspected"])
+            if entry.get("by_group"):
+                line += "; " + ", ".join("{} {}".format(" / ".join(str(v) for k, v in g.items() if k != "missing"), g["missing"])
+                                         for g in entry["by_group"])
+            elif "by_group_omitted" in entry:
+                line += "; by-group breakdown omitted ({})".format(entry["by_group_omitted"])
         lines.append(line)
     lines.append("Not established: " + ", ".join(result["not_established"]))
     return "\n".join(lines)

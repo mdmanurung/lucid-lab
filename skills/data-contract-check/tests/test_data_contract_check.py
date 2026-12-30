@@ -143,6 +143,44 @@ class DataContractCheckTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(alerts[0]["observed"], "missing: donor")
 
+    def test_header_only_csv_still_reports_missing_schema_columns(self):
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, "header_only.csv"), "w", encoding="utf-8") as handle:
+                handle.write("sample,participant\n")
+            code, alerts = run([{"kind": "schema", "columns": ["sample", "participant", "donor"]}],
+                               table="header_only.csv", root=root)
+            self.assertEqual(code, 2)
+            messages = [a["message"] for a in alerts]
+            self.assertTrue(any("no rows left" in m for m in messages), alerts)
+            self.assertIn("required columns are absent", messages)
+            schema_alert = [a for a in alerts if a["message"] == "required columns are absent"][0]
+            self.assertTrue(schema_alert["blocking"])
+            self.assertEqual(schema_alert["observed"], "missing: donor")
+
+    def test_ledger_accepts_lucid_lab_and_legacy_schemas(self):
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, "samples.tsv"), "w", encoding="utf-8") as handle:
+                handle.write("sample_id\tgroup\tunit\tbatch\n"
+                             "s1\tA\tu1\tb1\ns2\tA\tu2\tb2\ns3\tB\tu3\tb1\ns4\tB\tu4\tb2\n")
+            for schema in ("lucid-lab.sample_ledger.v1", "mycelium.sample_ledger.v1", "mycelium-extra.sample_ledger.v1"):
+                spec_path = os.path.join(root, "ledger.json")
+                with open(spec_path, "w", encoding="utf-8") as handle:
+                    json.dump({"schema": schema, "file": "samples.tsv", "sample_id": "sample_id",
+                               "group": "group", "unit_of_replication": "unit", "batch": ["batch"]}, handle)
+                with open(SCRIPT) as source:
+                    proc = subprocess.run([sys.executable, "-", "--ledger", spec_path, "--root", root],
+                                          stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                self.assertEqual(proc.returncode, 0, schema + ": " + proc.stderr.decode() + proc.stdout.decode())
+            bad_path = os.path.join(root, "bad_ledger.json")
+            with open(bad_path, "w", encoding="utf-8") as handle:
+                json.dump({"schema": "other.sample_ledger.v1", "file": "samples.tsv", "sample_id": "sample_id",
+                           "group": "group", "unit_of_replication": "unit"}, handle)
+            with open(SCRIPT) as source:
+                proc = subprocess.run([sys.executable, "-", "--ledger", bad_path, "--root", root],
+                                      stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("lucid-lab.sample_ledger.v1", proc.stderr.decode())
+
     def test_repeated_unit_in_cell_blocks(self):
         code, alerts = run([{"kind": "unit_of_replication", "unit": "participant",
                              "group": "cohort", "within": ["visit"]}])
@@ -576,7 +614,7 @@ class ProfileOnlyTest(unittest.TestCase):
 
     def test_a_complete_table_is_described_with_true_totals(self):  # P2-01
         code, out, _ = self.profile(unit_key="participant_id", row_key="sample_id", group_by=["group"],
-                                    missingness_columns=["response", "batch"])
+                                    missingness_columns=["response", "batch"], small_cell_suppression=1)
         result = json.loads(out)
         self.assertEqual(code, 0)
         self.assertEqual((result["inspection"], result["coverage"]["rows_total"]), ("complete", 12))
@@ -636,14 +674,75 @@ class ProfileOnlyTest(unittest.TestCase):
         self.assertNotIn('"B"', json.dumps(result))
 
     def test_missing_by_group_shows_only_when_no_count_is_small(self):
-        rows = "id\tgroup\tresp\n" + "".join("a{}\tA\t1\n".format(i) for i in range(10)) + \
-               "".join("b{}\tB\t{}\n".format(i, "NA" if i < 6 else "2") for i in range(10))
+        rows = "id\tgroup\tresp\n" + "".join("a{}\tA\t1\n".format(i) for i in range(12)) + \
+               "".join("b{}\tB\t{}\n".format(i, "NA" if i < 6 else "2") for i in range(12))
         self.write("t.tsv", rows)
         entry = json.loads(self.profile("t.tsv", group_by=["group"], missingness_columns=["resp"])[1])["descriptive"]["missingness"][0]
         self.assertEqual(entry["by_group"], [{"group": "A", "missing": 0}, {"group": "B", "missing": 6}])
-        self.write("u.tsv", rows.replace("b0\tB\tNA", "b0\tB\t2").replace("b1\tB\tNA", "b1\tB\t2"))  # 4 missing is shown; fewer than 5 is not
+        # 2 missing in A and 3 in B: top-level total (5) is safe, per-group counts (<5) are omitted
+        rows2 = "id\tgroup\tresp\n" + "".join("a{}\tA\t{}\n".format(i, "NA" if i < 2 else "1") for i in range(12)) + \
+                "".join("b{}\tB\t{}\n".format(i, "NA" if i < 3 else "2") for i in range(12))
+        self.write("u.tsv", rows2)
         entry = json.loads(self.profile("u.tsv", group_by=["group"], missingness_columns=["resp"])[1])["descriptive"]["missingness"][0]
+        self.assertEqual(entry["missing"], 5)
         self.assertIsNone(entry["by_group"])
+
+    def test_top_level_and_complementary_small_cell_missingness_suppressed(self):
+        # 1) Top-level 0 < m < limit: meta.tsv response has 1/12 missing (default limit 5)
+        code, out, _ = self.profile(unit_key="participant_id", group_by=["group"],
+                                    missingness_columns=["response", "batch"])
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        resp, batch = result["descriptive"]["missingness"]
+        self.assertIsNone(resp["missing"])
+        self.assertIn("missing_omitted", resp)
+        self.assertNotIn("by_group", resp)
+        self.assertEqual(batch["missing"], 0)
+        self.assertTrue(result["privacy"]["applied"])
+        code, text, _ = self.profile(as_json=False, unit_key="participant_id", group_by=["group"],
+                                     missingness_columns=["response", "batch"])
+        self.assertEqual(code, 0)
+        self.assertIn("Missing  response: omitted", text)
+        self.assertNotIn("None / 12", text)
+        self.assertNotIn("1 / 12", text)
+
+        # 2) Top-level complement 0 < (rows - m) < limit: 10 rows, 7 missing -> 3 non-missing < 5
+        rows = "id\tgroup\tresp\n" + "".join("s{}\tA\t{}\n".format(i, "NA" if i < 7 else "1") for i in range(10))
+        self.write("comp_top.tsv", rows)
+        result = json.loads(self.profile("comp_top.tsv", group_by=["group"], missingness_columns=["resp"])[1])
+        entry = result["descriptive"]["missingness"][0]
+        self.assertIsNone(entry["missing"])
+        self.assertIn("missing_omitted", entry)
+        self.assertNotIn("by_group", entry)
+        self.assertTrue(result["privacy"]["applied"])
+
+        # 3) Per-group complement 0 < (groups[k] - by_group[k]) < limit:
+        # Group A: 10 rows, 0 missing; Group B: 10 rows, 6 missing -> 4 non-missing < 5
+        rows = "id\tgroup\tresp\n" + "".join("a{}\tA\t1\n".format(i) for i in range(10)) + \
+               "".join("b{}\tB\t{}\n".format(i, "NA" if i < 6 else "2") for i in range(10))
+        self.write("comp_grp.tsv", rows)
+        result = json.loads(self.profile("comp_grp.tsv", group_by=["group"], missingness_columns=["resp"])[1])
+        entry = result["descriptive"]["missingness"][0]
+        self.assertEqual(entry["missing"], 6)
+        self.assertIsNone(entry["by_group"])
+        self.assertIn("by_group_omitted", entry)
+        self.assertTrue(result["privacy"]["applied"])
+
+    def test_profile_skips_missing_unit_and_row_keys(self):
+        rows = (
+            "sample_id\tparticipant_id\tgroup\n"
+            "s1\tp1\tA\n"
+            "s2\t p1 \tA\n"
+            "NA\tNA\tA\n"
+            "\t\tA\n"
+            "s3\tp2\tA\n"
+            "s4\tnull\tA\n"
+        )
+        self.write("miss_keys.tsv", rows)
+        result = json.loads(self.profile("miss_keys.tsv", unit_key="participant_id", row_key="sample_id")[1])
+        self.assertEqual(result["coverage"]["rows_inspected"], 6)
+        self.assertEqual(result["descriptive"]["distinct_units_inspected"], 2)
+        self.assertEqual(result["descriptive"]["distinct_row_keys_inspected"], 4)
 
     def test_a_group_per_unit_is_an_identifier_and_is_not_shown(self):  # P2-12
         self.write("t.tsv", "pid\tcopy\n" + "".join("p{}\tp{}\n".format(i % 4, i % 4) for i in range(40)))

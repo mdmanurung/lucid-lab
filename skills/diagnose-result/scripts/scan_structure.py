@@ -2,8 +2,8 @@
 
 Run: <skill-dir>/../../hooks/llpy - PATH [--json] [--dup-lines 8] [--long-script 300] [--long-pipe 15] < <skill-dir>/scripts/scan_structure.py
 
-PATH is an analysis folder (it has code/) or a folder holding analyses (each with code/). The scan
-reads code/, the Snakefile, plans/, logs/CHANGES.md and git history. It writes nothing.
+PATH is an analysis folder (it has code/ or scripts/) or a folder holding analyses (each with code/ or scripts/). The scan
+reads code/ (or scripts/), the Snakefile, plans/, logs/CHANGES.md and git history. It writes nothing.
 Output: a text summary, or with --json the same findings as JSON. Exit 0 always, 2 for a bad PATH.
 A finding is a place to look, never a verdict: the user decides what to change.
 """
@@ -106,13 +106,21 @@ def stem_of(name):
     return name.rsplit(".", 1)[0]
 
 
+def script_dir_name(folder):
+    """Return 'code' if code/ exists, else 'scripts' if scripts/ exists, else None."""
+    for name in ("code", "scripts"):
+        if os.path.isdir(os.path.join(folder, name)):
+            return name
+    return None
+
+
 def find_analyses(path):
-    if os.path.isdir(os.path.join(path, "code")):
+    if script_dir_name(path) is not None:
         return [path]
     found = []
     for here, dirs, _ in os.walk(path):
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in ("outputs", "data", "node_modules", "__pycache__"))
-        if "code" in dirs and here != path:
+        if ("code" in dirs or "scripts" in dirs) and here != path:
             found.append(here)
             dirs[:] = []
     return found
@@ -310,7 +318,7 @@ def unchecked_steps(folder, files):
         has = any((name in row or stem in row) and cell.strip().lower() not in PLACEHOLDER for row, cell in rows)
         if not has:
             wanted = ("check_" + stem, "test_" + stem, "check_" + stem[3:], "test_" + stem[3:])
-            for check_dir in ("tests", "checks", "code"):
+            for check_dir in ("tests", "checks", "code", "scripts"):
                 path = os.path.join(folder, check_dir)
                 if os.path.isdir(path) and any(f.startswith(wanted) for f in os.listdir(path)):
                     has = True
@@ -374,37 +382,41 @@ def plot_style(code_dir, files):
     return out
 
 
-def edit_counts(folder):
-    """{code file: {"changes_md": n, "git": n}} from logs/CHANGES.md and git history."""
+def edit_counts(folder, sdir=None):
+    """{script file: {"changes_md": n, "git": n}} from logs/CHANGES.md and git history."""
+    sdir = sdir or script_dir_name(folder) or "code"
     counts = {}
     log = os.path.join(folder, "logs", "CHANGES.md")
     if os.path.isfile(log):
+        pattern = re.compile(r"^\s*-\s+`?" + re.escape(sdir) + r"/([^\s`(]+)")
         for line in read(log).splitlines():
-            match = re.match(r"^\s*-\s+`?code/([^\s`(]+)", line)
+            match = pattern.match(line)
             if match:
                 counts.setdefault(match.group(1), {"changes_md": 0, "git": 0})["changes_md"] += 1
     try:
         prefix = subprocess.run(["git", "-C", folder, "rev-parse", "--show-prefix"], capture_output=True, text=True, timeout=30)
-        history = subprocess.run(["git", "-C", folder, "log", "--name-only", "--format=", "--", "code"],
+        history = subprocess.run(["git", "-C", folder, "log", "--name-only", "--format=", "--", sdir],
                                  capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError):
         return counts
     if prefix.returncode == 0 and history.returncode == 0:
-        start = prefix.stdout.strip() + "code/"
+        start = prefix.stdout.strip() + sdir + "/"
         for line in history.stdout.splitlines():
             if line.startswith(start):
                 counts.setdefault(line[len(start):], {"changes_md": 0, "git": 0})["git"] += 1
     return counts
 
 
-def hot_spots(folder, top):
-    ranked = sorted(edit_counts(folder).items(), key=lambda kv: (-(kv[1]["changes_md"] + kv[1]["git"]), kv[0]))
-    return [{"file": "code/" + k, "git_commits": v["git"], "changes_md_entries": v["changes_md"]}
+def hot_spots(folder, top, sdir=None):
+    sdir = sdir or script_dir_name(folder) or "code"
+    ranked = sorted(edit_counts(folder, sdir).items(), key=lambda kv: (-(kv[1]["changes_md"] + kv[1]["git"]), kv[0]))
+    return [{"file": sdir + "/" + k, "git_commits": v["git"], "changes_md_entries": v["changes_md"]}
             for k, v in ranked[:top] if v["git"] + v["changes_md"] >= 2]
 
 
 def scan(folder, args):
-    code_dir = os.path.join(folder, "code")
+    sdir = script_dir_name(folder) or "code"
+    code_dir = os.path.join(folder, sdir)
     files = code_files(code_dir)
     findings = []
     findings += cross_step_reads(code_dir, files)
@@ -415,7 +427,7 @@ def scan(folder, args):
     findings += unchecked_steps(folder, files)
     findings += midscript_parameters(code_dir, files)
     findings += plot_style(code_dir, files)
-    return {"path": folder, "files": files, "hot_spots": hot_spots(folder, 5), "findings": findings}
+    return {"path": folder, "files": files, "hot_spots": hot_spots(folder, 5, sdir), "findings": findings}
 
 
 def summary(result):
@@ -447,7 +459,7 @@ def main():
         return 2
     folders = find_analyses(os.path.abspath(args.path))
     if not folders:
-        print("no analysis found under {} (no folder with code/)".format(args.path), file=sys.stderr)
+        print("no analysis found under {} (no folder with code/ or scripts/)".format(args.path), file=sys.stderr)
         return 2
     result = {"root": os.path.abspath(args.path), "analyses": [scan(f, args) for f in folders]}
     print(json.dumps(result, indent=2) if args.json else summary(result))

@@ -348,9 +348,74 @@ def code_items(gate, verify, snap, root, config, original, current, redact, budg
     return {"last_code_change": last_change}
 
 
-def execution_items(gate, snap, root, original, current):
+DECISION_COLUMNS = ("ts", "phase", "decision", "why", "evidence", "result", "plan_row", "source")
+
+
+def _receipt_matches_analysis(receipt, hashes, rel):
+    if hashes and (set(receipt.get("plans") or []) & set(hashes) or receipt.get("explore_scope") in hashes):
+        return True
+    if rel:
+        norm_rel = rel.replace(os.sep, "/").strip("/")
+        prefix = norm_rel + "/"
+        paths = [p.replace(os.sep, "/").strip("/") for p in (receipt.get("paths") or []) if isinstance(p, str)]
+        if any(p == norm_rel or p.startswith(prefix) for p in paths):
+            return True
+        cwd = str(receipt.get("cwd") or "").replace(os.sep, "/").strip("/")
+        if cwd == norm_rel or cwd.startswith(prefix):
+            return True
+        focus_folder = str(receipt.get("focus_folder") or "").replace(os.sep, "/").strip("/")
+        if focus_folder == norm_rel or focus_folder.startswith(prefix):
+            return True
+    return False
+
+
+def decision_log_counts(root, rel):
+    """Count non-`start` drift/improvised/explore rows in `<rel>/logs/decisions.tsv` (read-only)."""
+    path = os.path.join(root, rel, "logs", "decisions.tsv")
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as handle:
+            lines = handle.read().splitlines()
+    except OSError:
+        return None
+    if not lines or tuple(lines[0].split("\t")) != DECISION_COLUMNS:
+        return None
+    counts = {"drift": 0, "improvised": 0, "explore": 0, "total": 0}
+    for line in lines[1:]:
+        if not line.strip():
+            continue
+        cells = line.split("\t")
+        if len(cells) < len(DECISION_COLUMNS):
+            continue
+        row = dict(zip(DECISION_COLUMNS, cells))
+        if row["phase"].strip().lower() == "start":
+            continue
+        pr = row["plan_row"].strip()
+        src = row["source"].strip()
+        is_drift = bool(re.match(r"^drift:", src, re.I)) or pr.lower() == "drift"
+        is_improvised = bool(re.search(r"(?:^|:)improvised(?::|$)", src, re.I)) or pr.lower() == "improvised"
+        is_explore = pr.lower().startswith("explore:") or src.lower().startswith("explore")
+        if is_drift or is_improvised or is_explore:
+            counts["total"] += 1
+            if is_drift:
+                counts["drift"] += 1
+            if is_improvised:
+                counts["improvised"] += 1
+            if is_explore:
+                counts["explore"] += 1
+    return counts
+
+
+def execution_items(gate, snap, root, original, current, rel=None):
     hashes = [h for h in dict.fromkeys(r["hash"] for r in (original, current) if r)]
-    receipts = [r for r in gate.read_receipts(root) if isinstance(r, dict) and not r.get("explore")
+    all_receipts = [r for r in gate.read_receipts(root) if isinstance(r, dict)]
+    explore_receipts = [r for r in all_receipts if r.get("explore") and _receipt_matches_analysis(r, hashes, rel)]
+    if explore_receipts:
+        snap.limitations.append(
+            "{} explore-mode receipt(s) match this analysis and are not included here "
+            "(use `verify explore` or `verify promote`)".format(len(explore_receipts)))
+    receipts = [r for r in all_receipts if not r.get("explore")
                 and set(r.get("plans") or []) & set(hashes) and isinstance(r.get("ts"), (int, float))]
     if not receipts:
         if hashes:
@@ -793,7 +858,20 @@ def collect(args, gate, focus, verify):
         snap.event(episode["started_at"], "focus", "focus started on {}".format(rel))
     plan_items(gate, verify, snap, original, current, redact)
     extra = code_items(gate, verify, snap, root, config, original, current, redact, {}) or {}
-    execution_items(gate, snap, root, original, current)
+    execution_items(gate, snap, root, original, current, rel)
+    dec_counts = decision_log_counts(root, rel)
+    if dec_counts and dec_counts["total"]:
+        parts = []
+        if dec_counts["drift"]:
+            parts.append("{} drift".format(dec_counts["drift"]))
+        if dec_counts["improvised"]:
+            parts.append("{} improvised".format(dec_counts["improvised"]))
+        if dec_counts["explore"]:
+            parts.append("{} explore".format(dec_counts["explore"]))
+        snap.limitations.append(
+            "{}/logs/decisions.tsv has {} row(s) ({}) not inspected here "
+            "(use `verify report` or `decision-status --decisions-tsv`)".format(
+                rel, dec_counts["total"], ", ".join(parts)))
     output_items(gate, snap, root, current, extra.get("last_code_change", 0))
     reports = report_items(snap, root, rel)
     runs = run_items(snap, root, rel)
@@ -838,7 +916,10 @@ def collect(args, gate, focus, verify):
                      "claude_transcript": transcript["status"], "transcript_note": transcript["note"], "mycelium": "present" if manifest else "absent",
                      "limitations": snap.limitations,
                      "not_observed": ["shell-made edits", "file reads", "scripts no approval pinned and no run touched",
-                                      "pinned inputs (use verify report)"] + (
+                                      "pinned inputs (use verify report)",
+                                      "explore-mode runs (use verify explore / verify promote)",
+                                      "logs/decisions.tsv drifts and improvisations (use verify report)",
+                                      "Codex, OpenCode, and Antigravity transcripts (Claude Code transcript only)"] + (
                          ["subagent work not marked in the transcript"] if transcript["status"] in ("available", "partial")
                          else ["edits to other analyses (no transcript read)"])},
         "counts": {b: sum(1 for i in snap.items if i["bucket"] == b) for b in ("attention", "authorized", "routine")},

@@ -546,6 +546,39 @@ class ReviewFixesTest(Base):
         data = self.collect(analysis="analysis/a")
         self.assertIn("pinned inputs (use verify report)", data["coverage"]["not_observed"])
 
+    def test_dual_mode_and_multi_host_gaps_listed_in_not_observed(self):
+        data = self.collect(analysis="analysis/a")
+        not_obs = data["coverage"]["not_observed"]
+        self.assertIn("scripts no approval pinned and no run touched", not_obs)
+        self.assertIn("pinned inputs (use verify report)", not_obs)
+        self.assertIn("explore-mode runs (use verify explore / verify promote)", not_obs)
+        self.assertIn("logs/decisions.tsv drifts and improvisations (use verify report)", not_obs)
+        self.assertIn("Codex, OpenCode, and Antigravity transcripts (Claude Code transcript only)", not_obs)
+
+    def test_explore_receipts_and_decision_log_counts_surfaced_in_limitations(self):
+        digest = self.approve(plan("min_cells 500"))
+        now = time.time()
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl"), "a") as handle:
+            for record in (
+                {"ts": now, "plans": [digest], "kind": "python", "paths": [FIT], "explore": True, "mode": "explore"},
+                {"ts": now + 1, "plans": [], "kind": "python", "paths": ["analysis/a/scripts/pilot.py"], "explore": True, "mode": "explore"},
+                {"ts": now + 2, "plans": [], "kind": "python", "paths": ["analysis/b/scripts/other.py"], "explore": True, "mode": "explore"},
+            ):
+                handle.write(json.dumps(record) + "\n")
+        self.write(
+            "analysis/a/logs/decisions.tsv",
+            "ts\tphase\tdecision\twhy\tevidence\tresult\tplan_row\tsource\n"
+            "2026-04-01T10:00:00Z\tstart\t\t\t\t\t\t\n"
+            "2026-04-01T10:01:00Z\tfit\tUse min_cells=500\tplanned\tanalysis/a/scripts/01_fit.py\tok\t1\tuser\n"
+            "2026-04-01T10:02:00Z\tfit\tSwitch optimizer\t[drift from D1] stalled\tlog.txt\tconverged\t1\tdrift:recovery\n"
+            "2026-04-01T10:03:00Z\tqc\tDrop outlier batch\truntime recovery\tqc.png\tclean\t1\timprovised:recovery\n"
+            "2026-04-01T10:04:00Z\tpilot\tTry alt threshold\tpilot sweep\tfig.png\t0.81\texplore:ep-42\texplore-pilot\n",
+        )
+        data = self.collect(analysis="analysis/a")
+        lims = data["coverage"]["limitations"]
+        self.assertTrue(any("2 explore-mode receipt(s)" in l for l in lims), lims)
+        self.assertTrue(any("logs/decisions.tsv has 3 row(s) (1 drift, 1 improvised, 1 explore)" in l for l in lims), lims)
+
 
 class ExplainTest(Base):
     def edited(self):
