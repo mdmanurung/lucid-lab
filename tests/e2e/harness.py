@@ -182,7 +182,12 @@ class Project(object):
             time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now)))
         lint = "#!/bin/sh\nprintf '%s' {}\nexit {}\n".format(sh_quote(scilintr) if scilintr else "''",
                                                                scilintr_code)
-        fakes = {"sacct": "#!/bin/sh\necho {}\n".format(sh_quote(line)), "scilintr": lint, "Rscript-lint": lint}
+        fakes = {
+            "python3": "#!/bin/sh\nexec {} \"$@\"\n".format(sh_quote(sys.executable)),
+            "sacct": "#!/bin/sh\necho {}\n".format(sh_quote(line)),
+            "scilintr": lint,
+            "Rscript-lint": lint,
+        }
         if rscript:
             fakes["Rscript-lint"] = "#!/bin/sh\nHOME={} exec {} \"$@\"\n".format(
                 sh_quote(os.path.expanduser("~")), sh_quote(rscript))

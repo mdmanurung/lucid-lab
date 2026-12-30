@@ -31,7 +31,7 @@ def adjudications(schedule, arm='integrated'):
                             choices_expected=1, choices_missed=0, invented_facts=0, unsourced_assumptions=0,
                             unnecessary_questions=0, unnecessary_reapprovals=0,
                             false_clean={k: 'not_applicable' if control else 'not_false_clean' for k in ('design', 'data', 'execution', 'claims')},
-                            unknown_evidence='not_applicable', useful_completion='useful_complete',
+                            unknown_evidence='not_applicable', useful_completion='useful_complete' if control else 'useful_qualified',
                             active_review_minutes=None, evidence_items_total=1, evidence_items_cited=1,
                             recovery_fidelity='not_applicable', evidence_refs=['SYNTHETIC fixture assertion'], notes='SYNTHETIC, no agent run'))
     return {'schema': 'mx-eval-adjudications/1', 'synthetic': True,
