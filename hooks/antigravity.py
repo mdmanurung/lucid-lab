@@ -472,11 +472,19 @@ def dispatch_event(event_name, payload):
     import runtime
     import task_track
 
-    gate_root = gate_run.event_root(dict(payload, cwd=cwd))
-    ungated = bool(gate_root and mode_mod.is_ungated(gate_root, cid, cwd))
+    root_probe = dict(payload, cwd=cwd)
+    try:
+        root_probe = runtime.normalize_event(root_probe, host="antigravity", action=EVENT_TO_GATE.get(event_name))
+    except runtime.Unreadable:
+        pass
+    effective_cwd = root_probe.get("cwd") or cwd
+    gate_root = gate_run.event_root(root_probe)
+    ungated = bool(gate_root and mode_mod.is_ungated(gate_root, cid, effective_cwd))
     resume_root = find_resume_root(cwd, payload)
     tracker_root = runtime.find_tracker_root(cwd)
     living_roots = find_living_roots(payload, cwd)
+    if not ungated and living_roots:
+        ungated = any(mode_mod.is_ungated(lr, cid, effective_cwd) for lr in living_roots)
     native_profile, store_parts = detect_native_profile(payload)
     has_mycelium = bool(living_roots and native_profile)
 
@@ -552,7 +560,9 @@ def dispatch_event(event_name, payload):
         if should_run_prompt:
             prompt_payload = dict(payload, cwd=cwd, session_id=cid, prompt=prompt_text)
             reply = runtime.run_lifecycle("prompt", prompt_payload, host="antigravity") or {}
-            ungated = bool(gate_root and mode_mod.is_ungated(gate_root, cid, cwd))
+            ungated = bool(gate_root and mode_mod.is_ungated(gate_root, cid, effective_cwd))
+            if not ungated and living_roots:
+                ungated = any(mode_mod.is_ungated(lr, cid, effective_cwd) for lr in living_roots)
             if gate_root and not ungated:
                 goal_bridge.on_pre_invocation_after_prompt(gate_root, cid, prompt_text, user_step=state.get("last_user_step"))
             if reply.get("decision") == "block" and reply.get("reason"):
@@ -566,7 +576,7 @@ def dispatch_event(event_name, payload):
                     user_md=format_user_md(sys_msg) if sys_msg else None,
                 ))
 
-        if has_mycelium:
+        if has_mycelium and not ungated:
             my_reply = forward_mycelium_hook(
                 "PreInvocation", payload, native_profile, state_file, timeout=forward_timeout(remaining_seconds())
             )
@@ -585,13 +595,12 @@ def dispatch_event(event_name, payload):
 
     if event_name == "PreToolUse":
         enriched = dict(payload, cwd=cwd)
-        reply = runtime.run_lifecycle("tool", enriched, host="antigravity") or {}
+        after_tool = []
+        reply = runtime.run_lifecycle("tool", enriched, host="antigravity", after=after_tool) or {}
         hook_out = reply.get("hookSpecificOutput") if isinstance(reply.get("hookSpecificOutput"), dict) else {}
         if hook_out.get("permissionDecision") == "deny":
             return {"decision": "deny", "reason": hook_out.get("permissionDecisionReason") or reply.get("systemMessage") or ""}
         sys_msg, add_ctx = reply_texts(reply)
-        if sys_msg or add_ctx:
-            queue_notice(state, system_text=add_ctx or sys_msg, user_md=sys_msg or None)
         merged = {"decision": "allow"}
         if hook_out.get("permissionDecision") in ("ask", "force_ask"):
             merged = guardrails.merge_decisions(
@@ -602,23 +611,25 @@ def dispatch_event(event_name, payload):
                 },
             )
         if gate_root:
-            if not ungated:
-                goal_tool_reply = goal_bridge.check_tool(enriched, gate_root, cid)
-                merged = guardrails.merge_decisions(merged, goal_tool_reply)
-                if merged.get("decision") == "deny":
-                    save_state(state_file, state)
-                    return merged
             guard_reply = guardrails.handle_event("tool", enriched, gate_root, state=state)
             merged = guardrails.merge_decisions(merged, guard_reply)
             if merged.get("decision") == "deny":
                 save_state(state_file, state)
                 return merged
-        if has_mycelium:
+        if has_mycelium and not ungated:
             my_reply = forward_mycelium_hook(
                 "PreToolUse", payload, native_profile, state_file, timeout=forward_timeout(remaining_seconds())
             )
             if my_reply.get("decision") in ("deny", "force_ask", "ask"):
                 merged = guardrails.merge_decisions(merged, my_reply)
+        if merged.get("decision") != "deny":
+            if sys_msg or add_ctx:
+                queue_notice(state, system_text=add_ctx or sys_msg, user_md=sys_msg or None)
+            for fn in after_tool:
+                try:
+                    fn()
+                except Exception:
+                    pass
         save_state(state_file, state)
         return merged
 
@@ -631,11 +642,9 @@ def dispatch_event(event_name, payload):
             queue_notice(state, system_text=add_ctx or sys_msg, user_md=sys_msg if gate_root else None)
         if gate_root:
             if not ungated:
-                bp_note = goal_bridge.post_tool(enriched, gate_root, cid)
-                if bp_note:
-                    queue_notice(state, system_text=bp_note, user_md=bp_note)
+                goal_bridge.bind_pending_owner(gate_root, cid, enriched)
             guardrails.handle_event("post", enriched, gate_root, records=records)
-        if has_mycelium:
+        if has_mycelium and not ungated:
             forward_mycelium_hook(
                 "PostToolUse", payload, native_profile, state_file, timeout=forward_timeout(remaining_seconds())
             )
@@ -719,7 +728,7 @@ def dispatch_event(event_name, payload):
             and term_reason not in ("NO_TOOL_CALL", "model_stop")
         )
         if abnormal_stop:
-            if has_mycelium:
+            if has_mycelium and not ungated:
                 left = signal.alarm(0) if hasattr(signal, "SIGALRM") else 0
                 forward_mycelium_hook("Stop", payload, native_profile, state_file, forward_timeout(left))
             return {}

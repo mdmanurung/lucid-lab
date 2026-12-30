@@ -101,8 +101,7 @@ def find_gate_root(cwd, event=None):
         return root
     if isinstance(event, dict):
         import gate_run
-        moved = gate_run.leading_cd_folder(event, base)
-        if moved:
+        for moved in gate_run.cd_folders(event, base):
             root = walk(moved)
             if root is not None:
                 return root
@@ -239,7 +238,10 @@ def normalize_event(raw_event, host=None, action=None):
             event["tool_input"] = dict(data, file_path=target)
         elif name == "patch":
             event["tool_name"] = "apply_patch"
-            event["tool_input"] = dict(data, command=data.get("patchText", data.get("patch", "")))
+            event["tool_input"] = dict(
+                data,
+                command=data.get("patchText") or data.get("patch") or data.get("command") or "",
+            )
         if event.get("hook_event_name") == "PostToolUse" and event.get("status") == "error":
             event["hook_event_name"] = "PostToolUseFailure"
             error = event.get("error")
@@ -308,7 +310,10 @@ def normalize_event(raw_event, host=None, action=None):
                 event["tool_input"] = dict(args, file_path=target)
             elif raw_name == "apply_patch":
                 event["tool_name"] = "apply_patch"
-                event["tool_input"] = dict(args, command=args.get("command", args.get("patchText", args.get("patch", ""))))
+                event["tool_input"] = dict(
+                    args,
+                    command=args.get("command") or args.get("patchText") or args.get("patch") or "",
+                )
             elif raw_name in ("read_file", "view_file"):
                 target = args.get("Path", args.get("AbsolutePath", args.get("TargetFile", args.get("file_path", ""))))
                 event["tool_name"] = "Read"
@@ -320,11 +325,14 @@ def normalize_event(raw_event, host=None, action=None):
 
 
 def merge_replies(*replies):
-    """Combine hook reply dicts (preserving unique systemMessage, additionalContext, and block reasons)."""
+    """Combine hook reply dicts (preserving unique systemMessage, additionalContext, ask/force_ask, and block reasons)."""
     sys_msgs = []
     ctx_msgs = []
     block_reasons = []
     hook_event = None
+    perm_dec = None
+    perm_reasons = []
+    perm_rank = {"ask": 1, "force_ask": 2}
     for reply in replies:
         if not isinstance(reply, dict) or not reply:
             continue
@@ -334,8 +342,17 @@ def merge_replies(*replies):
         ho = reply.get("hookSpecificOutput") if isinstance(reply.get("hookSpecificOutput"), dict) else {}
         if ho.get("hookEventName") and not hook_event:
             hook_event = ho["hookEventName"]
-        if ho.get("permissionDecision") == "deny":
+        dec = ho.get("permissionDecision")
+        if dec == "deny":
             return reply
+        if dec in perm_rank:
+            reason = ho.get("permissionDecisionReason")
+            if perm_dec is None or perm_rank[dec] > perm_rank[perm_dec]:
+                perm_dec = dec
+                perm_reasons = [reason] if isinstance(reason, str) and reason else []
+            elif perm_rank[dec] == perm_rank[perm_dec]:
+                if isinstance(reason, str) and reason and reason not in perm_reasons:
+                    perm_reasons.append(reason)
         ctx = ho.get("additionalContext")
         if isinstance(ctx, str) and ctx and ctx not in ctx_msgs:
             ctx_msgs.append(ctx)
@@ -345,15 +362,101 @@ def merge_replies(*replies):
     out = {}
     if sys_msgs:
         out["systemMessage"] = "\n\n".join(sys_msgs)
-    if ctx_msgs:
-        out["hookSpecificOutput"] = {
-            "hookEventName": hook_event or "UserPromptSubmit",
-            "additionalContext": "\n\n".join(ctx_msgs),
-        }
+    if ctx_msgs or perm_dec:
+        ho_out = {"hookEventName": hook_event or ("PreToolUse" if perm_dec else "UserPromptSubmit")}
+        if perm_dec:
+            ho_out["permissionDecision"] = perm_dec
+            if perm_reasons:
+                ho_out["permissionDecisionReason"] = "; ".join(perm_reasons)
+        if ctx_msgs:
+            ho_out["additionalContext"] = "\n\n".join(ctx_msgs)
+        out["hookSpecificOutput"] = ho_out
     if block_reasons:
         out["decision"] = "block"
         out["reason"] = "\n\n".join(block_reasons)
     return out
+
+
+def _pre_init_mode(project_root, norm):
+    """Allow read-only `mode status` / `mode preview` (and cleanly refuse switches) without gate.json."""
+    prompt = norm.get("prompt") or ""
+    import mode as mode_mod
+    if not mode_mod.MODE_CMD.match(prompt):
+        return None
+    return mode_mod.apply_command(
+        project_root,
+        prompt,
+        session_id=norm.get("session_id"),
+        config=None,
+        host=norm.get("host"),
+    )
+
+
+def check_safety_fuse(gate_root, norm, host=None):
+    """4-host 2-rule catastrophic safety fuse (immutable `data/raw/` and non-`exp/` force-push / hard-reset).
+
+    Disabled ONLY under explicit `mode explore --unsafe`.
+    - On `claude`/`codex`/`opencode`: returns canonical PreToolUse `deny` explaining the 2-rule fuse and escape hatches.
+    - On `antigravity`: returns canonical PreToolUse `force_ask` so `antigravity.py`/`guardrails.py` emit `force_ask`
+      without double-denying.
+    """
+    if not gate_root or not isinstance(norm, dict):
+        return None
+    cwd = norm.get("cwd") or safe_cwd()
+    sid = norm.get("session_id")
+    import guardrails
+    import mode as mode_mod
+
+    mode_st = mode_mod.resolve(gate_root, sid, cwd)
+    native_explore = mode_st["mode"] == "explore" and mode_st["source"] in ("session", "parent_session", "repo")
+    if native_explore and mode_st.get("safety_floor") == "unsafe":
+        return None
+
+    tool_name = norm.get("tool_name") or ""
+    tool_input = norm.get("tool_input") if isinstance(norm.get("tool_input"), dict) else {}
+    effective_host = (host or norm.get("host") or "").lower()
+
+    hits = []
+    if tool_name == "Bash":
+        cmd = tool_input.get("command") or tool_input.get("cmd") or ""
+        if isinstance(cmd, list):
+            cmd = " ".join(shlex.quote(str(w)) for w in cmd)
+        if isinstance(cmd, str) and cmd.strip():
+            git_hit = guardrails.check_destructive_git(cmd, cwd, gate_root, explore_fuse=True)
+            if git_hit:
+                hits.append(git_hit)
+    data_hit = guardrails.check_data_writes(tool_name, tool_input, cwd, gate_root, raw_only=True)
+    if data_hit:
+        hits.append(data_hit)
+    if not hits:
+        return None
+
+    reasons = []
+    for _dec, msg in hits:
+        if msg and msg not in reasons:
+            reasons.append(msg)
+    joined = "; ".join(reasons)
+    if effective_host == "antigravity":
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "force_ask",
+                "permissionDecisionReason": joined,
+            }
+        }
+    reason = (
+        "lucid-lab safety fuse (2-rule catastrophic floor: immutable `data/raw/` and non-`exp/` "
+        "force-push/hard-reset): {} "
+        "Use an `exp/*` branch for disposable resets/force-pushes, or ask the user to type "
+        "`mode explore --unsafe` to disable this floor explicitly. Do not work around this block."
+    ).format(joined if joined.endswith(".") else joined + ".")
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }
+    }
 
 
 def _pre_init_where(project_root, norm):
@@ -513,6 +616,22 @@ def dispatch_living_hooks(action, norm, living_root, is_symlink=False, host=None
     return merge_replies(*replies) if replies else {}
 
 
+def _load_hooks_harness():
+    """Import hooks/harness.py even if another module named `harness` (e.g. tests/e2e/harness.py) is in sys.modules."""
+    mod = sys.modules.get("harness")
+    if mod is not None and hasattr(mod, "check_write_scope"):
+        return mod
+    cached = sys.modules.get("lucid_lab_hooks_harness")
+    if cached is not None:
+        return cached
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("lucid_lab_hooks_harness", os.path.join(HERE, "harness.py"))
+    loaded = importlib.util.module_from_spec(spec)
+    sys.modules["lucid_lab_hooks_harness"] = loaded
+    spec.loader.exec_module(loaded)
+    return loaded
+
+
 def _dispatch(action, raw_event, host, after=None):
     norm = normalize_event(raw_event, host=host, action=action)
     cwd = norm.get("cwd") or safe_cwd()
@@ -526,8 +645,13 @@ def _dispatch(action, raw_event, host, after=None):
     import companions
     import gate
     import loop_guard
+    import mode as mode_mod
     import resume_run
     import task_track
+
+    sid = norm.get("session_id")
+    mode_st = mode_mod.resolve(gate_root, sid, cwd) if gate_root else mode_mod.default_state(sid)
+    ungated = bool(gate_root and mode_st["mode"] == "explore" and not mode_st["legacy_prefix_required"])
 
     # On Codex the task tracker is off, but its log stays write-protected.
     tracker_root = None
@@ -537,26 +661,43 @@ def _dispatch(action, raw_event, host, after=None):
     effective_host = host or norm.get("host")
     living_root, living_symlink = None, False
     if (
-        effective_host != "antigravity"
+        not ungated
+        and effective_host != "antigravity"
         and action in ("start", "tool", "post", "stop")
         and project_root
         and (os.path.isdir(os.path.join(project_root, ".living")) or os.path.islink(os.path.join(project_root, ".living")))
     ):
-        living_root, living_symlink = find_living_root(cwd)
+        cand_root, cand_symlink = find_living_root(cwd)
+        if cand_root and not mode_mod.is_ungated(cand_root, sid, cwd):
+            living_root, living_symlink = cand_root, cand_symlink
 
-    # The gate goes first, then the loop guard, companions, handoff-resume, task tracker, and living hooks.
+    # The gate goes first, then harness/fuse/goal_bridge, loop guard, companions, handoff-resume, task tracker, and living hooks.
+    tool_after = [] if action == "tool" else None
+    step_after = tool_after if action == "tool" else after
     steps = []
     if gate_root and action == "start":
         steps.append(("companions", lambda: companions.handle_event("start", norm, gate_root)))
     if gate_root and action in ("prompt", "tool", "post", "stop"):
-        steps.append(("gate", lambda: gate.handle_event(action, norm, gate_root)))
         if action == "tool":
-            import harness
-            steps.append(("harness", lambda: harness.check_write_scope(gate_root, norm)))
+            steps.append(("gate", lambda: gate.handle_event("tool", norm, gate_root, after=tool_after)))
+        else:
+            steps.append(("gate", lambda: gate.handle_event(action, norm, gate_root)))
+        if action == "tool":
+            import goal_bridge
+            harness_mod = _load_hooks_harness()
+            steps.append(("harness", lambda: harness_mod.check_write_scope(gate_root, norm)))
+            steps.append(("safety fuse", lambda: check_safety_fuse(gate_root, norm, effective_host)))
+            if not ungated:
+                steps.append(("goal bridge", lambda: goal_bridge.check_tool(norm, gate_root, sid, canonical=True)))
+                steps.append(("step breakpoint", lambda: goal_bridge.check_chained_breakpoint(gate_root, norm)))
+        if action == "post" and not ungated:
+            import goal_bridge
+            steps.append(("step breakpoint", lambda: goal_bridge.check_step_breakpoint(gate_root, sid, norm)))
         if action in ("tool", "stop"):
-            steps.append(("loop guard", lambda: loop_guard.handle_event(action, norm, gate_root, after)))
-        steps.append(("companions", lambda: companions.handle_event(action, norm, gate_root, after)))
+            steps.append(("loop guard", lambda: loop_guard.handle_event(action, norm, gate_root, step_after)))
+        steps.append(("companions", lambda: companions.handle_event(action, norm, gate_root, step_after)))
     elif project_root and action == "prompt":
+        steps.append(("mode", lambda: _pre_init_mode(project_root, norm)))
         steps.append(("where", lambda: _pre_init_where(project_root, norm)))
     if resume_root and action in ("prompt", "post", "stop"):
         steps.append(("handoff-resume", lambda: resume_run.handle_event(action, norm)))
@@ -589,6 +730,12 @@ def _dispatch(action, raw_event, host, after=None):
         if action == "tool" and (reply.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
             return reply
         replies.append(reply)
+    if action == "tool" and tool_after:
+        if after is not None:
+            after.extend(tool_after)
+        else:
+            for fn in tool_after:
+                fn()
     if action == "start":
         reply = merge_replies(*replies) if replies else {}
         import gate_run

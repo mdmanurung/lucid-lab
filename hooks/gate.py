@@ -3971,25 +3971,35 @@ def number_lines(diff, plan, rel):
     return lines
 
 
-def repin_scripts(root, repins, budget, session_id):
+def repin_scripts(root, repins, budget, session_id, commit=True):
     """Re-pin the scripts whose edit a run just passed, journal each, and return the notice lines. Called only
-    for a run the gate lets through; the journal is append-only, so a verify reading it sees every step."""
+    for a run the gate lets through; the journal is append-only, so a verify reading it sees every step.
+    When `commit=False`, computes fingerprints and notices read-only and returns `(notes, commit_fn)`."""
     notes, entries = [], []
     for record, rel, old in repins:
         pin = fingerprint(os.path.join(root, rel), budget)
         if pin.get("missing") or pin.get("skipped") or not valid_fingerprint(pin):
             continue
-        keep_snapshot(root, rel, pin)
         lines, counts = repin_notice(root, record, rel, old, pin)
         notes += lines
-        entries.append((record, {"ts": time.time(), "hash": record["hash"], "instance_id": record.get("instance_id"),
-                                 "rel": rel, "pin": pin, "old": old.get("sha256"), "session_id": session_id,
-                                 "added": counts and counts[0], "removed": counts and counts[1],
-                                 "schema_version": SCHEMA_VERSION}))
-    if entries:
-        with state_lock(root, "repins"):
-            for record, entry in entries:
-                append_line(state_path(root, "repins", record["hash"] + ".jsonl"), entry)
+        entries.append((record, rel, pin, {"ts": time.time(), "hash": record["hash"],
+                                           "instance_id": record.get("instance_id"),
+                                           "rel": rel, "pin": pin, "old": old.get("sha256"),
+                                           "session_id": session_id,
+                                           "added": counts and counts[0], "removed": counts and counts[1],
+                                           "schema_version": SCHEMA_VERSION}))
+
+    def _commit():
+        for _record, rel, pin, _entry in entries:
+            keep_snapshot(root, rel, pin)
+        if entries:
+            with state_lock(root, "repins"):
+                for record, _rel, _pin, entry in entries:
+                    append_line(state_path(root, "repins", record["hash"] + ".jsonl"), entry)
+
+    if not commit:
+        return notes, _commit
+    _commit()
     return notes
 
 
@@ -4051,26 +4061,34 @@ def state_lock(root, name):
             guard.__exit__(None, None, None)
 
 
-def note_first_runs(root, firsts, budget):
-    """Pin scripts that did not exist when their plan was shown, at the run that first uses them."""
+def note_first_runs(root, firsts, budget, commit=True):
+    """Pin scripts that did not exist when their plan was shown, at the run that first uses them.
+    When `commit=False`, computes fingerprints read-only and returns a commit closure."""
     found = collections.OrderedDict()
     for digest, rel in firsts:  # hashing happens before the lock is taken
         if rel not in read_script_pins(root, digest) and (digest, rel) not in found:
             found[(digest, rel)] = fingerprint(os.path.join(root, rel), budget)
-            keep_snapshot(root, rel, found[(digest, rel)])
-    if not found:
-        return
-    with state_lock(root, "script-pins"):  # a parallel hook may have added its own pin since
-        ledgers = {}
-        for (digest, rel), pin in found.items():
-            ledgers.setdefault(digest, read_script_pins(root, digest)).setdefault(rel, pin)
-        for digest, ledger in ledgers.items():
-            write_json(state_path(root, "script-pins", digest + ".json"), ledger)
+
+    def _commit():
+        if not found:
+            return
+        for (_digest, rel), pin in found.items():
+            keep_snapshot(root, rel, pin)
+        with state_lock(root, "script-pins"):  # a parallel hook may have added its own pin since
+            ledgers = {}
+            for (digest, rel), pin in found.items():
+                ledgers.setdefault(digest, read_script_pins(root, digest)).setdefault(rel, pin)
+            for digest, ledger in ledgers.items():
+                write_json(state_path(root, "script-pins", digest + ".json"), ledger)
+
+    if not commit:
+        return _commit
+    _commit()
 
 
 # ---------------------------------------------------------------- events
 
-def on_tool(event, root, config):
+def on_tool(event, root, config, after=None):
     tool = event.get("tool_name", "")
     tool_input = event.get("tool_input") or {}
     state = os.path.realpath(state_path(root))
@@ -4260,7 +4278,7 @@ def on_tool(event, root, config):
                          "block.")
         return deny("\n".join(lines))
     if not blocked:
-        note_first_runs(root, firsts, budget)
+        commit_firsts = note_first_runs(root, firsts, budget, commit=False)
         messages = []
         if unchecked:  # fail open, but say so
             messages.append("lucid-lab gate: pinned inputs not re-checked before this run "
@@ -4276,7 +4294,10 @@ def on_tool(event, root, config):
             denied, user_note, agent_note = lint_before_run(root, run_scripts, config)
             if denied:
                 return denied
-        repinned = repin_scripts(root, repins, budget, event.get("session_id")) if repins else []  # a denied run re-pins nothing
+        repinned, commit_repins = (
+            repin_scripts(root, repins, budget, event.get("session_id"), commit=False)
+            if repins else ([], None)
+        )  # a denied run re-pins nothing
         messages = repinned + messages
         if user_note:
             messages.append(user_note)
@@ -4285,10 +4306,21 @@ def on_tool(event, root, config):
         if scope_notes:
             messages += scope_notes
             agent_note = "\n".join([agent_note] * bool(agent_note) + scope_notes)
-        for segment, paths, extra in explore_logs:
-            log_explore(root, event, segment, paths, extra)
-        if launched:
-            write_launch(root, event, launched, attempt_id, unchecked)
+
+        def _commit_tool_state():
+            if commit_firsts:
+                commit_firsts()
+            if commit_repins:
+                commit_repins()
+            for segment, paths, extra in explore_logs:
+                log_explore(root, event, segment, paths, extra)
+            if launched:
+                write_launch(root, event, launched, attempt_id, unchecked)
+
+        if after is not None:
+            after.append(_commit_tool_state)
+        else:
+            _commit_tool_state()
         result = {"systemMessage": "\n".join(messages)} if messages else None
         if agent_note:
             result = result or {}
@@ -5066,13 +5098,11 @@ def prompt_commands(event, root, config):
                        "pinned and no receipts are written. Approvals already given are kept. `gate on` turns it "
                        "back on.")
         else:
-            goal = state_path(root, "goal", safe_session(event.get("session_id")) + ".json")
-            mode_mod = mode_module()
-            mode_session = mode_mod.session_mode_path(root, event.get("session_id")) if event.get("session_id") else None
-            mode_repo = mode_mod.repo_mode_path(root)
-            for done in (path, goal, mode_session, mode_repo):  # `gate on` also ends this session's /goal pause and mode explore
-                if done and os.path.isfile(done):
-                    os.remove(done)
+            sid = event.get("session_id")
+            goal = state_path(root, "goal", safe_session(sid) + ".json")
+            mode_module().set_mode(root, "mindful", session_id=sid, repo=True, activated_by="gate on")
+            if os.path.isfile(goal):
+                os.remove(goal)
             message = "lucid-lab: gate on for this repository. Gated runs need an approved plan again."
         return {"systemMessage": message,
                 "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
@@ -5104,8 +5134,19 @@ def prompt_commands(event, root, config):
                            "session-wide development grant (any gated path); `allow explore <plan hash>` "
                            "limits it to an approved plan. `stop explore` ends this.".format(EXPLORE_VAR))
         else:
+            sid = event.get("session_id")
             if os.path.isfile(path):
                 os.remove(path)
+            mode_mod = mode_module()
+            st = mode_mod.resolve(root, sid, event.get("cwd"))
+            if st["mode"] == "explore" and st["source"] in ("session", "parent_session", "repo"):
+                return mode_mod.apply_command(
+                    root,
+                    "mode mindful",
+                    session_id=sid,
+                    config=config,
+                    host=event.get("host"),
+                )
             message = "lucid-lab: exploratory runs are no longer allowed in this session."
         return {"systemMessage": message,
                 "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
@@ -6020,7 +6061,7 @@ def launch_details(root, cwd, label, paths, tokens, output, budget):
 HANDLERS = {"tool": on_tool, "prompt": on_prompt, "stop": on_stop, "post": on_post}
 
 
-def handle_event(action, event, root=None):
+def handle_event(action, event, root=None, after=None):
     """Run one gate action in-process and return its reply dict (or {} / None)."""
     if action not in HANDLERS:
         return None
@@ -6037,7 +6078,11 @@ def handle_event(action, event, root=None):
             or re.match(r"^\s*(?:where|focus)\b", prompt_text, re.IGNORECASE)
         ))
         skip, notice = (False, None) if always_on else goal_pause(["gate.py", action], event, root)
-        if skip or (not always_on and os.path.isfile(state_path(root, "off.json"))):
+        if skip or (
+            not always_on
+            and os.path.isfile(state_path(root, "off.json"))
+            and mode_module().is_ungated(root, event.get("session_id"), event.get("cwd"))
+        ):
             return (notice and {"systemMessage": notice, "hookSpecificOutput": {
                 "hookEventName": "UserPromptSubmit", "additionalContext": notice}}) or None
         try:
@@ -6046,7 +6091,8 @@ def handle_event(action, event, root=None):
             if not always_on:
                 raise
             config = dict(DEFAULTS, _notices=[])
-        result = HANDLERS[action](event, root, config)
+        handler = HANDLERS[action]
+        result = handler(event, root, config, after=after) if action == "tool" and after is not None else handler(event, root, config)
         if notice:
             result = dict(result or {})
             result["systemMessage"] = "\n\n".join([notice] + (

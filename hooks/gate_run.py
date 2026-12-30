@@ -9,6 +9,7 @@ file is there, or when the event cannot be read, so gate.py reports it as it alw
 import json
 import math
 import os
+import re
 import sys
 import tempfile
 import time
@@ -43,6 +44,9 @@ def find_root(cwd, state=STATE_DIR):  # gate.find_root, copied so the gate need 
         path = parent
 
 
+PATCH_TARGET = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", re.M)
+
+
 def targets(event):
     """The paths a tool call names, so its gate root can be found when the event cwd has none."""
     data = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
@@ -50,10 +54,17 @@ def targets(event):
     args = call.get("args") if isinstance(call.get("args"), dict) else {}
     found = []
     for source in (data, args):
-        for key in ("file_path", "path", "notebook_path", "Path", "TargetFile", "AbsolutePath", "Cwd"):
+        for key in ("file_path", "filePath", "path", "notebook_path", "Path", "TargetFile", "AbsolutePath", "Cwd"):
             value = source.get(key)
             if isinstance(value, str) and value:
                 found.append(value)
+        for key in ("command", "patchText", "patch", "Patch"):
+            patch_text = source.get(key)
+            if isinstance(patch_text, str) and "*** " in patch_text:
+                for target in PATCH_TARGET.findall(patch_text):
+                    cleaned = target.strip()
+                    if cleaned:
+                        found.append(cleaned)
     command = data.get("command") or data.get("cmd") or args.get("CommandLine") or ""
     if isinstance(command, list):
         command = " ".join(str(word) for word in command)
@@ -64,29 +75,56 @@ def targets(event):
     return found
 
 
-def leading_cd_folder(event, cwd):
-    """The folder a leading `cd X` / `pushd X` of a Bash command moves to, or None when it has none.
+def cd_folders(event, cwd):
+    """Every tracked folder a `cd` / `pushd` in a Bash command moves to, in order.
 
-    `cd proj && python3 analysis/a.py` from the folder above the repository names no path with a
-    slash, so only this move shows which repository the call runs in.
+    Walks all segments (stripping leading keywords/wrappers like `then`, `time`, `command`)
+    without stopping on non-`cd` segments, so `true && cd proj && snakemake` from the folder
+    above the repository still finds which repository the call runs in.
     """
     data = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
-    command = data.get("command") or data.get("cmd") or ""
+    call = event.get("toolCall") if isinstance(event.get("toolCall"), dict) else {}
+    args = call.get("args") if isinstance(call.get("args"), dict) else {}
+    command = data.get("command") or data.get("cmd") or args.get("CommandLine") or ""
     if isinstance(command, list):
         command = " ".join(str(word) for word in command)
     if not isinstance(command, str) or not ("cd" in command or "pushd" in command):
-        return None
+        return []
+    base = (args.get("Cwd") if isinstance(args.get("Cwd"), str) and args.get("Cwd") else None) or cwd
     try:
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        from shellwords import cd_target, segments
-        folder = None
-        for tokens in segments(command):
-            if tokens[0] not in ("cd", "pushd"):
-                break
-            folder = cd_target(folder or cwd, tokens)
-        return str(folder) if folder else None
+        here = os.path.dirname(os.path.abspath(__file__))
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        from shellwords import CD_LEAD, UnknownFolder, cd_target, command_words, scoped_segments
+        folder = base
+        stack = []
+        found = []
+        for tokens, opened, closed, _heredocs, _before in scoped_segments(command):
+            for _ in range(closed):
+                if stack:
+                    folder = stack.pop()
+            for _ in range(opened):
+                stack.append(folder)
+            words = command_words(tokens)
+            while words and words[0] in CD_LEAD:
+                words = words[1:]
+            if not words or words[0] not in ("cd", "pushd"):
+                continue
+            moved = cd_target(folder, words)
+            folder = moved
+            if moved and not isinstance(moved, UnknownFolder):
+                path = str(moved)
+                if path not in found:
+                    found.append(path)
+        return found
     except Exception:  # an unreadable command, or an interpreter too old for shellwords: no move is followed
-        return None
+        return []
+
+
+def leading_cd_folder(event, cwd):
+    """Compatibility alias returning the last tracked `cd` / `pushd` folder, or None."""
+    folders = cd_folders(event, cwd)
+    return folders[-1] if folders else None
 
 
 def event_root(event, state=STATE_DIR):
@@ -100,8 +138,7 @@ def event_root(event, state=STATE_DIR):
     root = find_root(cwd, state)
     if root is not None:
         return root
-    moved = leading_cd_folder(event, cwd)
-    if moved:
+    for moved in cd_folders(event, cwd):
         root = find_root(moved, state)
         if root is not None:
             return root
@@ -320,7 +357,10 @@ def opencode_event(event):
         event["tool_input"] = dict(data, file_path=target)
     elif name == "patch":
         event["tool_name"] = "apply_patch"
-        event["tool_input"] = dict(data, command=data.get("patchText", data.get("patch", "")))
+        event["tool_input"] = dict(
+            data,
+            command=data.get("patchText") or data.get("patch") or data.get("command") or "",
+        )
     if event.get("hook_event_name") == "PostToolUse" and event.get("status") == "error":
         event["hook_event_name"] = "PostToolUseFailure"
         error = event.get("error")

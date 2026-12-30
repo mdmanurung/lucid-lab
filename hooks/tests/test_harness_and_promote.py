@@ -727,6 +727,111 @@ class HarnessAndPromoteTest(unittest.TestCase):
         self.assertIn("autonomy=default", out)
         self.assertEqual(os.listdir(empty), [])
 
+    # --- 12. Deferred PreToolUse commit ordering (no state mutation on downstream deny) ---
+
+    def test_pretooluse_commit_ordering_no_state_mutation_on_downstream_deny(self):
+        from unittest import mock
+
+        self.write(".lucid-lab/gate.json", json.dumps({"pin_scripts": True, "max_runs_per_approval": 1}))
+        self.write("data/raw/counts.csv", "a,b\n1,2\n")
+        self.approve_demo_plan()
+        # Edit the approved script so an allowed run would also record a repin in `.lucid-lab/repins/`.
+        self.write("analysis/demo/code/01_prep.py", "print('prep v2')\n")
+
+        launches_dir = os.path.join(self.root, ".lucid-lab", "launches")
+        repins_dir = os.path.join(self.root, ".lucid-lab", "repins")
+        explore_log = os.path.join(self.root, ".lucid-lab", "explore.log")
+
+        def state_counts():
+            n_launch = len(os.listdir(launches_dir)) if os.path.isdir(launches_dir) else 0
+            n_repin = len(os.listdir(repins_dir)) if os.path.isdir(repins_dir) else 0
+            n_exp = 0
+            if os.path.isfile(explore_log):
+                with open(explore_log, encoding="utf-8") as fh:
+                    n_exp = sum(1 for line in fh if line.strip())
+            return n_launch, n_repin, n_exp
+
+        # 1. Downstream `goal_bridge` pause denies inside `runtime.run_lifecycle("tool", ...)` (Claude).
+        goal_bridge.pause_at_gate(self.root, self.sid, "STEP_BREAKPOINT:01_prep", label="inspect")
+        bash_ev = {
+            "cwd": self.root,
+            "session_id": self.sid,
+            "tool_use_id": "call-denied-1",
+            "tool_name": "Bash",
+            "tool_input": {"command": "python3 analysis/demo/code/01_prep.py"},
+        }
+        denied_goal = runtime.run_lifecycle("tool", bash_ev, host="claude")
+        self.assertEqual(denied_goal["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(state_counts(), (0, 0, 0))
+
+        # 2. Same downstream deny through Antigravity `dispatch_event("PreToolUse", ...)`.
+        ag_denied_goal = antigravity.dispatch_event(
+            "PreToolUse",
+            self.ag_tool("run_command", {"CommandLine": "python3 analysis/demo/code/01_prep.py"}, step_idx=10),
+        )
+        self.assertEqual(ag_denied_goal["decision"], "deny")
+        self.assertEqual(state_counts(), (0, 0, 0))
+        goal_bridge.drop_goal(self.root, self.sid)
+
+        # 3. Downstream `check_chained_breakpoint` denies chained command -> 0 launches/repins.
+        self.write(
+            ".lucid-lab/harness.json",
+            json.dumps({"autonomy": "airlock", "enforcement": "enforce", "breakpoints": {"between_steps": ["01_prep"]}}),
+        )
+        chained_ev = {
+            "cwd": self.root,
+            "session_id": self.sid,
+            "tool_use_id": "call-denied-2",
+            "tool_name": "Bash",
+            "tool_input": {"command": "python3 analysis/demo/code/01_prep.py && python3 analysis/demo/code/02_qc.py"},
+        }
+        denied_chain = runtime.run_lifecycle("tool", chained_ev, host="claude")
+        self.assertEqual(denied_chain["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(state_counts(), (0, 0, 0))
+
+        # 4. Downstream `guardrails` deny in Antigravity discards `after_tool` -> 0 launches/repins.
+        with mock.patch.object(guardrails, "handle_event", return_value={"decision": "deny", "reason": "downstream guard"}):
+            ag_denied_guard = antigravity.dispatch_event(
+                "PreToolUse",
+                self.ag_tool("run_command", {"CommandLine": "python3 analysis/demo/code/01_prep.py"}, step_idx=11),
+            )
+        self.assertEqual(ag_denied_guard["decision"], "deny")
+        self.assertEqual(state_counts(), (0, 0, 0))
+
+        # 5. Downstream `check_safety_fuse` deny in `mode explore` writes 0 explore.log / launches entries!
+        self.prompt("mode explore")
+        exp_fuse_ev = {
+            "cwd": self.root,
+            "session_id": self.sid,
+            "tool_use_id": "call-denied-3",
+            "tool_name": "Bash",
+            "tool_input": {"command": "python3 analysis/demo/code/01_prep.py && rm -f data/raw/counts.csv"},
+        }
+        denied_fuse = runtime.run_lifecycle("tool", exp_fuse_ev, host="claude")
+        self.assertEqual(denied_fuse["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(state_counts(), (0, 0, 0))
+
+        # 6. Return to `mode mindful`: legitimate run succeeds because the 1-run budget was NOT consumed!
+        self.prompt("mode mindful")
+        ok_ev = {
+            "cwd": self.root,
+            "session_id": self.sid,
+            "tool_use_id": "call-ok-1",
+            "tool_name": "Bash",
+            "tool_input": {"command": "python3 analysis/demo/code/01_prep.py"},
+        }
+        allowed = runtime.run_lifecycle("tool", ok_ev, host="claude") or {}
+        self.assertNotEqual((allowed.get("hookSpecificOutput") or {}).get("permissionDecision"), "deny")
+        n_launch, n_repin, n_exp = state_counts()
+        self.assertEqual(n_launch, 1)
+        self.assertEqual(n_repin, 1)
+        self.assertEqual(n_exp, 0)
+
+        # And now a 2nd run IS capped by `max_runs_per_approval: 1`!
+        capped = runtime.run_lifecycle("tool", dict(ok_ev, tool_use_id="call-cap-2"), host="claude")
+        self.assertEqual(capped["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIn("max_runs_per_approval", capped["hookSpecificOutput"]["permissionDecisionReason"])
+
 
 if __name__ == "__main__":
     unittest.main()

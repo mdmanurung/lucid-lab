@@ -146,6 +146,75 @@ class CodexGateTest(unittest.TestCase):
         for command in self.STRESS_ALLOWED:
             self.assertIsNone(self.hook("tool", **self.SHELL(command)), command)
 
+    def hook_all(self, action, **payload):
+        payload.setdefault("cwd", self.root)
+        payload.setdefault("thread_id", "codex-all-test")
+        result = subprocess.run(
+            [sys.executable, os.path.join(PLUGIN, "hooks", "gate_run.py"),
+             "--all", "--host", "codex", action],
+            input=json.dumps(payload).encode("utf-8"),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout) if result.stdout.strip() else None
+
+    def test_all_hooks_dual_mode_write_scope_and_fuse(self):
+        env = dict(
+            os.environ,
+            GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@e",
+            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@e",
+        )
+        for rel, body in (
+            ("analysis/demo/code/01_prep.py", "print('ok')\n"),
+            ("analysis/other/code/99_other.py", "print('other')\n"),
+            ("data/raw/counts.csv", "a,b\n1,2\n"),
+        ):
+            full = os.path.join(self.root, rel)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w", encoding="utf-8") as handle:
+                handle.write(body)
+        subprocess.run(["git", "init", "-q", "-b", "main", self.root], check=True, env=env)
+        subprocess.run(["git", "-C", self.root, "add", "."], check=True, env=env)
+        subprocess.run(["git", "-C", self.root, "commit", "-q", "-m", "init"], check=True, env=env)
+
+        # 1. `mode explore`: unprefixed run passes; 2-rule safety fuse blocks data/raw + non-exp force-push.
+        exp_reply = self.hook_all("prompt", prompt="mode explore")
+        self.assertIn("EXPLORE", exp_reply.get("systemMessage", ""))
+        self.assertIsNone(self.hook_all("tool", tool_name="exec_command", tool_input={"cmd": "python3 analysis/demo/code/01_prep.py"}))
+
+        for tool_name, tool_input in (
+            ("exec_command", {"cmd": "rm -f data/raw/counts.csv"}),
+            ("exec_command", {"cmd": "git push +HEAD:main"}),
+            ("apply_patch", {"command": "*** Begin Patch\n*** Update File: data/raw/counts.csv\n@@\n-1,2\n+9,9\n*** End Patch\n"}),
+        ):
+            blocked = self.hook_all("tool", tool_name=tool_name, tool_input=tool_input)
+            self.assertEqual(blocked["hookSpecificOutput"]["permissionDecision"], "deny", (tool_name, tool_input))
+        self.assertIsNone(self.hook_all("tool", tool_name="exec_command", tool_input={"cmd": "git push --force origin exp/test"}))
+
+        # 2. `mode mindful`: unapproved run denied; harness airlock write_scope denies out-of-plan edits/patches.
+        self.hook_all("prompt", prompt="mode mindful")
+        denied_run = self.hook_all("tool", tool_name="exec_command", tool_input={"cmd": "python3 analysis/demo/code/01_prep.py"})
+        self.assertEqual(denied_run["hookSpecificOutput"]["permissionDecision"], "deny")
+
+        plan = "## Plan\n| 1 | Run `analysis/demo/code/01_prep.py` | log1p | user | ok |\n\nPlan status: READY"
+        notice = self.hook_all("stop", last_assistant_message=plan)
+        digest = notice["systemMessage"].split("approve plan ")[1][:8]
+        self.hook_all("prompt", prompt="approve plan " + digest)
+        with open(os.path.join(self.root, ".lucid-lab", "harness.json"), "w", encoding="utf-8") as handle:
+            json.dump({"autonomy": "airlock", "enforcement": "enforce"}, handle)
+
+        denied_patch = self.hook_all(
+            "tool",
+            tool_name="apply_patch",
+            tool_input={"command": "*** Begin Patch\n*** Update File: analysis/other/code/99_other.py\n@@\n-print('other')\n+print('x')\n*** End Patch\n"},
+        )
+        self.assertEqual(denied_patch["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIsNone(self.hook_all(
+            "tool",
+            tool_name="apply_patch",
+            tool_input={"command": "*** Begin Patch\n*** Update File: analysis/demo/code/01_prep.py\n@@\n-print('ok')\n+print('ok2')\n*** End Patch\n"},
+        ))
+
 
 if __name__ == "__main__":
     unittest.main()

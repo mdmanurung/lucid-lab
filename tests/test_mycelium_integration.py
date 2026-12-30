@@ -95,13 +95,19 @@ class MyceliumInterfaces(unittest.TestCase):
         self.assertEqual(actions[0]['io'], 'static')
         self.assertEqual(actions[0]['files'][0]['sha256'], hashlib.sha256(output.read_bytes()).hexdigest())
 
+    def _load_e2e_harness(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('e2e_harness', str(ROOT / 'tests/e2e/harness.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
     def test_hooks_keep_approval_and_reflection_independent(self):
-        sys.path.insert(0, str(ROOT / 'tests/e2e'))
-        import harness
+        e2e_harness = self._load_e2e_harness()
         for host in ('codex', 'claude'):
             for parallel in (False, True):
                 with self.subTest(host=host, parallel=parallel):
-                    project = harness.Project.fresh(r=False)
+                    project = e2e_harness.Project.fresh(r=False)
                     try:
                         self.check_hook_lifecycle(project, host, parallel)
                     finally:
@@ -193,6 +199,147 @@ class MyceliumInterfaces(unittest.TestCase):
         self.assertNotEqual((accepted or {}).get('decision'), 'block')
         self.assertTrue((root / '.mycelium/last-session.md').is_file())
         self.assertEqual(snapshot(root / '.lucid-lab'), extra_before)
+
+    def test_mycelium_hooks_silent_under_native_explore_all_entrypoints(self):
+        sys.path.insert(0, str(ROOT / 'hooks'))
+        import antigravity
+        import mode
+        import runtime
+        from unittest import mock
+
+        e2e_harness = self._load_e2e_harness()
+        project = e2e_harness.Project.fresh(r=False)
+        self.addCleanup(project.close)
+        root = Path(project.root)
+        (Path(project.bin) / 'python3').symlink_to(sys.executable)
+        base_env = {k: v for k, v in os.environ.items() if not k.startswith(('MYCELIUM_', 'MX_'))
+                    and k not in ('CLAUDE_PROJECT_DIR', 'PLUGIN_ROOT')}
+        base_env.update(
+            PATH=project.bin + os.pathsep + base_env['PATH'],
+            MYCELIUM_KNOWLEDGE_DIR=str(root / '.knowledge'),
+            PYTHONDONTWRITEBYTECODE='1',
+            PLUGIN_ROOT=str(UPSTREAM),
+            MYCELIUM_PLUGIN_ROOT=str(UPSTREAM),
+            CLAUDE_PROJECT_DIR=str(root),
+            LUCID_LAB_PYTHON=sys.executable,
+        )
+        sid = '11111111-aaaa-bbbb-cccc-222222222222'
+        script = 'analysis/vaccine-response/scripts/01_select_samples.py'
+        post_ev = {
+            'cwd': str(root),
+            'session_id': sid,
+            'hook_event_name': 'PostToolUse',
+            'tool_name': 'Bash',
+            'tool_input': {'command': 'python3 ' + script},
+            'tool_response': {'exit_code': 0, 'stdout': 'ok\n', 'stderr': ''},
+        }
+        stop_ev = {'cwd': str(root), 'session_id': sid, 'hook_event_name': 'Stop'}
+
+        # Enter native `mode explore` for `sid`.
+        mode.set_mode(str(root), 'explore', session_id=sid)
+        mycelium_dir = root / '.mycelium'
+        if mycelium_dir.exists():
+            import shutil
+            shutil.rmtree(mycelium_dir)
+
+        # (a) Claude shell hooks: post-action and stop-check stay silent and create no .mycelium/ state.
+        for hook_name, payload in (('mycelium-post-action.sh', post_ev), ('mycelium-stop-check.sh', stop_ev)):
+            res = subprocess.run(
+                ['bash', str(UPSTREAM / 'skills/core/hooks' / hook_name)],
+                cwd=root, env=base_env, input=json.dumps(payload),
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res.stdout.strip(), '', (hook_name, res.stdout))
+        self.assertFalse(mycelium_dir.exists())
+
+        # (b) Codex dispatcher: post-action and stop-check stay silent.
+        for hook_name, payload in (('mycelium-post-action.sh', dict(post_ev, thread_id=sid)),
+                                   ('mycelium-stop-check.sh', dict(stop_ev, thread_id=sid))):
+            res = subprocess.run(
+                ['bash', str(UPSTREAM / 'hooks/mycelium-codex-dispatch.sh'), hook_name],
+                cwd=root, env=base_env, input=json.dumps(payload),
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res.stdout.strip(), '', (hook_name, res.stdout))
+        self.assertFalse(mycelium_dir.exists())
+
+        # (c) Antigravity `dispatch_event`: PreInvocation, PreToolUse, PostToolUse, Stop all skip Mycelium.
+        home = tempfile.mkdtemp(prefix='ll-ag-mycelium-')
+        self.addCleanup(lambda: __import__('shutil').rmtree(home, True))
+        art_dir = os.path.join(home, '.gemini', 'antigravity-cli', 'brain', sid)
+        os.makedirs(art_dir, exist_ok=True)
+        ag_base = {
+            'conversationId': sid,
+            'cwd': str(root),
+            'workspacePaths': [str(root)],
+            'artifactDirectoryPath': art_dir,
+            'transcriptPath': os.path.join(art_dir, 'transcript.jsonl'),
+        }
+        with mock.patch.dict(os.environ, {'HOME': home}), \
+                mock.patch.object(antigravity, 'forward_mycelium_hook', return_value={'decision': 'deny', 'reason': 'boom'}) as mock_fwd:
+            self.assertEqual(antigravity.dispatch_event('PreInvocation', dict(ag_base, invocationNum=1)), {})
+            self.assertEqual(
+                antigravity.dispatch_event('PreToolUse', dict(ag_base, stepIdx=1, toolCall={'id': 't1', 'name': 'run_command', 'args': {'CommandLine': 'python3 ' + script}})),
+                {'decision': 'allow'},
+            )
+            self.assertEqual(
+                antigravity.dispatch_event('PostToolUse', dict(ag_base, stepIdx=1, toolCall={'id': 't1', 'name': 'run_command', 'args': {'CommandLine': 'python3 ' + script}})),
+                {},
+            )
+            self.assertEqual(
+                antigravity.dispatch_event('Stop', dict(ag_base, terminationReason='NO_TOOL_CALL', last_assistant_message='done')),
+                {},
+            )
+            mock_fwd.assert_not_called()
+
+        # (d) Unified `runtime.run_lifecycle`: living hooks stay completely silent in native explore.
+        with mock.patch.dict(os.environ, base_env, clear=False):
+            self.assertEqual(runtime.run_lifecycle('post', post_ev, host='claude'), {})
+            self.assertEqual(runtime.run_lifecycle('stop', stop_ev, host='claude'), {})
+        self.assertFalse(mycelium_dir.exists())
+
+        # Control: switch back to `mode mindful` -> ALL 4 entrypoints fire Mycelium again!
+        mode.set_mode(str(root), 'mindful', session_id=sid)
+
+        # Claude & runtime control: post-action opens cycle, stop-check blocks on `.living/`.
+        with mock.patch.dict(os.environ, base_env, clear=False):
+            runtime.run_lifecycle('post', post_ev, host='claude')
+            stop_rt = runtime.run_lifecycle('stop', stop_ev, host='claude')
+        self.assertEqual(stop_rt.get('decision'), 'block')
+        self.assertIn('.living/', stop_rt.get('reason', ''))
+
+        # Claude shell hook direct control:
+        claude_stop = subprocess.run(
+            ['bash', str(UPSTREAM / 'skills/core/hooks/mycelium-stop-check.sh')],
+            cwd=root, env=base_env, input=json.dumps(stop_ev),
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(claude_stop.returncode, 0, claude_stop.stderr)
+        self.assertEqual(json.loads(claude_stop.stdout).get('decision'), 'block')
+
+        # Codex dispatcher control:
+        codex_post = subprocess.run(
+            ['bash', str(UPSTREAM / 'hooks/mycelium-codex-dispatch.sh'), 'mycelium-post-action.sh'],
+            cwd=root, env=base_env, input=json.dumps(dict(post_ev, thread_id='codex-ctrl')),
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(codex_post.returncode, 0, codex_post.stderr)
+        codex_stop = subprocess.run(
+            ['bash', str(UPSTREAM / 'hooks/mycelium-codex-dispatch.sh'), 'mycelium-stop-check.sh'],
+            cwd=root, env=base_env, input=json.dumps(dict(stop_ev, thread_id='codex-ctrl')),
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(codex_stop.returncode, 0, codex_stop.stderr)
+        self.assertEqual(json.loads(codex_stop.stdout).get('decision'), 'block')
+
+        # Antigravity control: `dispatch_event("Stop", ...)` forwards to Mycelium in mindful mode.
+        with mock.patch.dict(os.environ, {'HOME': home}), \
+                mock.patch.object(antigravity, 'forward_mycelium_hook', return_value={'decision': 'continue', 'reason': 'reflect .living/'}) as mock_fwd:
+            ag_stop = antigravity.dispatch_event('Stop', dict(ag_base, terminationReason='NO_TOOL_CALL', last_assistant_message='done'))
+            self.assertEqual(mock_fwd.call_count, 1)
+            self.assertEqual(ag_stop.get('decision'), 'continue')
 
 
 if __name__ == '__main__':

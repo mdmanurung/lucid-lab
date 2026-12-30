@@ -706,6 +706,150 @@ class AntigravityPluginTest(unittest.TestCase):
             antigravity.dispatch_event("PostToolUse", payload)
             self.assertEqual(mock_fwd.call_args.kwargs.get("timeout"), 12)
 
+    def test_parent_dir_event_root_normalizes_commandline_and_multi_cd(self):
+        parent = tempfile.mkdtemp(prefix="ll-ag-parent-")
+        self.addCleanup(shutil.rmtree, parent, True)
+        repo = os.path.join(parent, "repo")
+        os.makedirs(os.path.join(repo, ".lucid-lab"), exist_ok=True)
+        os.makedirs(os.path.join(repo, "analysis", "a"), exist_ok=True)
+        with open(os.path.join(repo, ".lucid-lab", "gate.json"), "w", encoding="utf-8") as handle:
+            json.dump({}, handle)
+        with open(os.path.join(repo, "analysis", "a", "fit.py"), "w", encoding="utf-8") as handle:
+            handle.write("print('ok')\n")
+
+        # Parent-dir cwd + non-leading `cd` (`true && cd repo && ...`) must resolve repo and deny unapproved runs!
+        for idx, cmd in enumerate((
+            "true && cd repo && python3 analysis/a/fit.py",
+            "true && cd repo && snakemake",
+            "(cd /tmp && echo hi) && cd repo && snakemake",
+        ), start=1):
+            out = self.run_hook("PreToolUse", {
+                "cwd": parent,
+                "workspacePaths": [],
+                "stepIdx": idx,
+                "toolCall": {"id": "p-{}".format(idx), "name": "run_command", "args": {"CommandLine": cmd}},
+            })
+            self.assertEqual(out["decision"], "deny", (cmd, out))
+
+        # `apply_patch` via `patchText` from parent dir targeting `repo/.lucid-lab/gate.json` must resolve & deny!
+        patch_out = self.run_hook("PreToolUse", {
+            "cwd": parent,
+            "workspacePaths": [],
+            "stepIdx": 9,
+            "toolCall": {
+                "id": "p-9",
+                "name": "apply_patch",
+                "args": {"patchText": "*** Begin Patch\n*** Update File: repo/.lucid-lab/gate.json\n@@\n-{}\n+{}\n*** End Patch\n"},
+            },
+        })
+        self.assertEqual(patch_out["decision"], "deny", patch_out)
+
+    def test_antigravity_full_ready_approve_stop_and_explore_mycelium_silence(self):
+        env = dict(
+            os.environ,
+            GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@e",
+            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@e",
+        )
+        self.write(".living/learnings.md", "# Learnings\n")
+        self.write(".living/decisions.md", "# Decisions\n")
+        subprocess.run(["git", "init", "-q", "-b", "main", self.root], check=True, env=env)
+        subprocess.run(["git", "-C", self.root, "add", "."], check=True, env=env)
+        subprocess.run(["git", "-C", self.root, "commit", "-q", "-m", "init"], check=True, env=env)
+
+        # --- Part 1 (P0 #1): Synthetic READY pause -> PreToolUse deny -> approve -> clean Stop (no HANDOFF hijack!) ---
+        plan_text = "## Plan\n| 1 | Run `analysis/a/fit.py` | default | user | ok |\n\nPlan status: READY"
+        self.write_transcript([
+            {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "content": "<USER_REQUEST>\nplan fit\n</USER_REQUEST>"},
+            {"step_index": 1, "type": "PLANNER_RESPONSE", "content": plan_text},
+        ])
+        post_inv = self.run_hook("PostInvocation", {"initialNumSteps": 1})
+        self.assertEqual(post_inv.get("terminationBehavior"), "terminate")
+        sys.path.insert(0, os.path.dirname(HOOK))
+        import goal_bridge
+        rec = goal_bridge.load_goal(self.root, self.cid)
+        self.assertTrue(rec.get("synthetic_pause"))
+        self.assertEqual(rec.get("state"), "paused_at_gate")
+
+        paused_deny = self.run_hook("PreToolUse", {
+            "stepIdx": 2,
+            "toolCall": {"id": "c-pause", "name": "run_command", "args": {"CommandLine": "python3 analysis/a/fit.py"}},
+        })
+        self.assertEqual(paused_deny["decision"], "deny")
+        paused_mut_deny = self.run_hook("PreToolUse", {
+            "stepIdx": 2,
+            "toolCall": {"id": "c-pause-mut", "name": "run_command", "args": {"CommandLine": "touch analysis/a/note.txt"}},
+        })
+        self.assertEqual(paused_mut_deny["decision"], "deny")
+        self.assertIn("paused at human gate", paused_mut_deny["reason"])
+
+        # User replies `approve` -> clears synthetic pause instead of promoting to active goal!
+        self.write_transcript([
+            {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "content": "<USER_REQUEST>\nplan fit\n</USER_REQUEST>"},
+            {"step_index": 1, "type": "PLANNER_RESPONSE", "content": plan_text},
+            {"step_index": 3, "source": "USER_EXPLICIT", "type": "USER_INPUT", "content": "<USER_REQUEST>\napprove\n</USER_REQUEST>"},
+        ])
+        pre_inv = self.run_hook("PreInvocation", {"invocationNum": 0, "lastUserInput": "approve"})
+        self.assertNotEqual(pre_inv.get("terminationBehavior"), "terminate")
+        self.assertIsNone(goal_bridge.load_goal(self.root, self.cid))
+
+        # Subsequent Stop returns `{}` cleanly (no HANDOFF.md nag, no resume.json).
+        self.write_transcript([
+            {"step_index": 3, "source": "USER_EXPLICIT", "type": "USER_INPUT", "content": "<USER_REQUEST>\napprove\n</USER_REQUEST>"},
+            {"step_index": 4, "type": "PLANNER_RESPONSE", "content": "Done running analysis/a/fit.py."},
+        ])
+        stop_clean = self.run_hook("Stop", {"terminationReason": "NO_TOOL_CALL", "continuationActive": False})
+        self.assertEqual(stop_clean, {})
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".lucid-lab", "resume.json")))
+
+        # --- Part 2 (P0 #5): Native `mode explore` silences Mycelium across ALL Antigravity hook entrypoints ---
+        self.write_transcript([
+            {"step_index": 10, "source": "USER_EXPLICIT", "type": "USER_INPUT", "content": "<USER_REQUEST>\nmode explore\n</USER_REQUEST>"},
+        ])
+        exp_inv = self.run_hook("PreInvocation", {"invocationNum": 0, "lastUserInput": "mode explore"})
+        self.assertTrue(any("EXPLORE" in str(s) for s in exp_inv.get("injectSteps", [])))
+
+        import antigravity
+        base_payload = {
+            "conversationId": self.cid,
+            "cwd": self.root,
+            "workspacePaths": [self.root],
+            "artifactDirectoryPath": self.art_dir,
+            "transcriptPath": self.transcript,
+        }
+        with mock.patch.dict(os.environ, {"HOME": self.home}), \
+                mock.patch.object(antigravity, "detect_native_profile", return_value=("antigravity", [])), \
+                mock.patch.object(antigravity, "forward_mycelium_hook", return_value={"decision": "deny", "reason": "mycelium"}) as mock_fwd:
+            self.assertEqual(antigravity.dispatch_event("PreInvocation", dict(base_payload, invocationNum=1)), {})
+            self.assertEqual(
+                antigravity.dispatch_event("PreToolUse", dict(base_payload, stepIdx=11, toolCall={"id": "e1", "name": "run_command", "args": {"CommandLine": "python3 analysis/a/fit.py"}})),
+                {"decision": "allow"},
+            )
+            self.assertEqual(
+                antigravity.dispatch_event("PostToolUse", dict(base_payload, stepIdx=11, toolCall={"id": "e1", "name": "run_command", "args": {"CommandLine": "python3 analysis/a/fit.py"}})),
+                {},
+            )
+            self.assertEqual(
+                antigravity.dispatch_event("Stop", dict(base_payload, terminationReason="NO_TOOL_CALL", last_assistant_message="done")),
+                {},
+            )
+            self.assertEqual(
+                antigravity.dispatch_event("Stop", dict(base_payload, terminationReason="CANCELLED")),
+                {},
+            )
+            mock_fwd.assert_not_called()
+
+        # Switch back to `mode mindful` -> Mycelium forwarding resumes!
+        self.write_transcript([
+            {"step_index": 20, "source": "USER_EXPLICIT", "type": "USER_INPUT", "content": "<USER_REQUEST>\nmode mindful\n</USER_REQUEST>"},
+        ])
+        self.run_hook("PreInvocation", {"invocationNum": 0, "lastUserInput": "mode mindful"})
+        with mock.patch.dict(os.environ, {"HOME": self.home}), \
+                mock.patch.object(antigravity, "detect_native_profile", return_value=("antigravity", [])), \
+                mock.patch.object(antigravity, "forward_mycelium_hook", return_value={"decision": "continue", "reason": "update .living/"}) as mock_fwd:
+            stop_mindful = antigravity.dispatch_event("Stop", dict(base_payload, terminationReason="NO_TOOL_CALL", last_assistant_message="done"))
+            self.assertEqual(mock_fwd.call_count, 1)
+            self.assertEqual(stop_mindful.get("decision"), "continue")
+
 
 if __name__ == "__main__":
     unittest.main()

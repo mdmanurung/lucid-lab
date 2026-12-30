@@ -656,6 +656,181 @@ class DualModeTest(unittest.TestCase):
             self.assertIn("safety fuse", enforced, host_name)
             self.assertIn("step breakpoints", enforced, host_name)
 
+    def test_stop_explore_and_explore_off_exit_native_explore(self):
+        env = self.init_git()
+        run_cmd = "python3 analysis/demo/code/01_run.py"
+
+        # 1. `stop explore` exits native session explore and re-engages the gate.
+        self.prompt("mode explore")
+        self.assertEqual(mode.resolve(self.root, self.sid)["mode"], "explore")
+        self.assertIsNone(self.bash_pre(run_cmd))
+        rep_stop = self.prompt("stop explore")
+        self.assertIn("[MINDFUL", rep_stop["systemMessage"])
+        self.assertEqual(mode.resolve(self.root, self.sid)["mode"], "mindful")
+        self.assertEqual(
+            self.bash_pre(run_cmd)["hookSpecificOutput"]["permissionDecision"],
+            "deny",
+        )
+
+        # 2. `explore off` exits native explore AND unlinks legacy explore-grants/<sid>.json.
+        self.prompt("mode explore")
+        legacy_grant = gate.grant_path(self.root, self.sid)
+        os.makedirs(os.path.dirname(legacy_grant), exist_ok=True)
+        with open(legacy_grant, "w", encoding="utf-8") as handle:
+            json.dump({"granted_at": 1, "session_id": self.sid}, handle)
+        rep_off = self.prompt("explore off")
+        self.assertIn("[MINDFUL", rep_off["systemMessage"])
+        self.assertFalse(os.path.isfile(legacy_grant))
+        self.assertEqual(mode.resolve(self.root, self.sid)["mode"], "mindful")
+        self.assertEqual(
+            self.bash_pre(run_cmd)["hookSpecificOutput"]["permissionDecision"],
+            "deny",
+        )
+
+        # 3. `gate on` exits child/worktree inherited explore cleanly too.
+        parent_id = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
+        child_wt = "ffffffff-ffff-ffff-ffff-ffffffffffff"
+        self.prompt("mode explore", sid=parent_id)
+        guardrails.handle_event(
+            "post",
+            self.ag_tool("swarm", {"action": "add", "name": "wt-helper", "workspace": "share"}, sid=parent_id, step_idx=1),
+            self.root,
+            records=[{"step_index": 1, "status": "DONE", "content": "spawned " + child_wt}],
+        )
+        wt_parent = tempfile.mkdtemp(prefix="ll-wt-gateon-")
+        self.addCleanup(shutil.rmtree, wt_parent, True)
+        wt = os.path.join(wt_parent, "wt1")
+        subprocess.run(["git", "-C", self.root, "worktree", "add", "-q", "-b", "exp/wt-gateon", wt], check=True, env=env)
+        os.makedirs(os.path.join(wt, ".lucid-lab"), exist_ok=True)
+        with open(os.path.join(wt, ".lucid-lab", "gate.json"), "w", encoding="utf-8") as handle:
+            handle.write("{}")
+        self.assertEqual(mode.resolve(wt, child_wt)["mode"], "explore")
+        gate.handle_event("prompt", {"cwd": wt, "session_id": child_wt, "prompt": "gate on"}, wt)
+        self.assertEqual(mode.resolve(wt, child_wt)["mode"], "mindful")
+        wt_denied = gate.handle_event(
+            "tool",
+            {"cwd": wt, "session_id": child_wt, "tool_name": "Bash", "tool_input": {"command": run_cmd}},
+            wt,
+        )
+        self.assertEqual(wt_denied["hookSpecificOutput"]["permissionDecision"], "deny")
+
+        # 4. Explicit session `mode mindful` override over legacy `off.json` re-engages `gate.handle_event`.
+        self.prompt("gate off", sid="sess-other")
+        self.assertTrue(os.path.isfile(os.path.join(self.root, ".lucid-lab", "off.json")))
+        self.assertIsNone(self.bash_pre(run_cmd, sid="sess-other"))
+        self.prompt("mode mindful", sid="sess-strict")
+        self.assertTrue(os.path.isfile(os.path.join(self.root, ".lucid-lab", "off.json")))
+        strict_deny = self.bash_pre(run_cmd, sid="sess-strict")
+        self.assertEqual(strict_deny["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIsNone(self.bash_pre(run_cmd, sid="sess-other"))
+
+    def test_two_rule_safety_fuse_all_hosts_and_bypass_probes(self):
+        self.init_git()
+        self.prompt("mode explore")
+
+        def make_bash_event(host_name, cmd, cwd=None):
+            eff_cwd = cwd or self.root
+            if host_name == "codex":
+                return {"cwd": eff_cwd, "thread_id": self.sid, "tool_name": "exec_command", "tool_input": {"cmd": cmd}}
+            if host_name == "opencode":
+                return {"cwd": eff_cwd, "session_id": self.sid, "tool_name": "shell", "tool_input": {"command": cmd}}
+            if host_name == "antigravity":
+                return {
+                    "conversationId": self.sid,
+                    "cwd": eff_cwd,
+                    "toolCall": {"id": "c1", "name": "run_command", "args": {"CommandLine": cmd, "Cwd": eff_cwd}},
+                }
+            return {"cwd": eff_cwd, "session_id": self.sid, "tool_name": "Bash", "tool_input": {"command": cmd}}
+
+        def make_write_event(host_name, rel_path):
+            full = os.path.join(self.root, rel_path)
+            if host_name == "opencode":
+                return {"cwd": self.root, "session_id": self.sid, "tool_name": "write", "tool_input": {"filePath": full, "content": "x"}}
+            if host_name == "antigravity":
+                return {
+                    "conversationId": self.sid,
+                    "cwd": self.root,
+                    "toolCall": {"id": "c2", "name": "write_file", "args": {"Path": full, "Content": "x"}},
+                }
+            return {"cwd": self.root, "session_id": self.sid, "tool_name": "Write", "tool_input": {"file_path": full, "content": "x"}}
+
+        def make_patch_event(host_name, patch_text, via="patchText"):
+            if host_name == "opencode":
+                return {"cwd": self.root, "session_id": self.sid, "tool_name": "patch", "tool_input": {via: patch_text}}
+            if host_name == "antigravity":
+                return {
+                    "conversationId": self.sid,
+                    "cwd": self.root,
+                    "toolCall": {"id": "c3", "name": "apply_patch", "args": {via: patch_text}},
+                }
+            return {"cwd": self.root, "session_id": self.sid, "tool_name": "apply_patch", "tool_input": {via: patch_text}}
+
+        raw_dir = os.path.join(self.root, "data", "raw")
+        raw_patch = "*** Begin Patch\n*** Update File: data/raw/counts.csv\n@@\n-1,2\n+9,9\n*** End Patch\n"
+        blocked_bash_cases = [
+            ("rm -f counts.csv", raw_dir),
+            ("echo $(rm -rf data/raw/counts.csv)", self.root),
+            ("echo $(git reset --hard)", self.root),
+            ("dd if=/dev/zero of=data/raw/counts.csv", self.root),
+            ("cp -t data/raw evil.csv", self.root),
+            ("find data/raw -delete", self.root),
+            ('python3 -c "open(\'data/raw/counts.csv\',\'w\').write(\'x\')"', self.root),
+            ("git push +HEAD:main", self.root),
+            ("git push --repo=origin +main", self.root),
+            ("git push --force-with-lease origin main", self.root),
+        ]
+
+        for host_name in ("claude", "codex", "opencode", "antigravity"):
+            expected_dec = "force_ask" if host_name == "antigravity" else "deny"
+            for cmd, cmd_cwd in blocked_bash_cases:
+                rep = runtime.run_lifecycle("tool", make_bash_event(host_name, cmd, cwd=cmd_cwd), host=host_name) or {}
+                ho = rep.get("hookSpecificOutput") or {}
+                self.assertEqual(ho.get("permissionDecision"), expected_dec, (host_name, cmd, rep))
+                if host_name != "antigravity":
+                    self.assertIn("mode explore --unsafe", ho.get("permissionDecisionReason", ""), (host_name, cmd))
+
+            for via in ("patchText", "command"):
+                rep = runtime.run_lifecycle("tool", make_patch_event(host_name, raw_patch, via=via), host=host_name) or {}
+                ho = rep.get("hookSpecificOutput") or {}
+                self.assertEqual(ho.get("permissionDecision"), expected_dec, (host_name, via, rep))
+
+            # Allowed inside `mode explore`: exp/* force-push, reading data/raw/, writing data/processed/.
+            for ok_cmd in ("git push --force origin exp/test", "cat data/raw/counts.csv"):
+                rep = runtime.run_lifecycle("tool", make_bash_event(host_name, ok_cmd), host=host_name) or {}
+                self.assertNotIn(
+                    (rep.get("hookSpecificOutput") or {}).get("permissionDecision"),
+                    ("deny", "force_ask"),
+                    (host_name, ok_cmd, rep),
+                )
+            rep_proc = runtime.run_lifecycle("tool", make_write_event(host_name, "data/processed/norm.csv"), host=host_name) or {}
+            self.assertNotIn(
+                (rep_proc.get("hookSpecificOutput") or {}).get("permissionDecision"),
+                ("deny", "force_ask"),
+                (host_name, rep_proc),
+            )
+
+        # `mode explore --unsafe` disables the 2-rule fuse across all 4 hosts.
+        self.prompt("mode explore --unsafe")
+        for host_name in ("claude", "codex", "opencode", "antigravity"):
+            for cmd in ("rm -f data/raw/counts.csv", "git push +HEAD:main"):
+                rep = runtime.run_lifecycle("tool", make_bash_event(host_name, cmd), host=host_name) or {}
+                self.assertNotIn(
+                    (rep.get("hookSpecificOutput") or {}).get("permissionDecision"),
+                    ("deny", "force_ask"),
+                    (host_name, cmd, rep),
+                )
+
+        # Mindful mode: `git checkout .` (without `--`) is blocked by guardrails!
+        self.prompt("mode mindful")
+        hit = guardrails.check_destructive_git("git checkout .", self.root, self.root, explore_fuse=False)
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit[0], "force_ask")
+        ag_co = antigravity.dispatch_event(
+            "PreToolUse",
+            self.ag_tool("run_command", {"CommandLine": "git checkout ."}),
+        )
+        self.assertEqual(ag_co["decision"], "force_ask")
+
 
 if __name__ == "__main__":
     unittest.main()

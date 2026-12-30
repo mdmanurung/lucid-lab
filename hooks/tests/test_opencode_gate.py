@@ -191,6 +191,88 @@ class OpenCodeGateTest(unittest.TestCase):
         for command in self.STRESS_ALLOWED:
             self.assertIsNone(self.hook("tool", **self.SHELL(command)), command)
 
+    def hook_all(self, action, **payload):
+        payload.setdefault("cwd", self.root)
+        payload.setdefault("session_id", "opencode-all-test")
+        result = subprocess.run(
+            [sys.executable, os.path.join(PLUGIN, "hooks", "gate_run.py"),
+             "--all", "--host", "opencode", action],
+            input=json.dumps(payload).encode("utf-8"),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout) if result.stdout.strip() else None
+
+    def test_all_hooks_dual_mode_write_scope_and_fuse(self):
+        env = dict(
+            os.environ,
+            GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@e",
+            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@e",
+        )
+        for rel, body in (
+            ("analysis/demo/code/01_prep.py", "print('ok')\n"),
+            ("analysis/other/code/99_other.py", "print('other')\n"),
+            ("data/raw/counts.csv", "a,b\n1,2\n"),
+        ):
+            full = os.path.join(self.root, rel)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w", encoding="utf-8") as handle:
+                handle.write(body)
+        subprocess.run(["git", "init", "-q", "-b", "main", self.root], check=True, env=env)
+        subprocess.run(["git", "-C", self.root, "add", "."], check=True, env=env)
+        subprocess.run(["git", "-C", self.root, "commit", "-q", "-m", "init"], check=True, env=env)
+
+        # 1. `mode explore`: unprefixed shell run passes, 2-rule safety fuse still blocks data/raw + non-exp force-push.
+        exp_reply = self.hook_all("prompt", prompt="mode explore")
+        self.assertIn("EXPLORE", exp_reply.get("systemMessage", ""))
+        self.assertIn("Explore contract:", exp_reply["hookSpecificOutput"]["additionalContext"])
+        self.assertIsNone(self.hook_all("tool", tool_name="shell", tool_input={"command": "python3 analysis/demo/code/01_prep.py"}))
+
+        for tool_name, tool_input in (
+            ("shell", {"command": "rm -f data/raw/counts.csv"}),
+            ("shell", {"command": "git push +HEAD:main"}),
+            ("patch", {"patchText": "*** Begin Patch\n*** Update File: data/raw/counts.csv\n@@\n-1,2\n+9,9\n*** End Patch\n"}),
+        ):
+            blocked = self.hook_all("tool", tool_name=tool_name, tool_input=tool_input)
+            self.assertEqual(blocked["hookSpecificOutput"]["permissionDecision"], "deny", (tool_name, tool_input))
+        self.assertIsNone(self.hook_all("tool", tool_name="shell", tool_input={"command": "git push --force origin exp/test"}))
+
+        # 2. `mode mindful` re-engages plan gate + harness write_scope + cross-host between_steps breakpoint.
+        self.hook_all("prompt", prompt="mode mindful")
+        denied_run = self.hook_all("tool", tool_name="shell", tool_input={"command": "python3 analysis/demo/code/01_prep.py"})
+        self.assertEqual(denied_run["hookSpecificOutput"]["permissionDecision"], "deny")
+
+        plan = "## Plan\n| 1 | Run `analysis/demo/code/01_prep.py` | log1p | user | ok |\n\nPlan status: READY"
+        notice = self.hook_all("stop", last_assistant_message=plan)
+        digest = notice["systemMessage"].split("approve plan ")[1][:8]
+        self.hook_all("prompt", prompt="approve plan " + digest)
+        with open(os.path.join(self.root, ".lucid-lab", "harness.json"), "w", encoding="utf-8") as handle:
+            json.dump({"autonomy": "airlock", "enforcement": "enforce", "breakpoints": {"between_steps": ["01_prep"]}}, handle)
+
+        denied_edit = self.hook_all(
+            "tool",
+            tool_name="edit",
+            tool_input={"filePath": os.path.join(self.root, "analysis/other/code/99_other.py")},
+        )
+        self.assertEqual(denied_edit["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIsNone(self.hook_all(
+            "tool",
+            tool_name="edit",
+            tool_input={"filePath": os.path.join(self.root, "analysis/demo/code/01_prep.py")},
+        ))
+
+        # Cross-host PostToolUse step breakpoint pauses next PreToolUse!
+        post_bp = self.hook_all(
+            "post",
+            tool_name="shell",
+            tool_input={"command": "python3 analysis/demo/code/01_prep.py"},
+            status="completed",
+            tool_response={"metadata": {"exit": 0}},
+        )
+        self.assertIn("STEP_BREAKPOINT" if "STEP_BREAKPOINT" in str(post_bp) else "step breakpoint", str(post_bp).lower())
+        paused_deny = self.hook_all("tool", tool_name="shell", tool_input={"command": "python3 analysis/demo/code/01_prep.py"})
+        self.assertEqual(paused_deny["hookSpecificOutput"]["permissionDecision"], "deny")
+
 
 if __name__ == "__main__":
     unittest.main()

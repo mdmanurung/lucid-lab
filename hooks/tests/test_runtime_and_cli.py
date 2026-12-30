@@ -89,6 +89,36 @@ class RuntimeTests(unittest.TestCase):
             self.assertIn("Check pre-init card", res.get("reason", ""))
             self.assertFalse(os.path.exists(os.path.join(root, ".lucid-lab")))
 
+    def test_pre_init_mode_status_preview_and_switch_refusal_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, ".living"))
+            for cmd, expected in (
+                ("mode status", "not initialized"),
+                ("mode preview", "not initialized"),
+                ("mode explore", "/lucid-lab:init"),
+                ("mode mindful", "/lucid-lab:init"),
+            ):
+                res = runtime.run_lifecycle("prompt", {"cwd": root, "session_id": "s-pre", "prompt": cmd}, host="claude")
+                self.assertEqual(res.get("decision"), "block", (cmd, res))
+                self.assertIn(expected, res.get("reason", ""), (cmd, res))
+            self.assertFalse(os.path.exists(os.path.join(root, ".lucid-lab")))
+
+    def test_cd_folders_and_patch_target_root_discovery(self):
+        with tempfile.TemporaryDirectory() as parent:
+            repo = os.path.join(parent, "proj")
+            os.makedirs(os.path.join(repo, ".lucid-lab"))
+            with open(os.path.join(repo, ".lucid-lab", "gate.json"), "w", encoding="utf-8") as fh:
+                json.dump({}, fh)
+            for ev in (
+                {"cwd": parent, "tool_name": "Bash", "tool_input": {"command": "true && cd proj && snakemake"}},
+                {"cwd": parent, "tool_name": "Bash", "tool_input": {"command": "if true; then cd proj; snakemake; fi"}},
+                {"cwd": parent, "tool_name": "apply_patch", "tool_input": {
+                    "patchText": "*** Begin Patch\n*** Update File: proj/analysis/fit.py\n@@\n-1\n+2\n*** End Patch\n"
+                }},
+            ):
+                self.assertEqual(gate_run.event_root(ev), repo, ev)
+                self.assertEqual(runtime.find_gate_root(parent, ev), repo, ev)
+
 
 class DispatchTests(unittest.TestCase):
     def setUp(self):
