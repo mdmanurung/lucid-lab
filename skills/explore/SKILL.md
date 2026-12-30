@@ -36,3 +36,5 @@ Done when every decision is logged and the closing feedback brief is printed:
 1. **Deliver the result first** with exact paths, metrics, and inspected figures.
 2. **Raise a `Decisions, Pilots & Improvisations for Feedback` block** summarizing every recorded choice, empirical pilot result, runtime improvisation, and departure from prior agreements so the user can steer afterwards.
 3. **Give the promotion path** if the user wants reportable results: `<skill-dir>/../../hooks/ll verify promote <episode_id>`, then `mode mindful` and `/lucid-lab:grill`.
+
+*Adapted from Matt Pocock's `prototype` skill (MIT); see `THIRD_PARTY_NOTICES.md`.*

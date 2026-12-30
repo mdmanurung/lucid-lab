@@ -650,3 +650,18 @@ def run_seed(args, dest, plan):
             log_migration(dest, seeded)
             print("  added a 'migrated' entry to logs/CHANGES.md")
     return 0
+
+
+def main(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser(
+        prog="migrate_layout.py",
+        description="Layout migration helper invoked by new_analysis.py --migrate.",
+    )
+    parser.parse_args(argv)
+    parser.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
