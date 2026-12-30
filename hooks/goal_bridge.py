@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -29,9 +30,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import exitrule  # noqa: E402
 import gate  # noqa: E402
 import loop_guard  # noqa: E402
 import resume_run  # noqa: E402
+import shellwords  # noqa: E402
 import stateio  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -53,13 +56,26 @@ RECIPE_ROW_RE = re.compile(
     re.IGNORECASE,
 )
 OUTPUTS_LINE_RE = re.compile(r"^\s*(?:\*\*Outputs:\*\*|Outputs:)\s*(.+)$", re.IGNORECASE | re.MULTILINE)
-READ_ONLY_CMD_RE = re.compile(
-    r"^\s*(?:ls|cat|head|tail|grep|rg|wc|pwd|echo|squeue|sacct|stat|git\s+(?:status|log|diff|show))\b"
-    r"(?!.*(?:[>;&\n]|\btee\b))"
-)
-ALLOWED_PAUSED_LL_RE = re.compile(
-    r"(?:^|[\s/\"'])ll[\"']?\s+(?:goal\s+(?:status|clear)|handoff(?:\s|$)|where(?:\s|$))"
-)
+READ_ONLY_EXES = frozenset({
+    "ls", "cat", "head", "tail", "grep", "rg", "wc", "pwd", "echo", "squeue", "sacct", "stat",
+})
+READ_ONLY_GIT_SUBS = frozenset({"status", "log", "diff", "show"})
+ALLOWED_PAUSED_OPS = frozenset({";", "|", "||", "&&", "|&"})
+SYSTEM_BIN_PREFIXES = ("/bin/", "/usr/bin/")
+FORBIDDEN_GIT_ARG_PREFIXES = ("--output", "--exec", "--ext-diff", "--textconv")
+NON_EXEC_HEADS = shellwords.NON_EXEC | frozenset({
+    "cd", "pushd", "popd", "pwd", "exit", "return", "shift", "umask", "ulimit", "wait", ":",
+    "ll",
+})
+BASH_TOOL_NAMES = frozenset({"run_command", "Bash", "Monitor", "shell", "exec_command", "shell_command"})
+READ_TOOL_NAMES = frozenset({"read_file", "view_file", "Read"})
+EDIT_TOOL_NAMES = frozenset({
+    "write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content",
+    "Write", "Edit", "MultiEdit", "NotebookEdit", "write", "edit",
+})
+PATCH_OR_DELEGATE_TOOL_NAMES = frozenset({
+    "apply_patch", "patch", "swarm", "run_workflow", "invoke_subagent", "Agent", "Task",
+})
 GOAL_START_RE = re.compile(
     r"(?:^|[\s/\"'])ll[\"']?\s+goal\s+start\b|goal_bridge\.py[\"']?\s+start\b"
 )
@@ -172,6 +188,7 @@ def _default_goal_record(
     auto_handoff=True,
     slurm_watch=None,
     state="active",
+    synthetic_pause=False,
 ):
     now = time.time()
     max_it = max(1, min(int(max_iterations), MAX_GOAL_ITERATIONS_CAP))
@@ -180,6 +197,7 @@ def _default_goal_record(
         "schema_version": SCHEMA_VERSION,
         "mode": MODE_GATED,
         "state": state,
+        "synthetic_pause": bool(synthetic_pause),
         "owner": owner,
         "plan_hash": plan_hash,
         "analysis_path": analysis_path,
@@ -246,10 +264,17 @@ def _extract_pending_hash(root, cid):
 
 
 def pause_at_gate(gate_root, cid, kind, label="", plan_hash=None, user_step=None, planner_step=None):
-    """Record paused_at_gate state for `cid`. Creates a minimal gated record if none exists."""
+    """Record paused_at_gate state for `cid`. Creates a synthetic pause record if no /goal contract exists."""
     if not gate_root or not cid:
         return None
-    rec = load_goal(gate_root, cid) or _default_goal_record(owner=cid, state="paused_at_gate")
+    rec = load_goal(gate_root, cid)
+    if rec is None:
+        rec = _default_goal_record(
+            owner=cid,
+            state="paused_at_gate",
+            auto_handoff=False,
+            synthetic_pause=True,
+        )
     rec["state"] = "paused_at_gate"
     rec["pause_reason"] = kind
     if plan_hash is None and kind in ("READY", "READY_WITH_ASSUMPTIONS"):
@@ -269,6 +294,11 @@ def session_summary(gate_root, cid):
     if not rec:
         return None
     state = rec.get("state")
+    if rec.get("synthetic_pause"):
+        if state != "paused_at_gate":
+            return None
+        reason = rec.get("pause_reason") or "HUMAN_GATE"
+        return "lucid-lab goal bridge: state=paused_at_gate · gate={}.".format(reason)
     if state in ("done", "blocked"):
         return None
     return (
@@ -323,9 +353,16 @@ def on_pre_invocation_after_prompt(gate_root, cid, prompt_text, user_step=None):
         drop_goal(gate_root, cid)
         return
     if rec.get("state") != "paused_at_gate":
+        if rec.get("synthetic_pause"):
+            drop_goal(gate_root, cid)
         return
 
     reason = rec.get("pause_reason") or ""
+    if rec.get("synthetic_pause"):
+        if text or reason in ("READY", "READY_WITH_ASSUMPTIONS"):
+            drop_goal(gate_root, cid)
+        return
+
     paused_hash = rec.get("paused_plan_hash")
     if reason in ("READY", "READY_WITH_ASSUMPTIONS"):
         m = gate.APPROVE.match(text)
@@ -366,91 +403,410 @@ def on_pre_invocation_after_prompt(gate_root, cid, prompt_text, user_step=None):
         save_goal(gate_root, cid, rec)
 
 
-def check_tool(payload, gate_root, cid):
-    """PreToolUse safety belt: deny gated/mutating tools while paused_at_gate."""
-    rec = load_goal(gate_root, cid)
-    if not rec or rec.get("state") != "paused_at_gate":
-        return None
+def _safe_ll_tail(tail, allow_words=(), allow_host=False):
+    """Allow only read-only CLI flags after an approved read-only `ll` subcommand."""
+    i = 0
+    while i < len(tail):
+        tok = tail[i]
+        if tok == "--json" or tok in allow_words:
+            i += 1
+        elif tok == "--session":
+            if i + 1 >= len(tail) or not tail[i + 1]:
+                return False
+            i += 2
+        elif tok.startswith("--session=") and len(tok) > len("--session="):
+            i += 1
+        elif allow_host and tok == "--host":
+            if i + 1 >= len(tail) or not tail[i + 1]:
+                return False
+            i += 2
+        elif allow_host and tok.startswith("--host=") and len(tok) > len("--host="):
+            i += 1
+        else:
+            return False
+    return True
+
+
+def _is_paused_read_only_segment(seg):
+    """True only if a single shell segment is strictly read-only while paused_at_gate."""
+    if not seg:
+        return False
+    head = seg[0]
+    if not head or shellwords.is_assignment(head):
+        return False
+
+    # 1. Read-only inspection utilities (never `tee`, never local `./<exe>` shims).
+    is_ro_exe = head in READ_ONLY_EXES or any(
+        head == prefix + exe for prefix in SYSTEM_BIN_PREFIXES for exe in READ_ONLY_EXES
+    )
+    if is_ro_exe:
+        if os.path.basename(head) == "rg":
+            for arg in seg[1:]:
+                if arg == "--pre" or arg.startswith("--pre="):
+                    return False
+        return True
+
+    # 2. Read-only `git` subcommands after safe `-C DIR` / `--no-pager`, forbidding `-c`/`--exec`.
+    if head in ("git", "/bin/git", "/usr/bin/git"):
+        i = 1
+        while i < len(seg) and seg[i].startswith("-"):
+            opt = seg[i]
+            if opt == "-C":
+                if i + 1 >= len(seg) or not seg[i + 1]:
+                    return False
+                i += 2
+            elif opt.startswith("-C") and len(opt) > 2:
+                i += 1
+            elif opt == "--no-pager":
+                i += 1
+            else:
+                return False
+        if i >= len(seg) or seg[i] not in READ_ONLY_GIT_SUBS:
+            return False
+        for arg in seg[i + 1:]:
+            if any(arg == p or arg.startswith(p + "=") for p in FORBIDDEN_GIT_ARG_PREFIXES):
+                return False
+        return True
+
+    # 3. Strictly read-only `ll` status/preview commands (never `goal clear`, `goal resume`, `handoff arm`).
+    if head == "ll" or head == "hooks/ll" or head.endswith("/hooks/ll"):
+        rest = seg[1:]
+        if rest[:2] == ["goal", "status"]:
+            return _safe_ll_tail(rest[2:])
+        if rest[:2] == ["handoff", "status"]:
+            return _safe_ll_tail(rest[2:])
+        if rest[:1] == ["where"]:
+            return _safe_ll_tail(rest[1:], allow_words=("short", "all", "--short", "--all"))
+        if rest[:2] in (["mode", "status"], ["mode", "preview"]):
+            return _safe_ll_tail(rest[2:], allow_host=True)
+        return False
+
+    return False
+
+
+def _is_paused_read_only_command(cmd):
+    """Parse `cmd` via `shellwords` and allow ONLY strictly read-only, injection-free commands."""
+    if not isinstance(cmd, str) or not cmd.strip() or "\x00" in cmd:
+        return False
+    bodies = []
+    ops = []
+    try:
+        tokens = shellwords.tokenize(cmd, bodies=bodies, operators=ops)
+    except Exception:
+        return False
+    if not tokens:
+        return False
+    for tok in tokens:
+        if getattr(tok, "subs", None):
+            return False
+    for body in bodies:
+        if getattr(body, "subs", None):
+            return False
+
+    # Validate every operator token and split quote-aware segments (operators are plain `str`, words are `Word`).
+    segs = []
+    current = []
+    prev_op = None
+    for tok in tokens:
+        if not isinstance(tok, shellwords.Word):
+            if tok not in ALLOWED_PAUSED_OPS:
+                return False
+            if tok != ";" and not current:
+                return False
+            if current:
+                segs.append(current)
+                current = []
+            prev_op = tok
+        else:
+            current.append(str(tok))
+            prev_op = None
+    if current:
+        segs.append(current)
+    elif prev_op is not None and prev_op != ";":
+        return False
+
+    if not segs:
+        return False
+    # Cross-check with shellwords.segments so empty/malformed parses always fail closed.
+    try:
+        if not list(shellwords.segments(cmd)):
+            return False
+    except Exception:
+        return False
+    return all(_is_paused_read_only_segment(seg) for seg in segs)
+
+
+def _extract_tool_info(payload):
+    """Return (tool_name, args, is_canonical) across canonical normalized and Antigravity payloads."""
+    if not isinstance(payload, dict):
+        return "", {}, False
+    if isinstance(payload.get("tool_name"), str) and payload.get("tool_name"):
+        args = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
+        if not args and isinstance(payload.get("toolCall"), dict):
+            raw_args = payload["toolCall"].get("args")
+            if isinstance(raw_args, dict):
+                args = raw_args
+        return payload["tool_name"], args, True
     call = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
     tool_name = call.get("name") or ""
     args = call.get("args") if isinstance(call.get("args"), dict) else {}
+    return tool_name, args, False
 
-    if tool_name in ("read_file", "view_file"):
+
+def _extract_tool_command(payload):
+    """Return (is_bash, cmd, cwd) from either canonical normalized or Antigravity payload."""
+    if not isinstance(payload, dict):
+        return False, "", None
+    tool_name, args, _is_canonical = _extract_tool_info(payload)
+    base = tool_name.split("__")[-1].split(".")[-1] if isinstance(tool_name, str) else ""
+    cwd = payload.get("cwd")
+    if base not in BASH_TOOL_NAMES:
+        return False, "", cwd
+    if "CommandLine" in args:
+        cmd = args.get("CommandLine")
+    elif "command" in args:
+        cmd = args.get("command")
+    else:
+        cmd = args.get("cmd", "")
+    if isinstance(args.get("Cwd"), str) and args["Cwd"]:
+        cwd = args["Cwd"]
+    if isinstance(cmd, list):
+        cmd = " ".join(shlex.quote(str(w)) for w in cmd)
+    return True, (cmd if isinstance(cmd, str) else ""), cwd
+
+
+def _deny_tool_reply(reason, canonical):
+    if canonical:
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": reason,
+            }
+        }
+    return {"decision": "deny", "reason": reason}
+
+
+def check_tool(payload, gate_root, cid=None, canonical=None):
+    """PreToolUse safety belt: deny gated/mutating tools while paused_at_gate across all 4 hosts."""
+    if not gate_root or not isinstance(payload, dict):
         return None
-    if tool_name == "run_command":
-        cmd = args.get("CommandLine") or ""
-        if READ_ONLY_CMD_RE.match(cmd) or ALLOWED_PAUSED_LL_RE.search(cmd):
+    if cid is None:
+        cid = payload.get("session_id") or payload.get("conversationId")
+    rec = load_goal(gate_root, cid)
+    if not rec or rec.get("state") != "paused_at_gate":
+        return None
+
+    tool_name, args, is_canonical = _extract_tool_info(payload)
+    use_canonical = is_canonical if canonical is None else bool(canonical)
+    base_name = tool_name.split("__")[-1].split(".")[-1] if isinstance(tool_name, str) else ""
+    pause_reason = rec.get("pause_reason") or "HUMAN_GATE"
+
+    if tool_name in READ_TOOL_NAMES or base_name in READ_TOOL_NAMES:
+        return None
+    if tool_name in BASH_TOOL_NAMES or base_name in BASH_TOOL_NAMES:
+        if "CommandLine" in args:
+            cmd = args.get("CommandLine")
+        elif "command" in args:
+            cmd = args.get("command")
+        else:
+            cmd = args.get("cmd", "")
+        if isinstance(cmd, list):
+            cmd = " ".join(shlex.quote(str(w)) for w in cmd)
+        if _is_paused_read_only_command(cmd):
             return None
-        return {
-            "decision": "deny",
-            "reason": (
-                "lucid-lab goal bridge: paused at human gate ({}). "
-                "Waiting for user input/approval before running commands."
-            ).format(rec.get("pause_reason") or "HUMAN_GATE"),
-        }
-    if tool_name in ("write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content"):
-        target = args.get("Path") or args.get("TargetFile") or args.get("file_path") or args.get("path") or ""
-        if isinstance(target, str) and os.path.basename(target) == "HANDOFF.md":
+        reason = (
+            "lucid-lab goal bridge: paused at human gate ({}). "
+            "Waiting for user input/approval before running commands."
+        ).format(pause_reason)
+        return _deny_tool_reply(reason, use_canonical)
+    if tool_name in EDIT_TOOL_NAMES or base_name in EDIT_TOOL_NAMES:
+        target = (
+            args.get("Path")
+            or args.get("TargetFile")
+            or args.get("file_path")
+            or args.get("filePath")
+            or args.get("notebook_path")
+            or args.get("path")
+            or ""
+        )
+        if isinstance(target, str) and target and not target.endswith("/") and os.path.basename(target) == "HANDOFF.md":
             return None
+        reason = (
+            "lucid-lab goal bridge: paused at human gate ({}). "
+            "Waiting for user input/approval before editing files."
+        ).format(pause_reason)
+        return _deny_tool_reply(reason, use_canonical)
+    if tool_name in PATCH_OR_DELEGATE_TOOL_NAMES or base_name in PATCH_OR_DELEGATE_TOOL_NAMES:
+        reason = (
+            "lucid-lab goal bridge: paused at human gate ({}). "
+            "Waiting for user input/approval before delegating or patching."
+        ).format(pause_reason)
+        return _deny_tool_reply(reason, use_canonical)
+    return None
+
+
+def _is_expanded_wrapper(words):
+    """True when `loop_guard.simple_commands` already yielded the inner commands of this outer wrapper."""
+    if not words:
+        return True
+    head = os.path.basename(words[0])
+    if head == "eval":
+        return True
+    if head in shellwords.SHELLS:
+        for i, w in enumerate(words[1:], 1):
+            if shellwords.SHELL_C.match(w) and i + 1 < len(words):
+                return True
+            if w in ("<<", "<<-"):
+                return True
+    if head in shellwords.CONTAINERS:
+        for w in words[1:]:
+            base = os.path.basename(w)
+            if base == "git" or shellwords.RUNNERS.match(base):
+                return True
+    return False
+
+
+def _executable_segments(cmd, cwd):
+    """Yield executable command word lists from `cmd`, skipping `NON_EXEC_HEADS` and expanded wrappers."""
+    for words, _folder, _env in loop_guard.simple_commands(cmd, cwd):
+        if not words or _is_expanded_wrapper(words):
+            continue
+        head = os.path.basename(words[0])
+        if head in NON_EXEC_HEADS:
+            continue
+        yield words
+
+
+def bind_pending_owner(gate_root, cid, payload):
+    """Bind `owner = cid` for a pending `/goal start` record after the command runs. Returns True if bound."""
+    if not gate_root or not cid or not isinstance(payload, dict):
+        return False
+    is_bash, cmd, _cwd = _extract_tool_command(payload)
+    if not is_bash or not cmd or not GOAL_START_RE.search(cmd):
+        return False
+    pending_file = goal_path(gate_root, "pending")
+    pending = gate.read_json(pending_file, None)
+    if isinstance(pending, dict) and pending.get("mode") == MODE_GATED:
+        pending["owner"] = cid
+        if pending.get("state") == "pending_owner":
+            pending["state"] = "active"
+        save_goal(gate_root, cid, pending)
+        try:
+            os.remove(pending_file)
+        except OSError:
+            pass
+        return True
+    return False
+
+
+def check_step_breakpoint(gate_root, cid, norm_event):
+    """Cross-host PostToolUse `between_steps` handler. Returns canonical reply dict or None."""
+    if not gate_root or not isinstance(norm_event, dict):
+        return None
+    if norm_event.get("tool_name") != "Bash":
+        return None
+    if exitrule.exit_status(norm_event)[0] != 0:
+        return None
+    is_bash, cmd, cwd = _extract_tool_command(norm_event)
+    if not is_bash or not cmd or GOAL_START_RE.search(cmd):
+        return None
+    import harness
+    h_doc, _err = harness.load_harness(gate_root)
+    if not h_doc["breakpoints"].get("between_steps"):
+        return None
+    step_hit = None
+    for words in _executable_segments(cmd, cwd or gate_root):
+        step_hit = harness.matching_breakpoint(gate_root, " ".join(words))
+        if step_hit:
+            break
+    if not step_hit:
+        return None
+    if h_doc.get("enforcement") == "shadow":
+        msg = "[lucid-lab harness shadow] would pause at step breakpoint `{}`.".format(step_hit)
         return {
-            "decision": "deny",
-            "reason": (
-                "lucid-lab goal bridge: paused at human gate ({}). "
-                "Waiting for user input/approval before editing files."
-            ).format(rec.get("pause_reason") or "HUMAN_GATE"),
+            "systemMessage": msg,
+            "hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": msg},
         }
-    if tool_name in ("apply_patch", "swarm", "run_workflow", "invoke_subagent"):
-        return {
-            "decision": "deny",
-            "reason": (
-                "lucid-lab goal bridge: paused at human gate ({}). "
-                "Waiting for user input/approval before delegating or patching."
-            ).format(rec.get("pause_reason") or "HUMAN_GATE"),
-        }
+    session_id = cid or norm_event.get("session_id") or norm_event.get("conversationId")
+    if not session_id:
+        return None
+    pause_at_gate(
+        gate_root,
+        session_id,
+        "STEP_BREAKPOINT:{}".format(step_hit),
+        label="paused after step {}".format(step_hit),
+    )
+    msg = "lucid-lab harness: paused at step breakpoint `{}` for inspection/feedback before continuing.".format(step_hit)
+    return {
+        "systemMessage": msg,
+        "hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": msg},
+    }
+
+
+def check_chained_breakpoint(gate_root, norm_event):
+    """Cross-host PreToolUse guard denying Bash commands chaining another executable step after a breakpoint."""
+    if not gate_root or not isinstance(norm_event, dict):
+        return None
+    is_bash, cmd, cwd = _extract_tool_command(norm_event)
+    if not is_bash or not cmd:
+        return None
+    import harness
+    h_doc, _err = harness.load_harness(gate_root)
+    if not h_doc["breakpoints"].get("between_steps"):
+        return None
+    exec_segs = list(_executable_segments(cmd, cwd or gate_root))
+    for idx, words in enumerate(exec_segs):
+        step_hit = harness.matching_breakpoint(gate_root, " ".join(words))
+        if step_hit and idx + 1 < len(exec_segs):
+            next_cmd = " ".join(exec_segs[idx + 1])[:80]
+            reason = (
+                "lucid-lab harness: command chains another step (`{}`) after between_steps breakpoint `{}`; "
+                "run `{}` on its own so the breakpoint can pause for inspection before continuing."
+            ).format(next_cmd, step_hit, step_hit)
+            if h_doc.get("enforcement") == "shadow":
+                msg = "[lucid-lab harness shadow] would deny: " + reason
+                return {
+                    "systemMessage": msg,
+                    "hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": msg},
+                }
+            return {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": reason,
+                }
+            }
     return None
 
 
 def post_tool(payload, gate_root, cid):
-    """Bind `owner = cid` on `ll goal start` and arm configured `between_steps` Mindful breakpoints."""
-    if not gate_root or not cid:
+    """Compatibility wrapper: bind pending owner on `ll goal start` and check `between_steps` breakpoints."""
+    if not gate_root or not cid or not isinstance(payload, dict):
         return None
-    call = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
-    if call.get("name") != "run_command":
+    is_bash, cmd, _cwd = _extract_tool_command(payload)
+    if not is_bash or not cmd:
         return None
-    args = call.get("args") if isinstance(call.get("args"), dict) else {}
-    cmd = args.get("CommandLine") or ""
     if GOAL_START_RE.search(cmd):
-        pending_file = goal_path(gate_root, "pending")
-        pending = gate.read_json(pending_file, None)
-        if isinstance(pending, dict) and pending.get("mode") == MODE_GATED:
-            pending["owner"] = cid
-            if pending.get("state") == "pending_owner":
-                pending["state"] = "active"
-            save_goal(gate_root, cid, pending)
-            try:
-                os.remove(pending_file)
-            except OSError:
-                pass
+        bind_pending_owner(gate_root, cid, payload)
         return None
-    import harness
-    step_hit = harness.matching_breakpoint(gate_root, cmd)
-    if step_hit:
-        h_doc, _err = harness.load_harness(gate_root)
-        if h_doc.get("enforcement") == "shadow":
-            return "[lucid-lab harness shadow] would pause at step breakpoint `{}`.".format(step_hit)
-        pause_at_gate(
-            gate_root,
-            cid,
-            "STEP_BREAKPOINT:{}".format(step_hit),
-            label="paused after step {}".format(step_hit),
-        )
-        return "lucid-lab harness: paused at step breakpoint `{}` for inspection/feedback before continuing.".format(step_hit)
-    return None
+    import runtime
+    if isinstance(payload.get("tool_name"), str) and payload.get("tool_name"):
+        norm = dict(payload)
+        if not norm.get("hook_event_name") and not norm.get("host") and "tool_response" not in norm:
+            norm["hook_event_name"] = "PostToolUse"
+    else:
+        had_host = bool(payload.get("host"))
+        norm = runtime.normalize_event(payload, host="antigravity", action="post")
+        if not had_host and "tool_response" not in payload and not payload.get("error"):
+            norm.pop("host", None)
+    reply = check_step_breakpoint(gate_root, cid, norm)
+    return reply.get("systemMessage") if isinstance(reply, dict) else None
 
 
 def suppress_task_track_stop(gate_root, cid):
     rec = load_goal(gate_root, cid)
-    return bool(rec and rec.get("state") in ("active", "finishing_handoff"))
+    return bool(rec and not rec.get("synthetic_pause") and rec.get("state") in ("active", "finishing_handoff"))
 
 
 def parse_validation_recipe(path, required_layers=None, required_checks=None):
@@ -649,7 +1005,12 @@ def handle_stop(gate_root, cid, planner_text, companion_block_reasons=None, budg
     if not rec:
         return None
     state = rec.get("state")
-    if state in ("paused_at_gate", "awaiting_approval", "done", "blocked"):
+    if state == "paused_at_gate":
+        return None
+    if rec.get("synthetic_pause"):
+        drop_goal(gate_root, cid)
+        return None
+    if state in ("awaiting_approval", "done", "blocked"):
         return None
 
     if state == "finishing_handoff":
@@ -850,6 +1211,10 @@ def main(argv=None):
             if not os.path.isfile(_approval_path(root, paused_hash)):
                 print("cannot resume: plan {} is not approved".format(paused_hash), file=sys.stderr)
                 return 1
+        if rec.get("synthetic_pause"):
+            drop_goal(root, sid)
+            print("resumed")
+            return 0
         rec["state"] = "active"
         rec["pause_reason"] = None
         rec["paused_plan_hash"] = None
