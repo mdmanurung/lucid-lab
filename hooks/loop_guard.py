@@ -35,6 +35,10 @@ import time
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import stateio  # noqa: E402
+import watchdog  # noqa: E402
 STATE_DIR = ".lucid-lab"
 BASH_TOOLS = ("Bash", "Monitor", "shell", "exec_command", "shell_command", "run_command")  # Monitor runs a shell command like Bash
 SEEN = "loop_guard_seen.json"
@@ -94,11 +98,11 @@ def trees_of(root):
     return out, module
 
 
-def current_branch(cwd, git_dir=None):
+def current_branch(cwd, git_dir=None, deadline=None):
     base = ["git", "--git-dir=" + git_dir] if git_dir else ["git", "-C", cwd]
     try:
         out = subprocess.run(base + ["symbolic-ref", "--short", "HEAD"], capture_output=True,
-                             text=True, timeout=5)
+                             text=True, timeout=watchdog.remaining(deadline, 5.0))
         return out.stdout.strip() if out.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None
@@ -339,12 +343,12 @@ def git_calls(command, cwd):
             yield where, git_dir, words[i], words[i + 1:], aliases
 
 
-def configured_aliases(where, git_dir):
+def configured_aliases(where, git_dir, deadline=None):
     """The repository's `alias.*` settings as {name: value}."""
     base = ["git", "--git-dir=" + git_dir] if git_dir else ["git", "-C", where]
     try:
         out = subprocess.run(base + ["config", "--get-regexp", "^alias[.]"], capture_output=True, text=True,
-                             timeout=5)
+                             timeout=watchdog.remaining(deadline, 5.0))
     except (OSError, subprocess.SubprocessError):
         return {}
     pairs = (line.split(None, 1) for line in out.stdout.splitlines())
@@ -373,14 +377,14 @@ def options_of(rest):
     return found
 
 
-def makes_commit(where, git_dir, sub, rest, inline):
+def makes_commit(where, git_dir, sub, rest, inline, deadline=None):
     """True when this git call puts a commit on the checked-out branch, through an alias too."""
     if options_of(rest) & NO_COMMIT_OPTIONS:
         return False
     for _ in range(3):  # an alias may name another alias
         if sub in COMMITTING:
             return True
-        aliases = dict(configured_aliases(where, git_dir), **inline)
+        aliases = dict(configured_aliases(where, git_dir, deadline=deadline), **inline)
         value = aliases.get(sub)
         if value is None:
             return False
@@ -395,42 +399,43 @@ KNOWN_SUBCOMMANDS = COMMITTING | {"checkout", "switch", "reset", "branch", "upda
 KEEP = object()  # a checkout or switch that leaves the branch where it was
 
 
-def has_branch(where, git_dir, name):
+def has_branch(where, git_dir, name, deadline=None):
     base = ["git", "--git-dir=" + git_dir] if git_dir else ["git", "-C", where]
     try:
-        return subprocess.run(base + ["show-ref", "--verify", "--quiet", "refs/heads/" + name], timeout=5,
+        return subprocess.run(base + ["show-ref", "--verify", "--quiet", "refs/heads/" + name],
+                              timeout=watchdog.remaining(deadline, 5.0),
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
 
 
-def rev_parse(where, git_dir, *args):
+def rev_parse(where, git_dir, *args, deadline=None):
     """The one-line output of `git rev-parse ARGS`, or None when git fails."""
     base = ["git", "--git-dir=" + git_dir] if git_dir else ["git", "-C", where]
     try:
-        out = subprocess.run(base + ["rev-parse"] + list(args), timeout=5, stdout=subprocess.PIPE,
-                             stderr=subprocess.DEVNULL, universal_newlines=True)
+        out = subprocess.run(base + ["rev-parse"] + list(args), timeout=watchdog.remaining(deadline, 5.0),
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
     except (OSError, subprocess.SubprocessError):
         return None
     return out.stdout.strip() if out.returncode == 0 and out.stdout.strip() else None
 
 
-def commit_of(where, git_dir, name):
+def commit_of(where, git_dir, name, deadline=None):
     """The commit a name resolves to, or None."""
-    return rev_parse(where, git_dir, "--verify", "--quiet", name + "^{commit}")
+    return rev_parse(where, git_dir, "--verify", "--quiet", name + "^{commit}", deadline=deadline)
 
 
-def repo_key(where, git_dir):
+def repo_key(where, git_dir, deadline=None):
     """One key per repository (its absolute git dir), so a `cd` into a subfolder keeps the same HEAD."""
-    return git_dir or rev_parse(where, None, "--absolute-git-dir") or where
+    return git_dir or rev_parse(where, None, "--absolute-git-dir", deadline=deadline) or where
 
 
-def real_subcommand(where, git_dir, sub, rest, inline):
+def real_subcommand(where, git_dir, sub, rest, inline, deadline=None):
     """(subcommand, rest) with a git alias of a built-in followed, so `git co exp/a` is a checkout."""
     for _ in range(3):
         if sub in KNOWN_SUBCOMMANDS:
             break
-        value = dict(configured_aliases(where, git_dir), **inline).get(sub)
+        value = dict(configured_aliases(where, git_dir, deadline=deadline), **inline).get(sub)
         if not value or value.startswith("!"):
             break
         words = value.split()
@@ -441,7 +446,7 @@ def real_subcommand(where, git_dir, sub, rest, inline):
 UNSET = object()  # no checkout earlier in the command, so `-` is read from the repository
 
 
-def switch_target(where, git_dir, sub, rest, previous=UNSET):
+def switch_target(where, git_dir, sub, rest, previous=UNSET, deadline=None):
     """(branch, forced) HEAD is on after a `git checkout` or `git switch`: the new branch's name, None when HEAD is
     detached, or KEEP when the branch does not change (a path checkout, or a name that is not a local branch).
     `forced` is true for -B, -C and --force-create, which reset a branch that exists. `-` is `previous` when the
@@ -461,7 +466,7 @@ def switch_target(where, git_dir, sub, rest, previous=UNSET):
         if word in ("-d", "--detach"):
             detach = True
         elif word == "-":  # the previous branch
-            back = rev_parse(where, git_dir, "--abbrev-ref", "@{-1}") if previous is UNSET else previous
+            back = rev_parse(where, git_dir, "--abbrev-ref", "@{-1}", deadline=deadline) if previous is UNSET else previous
             positional.append(back or word)
         elif not word.startswith("-"):
             positional.append(word)
@@ -470,12 +475,12 @@ def switch_target(where, git_dir, sub, rest, previous=UNSET):
         return create, forced
     if detach:
         return None, False
-    if positional and has_branch(where, git_dir, positional[0]):
+    if positional and has_branch(where, git_dir, positional[0], deadline=deadline):
         return positional[0], False
     return KEEP, False
 
 
-def ref_moves(where, git_dir, sub, rest, branch, frozen, previous=UNSET):
+def ref_moves(where, git_dir, sub, rest, branch, frozen, previous=UNSET, deadline=None):
     """Frozen branches this git call moves, rewrites, renames or deletes without committing: `branch -f`, `-m`, `-d`,
     `update-ref`, `push .` and `fetch .` into the branch, a `reset` of the checked-out frozen branch to another
     commit, and `checkout -B` or `switch -C` of it. Not covered: `rebase BASE exp/a` from another branch,
@@ -509,10 +514,10 @@ def ref_moves(where, git_dir, sub, rest, branch, frozen, previous=UNSET):
         # `reset COMMIT -- PATH`, `reset COMMIT PATH` and `reset -p` restore files: HEAD stays
         paths = len(positional) > 1 or ("--" in rest and rest.index("--") < len(rest) - 1) \
             or flags & {"-p", "--patch", "--pathspec-from-file"}
-        target = commit_of(where, git_dir, positional[0]) if positional and not paths else None
-        return [branch] if target and target != commit_of(where, git_dir, "HEAD") else []
+        target = commit_of(where, git_dir, positional[0], deadline=deadline) if positional and not paths else None
+        return [branch] if target and target != commit_of(where, git_dir, "HEAD", deadline=deadline) else []
     elif sub in ("checkout", "switch"):
-        name, forced = switch_target(where, git_dir, sub, rest, previous)
+        name, forced = switch_target(where, git_dir, sub, rest, previous, deadline=deadline)
         return [name] if forced and name in frozen else []
     return []
 
@@ -607,7 +612,7 @@ def respond(problems, mode):
     return {"systemMessage": text, "hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}
 
 
-def tool_hook(event, mode, root):
+def tool_hook(event, mode, root, deadline=None):
     if edit_targets(event):
         problems = evaluator_problems(event, root)
         return respond(problems, mode) if problems else {}
@@ -627,20 +632,20 @@ def tool_hook(event, mode, root):
         heads, backs = {}, {}  # repository -> the branch HEAD is on, and the one before it, after a checkout or switch
         # earlier in this command
         for where, git_dir, sub, rest, inline in git_calls(command, cwd):
-            key = repo_key(where, git_dir)
-            sub, rest = real_subcommand(where, git_dir, sub, rest, inline)
-            branch = heads[key] if key in heads else current_branch(where, git_dir)
-            if branch in frozen and makes_commit(where, git_dir, sub, rest, inline):
+            key = repo_key(where, git_dir, deadline=deadline)
+            sub, rest = real_subcommand(where, git_dir, sub, rest, inline, deadline=deadline)
+            branch = heads[key] if key in heads else current_branch(where, git_dir, deadline=deadline)
+            if branch in frozen and makes_commit(where, git_dir, sub, rest, inline, deadline=deadline):
                 problems.append("`git {}` on {}, which is frozen: a run answered that node. Add a child node "
                                 "(`tree.py add SLUG --parent ...`), branch from it and commit there.".format(
                                     sub, branch))
             back = backs.get(key, UNSET)
-            for name in ref_moves(where, git_dir, sub, rest, branch, frozen, back):
+            for name in ref_moves(where, git_dir, sub, rest, branch, frozen, back, deadline=deadline):
                 problems.append("`git {}` moves {}, which is frozen: a run answered that node, so its branch stays "
                                 "as it was. Add a child node (`tree.py add SLUG --parent ...`) and branch "
                                 "from it.".format(sub, name))
             if sub in ("checkout", "switch"):
-                moved, _forced = switch_target(where, git_dir, sub, rest, back)
+                moved, _forced = switch_target(where, git_dir, sub, rest, back, deadline=deadline)
                 if moved is not KEEP:
                     heads[key], backs[key] = moved, branch
     for analysis, tree in trees:
@@ -659,22 +664,27 @@ def seen_before(root, key, fingerprint, record=True):
     """True when this tree state was already reported. Records it otherwise (unless `record` is false), so a state
     is reported once."""
     path = os.path.join(root, STATE_DIR, SEEN)
-    try:
-        with open(path, encoding="utf-8") as handle:
-            seen = json.load(handle)
-    except (OSError, ValueError):
-        seen = {}
-    if not isinstance(seen, dict):
-        seen = {}
-    if seen.get(key) == fingerprint:
-        return True
     if not record:
-        return False
-    seen[key] = fingerprint
+        try:
+            with open(path, encoding="utf-8") as handle:
+                seen = json.load(handle)
+        except (OSError, ValueError):
+            seen = {}
+        return isinstance(seen, dict) and seen.get(key) == fingerprint
     try:
-        with open(path, "w", encoding="utf-8") as handle:
-            json.dump(seen, handle)
-    except OSError:
+        with stateio.locked(path + ".lock"):
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    seen = json.load(handle)
+            except (OSError, ValueError):
+                seen = {}
+            if not isinstance(seen, dict):
+                seen = {}
+            if seen.get(key) == fingerprint:
+                return True
+            seen[key] = fingerprint
+            stateio.write(path, seen)
+    except (OSError, ValueError):
         pass
     return False
 
@@ -813,26 +823,35 @@ def evaluator_hasher(root, deadline, skipped):
     def save():
         if changed:
             try:
-                with open(path, "w", encoding="utf-8") as handle:
-                    json.dump(cache, handle)
-            except OSError:
+                with stateio.locked(path + ".lock"):
+                    try:
+                        with open(path, encoding="utf-8") as handle:
+                            cur = json.load(handle)
+                    except (OSError, ValueError):
+                        cur = {}
+                    cur = cur if isinstance(cur, dict) else {}
+                    for f in changed:
+                        cur[f] = cache[f]
+                    stateio.write(path, cur)
+            except (OSError, ValueError):
                 pass
 
     return hasher, save
 
 
-def stop_hook(event, mode, root, pending=None):
+def stop_hook(event, mode, root, pending=None, deadline=None):
     """The Stop reply. Reported states are not recorded here: they go to `pending` as (key, fingerprint) pairs, which
     `main` records once the reply is out, so a hook the host kills mid-run loses nothing. A fingerprint of None
     clears the key. Fingerprints carry the mode, so a state noted under "warn" is still new under "block"."""
     if event.get("stop_hook_active") or event.get("continuationActive"):
         return {}  # one block per turn
     pending = [] if pending is None else pending
-    deadline = time.monotonic() + STOP_BUDGET
+    stop_cap = watchdog.remaining(deadline, STOP_BUDGET, reserve=1.0, floor=0.5)
+    stop_deadline = time.monotonic() + stop_cap
     trees, module = trees_of(root)
     loop_lines, drift_lines, unhashed = [], [], []
     # hashing gets half the budget, so the method runs' stop-check still has time at every Stop
-    hasher, save_hashes = evaluator_hasher(root, time.monotonic() + STOP_BUDGET / 2, unhashed)
+    hasher, save_hashes = evaluator_hasher(root, time.monotonic() + stop_cap / 2.0, unhashed)
 
     def fresh(key, fingerprint):
         """True when this state was not reported before; queues it (or the clearing of the key) for recording."""
@@ -875,7 +894,7 @@ def stop_hook(event, mode, root, pending=None):
         else:
             pending.append((where + ":evaluator-unchecked", None))
     save_hashes()
-    bridge, unchecked, slow = tusoskill_lines(root, deadline, ":" + mode)
+    bridge, unchecked, slow = tusoskill_lines(root, stop_deadline, ":" + mode)
     if slow:
         bridge.append("the stop-check of these method runs took longer than the hook allows, so it is skipped until "
                       "their state changes: {}. Run tusoskill's `stop-check` for them yourself before you finish."
@@ -897,25 +916,30 @@ def stop_hook(event, mode, root, pending=None):
 
 def record_seen(root, pending):
     """Write the states `stop_hook` queued: a fingerprint is recorded, None clears the key."""
-    path = os.path.join(root, STATE_DIR, SEEN)
+    if not pending:
+        return
+    folder = os.path.join(root, STATE_DIR)
+    if not os.path.isdir(folder):
+        return
+    path = os.path.join(folder, SEEN)
     try:
-        with open(path, encoding="utf-8") as handle:
-            seen = json.load(handle)
+        with stateio.locked(path + ".lock"):
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    seen = json.load(handle)
+            except (OSError, ValueError):
+                seen = {}
+            seen = seen if isinstance(seen, dict) else {}
+            before = dict(seen)
+            for key, fingerprint in pending:
+                if fingerprint is None:
+                    seen.pop(key, None)
+                else:
+                    seen[key] = fingerprint
+            if seen != before:
+                stateio.write(path, seen)
     except (OSError, ValueError):
-        seen = {}
-    seen = seen if isinstance(seen, dict) else {}
-    before = dict(seen)
-    for key, fingerprint in pending:
-        if fingerprint is None:
-            seen.pop(key, None)
-        else:
-            seen[key] = fingerprint
-    if seen != before:
-        try:
-            with open(path, "w", encoding="utf-8") as handle:
-                json.dump(seen, handle)
-        except OSError:
-            pass
+        pass
 
 
 def unparsed_reply(event, root):
@@ -934,7 +958,7 @@ def unparsed_reply(event, root):
     return respond(["could not parse this command."], "block")
 
 
-def handle_event(action, event, root=None, after=None):
+def handle_event(action, event, root=None, after=None, deadline=None):
     """Run one loop_guard action in-process and return its reply dict (or {})."""
     if not isinstance(event, dict) or action not in ("tool", "stop"):
         return {}
@@ -957,7 +981,11 @@ def handle_event(action, event, root=None, after=None):
             else:
                 reply = {}
         else:
-            reply = tool_hook(event, mode, root) if action == "tool" else stop_hook(event, mode, root, pending)
+            reply = (
+                tool_hook(event, mode, root, deadline=deadline)
+                if action == "tool"
+                else stop_hook(event, mode, root, pending, deadline=deadline)
+            )
     except Exception as err:
         print("loop guard: {}: {}".format(type(err).__name__, err), file=sys.stderr)
         try:

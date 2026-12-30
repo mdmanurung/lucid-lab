@@ -39,6 +39,9 @@ for _p in (HERE, REPORT_SCRIPTS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import stateio  # noqa: E402
+import watchdog  # noqa: E402
+
 SKIP_DIRS = {
     ".lucid-lab", ".mycelium-extra", ".git", "node_modules",
     "renv", ".pixi", "venv", ".venv", "__pycache__",
@@ -102,10 +105,7 @@ def _load_seen(root):
     return {"sessions": {}}
 
 
-def _save_seen(root, data):
-    folder = os.path.join(root, STATE_DIR)
-    if not os.path.isdir(folder):
-        return
+def _trim_seen(data):
     sessions = data.get("sessions", {})
     if len(sessions) > MAX_SESSIONS:
         ordered = sorted(
@@ -114,19 +114,36 @@ def _save_seen(root, data):
             reverse=True,
         )
         data["sessions"] = dict(ordered[:MAX_SESSIONS])
+    return data
+
+
+def _save_seen(root, data):
+    folder = os.path.join(root, STATE_DIR)
+    if not os.path.isdir(folder):
+        return
+    _trim_seen(data)
     path = os.path.join(folder, SEEN_FILE)
-    tmp = None
     try:
-        fd, tmp = tempfile.mkstemp(prefix=SEEN_FILE + ".", dir=folder)
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle)
-        os.replace(tmp, path)
-    except OSError:
-        if tmp:
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass
+        with stateio.locked(path + ".lock"):
+            stateio.write(path, data)
+    except (OSError, ValueError):
+        pass
+
+
+def _update_seen(root, updater):
+    """Locked read-modify-write of companions_seen.json so concurrent hooks never clobber updates."""
+    folder = os.path.join(root, STATE_DIR)
+    if not os.path.isdir(folder):
+        return
+    path = os.path.join(folder, SEEN_FILE)
+    try:
+        with stateio.locked(path + ".lock"):
+            cur = _load_seen(root)
+            updater(cur)
+            _trim_seen(cur)
+            stateio.write(path, cur)
+    except (OSError, ValueError):
+        pass
 
 
 def _session_bucket(data, sid):
@@ -236,7 +253,7 @@ def is_claim_ledger(root, abs_path):
     return rel in (".lucid-writer/claims.csv", ".lucid-writer/evidence.csv")
 
 
-def _run(cmd, cwd=None, env=None, timeout=CLI_TIMEOUT):
+def _run(cmd, cwd=None, env=None, timeout=CLI_TIMEOUT, deadline=None):
     try:
         return subprocess.run(
             cmd,
@@ -245,13 +262,13 @@ def _run(cmd, cwd=None, env=None, timeout=CLI_TIMEOUT):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             universal_newlines=True,
-            timeout=timeout,
+            timeout=watchdog.remaining(deadline, timeout),
         )
     except (OSError, subprocess.SubprocessError):
         return None
 
 
-def coder_active_rules(coder_root, lang=None, rel_path=None):
+def coder_active_rules(coder_root, lang=None, rel_path=None, deadline=None):
     """Query lucid-coder's rules.js for active rules matching lang/rel_path."""
     node = shutil.which("node")
     if not coder_root or not node:
@@ -260,7 +277,7 @@ def coder_active_rules(coder_root, lang=None, rel_path=None):
     if not os.path.isfile(rules_js):
         return []
     import lucid_coder
-    proc = _run([node, rules_js, "list", "--status", "active", "--json"], env=lucid_coder.rules_env())
+    proc = _run([node, rules_js, "list", "--status", "active", "--json"], env=lucid_coder.rules_env(), deadline=deadline)
     if not proc or proc.returncode != 0:
         return []
     try:
@@ -288,7 +305,7 @@ def coder_active_rules(coder_root, lang=None, rel_path=None):
     return matched
 
 
-def coder_contract_status(coder_root, contract_path):
+def coder_contract_status(coder_root, contract_path, deadline=None):
     """Run contract.js status (+ asks if not approved). Returns dict or None."""
     node = shutil.which("node")
     if not coder_root or not node or not contract_path or not os.path.isfile(contract_path):
@@ -296,7 +313,7 @@ def coder_contract_status(coder_root, contract_path):
     script = os.path.join(coder_root, "scripts", "contract.js")
     if not os.path.isfile(script):
         return None
-    proc = _run([node, script, "status", contract_path])
+    proc = _run([node, script, "status", contract_path], deadline=deadline)
     if not proc:
         return None
     status_map = {0: "approved", 2: "not approved", 3: "approval stale", 1: "invalid"}
@@ -304,7 +321,7 @@ def coder_contract_status(coder_root, contract_path):
     summary = (proc.stdout or proc.stderr or "").strip().splitlines()
     asks = []
     if proc.returncode != 0:
-        aproc = _run([node, script, "asks", contract_path])
+        aproc = _run([node, script, "asks", contract_path], deadline=deadline)
         if aproc and aproc.stdout:
             asks = [line.strip() for line in aproc.stdout.splitlines() if line.strip()]
     return {
@@ -315,7 +332,7 @@ def coder_contract_status(coder_root, contract_path):
     }
 
 
-def writer_lint(writer_root, file_path, strict=False):
+def writer_lint(writer_root, file_path, strict=False, deadline=None):
     if not writer_root or not os.path.isfile(file_path):
         return 0, []
     import lucid_writer
@@ -329,7 +346,7 @@ def writer_lint(writer_root, file_path, strict=False):
     if strict:
         cmd.append("--strict")
     cmd.append(file_path)
-    proc = _run(cmd, timeout=LINT_TIMEOUT)
+    proc = _run(cmd, timeout=LINT_TIMEOUT, deadline=deadline)
     if not proc:
         return 0, []
     try:
@@ -339,14 +356,14 @@ def writer_lint(writer_root, file_path, strict=False):
         return 0, []
 
 
-def writer_qualifier_check(writer_root, root, rel_path, abs_path, ledger_path):
+def writer_qualifier_check(writer_root, root, rel_path, abs_path, ledger_path, deadline=None):
     if not writer_root or not os.path.isfile(abs_path):
         return 0, []
     script = os.path.join(writer_root, "skills", "lucid-writer", "scripts", "qualifier_check.py")
     if not os.path.isfile(script):
         return 0, []
     has_ledger = bool(ledger_path and os.path.isfile(ledger_path))
-    head_proc = _run(["git", "-C", root, "show", "HEAD:" + rel_path])
+    head_proc = _run(["git", "-C", root, "show", "HEAD:" + rel_path], deadline=deadline)
     tmp_src = None
     try:
         if head_proc and head_proc.returncode == 0:
@@ -362,7 +379,7 @@ def writer_qualifier_check(writer_root, root, rel_path, abs_path, ledger_path):
         if has_ledger:
             cmd.extend(["--ledger", ledger_path])
         cmd.extend([src_path, abs_path])
-        proc = _run(cmd, timeout=LINT_TIMEOUT)
+        proc = _run(cmd, timeout=LINT_TIMEOUT, deadline=deadline)
         if not proc:
             return 0, []
         try:
@@ -378,7 +395,7 @@ def writer_qualifier_check(writer_root, root, rel_path, abs_path, ledger_path):
                 pass
 
 
-def writer_validate_ledger(writer_root, ledger_path, strict=False):
+def writer_validate_ledger(writer_root, ledger_path, strict=False, deadline=None):
     if not writer_root or not os.path.isfile(ledger_path):
         return 0, ""
     script = os.path.join(writer_root, "skills", "lucid-writer", "scripts", "validate_ledger.py")
@@ -388,20 +405,20 @@ def writer_validate_ledger(writer_root, ledger_path, strict=False):
     if strict:
         cmd.append("--strict")
     cmd.append(ledger_path)
-    proc = _run(cmd, timeout=LINT_TIMEOUT)
+    proc = _run(cmd, timeout=LINT_TIMEOUT, deadline=deadline)
     if not proc:
         return 0, ""
     out = (proc.stdout or proc.stderr or "").strip()
     return proc.returncode, out
 
 
-def writer_active_rules(writer_root, root):
+def writer_active_rules(writer_root, root, deadline=None):
     if not writer_root:
         return []
     script = os.path.join(writer_root, "skills", "lucid-writer", "scripts", "rules.py")
     if not os.path.isfile(script):
         return []
-    proc = _run([sys.executable, script, "list", "--status", "active", "--json"], cwd=root)
+    proc = _run([sys.executable, script, "list", "--status", "active", "--json"], cwd=root, deadline=deadline)
     if not proc or proc.returncode != 0:
         return []
     try:
@@ -429,7 +446,7 @@ def _all_contracts(root):
     return found
 
 
-def _on_start(root, event, coder_root, writer_root):
+def _on_start(root, event, coder_root, writer_root, deadline=None):
     has_coder_yaml = os.path.isfile(os.path.join(root, "lucid-coder.yaml"))
     contracts = _all_contracts(root)
     writer_dir = os.path.join(root, ".lucid-writer")
@@ -445,11 +462,11 @@ def _on_start(root, event, coder_root, writer_root):
             statuses = []
             for cp in contracts[:3]:
                 rel = os.path.relpath(cp, root)
-                st = coder_contract_status(coder_root, cp)
+                st = coder_contract_status(coder_root, cp, deadline=deadline)
                 statuses.append("{}: {}".format(rel, st["status"] if st else "present"))
             parts.append("contracts (" + ", ".join(statuses) + ")")
         if coder_root:
-            n_rules = len(coder_active_rules(coder_root))
+            n_rules = len(coder_active_rules(coder_root, deadline=deadline))
             if n_rules:
                 parts.append("{} active lucid-coder rules".format(n_rules))
         lines.append("  coder: " + "; ".join(parts))
@@ -462,7 +479,7 @@ def _on_start(root, event, coder_root, writer_root):
         if os.path.isfile(os.path.join(writer_dir, "rules.json")):
             wparts.append("rules.json")
         if writer_root:
-            n_wrules = len(writer_active_rules(writer_root, root))
+            n_wrules = len(writer_active_rules(writer_root, root, deadline=deadline))
             if n_wrules:
                 wparts.append("{} active writing rules".format(n_wrules))
         lines.append("  writer: " + (", ".join(wparts) or ".lucid-writer/ present"))
@@ -473,7 +490,7 @@ def _on_start(root, event, coder_root, writer_root):
     }
 
 
-def _on_prompt(root, event, coder_root, writer_root):
+def _on_prompt(root, event, coder_root, writer_root, deadline=None):
     sid = event.get("session_id")
     if not sid:
         return {}
@@ -501,19 +518,20 @@ def _on_prompt(root, event, coder_root, writer_root):
         return {}
     notes = []
     if has_contract:
-        st = coder_contract_status(coder_root, contract)
+        st = coder_contract_status(coder_root, contract, deadline=deadline)
         notes.append("contract {}: {}".format(
             os.path.relpath(contract, root), st["status"] if st else "present"))
     if coder_root:
-        rules = coder_active_rules(coder_root)
+        rules = coder_active_rules(coder_root, deadline=deadline)
         if rules:
             notes.append("lucid-coder rules: " + ", ".join(rules[:5]))
     if has_writer:
         notes.append(".lucid-writer/ active")
     if not notes:
         return {}
-    bucket["focus_reported"] = fid
-    _save_seen(root, seen)
+    def _record_focus(cur):
+        _session_bucket(cur, sid)["focus_reported"] = fid
+    _update_seen(root, _record_focus)
     ctx = "lucid-lab companions (focus {}): {}.".format(rel_analysis, "; ".join(notes))
     return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": ctx}}
 
@@ -543,7 +561,7 @@ def _command_script_targets(root, command):
     return targets
 
 
-def _on_tool(root, event, mode, coder_root, writer_root):
+def _on_tool(root, event, mode, coder_root, writer_root, deadline=None):
     import loop_guard
     problems = []
     edit_paths = loop_guard.edit_targets(event)
@@ -560,7 +578,7 @@ def _on_tool(root, event, mode, coder_root, writer_root):
                         ev = os.path.join(root, ".lucid-writer", "evidence.csv")
                         if os.path.isfile(ev):
                             shutil.copy2(ev, os.path.join(tmp, "evidence.csv"))
-                        rc, out = writer_validate_ledger(writer_root, tmp_claims)
+                        rc, out = writer_validate_ledger(writer_root, tmp_claims, deadline=deadline)
                         if rc != 0:
                             problems.append("claims.csv failed validate_ledger: " + (out.splitlines()[0] if out else "invalid schema"))
     cmd = loop_guard.command_of(event)
@@ -574,7 +592,7 @@ def _on_tool(root, event, mode, coder_root, writer_root):
                 if not contract or contract in checked_contracts:
                     continue
                 checked_contracts.add(contract)
-                st = coder_contract_status(coder_root, contract)
+                st = coder_contract_status(coder_root, contract, deadline=deadline)
                 if st and st["code"] != 0:
                     asks_note = " (open asks: {})".format(", ".join(st["asks"][:3])) if st["asks"] else ""
                     problems.append("contract `{}` is {}{}; settle asks and run `contract.js approve` before `{}`.".format(
@@ -582,7 +600,7 @@ def _on_tool(root, event, mode, coder_root, writer_root):
         if writer_root and RENDER_CMD.search(cmd):
             ledger = os.path.join(root, ".lucid-writer", "claims.csv")
             if os.path.isfile(ledger):
-                rc, out = writer_validate_ledger(writer_root, ledger)
+                rc, out = writer_validate_ledger(writer_root, ledger, deadline=deadline)
                 if rc != 0:
                     problems.append("`.lucid-writer/claims.csv` failed validate_ledger before render: " + (out.splitlines()[0] if out else "invalid"))
     if not problems:
@@ -602,7 +620,7 @@ def _on_tool(root, event, mode, coder_root, writer_root):
     }
 
 
-def _on_post(root, event, coder_root, writer_root):
+def _on_post(root, event, coder_root, writer_root, deadline=None):
     if event.get("hook_event_name") == "PostToolUseFailure":
         return {}
     if isinstance(event.get("error"), str) and event["error"].strip():
@@ -611,14 +629,15 @@ def _on_post(root, event, coder_root, writer_root):
     targets = loop_guard.edit_targets(event)
     if not targets:
         return {}
+    sid = event.get("session_id")
     seen = _load_seen(root)
-    bucket = _session_bucket(seen, event.get("session_id"))
-    post_seen = bucket.setdefault("post_seen", {})
-    turn_edits = bucket.setdefault("turn_edits", {})
+    bucket = _session_bucket(seen, sid)
+    post_seen = dict(bucket.get("post_seen") or {})
 
     directives = []
     user_alerts = []
-    dirty_seen = False
+    post_updates = {}
+    turn_updates = {}
 
     for abs_path in targets:
         if not os.path.isfile(abs_path):
@@ -633,10 +652,9 @@ def _on_post(root, event, coder_root, writer_root):
             continue
 
         if is_claim_ledger(root, abs_path):
-            turn_edits[rel] = stamp
-            dirty_seen = True
+            turn_updates[rel] = stamp
             if writer_root and rel.endswith("claims.csv"):
-                rc, out = writer_validate_ledger(writer_root, abs_path)
+                rc, out = writer_validate_ledger(writer_root, abs_path, deadline=deadline)
                 if rc != 0:
                     msg = "lucid-writer claims.csv validation failed: " + (out.splitlines()[0] if out else "invalid schema")
                     directives.append(msg)
@@ -645,14 +663,14 @@ def _on_post(root, event, coder_root, writer_root):
 
         prose, prose_plots = classify_prose(root, abs_path)
         if prose:
-            turn_edits[rel] = stamp
-            dirty_seen = True
+            turn_updates[rel] = stamp
             has_writer_dir = os.path.isdir(os.path.join(root, ".lucid-writer"))
             if writer_root or has_writer_dir:
-                rc, issues = writer_lint(writer_root, abs_path, strict=False)
+                rc, issues = writer_lint(writer_root, abs_path, strict=False, deadline=deadline)
                 digest = hashlib.sha256(json.dumps(issues, sort_keys=True).encode("utf-8")).hexdigest()[:12]
                 if post_seen.get("prose:" + rel) != digest:
                     post_seen["prose:" + rel] = digest
+                    post_updates["prose:" + rel] = digest
                     parts = ["Load `lucid-writer` for `{}` (enforce evidence ceiling, plain prose".format(rel)]
                     if os.path.isfile(os.path.join(root, ".lucid-writer", "voice.md")):
                         parts[0] += ", `.lucid-writer/voice.md`"
@@ -671,14 +689,14 @@ def _on_post(root, event, coder_root, writer_root):
         code_info = classify_code(root, abs_path)
         if code_info:
             lang, is_plot, contract = code_info
-            turn_edits[rel] = stamp
-            dirty_seen = True
+            turn_updates[rel] = stamp
             if coder_root or contract:
-                rules = coder_active_rules(coder_root, lang=lang, rel_path=rel) if coder_root else []
-                cst = coder_contract_status(coder_root, contract) if contract else None
+                rules = coder_active_rules(coder_root, lang=lang, rel_path=rel, deadline=deadline) if coder_root else []
+                cst = coder_contract_status(coder_root, contract, deadline=deadline) if contract else None
                 key_state = json.dumps([is_plot, rules, cst["status"] if cst else None])
                 if post_seen.get("code:" + rel) != key_state:
                     post_seen["code:" + rel] = key_state
+                    post_updates["code:" + rel] = key_state
                     parts = ["Apply `lucid-coder` conventions to `{}`.".format(rel)]
                     if is_plot:
                         parts.append("Plotting detected: load `figure-style` and follow `skills/core/references/visualization-style.md`.")
@@ -690,8 +708,12 @@ def _on_post(root, event, coder_root, writer_root):
                         user_alerts.append("lucid-coder: " + msg)
                     directives.append(" ".join(parts))
 
-    if dirty_seen:
-        _save_seen(root, seen)
+    if turn_updates or post_updates:
+        def _merge_post(cur):
+            cb = _session_bucket(cur, sid)
+            cb.setdefault("turn_edits", {}).update(turn_updates)
+            cb.setdefault("post_seen", {}).update(post_updates)
+        _update_seen(root, _merge_post)
     if not directives:
         return {}
     reply = {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "\n\n".join(directives)}}
@@ -700,7 +722,7 @@ def _on_post(root, event, coder_root, writer_root):
     return reply
 
 
-def plan_card_notice(text, root, host=None):
+def plan_card_notice(text, root, host=None, deadline=None):
     """Contract status addendum for a plan card when PLAN_STATUS is present."""
     if not text or not root or companions_mode(root) == "off":
         return None
@@ -721,13 +743,13 @@ def plan_card_notice(text, root, host=None):
         return None
     items = []
     for cp in contracts[:3]:
-        st = coder_contract_status(coder_root, cp)
+        st = coder_contract_status(coder_root, cp, deadline=deadline)
         if st:
             items.append("{} ({})".format(os.path.relpath(cp, root), st["status"]))
     return "lucid-lab companions · contract: " + ", ".join(items) if items else None
 
 
-def _configured_python_lint(root, abs_path):
+def _configured_python_lint(root, abs_path, deadline=None):
     if not shutil.which("ruff"):
         return None
     has_cfg = any(os.path.isfile(os.path.join(root, f)) for f in ("ruff.toml", ".ruff.toml"))
@@ -740,48 +762,53 @@ def _configured_python_lint(root, abs_path):
                 pass
     if not has_cfg:
         return None
-    proc = _run([shutil.which("ruff"), "check", "--quiet", abs_path])
+    proc = _run([shutil.which("ruff"), "check", "--quiet", abs_path], deadline=deadline)
     if proc and proc.returncode != 0:
         first = (proc.stdout or proc.stderr or "").strip().splitlines()
         return "ruff check failed" + (": " + first[0] if first else "")
     return None
 
 
-def _configured_r_lint(root, abs_path):
+def _configured_r_lint(root, abs_path, deadline=None):
     if not shutil.which("air"):
         return None
     if not any(os.path.isfile(os.path.join(root, f)) for f in ("air.toml", ".air.toml")):
         return None
-    proc = _run([shutil.which("air"), "format", "--check", abs_path])
+    proc = _run([shutil.which("air"), "format", "--check", abs_path], deadline=deadline)
     if proc and proc.returncode != 0:
         return "air format --check failed"
     return None
 
 
-def _on_stop(root, event, mode, coder_root, writer_root, after=None):
+def _on_stop(root, event, mode, coder_root, writer_root, after=None, deadline=None):
     stop_active = bool(event.get("stop_hook_active") or event.get("continuationActive"))
     host = event.get("host")
-    card_line = plan_card_notice(event.get("last_assistant_message") or "", root, host=host)
+    card_line = plan_card_notice(event.get("last_assistant_message") or "", root, host=host, deadline=deadline)
 
+    sid = event.get("session_id")
     seen = _load_seen(root)
-    bucket = _session_bucket(seen, event.get("session_id"))
+    bucket = _session_bucket(seen, sid)
     turn_edits = bucket.get("turn_edits") or {}
     stop_seen = bucket.setdefault("stop_seen", {})
 
-    deadline = time.monotonic() + STOP_BUDGET
+    stop_deadline = time.monotonic() + STOP_BUDGET
+    if deadline is not None:
+        stop_deadline = min(stop_deadline, float(deadline) - 1.0)
     blocking = []
     advisory = []
     pending_updates = []
+    inspected_edits = []
     ledger_path = os.path.join(root, ".lucid-writer", "claims.csv")
     if not os.path.isfile(ledger_path):
         ledger_path = None
 
-    for rel, _stamp in list(turn_edits.items()):
-        if time.monotonic() > deadline:
+    for rel, orig_stamp in list(turn_edits.items()):
+        if time.monotonic() > stop_deadline:
             break
         abs_path = os.path.join(root, rel)
         if not os.path.isfile(abs_path):
             pending_updates.append((rel, None))
+            inspected_edits.append((rel, orig_stamp))
             continue
         try:
             st = os.stat(abs_path)
@@ -789,19 +816,20 @@ def _on_stop(root, event, mode, coder_root, writer_root, after=None):
         except OSError:
             continue
         if stop_seen.get(rel) == fp:
+            inspected_edits.append((rel, orig_stamp))
             continue
 
         file_block = []
         file_adv = []
 
         if rel == ".lucid-writer/claims.csv" and writer_root:
-            rc, out = writer_validate_ledger(writer_root, abs_path)
+            rc, out = writer_validate_ledger(writer_root, abs_path, deadline=deadline)
             if rc != 0:
                 file_block.append("{}: validate_ledger failed ({})".format(rel, out.splitlines()[0] if out else "invalid"))
         else:
             prose, _ = classify_prose(root, abs_path)
             if prose and writer_root:
-                rc, issues = writer_lint(writer_root, abs_path, strict=True)
+                rc, issues = writer_lint(writer_root, abs_path, strict=True, deadline=deadline)
                 rel_flags = [x for x in issues if x.get("severity") == "release"]
                 if rc == 1 or rel_flags:
                     file_block.append("{}: {} release-tier lint flag(s) (e.g. L{}: {})".format(
@@ -811,7 +839,7 @@ def _on_stop(root, event, mode, coder_root, writer_root, after=None):
                 elif issues:
                     file_adv.append("{}: {} review/style lint flag(s)".format(rel, len(issues)))
 
-                qrc, qissues = writer_qualifier_check(writer_root, root, rel, abs_path, ledger_path)
+                qrc, qissues = writer_qualifier_check(writer_root, root, rel, abs_path, ledger_path, deadline=deadline)
                 q_errs = [x for x in qissues if x.get("severity") == "error"]
                 if qrc == 1 or q_errs:
                     file_block.append("{}: missing ledger qualifier(s) ({})".format(
@@ -823,38 +851,43 @@ def _on_stop(root, event, mode, coder_root, writer_root, after=None):
                 if code_info:
                     lang, _, contract = code_info
                     if contract and coder_root:
-                        cst = coder_contract_status(coder_root, contract)
+                        cst = coder_contract_status(coder_root, contract, deadline=deadline)
                         if cst and cst["code"] in (1, 3):
                             file_block.append("{}: contract `{}` is {}".format(
                                 rel, os.path.relpath(contract, root), cst["status"]))
                     if lang == "python" and rel.endswith(".py"):
-                        r_err = _configured_python_lint(root, abs_path)
+                        r_err = _configured_python_lint(root, abs_path, deadline=deadline)
                         if r_err:
                             file_block.append("{}: {}".format(rel, r_err))
                     elif lang == "r":
-                        a_err = _configured_r_lint(root, abs_path)
+                        a_err = _configured_r_lint(root, abs_path, deadline=deadline)
                         if a_err:
                             file_block.append("{}: {}".format(rel, a_err))
 
         blocking.extend(file_block)
         advisory.extend(file_adv)
         pending_updates.append((rel, fp if (file_block or file_adv) else None))
+        inspected_edits.append((rel, orig_stamp))
 
     def commit_seen():
-        cur = _load_seen(root)
-        cb = _session_bucket(cur, event.get("session_id"))
-        cstop = cb.setdefault("stop_seen", {})
-        for k, v in pending_updates:
-            if v is None:
-                cstop.pop(k, None)
-            else:
-                cstop[k] = v
-        cb["turn_edits"] = {}
-        _save_seen(root, cur)
+        def _apply(cur):
+            cb = _session_bucket(cur, sid)
+            cstop = cb.setdefault("stop_seen", {})
+            for k, v in pending_updates:
+                if v is None:
+                    cstop.pop(k, None)
+                else:
+                    cstop[k] = v
+            cturn = cb.get("turn_edits")
+            if isinstance(cturn, dict):
+                for k, orig_stamp in inspected_edits:
+                    if cturn.get(k) == orig_stamp:
+                        cturn.pop(k, None)
+        _update_seen(root, _apply)
 
     if after is not None:
         after.append(commit_seen)
-    elif pending_updates or turn_edits:
+    elif pending_updates or inspected_edits:
         commit_seen()
 
     if blocking and mode == "block" and not stop_active:
@@ -874,7 +907,7 @@ def _on_stop(root, event, mode, coder_root, writer_root, after=None):
     return {"systemMessage": "\n".join(notes)}
 
 
-def handle_event(action, event, root, after=None):
+def handle_event(action, event, root, after=None, deadline=None):
     """Dispatch one companion lifecycle event; fails open ({}) on disabled mode or missing root."""
     if not root or companions_mode(root) == "off":
         return {}
@@ -891,15 +924,15 @@ def handle_event(action, event, root, after=None):
     writer_root = lucid_writer.root(host)
 
     if action == "start":
-        return _on_start(root, event, coder_root, writer_root)
+        return _on_start(root, event, coder_root, writer_root, deadline=deadline)
     if action == "prompt":
-        return _on_prompt(root, event, coder_root, writer_root)
+        return _on_prompt(root, event, coder_root, writer_root, deadline=deadline)
     if action == "tool":
-        return _on_tool(root, event, mode, coder_root, writer_root)
+        return _on_tool(root, event, mode, coder_root, writer_root, deadline=deadline)
     if action == "post":
-        return _on_post(root, event, coder_root, writer_root)
+        return _on_post(root, event, coder_root, writer_root, deadline=deadline)
     if action == "stop":
-        return _on_stop(root, event, mode, coder_root, writer_root, after=after)
+        return _on_stop(root, event, mode, coder_root, writer_root, after=after, deadline=deadline)
     return {}
 
 

@@ -1,11 +1,29 @@
 """Atomic writes, a short file lock, and a quiet git call for the gate's state files."""
 
 import contextlib
+import hashlib
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
+
+
+def safe_session(session_id, *, default="unknown"):
+    """Sanitize a host session ID into a safe, collision-free filename stem.
+
+    Two IDs that sanitize to the same characters cannot collide because a short
+    SHA-256 suffix is appended whenever sanitization changes the raw string.
+    """
+    if not session_id:
+        return default
+    if not isinstance(session_id, str):
+        raise TypeError("session_id must be a string, got {}".format(type(session_id).__name__))
+    name = re.sub(r"[^A-Za-z0-9_-]", "_", session_id)
+    if name == session_id:
+        return name
+    return "{}-{}".format(name, hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:8])
 
 
 def _refuses_symlink(path):

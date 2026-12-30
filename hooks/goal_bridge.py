@@ -36,6 +36,7 @@ import loop_guard  # noqa: E402
 import resume_run  # noqa: E402
 import shellwords  # noqa: E402
 import stateio  # noqa: E402
+import watchdog  # noqa: E402
 
 SCHEMA_VERSION = 1
 MODE_GATED = "gated"
@@ -84,12 +85,15 @@ PLAN_HASH_IN_CARD_RE = re.compile(r"\b([0-9a-f]{8})\b")
 FILE_REL_RE = re.compile(r"([A-Za-z0-9_./-]+\.(?:py|R|r|qmd|Rmd|ipynb|tsv|csv|json|yaml|yml|md))")
 
 
+safe_session = stateio.safe_session
+
+
 def _goal_dir(root):
     return os.path.join(root, ".lucid-lab", "goal")
 
 
 def goal_path(root, session_id):
-    return os.path.join(_goal_dir(root), gate.safe_session(session_id) + ".json")
+    return os.path.join(_goal_dir(root), safe_session(session_id) + ".json")
 
 
 def load_goal(root, session_id):
@@ -871,28 +875,30 @@ def _refresh_sticky_companions(root, rec, new_block_reasons):
     return [("companion:{}".format(k), v["message"]) for k, v in sorted(kept.items())]
 
 
-def _check_slurm_active(slurm_watch, timeout_sec):
+def _check_slurm_active(slurm_watch, timeout_sec, deadline=None):
     if not isinstance(slurm_watch, dict) or not slurm_watch.get("enabled"):
         return False
     job_ids = [str(j).strip() for j in (slurm_watch.get("job_ids") or []) if str(j).strip()]
     if not job_ids or timeout_sec <= 0.1:
         return False
+    cap = watchdog.remaining(deadline, SQUEUE_TIMEOUT)
     try:
         proc = subprocess.run(
             ["squeue", "-h", "-j", ",".join(job_ids)],
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             universal_newlines=True,
-            timeout=min(SQUEUE_TIMEOUT, timeout_sec),
+            timeout=min(cap, timeout_sec),
         )
     except (OSError, subprocess.SubprocessError):
         return False
     return proc.returncode == 0 and bool((proc.stdout or "").strip())
 
 
-def evaluate(root, rec, cid, companion_block_reasons=None, budget=GOAL_STOP_BUDGET):
+def evaluate(root, rec, cid, companion_block_reasons=None, budget=GOAL_STOP_BUDGET, deadline=None):
     """Evaluate exit criteria read-only within `budget` seconds."""
-    deadline = time.monotonic() + float(budget)
+    eff_budget = watchdog.remaining(deadline, float(budget))
+    eval_deadline = time.monotonic() + eff_budget
     blockers = []
     mtimes = []
     recipe_warning = None
@@ -940,7 +946,7 @@ def evaluate(root, rec, cid, companion_block_reasons=None, budget=GOAL_STOP_BUDG
             mtimes.append(_file_stamp(root, recipe_rel))
 
     # 3. scilintr open findings (read-only)
-    if rec.get("require_scilintr_clean", True) and time.monotonic() < deadline:
+    if rec.get("require_scilintr_clean", True) and time.monotonic() < eval_deadline:
         try:
             open_lint = gate.open_lint_scripts(root, cid) or []
             for item in open_lint:
@@ -960,12 +966,12 @@ def evaluate(root, rec, cid, companion_block_reasons=None, budget=GOAL_STOP_BUDG
             pass
 
     # 4. loop_guard read-only check (never mutates loop_guard_seen.json)
-    if rec.get("require_loop_guard_clean", True) and time.monotonic() < deadline:
+    if rec.get("require_loop_guard_clean", True) and time.monotonic() < eval_deadline:
         if loop_guard.loops_mode(root) != "off":
             try:
                 trees, tree_mod = loop_guard.trees_of(root)
                 for analysis, tree in trees:
-                    if time.monotonic() >= deadline:
+                    if time.monotonic() >= eval_deadline:
                         break
                     if hasattr(tree_mod, "stop_check"):
                         sc_code, sc_msg = tree_mod.stop_check(tree)
@@ -982,7 +988,7 @@ def evaluate(root, rec, cid, companion_block_reasons=None, budget=GOAL_STOP_BUDG
     blockers.extend(_refresh_sticky_companions(root, rec, companion_block_reasons))
 
     # 6. Optional SLURM watch
-    slurm_active = _check_slurm_active(rec.get("slurm_watch"), deadline - time.monotonic())
+    slurm_active = _check_slurm_active(rec.get("slurm_watch"), eval_deadline - time.monotonic(), deadline=deadline)
 
     keys = sorted(k for k, _ in blockers)
     fp = hashlib.sha256(json.dumps(keys + sorted(mtimes), sort_keys=True).encode("utf-8")).hexdigest()[:16]
@@ -999,7 +1005,7 @@ def _handoff_armed_for(root, cid):
     return bool(rs and rs.get("state") == "armed" and (rs.get("owner") in (None, cid)))
 
 
-def handle_stop(gate_root, cid, planner_text, companion_block_reasons=None, budget=GOAL_STOP_BUDGET):
+def handle_stop(gate_root, cid, planner_text, companion_block_reasons=None, budget=GOAL_STOP_BUDGET, deadline=None):
     """Evaluate gated /goal contract on Stop. Returns continue prompt string or None."""
     rec = load_goal(gate_root, cid)
     if not rec:
@@ -1027,7 +1033,14 @@ def handle_stop(gate_root, cid, planner_text, companion_block_reasons=None, budg
             "and open L1-L4 status), then run `hooks/ll handoff arm`."
         ).format(finish_reason, rec.get("plan_hash") or "none")
 
-    ev = evaluate(gate_root, rec, cid, companion_block_reasons=companion_block_reasons, budget=budget)
+    ev = evaluate(
+        gate_root,
+        rec,
+        cid,
+        companion_block_reasons=companion_block_reasons,
+        budget=budget,
+        deadline=deadline,
+    )
     if ev["slurm_active"]:
         save_goal(gate_root, cid, rec)
         return None

@@ -15,6 +15,7 @@ PLUGIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 sys.path.insert(0, os.path.join(PLUGIN, "hooks"))
 import gate
 import gate_run
+import runtime
 
 
 class OpenCodeGateTest(unittest.TestCase):
@@ -88,9 +89,9 @@ class OpenCodeGateTest(unittest.TestCase):
                                    ({"metadata": {"truncated": False}}, None),
                                    ({}, None),
                                    ("raw", None)):
-            event = gate_run.opencode_event({"host": "opencode", "hook_event_name": "PostToolUse",
+            event = runtime.normalize_event({"host": "opencode", "hook_event_name": "PostToolUse",
                                              "tool_name": "shell", "tool_input": {"command": "false"},
-                                             "tool_response": response})
+                                             "tool_response": response}, host="opencode")
             status, source = gate.exit_status(event)[0:2]
             pair = (expected, "response") if expected is not None else ("unknown", None)
             self.assertEqual((status, source), pair, response)
@@ -109,32 +110,36 @@ class OpenCodeGateTest(unittest.TestCase):
                                            "error": "Command failed"})[0], "unknown")
 
     def test_payload_normalization(self):
-        event = gate_run.opencode_event({"tool_name": "shell", "hook_event_name": "PreToolUse",
-                                         "tool_input": {"command": "sbatch run.sh", "background": True}})
+        event = runtime.normalize_event({"tool_name": "shell", "hook_event_name": "PreToolUse",
+                                         "tool_input": {"command": "sbatch run.sh", "background": True}},
+                                        host="opencode")
         self.assertEqual(event["tool_name"], "Bash")
         self.assertEqual(event["tool_input"]["command"], "sbatch run.sh")
         self.assertTrue(event["tool_input"]["run_in_background"])
-        event = gate_run.opencode_event({"tool_name": "edit", "hook_event_name": "PreToolUse",
+        event = runtime.normalize_event({"tool_name": "edit", "hook_event_name": "PreToolUse",
                                          "tool_input": {"path": "analysis/x.py", "oldString": "a",
-                                                        "newString": "b"}})
+                                                        "newString": "b"}}, host="opencode")
         self.assertEqual((event["tool_name"], event["tool_input"]["file_path"]), ("Edit", "analysis/x.py"))
-        event = gate_run.opencode_event({"tool_name": "write", "hook_event_name": "PreToolUse",
-                                         "tool_input": {"path": "analysis/y.py", "content": "x"}})
+        event = runtime.normalize_event({"tool_name": "write", "hook_event_name": "PreToolUse",
+                                         "tool_input": {"path": "analysis/y.py", "content": "x"}}, host="opencode")
         self.assertEqual((event["tool_name"], event["tool_input"]["file_path"]), ("Write", "analysis/y.py"))
-        event = gate_run.opencode_event({"tool_name": "patch", "hook_event_name": "PreToolUse",
-                                         "tool_input": {"patchText": "*** Begin Patch\n*** Add File: a\n+x\n*** End Patch"}})
+        event = runtime.normalize_event({"tool_name": "patch", "hook_event_name": "PreToolUse",
+                                         "tool_input": {"patchText": "*** Begin Patch\n*** Add File: a\n+x\n*** End Patch"}},
+                                        host="opencode")
         self.assertEqual(event["tool_name"], "apply_patch")
         self.assertIn("*** Add File: a", event["tool_input"]["command"])
-        event = gate_run.opencode_event({"tool_name": "shell", "hook_event_name": "PostToolUse",
+        event = runtime.normalize_event({"tool_name": "shell", "hook_event_name": "PostToolUse",
                                          "status": "completed",
-                                         "tool_response": {"metadata": {"exit": 3}, "output": {"exit": 3}}})
+                                         "tool_response": {"metadata": {"exit": 3}, "output": {"exit": 3}}},
+                                        host="opencode")
         self.assertEqual(event["tool_response"]["exit_code"], 3)
-        event = gate_run.opencode_event({"tool_name": "read", "hook_event_name": "PreToolUse",
-                                         "tool_input": {"path": "README.md"}})
+        event = runtime.normalize_event({"tool_name": "read", "hook_event_name": "PreToolUse",
+                                         "tool_input": {"path": "README.md"}}, host="opencode")
         self.assertEqual(event["tool_name"], "read")
-        event = gate_run.opencode_event({"tool_name": "shell", "hook_event_name": "PostToolUse",
+        event = runtime.normalize_event({"tool_name": "shell", "hook_event_name": "PostToolUse",
                                          "status": "error", "tool_input": {"command": "python x.py"},
-                                         "error": {"message": "Command failed", "metadata": {"exitCode": 2}}})
+                                         "error": {"message": "Command failed", "metadata": {"exitCode": 2}}},
+                                        host="opencode")
         self.assertEqual(event["hook_event_name"], "PostToolUseFailure")
         self.assertEqual(event["error"], "Command failed")
         self.assertEqual(event["tool_response"], {"exitCode": 2})

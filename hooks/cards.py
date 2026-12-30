@@ -39,6 +39,7 @@ from pinning import (
 )
 from plantable import path_in_plan, plan_grants, plan_paths_in, plan_rows, plan_table
 from shellwords import PATHLIKE, SCRIPT_EXT, gated_rel, repo_relative
+import watchdog
 
 STATE_DIR = ".lucid-lab"
 
@@ -388,16 +389,16 @@ def state_unignored(root):
 
 
 def approval_card(root, text, config, digest, pins, outside, previous, scripts=None, blocks=None, session_id=None,
-                  *, load_verify_fn=None, coverage_gaps_fn=None):
+                  *, load_verify_fn=None, coverage_gaps_fn=None, deadline=None):
     """(the card to show, the parts `card <hash> checks|diff|full` shows on request)."""
     card, details = procedure_card(root, text, config, digest, pins, outside, previous, scripts or {}, blocks or {},
                                    session_id=session_id, load_verify_fn=load_verify_fn,
-                                   coverage_gaps_fn=coverage_gaps_fn)
+                                   coverage_gaps_fn=coverage_gaps_fn, deadline=deadline)
     if not card:
         card = "\n".join(["lucid-lab \u00b7 plan ready for approval",
                           "  \u25b6 approve  (or approve plan {})".format(digest), ""]
                          + scope_lines(root, text, config) + pin_lines(pins, outside, previous)
-                         + script_lines(root, scripts, config) + output_lines(text)
+                         + script_lines(root, scripts, config, deadline=deadline) + output_lines(text)
                          + ["  " + line for line in unread_lines(root, text)])
     if state_unignored(root):
         def warn(text_):
@@ -702,12 +703,14 @@ def lint_gap_applies(gap, names_):
     return not match or None in kinds or match.group(1) in kinds
 
 
-def lint_bullets(root, rows, config, *, load_verify_fn=None):
+def lint_bullets(root, rows, config, *, load_verify_fn=None, deadline=None):
     """{step number: one-line scilintr verdict} for the planned code each step names, by running verify's
     lint once on all of it: `clean`, `2 open (R002 2)`, or `not checked (...)`, each with `; N approved
     threshold(s)` when a Choice cell the plan approved states the number. Show only, never blocks;
     {} when the plan names no code, `card_lint` is false in gate.json, or the linter cannot be run."""
     if config.get("card_lint", True) is False:
+        return {}
+    if watchdog.expired(deadline, reserve=1.0):
         return {}
     files = {row["num"]: sorted(p for p in plan_paths_in(root, DONE_MARK.sub("", row["step"]))
                                 if p.endswith(LINT_EXT) and os.path.isfile(os.path.join(root, p))) for row in rows}
@@ -717,8 +720,12 @@ def lint_bullets(root, rows, config, *, load_verify_fn=None):
     try:
         verify = (load_verify_fn or _g("load_verify"))()
         report = verify.Report()
-        linted = verify.lint(root, every, report, *_g("lint_tools")(root), seconds=LINT_SECONDS,
-                             choices=[(" ".join((row["step"], row["check"])), row["choice"]) for row in rows])
+        seconds = watchdog.remaining(deadline, LINT_SECONDS)
+        lint_kwargs = {"seconds": seconds,
+                       "choices": [(" ".join((row["step"], row["check"])), row["choice"]) for row in rows]}
+        if deadline is not None:
+            lint_kwargs["deadline"] = min(time.monotonic() + seconds * 2, deadline - 0.5)
+        linted = verify.lint(root, every, report, *_g("lint_tools")(root), **lint_kwargs)
         found, approved = linted["findings"], linted.get("approved", [])
     except Exception:  # ANALYSIS_OK[card-best-effort]: the card still shows the plan; verify lints in full later
         return {}
@@ -925,7 +932,7 @@ def overlap_summary(findings):
 
 
 def procedure_card(root, text, config, digest, pins, outside, previous, scripts, blocks=None, session_id=None,
-                   *, load_verify_fn=None, coverage_gaps_fn=None):
+                   *, load_verify_fn=None, coverage_gaps_fn=None, deadline=None):
     """The card for a plan whose table has Step and Choice or Validation columns, else None."""
     rows = plan_rows(text)
     if not rows:
@@ -945,7 +952,7 @@ def procedure_card(root, text, config, digest, pins, outside, previous, scripts,
     def quote(cell, limit=CARD_CELL):
         return clean(prefix and cell.replace(prefix + "/", "P/") or cell, limit)
 
-    pinned_lines, script_changes, script_diff_lines = script_state(root, scripts, config)
+    pinned_lines, script_changes, script_diff_lines = script_state(root, scripts, config, deadline=deadline)
     changes = pin_changes(pins, previous) + script_changes
     defaults = [row["num"] for row in rows if needs_confirm(row["source"])]
     lines = ["lucid-lab \u00b7 plan {} ready for approval".format(digest)]
@@ -959,7 +966,7 @@ def procedure_card(root, text, config, digest, pins, outside, previous, scripts,
     if facts:
         lines.append(clean(facts.group(0), 160))
     procedure_at = len(lines)
-    lint = lint_bullets(root, rows[:CARD_STEPS], config, load_verify_fn=load_verify_fn)
+    lint = lint_bullets(root, rows[:CARD_STEPS], config, load_verify_fn=load_verify_fn, deadline=deadline)
     legend = "   (* = a default or inherited choice; confirm it)" if defaults else ""
     lines += ["", "Sequence" + legend]
     for row in rows[:CARD_STEPS]:
@@ -1124,17 +1131,18 @@ def procedure_card(root, text, config, digest, pins, outside, previous, scripts,
 
 # ---------------------------------------------------------------- freeze cards
 
-def gaps_now(root, digest):
+def gaps_now(root, digest, *, deadline=None):
     """One line: the gaps and blocks `verify report` finds now, apart from the unfrozen code this freeze settles
     and the linter (not run here). Read-only; "not computed" when it cannot finish in GAPS_SECONDS."""
     import subprocess  # here, not at the top: most prompt hooks never run it
     home = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     again = "`verify report {}` after the rerun shows them".format(digest)
+    timeout = watchdog.remaining(deadline, GAPS_SECONDS)
     try:
         with open(os.path.join(home, "skills", "verify", "scripts", "verify.py"), "rb") as source:
             done = subprocess.run([sys.executable, "-I", "-", "--plugin-root", home, "--repo", root, "--scilintr",
                                    os.devnull, "report", digest], stdin=source, stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL, timeout=GAPS_SECONDS, cwd=root)
+                                  stderr=subprocess.DEVNULL, timeout=timeout, cwd=root)
     except (OSError, subprocess.SubprocessError) as error:
         return "Gaps now   not computed ({}); {}".format(
             "over {} s".format(GAPS_SECONDS) if isinstance(error, subprocess.TimeoutExpired) else type(error).__name__, again)
@@ -1175,7 +1183,7 @@ def freeze_state(root, config, record, budget, *, fingerprint_fn=None):
     return scripts, changed, new, deleted
 
 
-def freeze_card(root, config, record, scripts, changed, new, deleted):
+def freeze_card(root, config, record, scripts, changed, new, deleted, *, deadline=None):
     """The card `freeze <hash>` shows: each changed script's diff with the numbers that moved, the scripts new
     since the approval, what to rerun and what a rerun replaces."""
     digest, plan = record["hash"], record.get("plan") or ""
@@ -1226,20 +1234,20 @@ def freeze_card(root, config, record, scripts, changed, new, deleted):
     receipts = [r for r in _g("read_receipts")(root) if digest in (r.get("plans") or []) and not r.get("explore")
                 and r.get("ts", 0) >= record.get("approved_at", 0)]
     lines.append("Runs       {} under this approval so far".format(len(receipts)))
-    lines.append(gaps_now(root, digest))
+    lines.append(gaps_now(root, digest, deadline=deadline))
     lines.append("\u25b6 approve  (or approve freeze {})   then: run the plan again, then verify".format(digest))
     return "\n".join(lines)
 
 
-def freeze_moved(root, config, plan, *, fingerprint_fn=None):
+def freeze_moved(root, config, plan, *, fingerprint_fn=None, deadline=None):
     """The scripts of a pending freeze whose bytes are no longer the ones the card showed."""
-    budget = hash_budget(config)
+    budget = hash_budget(config, deadline=deadline)
     fp = fingerprint_fn or _g("fingerprint", fingerprint)
     return [rel for rel, pin in sorted((plan.get("scripts") or {}).items())
             if os.path.isfile(os.path.join(root, rel)) and not unchanged(pin, fp(os.path.join(root, rel), budget))]
 
 
-def freeze_entry(root, config, digest):
+def freeze_entry(root, config, digest, *, deadline=None):
     """(a pending entry that approves the freeze of plan `digest`, or None) and the message when none."""
     InvalidApproval = _g("InvalidApproval")
     path = _g("state_path")(root, "approvals", digest + ".json")
@@ -1249,7 +1257,7 @@ def freeze_entry(root, config, digest):
         return None, str(error)
     if not record or not record.get("plan"):
         return None, "lucid-lab: no approved plan {}; nothing to freeze.".format(digest)
-    budget, cache = hash_budget(config), {}
+    budget, cache = hash_budget(config, deadline=deadline), {}
     moved, skipped = changed_pins(root, record.get("pins") or {}, budget, cache)
     if moved:
         return None, ("lucid-lab: inputs pinned by plan {} changed ({}). A freeze covers scripts only: show the "
@@ -1264,7 +1272,7 @@ def freeze_entry(root, config, digest):
     if not changed and not new:
         return None, ("lucid-lab: nothing to freeze: the scripts of plan {} are as approved{}.".format(
             digest, " ({} deleted)".format(len(deleted)) if deleted else ""))
-    card = freeze_card(root, config, record, scripts, changed, new, deleted)
+    card = freeze_card(root, config, record, scripts, changed, new, deleted, deadline=deadline)
     entry = {"hash": digest, "ts": time.time(), "text": record["plan"], "pins": record.get("pins") or {},
              "scripts": scripts, "ready": True, "freeze": True, "card": {"full": card, "diff": card},
              "schema_version": _g("SCHEMA_VERSION", 1)}

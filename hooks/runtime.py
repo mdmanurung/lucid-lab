@@ -25,6 +25,8 @@ STATE_DIR = ".lucid-lab"
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import watchdog  # noqa: E402
+
 HOOK_EVENT = {
     "prompt": "UserPromptSubmit",
     "tool": "PreToolUse",
@@ -377,7 +379,7 @@ def merge_replies(*replies):
     return out
 
 
-def _pre_init_mode(project_root, norm):
+def _pre_init_mode(project_root, norm, deadline=None):
     """Allow read-only `mode status` / `mode preview` (and cleanly refuse switches) without gate.json."""
     prompt = norm.get("prompt") or ""
     import mode as mode_mod
@@ -389,6 +391,7 @@ def _pre_init_mode(project_root, norm):
         session_id=norm.get("session_id"),
         config=None,
         host=norm.get("host"),
+        deadline=deadline,
     )
 
 
@@ -490,20 +493,20 @@ def _old_plugin_notes():
         return []
 
 
-def run_lifecycle(action, raw_event, host=None, after=None):
+def run_lifecycle(action, raw_event, host=None, after=None, deadline=None):
     """Run all Lucid Lab hook subsystems in-process for one event. A caller that passes `after` gets the
     writes to make once it has printed the reply (the loop guard's record of what it reported)."""
     if action not in ("start", "prompt", "tool", "post", "stop", "end"):
         return {}
     try:
-        return _dispatch(action, raw_event, host, after)
+        return _dispatch(action, raw_event, host, after, deadline=deadline)
     except (ValueError, TypeError, AttributeError) as error:
         # gate_run retries these three on the raw payload, which skips on_error; Unreadable reaches on_error.
         raise Unreadable("the {} event could not be handled ({}: {})".format(
             action, type(error).__name__, error)) from error
 
 
-def find_living_root(cwd):
+def find_living_root(cwd, deadline=None):
     """Return (repo_root, is_symlink) if cwd is inside a git repository with a `.living` directory, else (None, False)."""
     base = cwd or safe_cwd()
     if not os.path.isdir(base):
@@ -514,7 +517,7 @@ def find_living_root(cwd):
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             text=True,
-            timeout=3,
+            timeout=watchdog.remaining(deadline, 3.0),
         )
         if res.returncode != 0:
             return None, False
@@ -561,7 +564,7 @@ def _mycelium_hook_host(host):
     return "claude"
 
 
-def dispatch_living_hooks(action, norm, living_root, is_symlink=False, host=None):
+def dispatch_living_hooks(action, norm, living_root, is_symlink=False, host=None, deadline=None):
     """Run absorbed skills/core/hooks/ scripts for a `.living/` repository inside run_lifecycle."""
     if is_symlink:
         if action == "start":
@@ -585,9 +588,11 @@ def dispatch_living_hooks(action, norm, living_root, is_symlink=False, host=None
     env["MYCELIUM_HOOK_HOST"] = _mycelium_hook_host(host)
     env["MYCELIUM_PLUGIN_ROOT"] = plugin_root
     payload_text = json.dumps(norm)
-    timeout = 15 if action == "stop" else 8
+    cap = 15.0 if action == "stop" else 8.0
     replies = []
     for name in scripts:
+        if watchdog.expired(deadline, reserve=1.0):
+            break
         script = os.path.join(hooks_dir, name)
         if not (os.path.isfile(script) and os.access(script, os.X_OK)):
             continue
@@ -600,7 +605,7 @@ def dispatch_living_hooks(action, norm, living_root, is_symlink=False, host=None
                 text=True,
                 cwd=living_root,
                 env=env,
-                timeout=timeout,
+                timeout=watchdog.remaining(deadline, cap),
             )
         except (OSError, subprocess.SubprocessError):
             continue
@@ -632,7 +637,10 @@ def _load_hooks_harness():
     return loaded
 
 
-def _dispatch(action, raw_event, host, after=None):
+_NON_CRITICAL_POST_STOP = ("loop guard", "companions", "task tracker", "living hooks")
+
+
+def _dispatch(action, raw_event, host, after=None, deadline=None):
     norm = normalize_event(raw_event, host=host, action=action)
     cwd = norm.get("cwd") or safe_cwd()
     gate_root = find_gate_root(cwd, norm)
@@ -667,7 +675,9 @@ def _dispatch(action, raw_event, host, after=None):
         and project_root
         and (os.path.isdir(os.path.join(project_root, ".living")) or os.path.islink(os.path.join(project_root, ".living")))
     ):
-        cand_root, cand_symlink = find_living_root(cwd)
+        cand_root, cand_symlink = (
+            find_living_root(cwd, deadline=deadline) if deadline is not None else find_living_root(cwd)
+        )
         if cand_root and not mode_mod.is_ungated(cand_root, sid, cwd):
             living_root, living_symlink = cand_root, cand_symlink
 
@@ -676,12 +686,12 @@ def _dispatch(action, raw_event, host, after=None):
     step_after = tool_after if action == "tool" else after
     steps = []
     if gate_root and action == "start":
-        steps.append(("companions", lambda: companions.handle_event("start", norm, gate_root)))
+        steps.append(("companions", lambda: companions.handle_event("start", norm, gate_root, deadline=deadline)))
     if gate_root and action in ("prompt", "tool", "post", "stop"):
         if action == "tool":
-            steps.append(("gate", lambda: gate.handle_event("tool", norm, gate_root, after=tool_after)))
+            steps.append(("gate", lambda: gate.handle_event("tool", norm, gate_root, after=tool_after, deadline=deadline)))
         else:
-            steps.append(("gate", lambda: gate.handle_event(action, norm, gate_root)))
+            steps.append(("gate", lambda: gate.handle_event(action, norm, gate_root, deadline=deadline)))
         if action == "tool":
             import goal_bridge
             harness_mod = _load_hooks_harness()
@@ -694,22 +704,27 @@ def _dispatch(action, raw_event, host, after=None):
             import goal_bridge
             steps.append(("step breakpoint", lambda: goal_bridge.check_step_breakpoint(gate_root, sid, norm)))
         if action in ("tool", "stop"):
-            steps.append(("loop guard", lambda: loop_guard.handle_event(action, norm, gate_root, step_after)))
-        steps.append(("companions", lambda: companions.handle_event(action, norm, gate_root, step_after)))
+            steps.append(("loop guard", lambda: loop_guard.handle_event(action, norm, gate_root, step_after, deadline=deadline)))
+        steps.append(("companions", lambda: companions.handle_event(action, norm, gate_root, step_after, deadline=deadline)))
     elif project_root and action == "prompt":
-        steps.append(("mode", lambda: _pre_init_mode(project_root, norm)))
+        steps.append(("mode", lambda: _pre_init_mode(project_root, norm, deadline=deadline)))
         steps.append(("where", lambda: _pre_init_where(project_root, norm)))
     if resume_root and action in ("prompt", "post", "stop"):
         steps.append(("handoff-resume", lambda: resume_run.handle_event(action, norm)))
     if tracker_root:
         name = "pre" if action == "tool" else action
-        steps.append(("task tracker", lambda: task_track.handle_event(name, norm, tracker_root)))
+        steps.append(("task tracker", lambda: task_track.handle_event(name, norm, tracker_root, deadline=deadline)))
     if living_root:
-        steps.append(("living hooks", lambda: dispatch_living_hooks(
-            action, norm, living_root, living_symlink, host=effective_host)))
+        steps.append(("living hooks", (
+            (lambda: dispatch_living_hooks(action, norm, living_root, living_symlink, host=effective_host, deadline=deadline))
+            if deadline is not None else
+            (lambda: dispatch_living_hooks(action, norm, living_root, living_symlink, host=effective_host))
+        )))
 
     replies = []
     for label, step in steps:
+        if action in ("post", "stop") and label in _NON_CRITICAL_POST_STOP and watchdog.expired(deadline, reserve=1.0):
+            continue
         try:
             reply = step()
         except BaseException as error:

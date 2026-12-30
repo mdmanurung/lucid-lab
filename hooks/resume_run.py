@@ -19,6 +19,10 @@ import sys
 import time
 
 sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import stateio  # noqa: E402
 STATE = os.path.join(".lucid-lab", "resume.json")
 FRESH_SECONDS = 15 * 60  # HANDOFF.md must be written this recently to arm
 REQUEST_TTL = 3600  # a request never armed stops holding Stop after an hour
@@ -59,11 +63,8 @@ def load(root):
 
 def save(root, data):
     path = os.path.join(root, STATE)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as handle:
-        json.dump(data, handle, indent=1)
-    os.replace(tmp, path)
+    with stateio.locked(path + ".lock"):
+        stateio.write(path, data)
 
 
 def drop(root):

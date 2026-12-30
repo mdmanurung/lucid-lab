@@ -26,6 +26,8 @@ REPO = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import gate_run  # noqa: E402
+import stateio  # noqa: E402
+import watchdog  # noqa: E402
 STATE_DIR = ".lucid-lab"
 MAX_TRANSCRIPT_BYTES = 8 * 1024 * 1024
 LIMITS = {
@@ -52,16 +54,16 @@ PROFILE_ROOTS = (
 EVENT_CACHE = {}
 
 safe_cwd = gate_run.safe_cwd
-Overrun = gate_run.Overrun
-remaining_seconds = gate_run.remaining_seconds
+Overrun = watchdog.Overrun
+remaining_seconds = watchdog.remaining_seconds
 
 
 def limit_seconds(event_name):
-    return gate_run.limit(event_name, limits=LIMITS, default=15)
+    return watchdog.limit(event_name, limits=LIMITS, default=15)
 
 
 def arm_watchdog(event_name):
-    return gate_run.arm_watchdog(event_name, limits=LIMITS)
+    return watchdog.arm_watchdog(event_name, limits=LIMITS)
 
 
 def make_system_step(system_text="", user_md=None):
@@ -164,7 +166,7 @@ def find_resume_root(cwd, payload):
     return None
 
 
-def find_living_roots(payload, cwd):
+def find_living_roots(payload, cwd, deadline=None):
     candidates = []
     for p in (payload.get("workspacePaths") if isinstance(payload.get("workspacePaths"), list) else []):
         if isinstance(p, str) and p:
@@ -182,7 +184,7 @@ def find_living_roots(payload, cwd):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 universal_newlines=True,
-                timeout=5,
+                timeout=watchdog.remaining(deadline, 5.0),
             )
             if res.returncode != 0:
                 continue
@@ -260,18 +262,28 @@ def extract_command_output(content):
     return content
 
 
-def safe_id(cid):
+def _legacy_safe_id(cid):
+    """Pre-unification truncated stem, used read-only when no canonical `.ag-*` state file exists yet."""
     return re.sub(r"[^\w-]", "_", str(cid or "default"))[:80]
 
 
-def adapter_state_path(payload, gate_root, tracker_root, resume_root, cid):
+def safe_id(cid):
+    return stateio.safe_session(cid, default="default")
+
+
+def adapter_state_path(payload, gate_root, tracker_root, resume_root, cid, for_write=False):
     art_dir = payload.get("artifactDirectoryPath")
     if isinstance(art_dir, str) and art_dir:
         return os.path.join(art_dir, "scratch", ".ll_antigravity.json")
     root = gate_root or resume_root
     if root or (tracker_root and os.path.isdir(os.path.join(tracker_root, STATE_DIR))):
         base = root or tracker_root
-        return os.path.join(base, STATE_DIR, "pending", ".ag-{}.json".format(safe_id(cid)))
+        canonical = os.path.join(base, STATE_DIR, "pending", ".ag-{}.json".format(safe_id(cid)))
+        if not for_write and not os.path.isfile(canonical):
+            legacy = os.path.join(base, STATE_DIR, "pending", ".ag-{}.json".format(_legacy_safe_id(cid)))
+            if legacy != canonical and os.path.isfile(legacy):
+                return legacy
+        return canonical
     return None
 
 
@@ -289,18 +301,17 @@ def load_state(path):
 def save_state(path, state):
     if not path:
         return
-    folder = os.path.dirname(path)
-    os.makedirs(folder, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".ll_ag.", dir=folder)
+    target = path
+    parts = os.path.normpath(path).split(os.sep)
+    if STATE_DIR not in parts:
+        folder = os.path.dirname(path)
+        os.makedirs(folder, exist_ok=True)
+        target = os.path.join(os.path.realpath(folder), os.path.basename(path))
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(state, handle)
-        os.replace(tmp, path)
-    except Exception:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
+        with stateio.locked(target + ".lock"):
+            stateio.write(target, state)
+    except (OSError, ValueError):
+        pass
 
 
 def queue_notice(state, system_text="", user_md=None):
@@ -410,6 +421,12 @@ def forward_timeout(left):
     return max(1, left - 2) if left else 20
 
 
+def _forward_timeout(deadline=None, cap=20):
+    if deadline is not None:
+        return watchdog.remaining(deadline, cap, reserve=1.0, floor=1.0)
+    return forward_timeout(remaining_seconds())
+
+
 def forward_mycelium_hook(event_name, payload, native_profile, state_path, timeout=20):
     script = os.path.join(REPO, "skills", "core", "scripts", "antigravity_hooks.py")
     if not os.path.isfile(script):
@@ -456,7 +473,7 @@ def reply_texts(reply):
     return sys_msg, add_ctx
 
 
-def dispatch_event(event_name, payload):
+def dispatch_event(event_name, payload, deadline=None):
     cwd = primary_cwd(payload)
     cid = payload.get("conversationId") or ""
     if HERE not in sys.path:
@@ -482,7 +499,7 @@ def dispatch_event(event_name, payload):
     ungated = bool(gate_root and mode_mod.is_ungated(gate_root, cid, effective_cwd))
     resume_root = find_resume_root(cwd, payload)
     tracker_root = runtime.find_tracker_root(cwd)
-    living_roots = find_living_roots(payload, cwd)
+    living_roots = find_living_roots(payload, cwd, deadline=deadline)
     if not ungated and living_roots:
         ungated = any(mode_mod.is_ungated(lr, cid, effective_cwd) for lr in living_roots)
     native_profile, store_parts = detect_native_profile(payload)
@@ -500,8 +517,9 @@ def dispatch_event(event_name, payload):
     if not any((gate_root, resume_root, tracker_root, has_mycelium, legacy)):
         return {"decision": "allow"} if event_name == "PreToolUse" else {}
 
-    state_file = adapter_state_path(payload, gate_root, tracker_root, resume_root, cid)
-    state = load_state(state_file)
+    read_state_file = adapter_state_path(payload, gate_root, tracker_root, resume_root, cid, for_write=False)
+    state_file = adapter_state_path(payload, gate_root, tracker_root, resume_root, cid, for_write=True)
+    state = load_state(read_state_file)
     records = read_transcript_records(payload.get("transcriptPath"))
     if legacy:
         note = legacy["systemMessage"]
@@ -509,7 +527,12 @@ def dispatch_event(event_name, payload):
 
     if event_name == "SessionStart":
         steps = []
-        reply = runtime.run_lifecycle("start", {"cwd": cwd, "session_id": cid}, host="antigravity")
+        reply = runtime.run_lifecycle(
+            "start",
+            {"cwd": cwd, "session_id": cid, "workspacePaths": payload.get("workspacePaths") or []},
+            host="antigravity",
+            deadline=deadline,
+        )
         sys_msg, add_ctx = reply_texts(reply)
         if add_ctx or sys_msg:
             steps.append(make_system_step(system_text=add_ctx or sys_msg, user_md=sys_msg or None))
@@ -559,7 +582,7 @@ def dispatch_event(event_name, payload):
         termination = ""
         if should_run_prompt:
             prompt_payload = dict(payload, cwd=cwd, session_id=cid, prompt=prompt_text)
-            reply = runtime.run_lifecycle("prompt", prompt_payload, host="antigravity") or {}
+            reply = runtime.run_lifecycle("prompt", prompt_payload, host="antigravity", deadline=deadline) or {}
             ungated = bool(gate_root and mode_mod.is_ungated(gate_root, cid, effective_cwd))
             if not ungated and living_roots:
                 ungated = any(mode_mod.is_ungated(lr, cid, effective_cwd) for lr in living_roots)
@@ -578,7 +601,7 @@ def dispatch_event(event_name, payload):
 
         if has_mycelium and not ungated:
             my_reply = forward_mycelium_hook(
-                "PreInvocation", payload, native_profile, state_file, timeout=forward_timeout(remaining_seconds())
+                "PreInvocation", payload, native_profile, state_file, timeout=_forward_timeout(deadline)
             )
             if isinstance(my_reply.get("injectSteps"), list):
                 steps.extend(my_reply["injectSteps"])
@@ -596,7 +619,7 @@ def dispatch_event(event_name, payload):
     if event_name == "PreToolUse":
         enriched = dict(payload, cwd=cwd)
         after_tool = []
-        reply = runtime.run_lifecycle("tool", enriched, host="antigravity", after=after_tool) or {}
+        reply = runtime.run_lifecycle("tool", enriched, host="antigravity", after=after_tool, deadline=deadline) or {}
         hook_out = reply.get("hookSpecificOutput") if isinstance(reply.get("hookSpecificOutput"), dict) else {}
         if hook_out.get("permissionDecision") == "deny":
             return {"decision": "deny", "reason": hook_out.get("permissionDecisionReason") or reply.get("systemMessage") or ""}
@@ -618,7 +641,7 @@ def dispatch_event(event_name, payload):
                 return merged
         if has_mycelium and not ungated:
             my_reply = forward_mycelium_hook(
-                "PreToolUse", payload, native_profile, state_file, timeout=forward_timeout(remaining_seconds())
+                "PreToolUse", payload, native_profile, state_file, timeout=_forward_timeout(deadline)
             )
             if my_reply.get("decision") in ("deny", "force_ask", "ask"):
                 merged = guardrails.merge_decisions(merged, my_reply)
@@ -636,7 +659,7 @@ def dispatch_event(event_name, payload):
     if event_name == "PostToolUse":
         enriched = dict(payload, cwd=cwd)
         resolve_post_command_evidence(enriched, records, native_profile, store_parts)
-        reply = runtime.run_lifecycle("post", enriched, host="antigravity") or {}
+        reply = runtime.run_lifecycle("post", enriched, host="antigravity", deadline=deadline) or {}
         sys_msg, add_ctx = reply_texts(reply)
         if sys_msg or add_ctx:
             queue_notice(state, system_text=add_ctx or sys_msg, user_md=sys_msg if gate_root else None)
@@ -646,7 +669,7 @@ def dispatch_event(event_name, payload):
             guardrails.handle_event("post", enriched, gate_root, records=records)
         if has_mycelium and not ungated:
             forward_mycelium_hook(
-                "PostToolUse", payload, native_profile, state_file, timeout=forward_timeout(remaining_seconds())
+                "PostToolUse", payload, native_profile, state_file, timeout=_forward_timeout(deadline)
             )
         save_state(state_file, state)
         return {}
@@ -686,7 +709,7 @@ def dispatch_event(event_name, payload):
                 host="antigravity",
                 action="stop",
             )
-            reply = gate.handle_event("stop", stop_payload, gate_root) or {}
+            reply = gate.handle_event("stop", stop_payload, gate_root, deadline=deadline) or {}
             if planner_step is not None:
                 state["last_stop_step"] = planner_step
             if planner_text:
@@ -696,7 +719,9 @@ def dispatch_event(event_name, payload):
             sys_msg, _ = reply_texts(reply)
             if sys_msg:
                 steps.append(make_system_step(system_text="", user_md=format_user_md(sys_msg)))
-            card_note = None if ungated else companions.plan_card_notice(planner_text, gate_root, host="antigravity")
+            card_note = None if ungated else companions.plan_card_notice(
+                planner_text, gate_root, host="antigravity", deadline=deadline
+            )
             if card_note:
                 steps.append(make_system_step(system_text="", user_md=format_user_md(card_note)))
         hg_kind, hg_line = goal_bridge.detect_human_gate(planner_text) if (gate_root and not ungated) else (None, None)
@@ -730,7 +755,8 @@ def dispatch_event(event_name, payload):
         if abnormal_stop:
             if has_mycelium and not ungated:
                 left = signal.alarm(0) if hasattr(signal, "SIGALRM") else 0
-                forward_mycelium_hook("Stop", payload, native_profile, state_file, forward_timeout(left))
+                timeout = watchdog.remaining(deadline, 20, reserve=1.0, floor=1.0) if deadline is not None else forward_timeout(left)
+                forward_mycelium_hook("Stop", payload, native_profile, state_file, timeout)
             return {}
 
         stop_active = bool(payload.get("continuationActive") or payload.get("stop_hook_active"))
@@ -771,7 +797,7 @@ def dispatch_event(event_name, payload):
                     host="antigravity",
                     action="stop",
                 )
-                reply = gate.handle_event("stop", stop_payload, gate_root) or {}
+                reply = gate.handle_event("stop", stop_payload, gate_root, deadline=deadline) or {}
                 if planner_step is not None:
                     state["last_stop_step"] = planner_step
                 if planner_hash is not None:
@@ -823,7 +849,7 @@ def dispatch_event(event_name, payload):
                     host="antigravity",
                     action="stop",
                 )
-                reply = gate.handle_event("stop", stop_payload, gate_root) or {}
+                reply = gate.handle_event("stop", stop_payload, gate_root, deadline=deadline) or {}
                 if planner_step is not None:
                     state["last_stop_step"] = planner_step
                 if planner_hash is not None:
@@ -838,45 +864,56 @@ def dispatch_event(event_name, payload):
         comp_block_reasons = []
         try:  # a gate block above survives an overrun in any later check
             if gate_root:
-                after_loop = []
-                reply = loop_guard.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}, gate_root, after=after_loop) or {}
-                if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
-                    block_reasons.append(reply["reason"])
-                elif reply.get("systemMessage"):
-                    queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
-                for fn in after_loop:
-                    try:
-                        fn()
-                    except Exception:
-                        pass
+                if not watchdog.expired(deadline, reserve=1.0):
+                    after_loop = []
+                    reply = loop_guard.handle_event(
+                        "stop",
+                        {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active},
+                        gate_root,
+                        after=after_loop,
+                        deadline=deadline,
+                    ) or {}
+                    if reply.get("decision") == "block" and not stop_active and reply.get("reason"):
+                        block_reasons.append(reply["reason"])
+                    elif reply.get("systemMessage"):
+                        queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
+                    for fn in after_loop:
+                        try:
+                            fn()
+                        except Exception:
+                            pass
 
-                after_comp = []
-                comp_payload = {
-                    "cwd": cwd,
-                    "session_id": cid,
-                    "last_assistant_message": planner_text,
-                    "stop_hook_active": stop_active,
-                    "host": "antigravity",
-                }
-                comp_reply = companions.handle_event("stop", comp_payload, gate_root, after=after_comp) or {}
-                if comp_reply.get("decision") == "block" and comp_reply.get("reason"):
-                    comp_block_reasons.append(comp_reply["reason"])
-                    if not stop_active:
-                        block_reasons.append(comp_reply["reason"])
-                elif comp_reply.get("systemMessage") and not gate.PLAN_STATUS.search(planner_text or ""):
-                    queue_notice(state, system_text=comp_reply["systemMessage"], user_md=comp_reply["systemMessage"])
-                for fn in after_comp:
-                    try:
-                        fn()
-                    except Exception:
-                        pass
+                if not watchdog.expired(deadline, reserve=1.0):
+                    after_comp = []
+                    comp_payload = {
+                        "cwd": cwd,
+                        "session_id": cid,
+                        "last_assistant_message": planner_text,
+                        "stop_hook_active": stop_active,
+                        "host": "antigravity",
+                    }
+                    comp_reply = companions.handle_event(
+                        "stop", comp_payload, gate_root, after=after_comp, deadline=deadline
+                    ) or {}
+                    if comp_reply.get("decision") == "block" and comp_reply.get("reason"):
+                        comp_block_reasons.append(comp_reply["reason"])
+                        if not stop_active:
+                            block_reasons.append(comp_reply["reason"])
+                    elif comp_reply.get("systemMessage") and not gate.PLAN_STATUS.search(planner_text or ""):
+                        queue_notice(state, system_text=comp_reply["systemMessage"], user_md=comp_reply["systemMessage"])
+                    for fn in after_comp:
+                        try:
+                            fn()
+                        except Exception:
+                            pass
 
-                if goal_active:
+                if goal_active and not watchdog.expired(deadline, reserve=1.0):
                     goal_reason = goal_bridge.handle_stop(
                         gate_root,
                         cid,
                         planner_text,
                         companion_block_reasons=comp_block_reasons,
+                        deadline=deadline,
                     )
                     if goal_reason:
                         block_reasons.append(goal_reason)
@@ -888,22 +925,28 @@ def dispatch_event(event_name, payload):
                 elif reply.get("systemMessage"):
                     queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
 
-            if tracker_root:
+            if tracker_root and not watchdog.expired(deadline, reserve=1.0):
                 suppress_tracker = bool(
                     gate_root and (
                         mode_mod.is_native_explore(gate_root, cid, cwd)
                         or (not ungated and goal_bridge.suppress_task_track_stop(gate_root, cid))
                     )
                 )
-                reply = task_track.handle_event("stop", {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active}, tracker_root) or {}
+                reply = task_track.handle_event(
+                    "stop",
+                    {"cwd": cwd, "session_id": cid, "stop_hook_active": stop_active},
+                    tracker_root,
+                    deadline=deadline,
+                ) or {}
                 if reply.get("decision") == "block" and not stop_active and not suppress_tracker and reply.get("reason"):
                     block_reasons.append(reply["reason"])
                 elif reply.get("systemMessage") and not suppress_tracker:
                     queue_notice(state, system_text=reply["systemMessage"], user_md=reply["systemMessage"])
 
-            if has_mycelium and not goal_paused and not ungated:
+            if has_mycelium and not goal_paused and not ungated and not watchdog.expired(deadline, reserve=1.0):
                 left = signal.alarm(0) if hasattr(signal, "SIGALRM") else 0  # the subprocess timeout bounds it now
-                my_reply = forward_mycelium_hook("Stop", payload, native_profile, state_file, forward_timeout(left))
+                timeout = watchdog.remaining(deadline, 20, reserve=1.0, floor=1.0) if deadline is not None else forward_timeout(left)
+                my_reply = forward_mycelium_hook("Stop", payload, native_profile, state_file, timeout)
                 if my_reply.get("decision") == "continue" and my_reply.get("reason"):
                     block_reasons.append(my_reply["reason"])
         except Overrun as error:
@@ -920,8 +963,8 @@ def dispatch_event(event_name, payload):
         save_state(state_file, state)
         if block_reasons:
             return {"decision": "continue", "reason": "\n\n".join(r for r in block_reasons if r)}
-        if tracker_root and not overran and payload.get("fullyIdle", True):
-            task_track.handle_event("end", {"cwd": cwd, "session_id": cid}, tracker_root)
+        if tracker_root and not overran and payload.get("fullyIdle", True) and not watchdog.expired(deadline, reserve=1.0):
+            task_track.handle_event("end", {"cwd": cwd, "session_id": cid}, tracker_root, deadline=deadline)
         return {}
 
     return {}
@@ -953,14 +996,14 @@ def main(argv):
         return 0
 
     try:
-        arm_watchdog(event_name)
+        deadline = arm_watchdog(event_name)
         if not isinstance(payload, dict):
             raise ValueError("Antigravity hook payload must be a JSON object")
-        reply = dispatch_event(event_name, payload)
-        gate_run.disarm_watchdog()
+        reply = dispatch_event(event_name, payload, deadline=deadline)
+        watchdog.disarm_watchdog()
         print(json.dumps(reply if isinstance(reply, dict) else {}))
     except (Exception, Overrun) as err:
-        gate_run.disarm_watchdog()
+        watchdog.disarm_watchdog()
         print(json.dumps(on_error_reply(event_name, err, payload if isinstance(payload, dict) else None)))
     return 0
 

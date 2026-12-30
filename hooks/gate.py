@@ -61,6 +61,8 @@ from shell_writes import (  # noqa: F401
     after_word, binds_state, consent_phrases, flag_values, git_wipes_state, hands_consent_to_host, job_cwd,
     literal_values, names_state, option_cwd, segment_writes, shell_patch_writes_state, state_head, stdin_cwd,
     string_literals, writes_legacy_state, writes_state, written_text)
+import stateio
+import watchdog
 import pinning as _pinning
 from pinning import (  # noqa: F401
     DIFF_LINES, MAX_FOLDER_FILES, MAX_SNAPSHOT, NUMBER,
@@ -185,10 +187,7 @@ def safe_session(session_id):
     """A state-file name for a session id. Two ids that sanitise to one name must not share one file, so an id
     with a character outside [A-Za-z0-9_-] keeps a short hash of the exact id. A missing id is `unknown`: its
     state is shared by every session without one, which the approval message says rather than imply otherwise."""
-    if not session_id:
-        return "unknown"
-    name = re.sub(r"[^A-Za-z0-9_-]", "_", session_id)
-    return name if name == session_id else "{}-{}".format(name, sha256(session_id.encode("utf-8")).hexdigest()[:8])
+    return stateio.safe_session(session_id)
 
 
 def append_line(path, record):
@@ -1204,11 +1203,11 @@ def read_script_pins(root, digest):
     return pins
 
 
-def scan_limit(root, config=None):
+def scan_limit(root, config=None, deadline=None):
     """Seconds one approvals scan may take. A patched `SCAN_SECONDS` wins (tests); else gate.json `scan_seconds`,
     clamped to 1..8 because the hook is killed at 10 s; else 5."""
     if SCAN_SECONDS != SCAN_SECONDS_DEFAULT:
-        return SCAN_SECONDS
+        return watchdog.remaining(deadline, SCAN_SECONDS)
     if config is None:
         try:
             config = load_config(root)
@@ -1217,20 +1216,20 @@ def scan_limit(root, config=None):
     value = config.get("scan_seconds", SCAN_SECONDS_DEFAULT)
     if not _number(value):
         value = SCAN_SECONDS_DEFAULT
-    return min(max(float(value), 1.0), float(SCAN_SECONDS_MAX))
+    return watchdog.remaining(deadline, min(max(float(value), 1.0), float(SCAN_SECONDS_MAX)))
 
 
 def clear_scan_memo():
     SCAN_MEMO.clear()
 
 
-def scan_approvals(root, config, min_mtime=None):
+def scan_approvals(root, config, min_mtime=None, deadline=None):
     """The approval records in file-name order, or None when the time limit ran out (listing or reading).
     The limit covers the directory listing too. A corrupt file raises InvalidApproval. `min_mtime` skips files
     last written before it (`scan_mtime_filter`); None skips nothing. Memoized per process while the folder is
     unchanged; every approval write path clears the memo. Records are shared: do not change them."""
     folder = state_path(root, "approvals")
-    limit = scan_limit(root, config)
+    limit = scan_limit(root, config, deadline=deadline)
     key = (root, min_mtime is not None)
     try:
         stamp = os.stat(folder).st_mtime_ns
@@ -1273,13 +1272,13 @@ def scan_timed_out(root, config, seen, start):
     return None
 
 
-def active_approvals(root, config, session_id=None):
+def active_approvals(root, config, session_id=None, deadline=None):
     """Approvals from the last `approval_hours`, or None if reading them ran out of time.
     Approval files are kept (verify reads old ones), so the folder only grows."""
     horizon = time.time() - float(config["approval_hours"]) * 3600
     # opt-in: a file untouched since well before the horizon cannot hold an active approval
     min_mtime = horizon - 86400 if config.get("scan_mtime_filter") is True else None
-    records = scan_approvals(root, config, min_mtime)
+    records = scan_approvals(root, config, min_mtime, deadline=deadline)
     if records is None:
         return None
     return [record for record in records
@@ -1761,9 +1760,9 @@ def covering(root, label, paths, approvals):
     return sorted(found, key=lambda record: record.get("approved_at", 0))
 
 
-def all_approvals(root, config=None):
+def all_approvals(root, config=None, deadline=None):
     """Every approval on record, newest first, or None when reading them ran out of time."""
-    records = scan_approvals(root, config)
+    records = scan_approvals(root, config, deadline=deadline)
     if records is None:
         return None
     found = [record for record in records if record and record.get("plan")]
@@ -2093,16 +2092,12 @@ def _matches_explore_extra(rel):
     return False
 
 
-def on_tool(event, root, config, after=None):
+def _state_wall_denial(event, root):
+    """Approval-forgery state wall: denies writes into `.lucid-lab/` or `.mycelium-extra/` and host-CLI consent
+    injection without reading `gate.json`. Kept active even under legacy `off.json` (parity with `mode explore --unsafe`)."""
     tool = event.get("tool_name", "")
     tool_input = event.get("tool_input") or {}
     state = os.path.realpath(state_path(root))
-    mode_st = mode_module().resolve(root, event.get("session_id"), event.get("cwd"))
-    native_explore = mode_st["mode"] == "explore" and mode_st["source"] in ("session", "parent_session", "repo")
-    if not native_explore:
-        denial = confirm_denial(root, event, config)
-        if denial:
-            return denial
     if writes_legacy_state(event, root):
         return deny("lucid-lab: .mycelium-extra/ is gate state from before the rename, and `ll migrate` moves it "
                     "into {}/. Reading it is fine; changing it is the user's call.".format(STATE_DIR))
@@ -2121,26 +2116,49 @@ def on_tool(event, root, config, after=None):
             return deny("lucid-lab: {} is gate state. Only the user's approval "
                         "(typing `approve`) and the gate's hooks write there.".format(
                             os.path.relpath(target, os.path.realpath(root))))
+        return None
+    if tool == "Bash":
+        command = tool_input.get("command", "")
+        if writes_state(command, root, event.get("cwd") or root) or shell_patch_writes_state(
+                command, root, event.get("cwd") or root):
+            return deny("lucid-lab: this command appears to modify {}/, which holds gate state. "
+                        "Reading it is fine; changing it is the user's call.".format(STATE_DIR))
+        phrase = hands_consent_to_host(command)
+        if phrase:
+            return deny("lucid-lab: this command sends `{}` to a host CLI (claude, codex, opencode or agy). That "
+                        "text is the user's consent word, and a host reads it as the user's own message. Ask the "
+                        "user to type it.".format(phrase))
+    return None
+
+
+def on_tool(event, root, config, after=None, deadline=None):
+    tool = event.get("tool_name", "")
+    tool_input = event.get("tool_input") or {}
+    mode_st = mode_module().resolve(root, event.get("session_id"), event.get("cwd"))
+    native_explore = mode_st["mode"] == "explore" and mode_st["source"] in ("session", "parent_session", "repo")
+    if not native_explore:
+        denial = confirm_denial(root, event, config)
+        if denial:
+            return denial
+    wall = _state_wall_denial(event, root)
+    if wall:
+        return wall
+    if tool == "apply_patch":
+        return None
+    if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+        target = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
+        target = os.path.realpath(os.path.join(event.get("cwd") or root, target))
         if native_explore:
             return protected_write_notice(root, event, target, scope=mode_st.get("plan_scope")) if mode_st.get("plan_scope") else None
         return protected_write_notice(root, event, target)
     if tool != "Bash":
         return None
     command = tool_input.get("command", "")
-    if writes_state(command, root, event.get("cwd") or root) or shell_patch_writes_state(
-            command, root, event.get("cwd") or root):
-        return deny("lucid-lab: this command appears to modify {}/, which holds gate state. "
-                    "Reading it is fine; changing it is the user's call.".format(STATE_DIR))
-    phrase = hands_consent_to_host(command)
-    if phrase:
-        return deny("lucid-lab: this command sends `{}` to a host CLI (claude, codex, opencode or agy). That "
-                    "text is the user's consent word, and a host reads it as the user's own message. Ask the "
-                    "user to type it.".format(phrase))
     approvals = None
     blocked, stale, unchecked = [], [], []
     repins, firsts = [], []
     scripts_on, notice = script_pinning(config)
-    budget, cache = hash_budget(config, TOOL_HASH_SECONDS), {}
+    budget, cache = hash_budget(config, TOOL_HASH_SECONDS, deadline=deadline), {}
     limit, limit_notice = run_limit(config)
     capped = []
     granted = True if native_explore else explore_granted(root, event.get("session_id"))
@@ -2183,7 +2201,7 @@ def on_tool(event, root, config, after=None):
                         "types `allow explore` in this session, and they have not. Do not work "
                         "around this block; ask the user.")
         if approvals is None:
-            approvals = active_approvals(root, config, event.get("session_id") or "")
+            approvals = active_approvals(root, config, event.get("session_id") or "", deadline=deadline)
             if approvals is None:
                 return deny(scan_timeout_message(root))
         records, used = covering_any(root, label, paths, run_cwd, approvals)
@@ -2576,7 +2594,7 @@ def focus_module():
     return focus
 
 
-def on_stop(event, root, config):
+def on_stop(event, root, config, deadline=None):
     if mode_module().is_native_explore(root, event.get("session_id"), event.get("cwd")):
         return None
     notices = []
@@ -2597,10 +2615,10 @@ def on_stop(event, root, config):
                      "schema_version": SCHEMA_VERSION}
             pending.append(entry)
             write_json(path, pending[-10:])  # a timeout while pinning keeps the text, but it is not approvable yet
-        pins, outside = pin_inputs(root, text, config)
+        pins, outside = pin_inputs(root, text, config, deadline=deadline)
         entry["pins"] = pins or {}
         scripts_on, notice = script_pinning(config)
-        entry["scripts"] = pin_scripts(root, text, config) if scripts_on else {}
+        entry["scripts"] = pin_scripts(root, text, config, deadline=deadline) if scripts_on else {}
         blocks, errors = prepare_blocks(root, text)
         if errors:  # an invalid block is shown, never offered for approval; `ready` stays False
             entry["invalid"] = errors
@@ -2608,7 +2626,7 @@ def on_stop(event, root, config):
         else:
             entry.update(blocks)
             card, details = approval_card(root, text, config, digest, pins, outside, previous, entry["scripts"], blocks,
-                                          session_id=event.get("session_id"))
+                                          session_id=event.get("session_id"), deadline=deadline)
         if details:
             entry["card"] = details
         entry["kind"] = "amendment" if "approve amendment {}".format(digest) in card else "plan"
@@ -2750,7 +2768,7 @@ def written_scripts(event, root, config):
     return found
 
 
-def lint_on_write(event, root, config):
+def lint_on_write(event, root, config, deadline=None):
     """After a script is written or edited, hand the agent scilintr's open findings on the touched files, once
     per change. Advisory: never blocks. The files go through one `verify.lint` call, so at most two passes per
     language. R may check cross-file rules among those files; `verify` checks the wider analysis.
@@ -2767,8 +2785,10 @@ def lint_on_write(event, root, config):
     try:
         verify = load_verify()
         report = verify.Report()
-        linted = verify.lint(root, rels, report, *lint_tools(root), seconds=WRITE_LINT_SECONDS,
-                             deadline=time.monotonic() + 16)
+        per_pass = watchdog.remaining(deadline, WRITE_LINT_SECONDS)
+        total_budget = watchdog.remaining(deadline, 16)
+        linted = verify.lint(root, rels, report, *lint_tools(root), seconds=per_pass,
+                             deadline=time.monotonic() + total_budget)
         found = linted["findings"]
         findings = report.findings + [("gap", "scilintr not checked: `{}` has no readable code for a supported language.".format(rel))
                                       for rel in linted.get("notebooks", [])]
@@ -2909,13 +2929,13 @@ def lint_stop_block(root, event, config):
     return reason
 
 
-def on_post(event, root, config):
+def on_post(event, root, config, deadline=None):
     mode_st = mode_module().resolve(root, event.get("session_id"), event.get("cwd"))
     native_explore = mode_st["mode"] == "explore" and mode_st["source"] in ("session", "parent_session", "repo")
     if event.get("tool_name") in WRITE_TOOLS:
         if native_explore:
             return None
-        return lint_on_write(event, root, config)
+        return lint_on_write(event, root, config, deadline=deadline)
     if event.get("tool_name") != "Bash":
         return None
     command = (event.get("tool_input") or {}).get("command", "")
@@ -2940,9 +2960,9 @@ def on_post(event, root, config):
     if compound:
         extra.update(command_exit_status=status, command_exit_source=source)
         status, source, output = "unknown", None, ""
-    budget = hash_budget(config)
-    git = git_state(root)
-    dev = dev_package_states(root, config)
+    budget = hash_budget(config, deadline=deadline)
+    git = git_state(root, deadline=deadline)
+    dev = dev_package_states(root, config, deadline=deadline)
     branch_cache = {}
     approvals, unread = False, False  # approvals: read only for a run with no launch record
     notes = ["compound shell command: per-run execution, exit status, and output attribution unknown"] if compound else []
@@ -2955,7 +2975,7 @@ def on_post(event, root, config):
                                    for h in launch.get("plans", [])) if r]
         else:
             if approvals is False:
-                approvals = active_approvals(root, config, event.get("session_id") or "")
+                approvals = active_approvals(root, config, event.get("session_id") or "", deadline=deadline)
                 unread = approvals is None
                 approvals = approvals or []
                 if unread:
@@ -3022,7 +3042,7 @@ def on_post(event, root, config):
             if not branch and git is not None:
                 bdir = str(cwd) if not isinstance(cwd, UnknownFolder) else root
                 if bdir not in branch_cache:
-                    branch_cache[bdir] = mode_module().current_branch(bdir)
+                    branch_cache[bdir] = mode_module().current_branch(bdir, deadline=deadline)
                 branch = branch_cache[bdir]
             if isinstance(branch, str) and branch.startswith("exp/"):
                 receipt["explore_branch"] = branch
@@ -3058,7 +3078,7 @@ def on_post(event, root, config):
         if unread and launch is None:
             receipt["approvals_unread"] = True
         receipt.update(launch_details(root, cwd, label, paths, tokens, output, budget))
-        add_git_states(root, receipt, git is not None)
+        add_git_states(root, receipt, git is not None, deadline=deadline)
         append_line(state_path(root, "receipts.jsonl"), receipt)
         what = "{} job {}".format(label, receipt["job_id"]) if receipt.get("job_id") else label
         failed = ", failed (exit {})".format(status) if isinstance(status, int) and not isinstance(status, bool) and status else ""
@@ -3126,45 +3146,48 @@ def exit_status(event):
     return exit_rule().exit_status(event)
 
 
-def git(root, *args):
+def git(root, *args, deadline=None):
     import subprocess  # here, not at the top (~20 ms); outside the try, which names it
     try:
         proc = subprocess.run(("git", "-C", root) + args, stdout=subprocess.PIPE,
-                              stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace", timeout=GIT_TIMEOUT,
+                              stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace",
+                              timeout=watchdog.remaining(deadline, GIT_TIMEOUT),
                               env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
     except (OSError, subprocess.SubprocessError):
         return None
     return proc.stdout if proc.returncode == 0 else None
 
 
-def git_state(root, package=False):
+def git_state(root, package=False, deadline=None):
     """HEAD and dirty flag of the repository at `root`. A `package` must be a repository of its own (a folder
     inside another repository would report that one's state) and counts a new untracked file as dirty."""
-    top = git(root, "rev-parse", "--show-toplevel") if package else None
+    top = git(root, "rev-parse", "--show-toplevel", deadline=deadline) if package else None
     if package and (top is None or os.path.realpath(top.strip()) != os.path.realpath(root)):
         return None
-    head = git(root, "rev-parse", "HEAD")
+    head = git(root, "rev-parse", "HEAD", deadline=deadline)
     if head is None:
         return None
-    status = git(root, "status", "--porcelain", "--untracked-files=" + ("normal" if package else "no"))
+    status = git(root, "status", "--porcelain", "--untracked-files=" + ("normal" if package else "no"),
+                 deadline=deadline)
     return {"head": head.strip(), "dirty": None if status is None else bool(status.strip())}
 
 
-def dev_package_states(root, config):
+def dev_package_states(root, config, deadline=None):
     """The commit and dirty flag of each working-copy package named in gate.json's `dev_packages`."""
     # ponytail: two git calls per package at GIT_TIMEOUT each inside a 20 s hook, so only the first three
-    return [dict(git_state(os.path.join(root, os.path.expanduser(path)), True) or {"head": None, "dirty": None}, path=path)
+    return [dict(git_state(os.path.join(root, os.path.expanduser(path)), True, deadline=deadline)
+                 or {"head": None, "dirty": None}, path=path)
             for path in config["dev_packages"][:3]]
 
 
-def add_git_states(root, receipt, in_git):
+def add_git_states(root, receipt, in_git, deadline=None):
     """Mark each file record inside the repository committed, modified, untracked, or ignored."""
     records = [receipt.get("script")] + receipt.get("lockfiles", [])
     records += (receipt.get("engine") or {}).get("files", [])
     records = [r for r in records if r and r.get("in_repo") and not r.get("missing")]
     if not in_git or not records:
         return
-    out = git(root, "status", "--porcelain", "--ignored", "--", *[r["path"] for r in records])
+    out = git(root, "status", "--porcelain", "--ignored", "--", *[r["path"] for r in records], deadline=deadline)
     if out is None:
         return
     states = []
@@ -3290,7 +3313,7 @@ def launch_details(root, cwd, label, paths, tokens, output, budget):
 HANDLERS = {"tool": on_tool, "prompt": on_prompt, "stop": on_stop, "post": on_post}
 
 
-def handle_event(action, event, root=None, after=None):
+def handle_event(action, event, root=None, after=None, deadline=None):
     """Run one gate action in-process and return its reply dict (or {} / None)."""
     if action not in HANDLERS:
         return None
@@ -3307,11 +3330,17 @@ def handle_event(action, event, root=None, after=None):
             or re.match(r"^\s*(?:where|focus)\b", prompt_text, re.IGNORECASE)
         ))
         skip, notice = (False, None) if always_on else goal_pause(["gate.py", action], event, root)
-        if skip or (
+        off_active = (
             not always_on
             and os.path.isfile(state_path(root, "off.json"))
             and mode_module().is_ungated(root, event.get("session_id"), event.get("cwd"))
-        ):
+        )
+        if skip or off_active:
+            if off_active and action == "tool":
+                wall = _state_wall_denial(event, root)
+                if wall:
+                    log_deny(root, event, wall)
+                    return wall
             return (notice and {"systemMessage": notice, "hookSpecificOutput": {
                 "hookEventName": "UserPromptSubmit", "additionalContext": notice}}) or None
         try:
@@ -3321,7 +3350,12 @@ def handle_event(action, event, root=None, after=None):
                 raise
             config = dict(DEFAULTS, _notices=[])
         handler = HANDLERS[action]
-        result = handler(event, root, config, after=after) if action == "tool" and after is not None else handler(event, root, config)
+        kwargs = {}
+        if action == "tool" and after is not None:
+            kwargs["after"] = after
+        if deadline is not None:
+            kwargs["deadline"] = deadline
+        result = handler(event, root, config, **kwargs)
         if notice:
             result = dict(result or {})
             result["systemMessage"] = "\n\n".join([notice] + (
@@ -3342,7 +3376,7 @@ def handle_event(action, event, root=None, after=None):
         return error_output(action, error, cwd, event, root=root)
 
 
-def main(argv, text=None, root=None):
+def main(argv, text=None, root=None, deadline=None):
     """`text` is the event when gate_run.py has already read stdin; `root` is the gate root it found, which may
     differ from the event cwd when the call names a repository the cwd is outside."""
     if len(argv) != 2 or argv[1] not in HANDLERS:
@@ -3354,7 +3388,7 @@ def main(argv, text=None, root=None):
         from gate_run import error_output, safe_cwd
         emit(error_output(argv[1], error, safe_cwd(), None, root=root))
         return 0
-    emit(handle_event(argv[1], event, root))
+    emit(handle_event(argv[1], event, root, deadline=deadline))
     return 0
 
 

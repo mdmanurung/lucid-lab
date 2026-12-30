@@ -21,8 +21,10 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-from stateio import atomic, locked, write  # noqa: E402
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from stateio import atomic, locked, safe_session, write  # noqa: E402
+import watchdog  # noqa: E402
 
 STATE = os.path.join(".lucid-lab", "tasks")
 OWN = ("todo/", "labbook/", ".lucid-lab/", ".mycelium/", ".living/", ".git/")  # changes here start no task
@@ -93,10 +95,11 @@ def read_json(path, default):
     return value if isinstance(value, type(default)) else default
 
 
-def git(root, *args):
+def git(root, *args, timeout=5, deadline=None):
     try:
         done = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                              timeout=5, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))  # never take index.lock
+                              timeout=watchdog.remaining(deadline, timeout),
+                              env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))  # never take index.lock
     except (OSError, subprocess.TimeoutExpired):
         return None
     return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
@@ -112,12 +115,22 @@ def state_path(root, *parts):
     return os.path.join(root, STATE, *parts)
 
 
-def safe(session):
+def _legacy_safe(session):
+    """Pre-unification truncated stem, used read-only when no canonical session state file exists yet."""
     return re.sub(r"[^\w-]", "_", str(session or "none"))[:80]
 
 
+def safe(session):
+    return safe_session(session, default="none")
+
+
 def session_state(root, session):
-    return read_json(state_path(root, "session-" + safe(session) + ".json"), {})
+    path = state_path(root, "session-" + safe(session) + ".json")
+    if not os.path.isfile(path):
+        legacy = state_path(root, "session-" + _legacy_safe(session) + ".json")
+        if legacy != path and os.path.isfile(legacy):
+            path = legacy
+    return read_json(path, {})
 
 
 def save_session(root, session, value):
@@ -150,9 +163,12 @@ def status_of(text):
     return word if word in STATUSES else "open"
 
 
-def dirty(root):
+def dirty(root, deadline=None):
     """{path: mtime_ns} for every changed or untracked file git reports, or {} outside git."""
-    out = git(root, "status", "--porcelain", "-z", "--untracked-files=all")
+    budget = watchdog.remaining(deadline, 4.0)
+    if deadline is not None and budget < 1.0:
+        return {}
+    out = git(root, "status", "--porcelain", "-z", "--untracked-files=normal", timeout=budget)
     found, entries = {}, (out or "").split("\0")
     index = 0
     while index < len(entries):
@@ -163,7 +179,7 @@ def dirty(root):
         if entry[0] in "RC":
             index += 1  # the source path of a rename follows
         path = entry[3:]
-        if path.startswith(OWN) or path.endswith(".pyc"):
+        if path.startswith(OWN) or path.endswith(".pyc") or "/__pycache__/" in ("/" + path):
             continue
         try:
             found[path] = os.lstat(os.path.join(root, path)).st_mtime_ns
@@ -262,7 +278,7 @@ def one_line(text, limit):
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
-def create_task(root, session, state):
+def create_task(root, session, state, deadline=None):
     request = redact(state.get("request") or state.get("prompt") or "(no typed request)")
     title = one_line(" ".join(request.split()[:8]), 70).rstrip(".,:;") or "Task"
     word = re.sub(r"[^a-z0-9]+", "-", title.lower())[:50].strip("-") or "task"
@@ -271,23 +287,24 @@ def create_task(root, session, state):
     slug, number = base, 2
     while os.path.lexists(task_path(root, slug)) or os.path.lexists(state_path(root, slug + ".json")):
         slug, number = "{}-{}".format(base, number), number + 1
-    branch = (git(root, "branch", "--show-current") or "").strip() or "—"
+    branch = (git(root, "branch", "--show-current", deadline=deadline) or "").strip() or "—"
     atomic(task_path(root, slug), TEMPLATE.format(title=title, filed=stamp(), branch=branch,
                                                  request=one_line(request, 600).replace('"', "'")))
     save_meta(root, slug, {"title": title, "filed": stamp(), "session": safe(session), "touched": now().timestamp(),
-                           "head": (git(root, "rev-parse", "HEAD") or "").strip(),
+                           "head": (git(root, "rev-parse", "HEAD", deadline=deadline) or "").strip(),
                            "baseline": state.get("baseline") or {}, "files": [], "accepted": False})
-    registry(root, slug, title, "open")
+    registry(root, slug, title, "open", deadline=deadline)
     return slug
 
 
 def joinable_task(root, session):
     """The newest open task no other session is working on, or None."""
+    own_ids = (safe(session), _legacy_safe(session))
     for slug in reversed(slugs(root)):
         info = meta(root, slug)
         if status_of(read(task_path(root, slug))) not in JOINABLE or not os.path.isfile(task_path(root, slug)):
             continue
-        busy = info.get("session") != safe(session) and now().timestamp() - info.get("touched", 0) < BUSY_MINUTES * 60
+        busy = info.get("session") not in own_ids and now().timestamp() - info.get("touched", 0) < BUSY_MINUTES * 60
         if not busy:
             return slug
     return None
@@ -365,14 +382,14 @@ def replace_block(text, name, body):
     return re.sub(pattern, lambda m: block, text, count=1, flags=re.DOTALL)
 
 
-def refresh(root, slug):
+def refresh(root, slug, deadline=None):
     """Rewrite the parts of the task file the hook owns: file links and the cited or failed log lines."""
     path = task_path(root, slug)
     text, info = read(path), meta(root, slug)
     files = set(info.get("files", []))
-    files.update(changed_since(info.get("baseline", {}), dirty(root)))
+    files.update(changed_since(info.get("baseline", {}), dirty(root, deadline=deadline)))
     if info.get("head"):
-        committed = git(root, "diff", "--name-only", info["head"], "HEAD") or ""
+        committed = git(root, "diff", "--name-only", info["head"], "HEAD", deadline=deadline) or ""
         files.update(p for p in committed.splitlines() if p and not p.startswith(OWN))
     files = {f for f in files if not f.endswith(".pyc")}
     notes = dict(re.findall(r"^- \[([^\]]+)\]\([^)]*\):[ \t]*(.+)$", text, re.MULTILINE))
@@ -426,10 +443,10 @@ def complete(root, slug, text):
         all(i["done"] and i["cites"] and all(c in ok for c in i["cites"]) for i in items)
 
 
-def close(root, slug, text):
+def close(root, slug, text, deadline=None):
     finished = stamp()
-    commit = (git(root, "rev-parse", "--short", "HEAD") or "").strip() or "—"
-    if git(root, "status", "--porcelain") not in (None, ""):
+    commit = (git(root, "rev-parse", "--short", "HEAD", deadline=deadline) or "").strip() or "—"
+    if git(root, "status", "--porcelain", deadline=deadline) not in (None, ""):
         commit += " (with uncommitted changes)"
     text = re.sub(r"^Status:.*$", "Status: done · Filed {} · Finished {}".format(
         meta(root, slug).get("filed", "—"), finished), text, count=1, flags=re.MULTILINE)
@@ -441,11 +458,11 @@ def close(root, slug, text):
             text = re.sub(r"^## {}\n.*?(?=^## )".format(re.escape(name)), "", text, count=1,
                           flags=re.MULTILINE | re.DOTALL)
     atomic(task_path(root, slug), text)
-    registry(root, slug, meta(root, slug).get("title", slug), "done")
+    registry(root, slug, meta(root, slug).get("title", slug), "done", deadline=deadline)
     notebook_entry(root, slug, text)
 
 
-def registry(root, slug, title, status):
+def registry(root, slug, title, status, deadline=None):
     """Update Mycelium's todo/TODO_REGISTRY.md through Mycelium's own helper, when the project has both."""
     table = os.path.join(root, "todo", "TODO_REGISTRY.md")
     plugin = read(os.path.join(root, ".mycelium", "plugin-root")).strip()
@@ -458,7 +475,7 @@ def registry(root, slug, title, status):
     row = "| {} | task | {} | task | {} | agent | {} |".format(clean, status, slug[:10], key)
     try:
         subprocess.run([sys.executable, helper, table, key, row, "--key-column", "7"], stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, timeout=5)
+                       stderr=subprocess.DEVNULL, timeout=watchdog.remaining(deadline, 5.0))
     except (OSError, subprocess.TimeoutExpired):
         pass
 
@@ -598,7 +615,7 @@ def context(event_name, text):
     return {"hookSpecificOutput": {"hookEventName": event_name, "additionalContext": text}}
 
 
-def on_prompt(root, event):
+def on_prompt(root, event, deadline=None):
     prompt = (event.get("prompt") or "").strip()
     session = event.get("session_id")
     toggle = TOGGLE.match(prompt)
@@ -652,7 +669,7 @@ def on_prompt(root, event):
     if not slug:
         state["task"] = None
         if request or "baseline" not in state:  # git status costs about half a second in a large repository
-            state["baseline"] = dirty(root)
+            state["baseline"] = dirty(root, deadline=deadline)
     save_session(root, session, state)
     return None
 
@@ -663,7 +680,7 @@ def patch_targets(root, event):
     return loop_guard.edit_targets(dict(event, cwd=event.get("cwd") or root))
 
 
-def on_pre(root, event):
+def on_pre(root, event, deadline=None):
     """The log is the hook's own: refuse a recognised write into it."""
     name, data = event.get("tool_name"), event.get("tool_input") or {}
     marker = STATE.replace(os.sep, "/")
@@ -685,7 +702,7 @@ def on_pre(root, event):
                                    "only its hooks write there. Reading it is fine.".format(marker)}}
 
 
-def on_post(root, event):
+def on_post(root, event, deadline=None):
     if _in_native_explore(root, event):
         return None
     session, name = event.get("session_id"), event.get("tool_name")
@@ -708,11 +725,11 @@ def on_post(root, event):
     created = False
     if not slug:
         if name == "Bash" and (READ_ONLY.match(data.get("command") or "")
-                               or not changed_since(state.get("baseline") or {}, dirty(root))):
+                               or not changed_since(state.get("baseline") or {}, dirty(root, deadline=deadline))):
             return None
         slug = joinable_task(root, session)
         if not slug:
-            slug, created = create_task(root, session, state), True
+            slug, created = create_task(root, session, state, deadline=deadline), True
         state["task"] = slug
         save_session(root, session, state)
     info = meta(root, slug)
@@ -741,24 +758,24 @@ def on_post(root, event):
     return context(hook, message)
 
 
-def on_stop(root, event):
+def on_stop(root, event, deadline=None):
     if _in_native_explore(root, event):
         return None
     state = session_state(root, event.get("session_id"))
     slug = state.get("task")
     if not slug or not os.path.isfile(task_path(root, slug)):
         return None
-    text = refresh(root, slug)
+    text = refresh(root, slug, deadline=deadline)
     if complete(root, slug, text):
-        close(root, slug, text)
+        close(root, slug, text, deadline=deadline)
         state["task"] = None
-        state["baseline"] = dirty(root)
+        state["baseline"] = dirty(root, deadline=deadline)
         save_session(root, event.get("session_id"), state)
         return {"systemMessage": "lucid-lab: task done, todo/{}.md".format(slug)}
     status = status_of(text)
     if status in ("waiting", "blocked", "dropped"):
         notebook_entry(root, slug, text)
-        registry(root, slug, meta(root, slug).get("title", slug), status)
+        registry(root, slug, meta(root, slug).get("title", slug), status, deadline=deadline)
     found = problems(root, slug, text)
     if not found or event.get("stop_hook_active"):
         return None
@@ -771,7 +788,7 @@ def on_stop(root, event):
         slug, "; ".join(found))}
 
 
-def on_start(root, event):
+def on_start(root, event, deadline=None):
     if _in_native_explore(root, event):
         return None
     if not os.path.isdir(state_path(root)):
@@ -797,19 +814,19 @@ def on_start(root, event):
     return context("SessionStart", "Open tasks (lucid-lab task tracker):\n" + "\n".join(lines))
 
 
-def on_end(root, event):
+def on_end(root, event, deadline=None):
     if _in_native_explore(root, event):
         return None
     slug = session_state(root, event.get("session_id")).get("task")
     if slug and os.path.isfile(task_path(root, slug)):
-        notebook_entry(root, slug, refresh(root, slug))
+        notebook_entry(root, slug, refresh(root, slug, deadline=deadline))
     return None
 
 
 ACTIONS = {"prompt": on_prompt, "pre": on_pre, "post": on_post, "stop": on_stop, "start": on_start, "end": on_end}
 
 
-def handle_event(action, event, root=None):
+def handle_event(action, event, root=None, deadline=None):
     """Run one task_track action in-process and return its reply dict (or None)."""
     if not isinstance(event, dict) or action not in ACTIONS:
         return None
@@ -817,7 +834,7 @@ def handle_event(action, event, root=None):
         root = root or find_root(event.get("cwd") or os.getcwd())
         if not root or (action != "prompt" and os.path.exists(state_path(root, "off"))):
             return None
-        return ACTIONS[action](root, event)
+        return ACTIONS[action](root, event, deadline=deadline)
     except Exception as err:
         print("task tracker: {}: {}".format(type(err).__name__, err), file=sys.stderr)
         return None

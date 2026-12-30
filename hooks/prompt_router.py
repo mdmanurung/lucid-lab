@@ -20,7 +20,7 @@ from cards import clean, freeze_entry, freeze_moved
 from pinning import changed_pins, hash_budget
 from plantable import plan_grants
 from shell_writes import PATCH_TARGET
-from shellwords import repo_relative
+from shellwords import Word, command_words, repo_relative, scoped_segments
 
 APPROVE = re.compile(r"^\s*approve(?:\s+(?:plan|amendment|freeze))?(?:\s+([0-9a-f]{8}))?(?:\s+(\d{1,4}))?\s*[.!]?\s*$", re.IGNORECASE)
 APPROVE_RESUME = re.compile(r"^\s*approve\s+resume\s+([0-9a-f]{8})\s*[.!]?\s*$", re.IGNORECASE)
@@ -48,7 +48,7 @@ PROMPT_HINTS = [(re.compile(pattern, re.IGNORECASE), command, condition) for pat
      "/lucid-lab:decision-status", None),
     (r"\bsample (table|sheet)\b|\bcohort counts?\b", "/lucid-lab:data-contract-check", None),
     (r"\b(brainstorm|ideas|what are we missing)\b", "/lucid-lab:ideas", None),
-    (r"\bingest\b|\bregister (the |a )?data(set)?\b|\bnew data\b", "/lucid-lab:ingest", "living"),
+    (r"\bingest\b|\bregister (the |a )?data(set)?\b|\bnew data\b", "/lucid-lab:core ingest", "living"),
     (r"\b(write[- ]?up|report)\b", "/lucid-lab:report", None),
     (r"\b(review|audit|sanity[- ]check)\b", "/lucid-lab:review", "living"),
     (r"\b(analy[sz]e|analysis|differential|pseudobulk|clustering|regression|enrichment|re-?run)\b",
@@ -268,6 +268,32 @@ def write_consent(event, root, ident, *, write_json_fn=None):
             "write now.".format(record.get("kind"), ", ".join(record.get("targets") or []), WRITE_CONSENT_HOURS))
 
 
+READ_ONLY_CONFIRM = frozenset({"cat", "ls", "head", "tail", "stat"})
+_CONFIRM_REDIRECT = re.compile(r"^(?:\d*[<>]|&>)")
+
+
+def _is_readonly_confirm_command(command):
+    """True iff every shell segment is a pure read-only cat/ls/head/tail/stat with no redirections or substitutions."""
+    if not isinstance(command, str) or not command.strip():
+        return False
+    segs = list(scoped_segments(command))
+    if not segs:
+        return False
+    for tokens, _opened, _closed, heredocs, _before in segs:
+        if heredocs:
+            return False
+        if any(getattr(tok, "subs", None) for tok in tokens):
+            return False
+        if any(not isinstance(tok, Word) and _CONFIRM_REDIRECT.match(tok) for tok in tokens):
+            return False
+        words = command_words(tokens)
+        if not words:
+            return False
+        if os.path.basename(words[0]) not in READ_ONLY_CONFIRM:
+            return False
+    return True
+
+
 def confirm_denial(root, event, config):
     """A deny for a write the user has not confirmed, or None. Only with `confirm_writes` on. A path write is
     stopped when a pending record names its target and no consent exists; `verify.py write` needs a consent of
@@ -287,6 +313,8 @@ def confirm_denial(root, event, config):
         return None
     rels = [repo_relative(root, cwd, name) for name in names if name]
     command = tool_input.get("command", "") if tool == "Bash" else ""
+    if tool == "Bash" and _is_readonly_confirm_command(command):
+        return None
     if tool == "Bash" and VERIFY_WRITE.search(command) and re.search(r"(?:^|\s)write(?:\s|$)", command):
         if not any(r.get("kind") == "verify-write" for r in pending_writes(root, True)):
             return deny("lucid-lab: confirm_writes is on, so `verify write` needs your confirmation. Run "
@@ -302,7 +330,7 @@ def confirm_denial(root, event, config):
     return None
 
 
-def resume_approval(root, config, event, wanted, *, tool_hash_seconds=None, write_json_fn=None):
+def resume_approval(root, config, event, wanted, *, tool_hash_seconds=None, write_json_fn=None, deadline=None):
     """Re-bind an unexpired, unchanged-input approved plan to the current session without re-grilling."""
     state_path = _g("state_path")
     path = state_path(root, "approvals", wanted + ".json")
@@ -318,7 +346,7 @@ def resume_approval(root, config, event, wanted, *, tool_hash_seconds=None, writ
         return ("lucid-lab: cannot resume plan {} because this event carried no session id; "
                 "a run is matched to its approval by session.".format(wanted))
     seconds = tool_hash_seconds if tool_hash_seconds is not None else _g("TOOL_HASH_SECONDS", 8)
-    budget = hash_budget(config, seconds)
+    budget = hash_budget(config, seconds, deadline=deadline)
     pins = record.get("pins") or {}
     changes, skipped = changed_pins(root, pins, budget, {})
     if changes:
@@ -386,13 +414,20 @@ def where_card(event, root, config, prompt):
             name or "this folder", type(error).__name__, error)
 
 
-def on_prompt(event, root, config):
+def on_prompt(event, root, config, deadline=None):
     """Typed `mode`, `focus` and `where` commands first; every other prompt goes to the existing handler, and while this session
     has an open focus a bare hint (or nothing) also carries the one advisory focus line."""
     prompt = event.get("prompt") or ""
     mode_mod = _g("mode_module")()
     if mode_mod.MODE_CMD.match(prompt):
-        return mode_mod.apply_command(root, prompt, session_id=event.get("session_id"), config=config, host=event.get("host"))
+        return mode_mod.apply_command(
+            root,
+            prompt,
+            session_id=event.get("session_id"),
+            config=config,
+            host=event.get("host"),
+            deadline=deadline,
+        )
     focus_module = _g("focus_module")
     if re.match(r"\s*focus\b", prompt, re.IGNORECASE):
         module = focus_module()
@@ -425,7 +460,7 @@ def on_prompt(event, root, config):
         card = where_card(event, root, config, prompt)
         if card:
             return {"decision": "block", "reason": card}
-    result = prompt_commands(event, root, config)
+    result = prompt_commands(event, root, config, deadline=deadline)
     if os.path.isdir(_g("state_path")(root, "focus")) and (
             result is None or str(result.get("systemMessage", "")).startswith("lucid-lab hint")):
         line = focus_module().context_line(root, event.get("session_id"))
@@ -436,7 +471,7 @@ def on_prompt(event, root, config):
     return result
 
 
-def prompt_commands(event, root, config, *, freeze_entry_fn=None, write_json_fn=None):
+def prompt_commands(event, root, config, *, freeze_entry_fn=None, write_json_fn=None, deadline=None):
     state_path = _g("state_path")
     read_json = _g("read_json")
     write_json = write_json_fn or _g("write_json")
@@ -478,7 +513,9 @@ def prompt_commands(event, root, config, *, freeze_entry_fn=None, write_json_fn=
         else:
             sid = event.get("session_id")
             goal = state_path(root, "goal", safe_session(sid) + ".json")
-            mode_module().set_mode(root, "mindful", session_id=sid, repo=True, activated_by="gate on")
+            mode_module().set_mode(
+                root, "mindful", session_id=sid, repo=True, activated_by="gate on", deadline=deadline
+            )
             if os.path.isfile(goal):
                 os.remove(goal)
             message = "lucid-lab: gate on for this repository. Gated runs need an approved plan again."
@@ -525,13 +562,16 @@ def prompt_commands(event, root, config, *, freeze_entry_fn=None, write_json_fn=
                     session_id=sid,
                     config=config,
                     host=event.get("host"),
+                    deadline=deadline,
                 )
             message = "lucid-lab: exploratory runs are no longer allowed in this session."
         return {"systemMessage": message,
                 "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
     freeze = FREEZE.match(prompt)
     if freeze:  # answered here, like `card`: the user reads the card, the agent does not
-        entry, shown = (freeze_entry_fn or _g("freeze_entry", freeze_entry))(root, config, freeze.group(1).lower())
+        fe = freeze_entry_fn or _g("freeze_entry", freeze_entry)
+        entry, shown = fe(root, config, freeze.group(1).lower(), deadline=deadline) if deadline is not None else fe(
+            root, config, freeze.group(1).lower())
         if entry:
             session = safe_session(event.get("session_id"))
             path = state_path(root, "pending", session + ".json")
@@ -541,7 +581,9 @@ def prompt_commands(event, root, config, *, freeze_entry_fn=None, write_json_fn=
         return {"decision": "block", "reason": shown}
     resume = APPROVE_RESUME.match(prompt)
     if resume:
-        message = resume_approval(root, config, event, resume.group(1).lower(), write_json_fn=write_json)
+        message = resume_approval(
+            root, config, event, resume.group(1).lower(), write_json_fn=write_json, deadline=deadline
+        )
         return {"systemMessage": message,
                 "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
     match = APPROVE.match(prompt)

@@ -7,12 +7,71 @@ file is there, or when the event cannot be read, so gate.py reports it as it alw
 """
 
 import json
-import math
 import os
 import re
 import sys
 import tempfile
 import time
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+try:
+    import watchdog  # noqa: E402
+except ImportError:  # standalone gate_run.py copy without sibling modules
+    import math as _math
+    import signal as _signal
+
+    class _FallbackWatchdog(object):
+        DEFAULT_LIMITS = {"prompt": 8, "tool": 8, "post": 17, "stop": 27, "start": 8, "end": 8}
+        WATCHDOG_DEADLINE = None
+
+        class Overrun(BaseException):
+            pass
+
+        @classmethod
+        def limit(cls, event_name, limits=None, default=15):
+            table = cls.DEFAULT_LIMITS if limits is None else limits
+            try:
+                scale = max(1.0, float(os.environ.get("LUCID_LAB_TEST_HOOK_SCALE", "1")))
+            except ValueError:
+                scale = 1.0
+            base = table[event_name] if limits is None else table.get(event_name, default)
+            return int(_math.ceil(base * scale))
+
+        @classmethod
+        def arm_watchdog(cls, event_name, limits=None):
+            table = cls.DEFAULT_LIMITS if limits is None else limits
+            if not hasattr(_signal, "SIGALRM") or event_name not in table:
+                cls.WATCHDOG_DEADLINE = None
+                return None
+            seconds = cls.limit(event_name, limits=table)
+            cls.WATCHDOG_DEADLINE = time.monotonic() + seconds
+
+            def expire(signum, frame):
+                raise cls.Overrun("the {} hook ran past {} s and was stopped".format(event_name, seconds))
+
+            _signal.signal(_signal.SIGALRM, expire)
+            _signal.alarm(seconds)
+            return cls.WATCHDOG_DEADLINE
+
+        @classmethod
+        def disarm_watchdog(cls):
+            cls.WATCHDOG_DEADLINE = None
+            try:
+                if hasattr(_signal, "SIGALRM"):
+                    return _signal.alarm(0)
+            except Exception:
+                pass
+            return 0
+
+        @classmethod
+        def remaining_seconds(cls):
+            if cls.WATCHDOG_DEADLINE is None:
+                return 0
+            return max(1, int(_math.ceil(cls.WATCHDOG_DEADLINE - time.monotonic())))
+
+    watchdog = _FallbackWatchdog
 
 
 def safe_cwd():
@@ -310,147 +369,11 @@ def error_output(name, error, cwd, event=None, host=None, root=None):
     return {"systemMessage": message + note}
 
 
-def opencode_exit_code(response):
-    """The exit code from an OpenCode shell tool result, or None.
-
-    The shell tool reports the outcome `completed` even for a nonzero exit and puts the code
-    in `metadata.exit`, mirrored in `output.exit`; the gate reads `exit_code`/`exitCode` keys.
-    A boolean is not a code. Anything else (a background task, a tool error) is a gap.
-    """
-    if not isinstance(response, dict):
-        return None
-    for holder in (response, response.get("metadata"), response.get("output")):
-        if isinstance(holder, dict):
-            code = holder.get("exit")
-            if isinstance(code, int) and not isinstance(code, bool):
-                return code
-    return None
-
-
-def opencode_event(event):
-    """Normalize one OpenCode V2 plugin payload into the gate's hook vocabulary.
-
-    The plugin sends OpenCode's own tool names (`shell`, `edit`, `write`, `patch`) and inputs;
-    the gate handles Bash, Edit, Write and apply_patch. A failed post event becomes
-    PostToolUseFailure with the error's message and metadata, so no exit status is read from a
-    path it does not describe; a shell result's `metadata.exit` becomes `exit_code`. Like the
-    rest of this file, it stays parseable by Python 3.6.
-    """
-    data = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
-    if event.get("tool_input") is not None and not isinstance(event.get("tool_input"), dict):
-        raise Unreadable("the OpenCode tool_input is not an object, so the tool call cannot be read")
-    name = event.get("tool_name", "")
-    if name == "shell":
-        event["tool_name"] = "Bash"
-        command = data.get("command", data.get("cmd", ""))
-        if isinstance(command, list):  # a list argv, quoted like the Codex path
-            import shlex
-            command = " ".join(shlex.quote(word) for word in command)
-        event["tool_input"] = dict(data, command=command)
-        if data.get("background") is True:
-            event["tool_input"]["run_in_background"] = True
-    elif name in ("edit", "write"):
-        event["tool_name"] = "Write" if name == "write" else "Edit"
-        target = data.get("filePath", data.get("path", data.get("file_path", "")))
-        if not isinstance(target, str) or not target:
-            raise Unreadable("the OpenCode {} call names no file path, so the write cannot be read".format(name))
-        event["tool_input"] = dict(data, file_path=target)
-    elif name == "patch":
-        event["tool_name"] = "apply_patch"
-        event["tool_input"] = dict(
-            data,
-            command=data.get("patchText") or data.get("patch") or data.get("command") or "",
-        )
-    if event.get("hook_event_name") == "PostToolUse" and event.get("status") == "error":
-        event["hook_event_name"] = "PostToolUseFailure"
-        error = event.get("error")
-        if isinstance(error, dict):
-            metadata = error.get("metadata")
-            event["tool_response"] = metadata if isinstance(metadata, dict) else {}
-            event["error"] = error.get("message") if isinstance(error.get("message"), str) else ""
-        elif error is not None:
-            event["error"] = str(error)
-    if event.get("hook_event_name") in ("PostToolUse", "PostToolUseFailure"):
-        code = opencode_exit_code(event.get("tool_response"))
-        if code is not None:
-            response = event.get("tool_response")
-            event["tool_response"] = dict(response, exit_code=code)
-    event.pop("status", None)
-    return event
-
-
-def antigravity_prompt_text(raw):
-    """Extract the user's typed text from lastUserInput or a <USER_REQUEST> transcript wrapper."""
-    if not isinstance(raw, str):
-        return ""
-    import re
-    match = re.search(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", raw, re.DOTALL)
-    return match.group(1).strip() if match else raw.strip()
-
-
-def antigravity_event(event, action):
-    """Normalize one Antigravity CLI/App/IDE hook payload into the gate's hook vocabulary."""
-    event.setdefault("session_id", event.get("conversationId"))
-    transcript = event.get("transcriptPath")
-    if isinstance(transcript, str) and transcript and not event.get("transcript_path"):
-        full = os.path.join(os.path.dirname(transcript), "transcript_full.jsonl")
-        event["transcript_path"] = full if os.path.isfile(full) else transcript
-    if action == "prompt" and "prompt" not in event:
-        event["prompt"] = antigravity_prompt_text(event.get("lastUserInput") or "")
-    if event.get("continuationActive") is True:
-        event.setdefault("stop_hook_active", True)
-    event.setdefault("hook_event_name", HOOK_EVENT.get(action))
-    call = event.get("toolCall") if isinstance(event.get("toolCall"), dict) else None
-    if call is not None or event.get("tool_name"):
-        call = call or {}
-        if call.get("args") is not None and not isinstance(call.get("args"), dict):
-            raise Unreadable("the Antigravity toolCall.args is not an object, so the tool call cannot be read")
-        raw_name = call.get("name") or event.get("tool_name") or ""
-        args = call.get("args") if isinstance(call.get("args"), dict) else (
-            event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {})
-        step_idx = event.get("stepIdx")
-        call_id = call.get("id") or event.get("tool_use_id") or (
-            "ag-step-{}".format(step_idx) if isinstance(step_idx, int) and not isinstance(step_idx, bool) else None)
-        if call_id:
-            event["tool_use_id"] = call_id
-        if raw_name == "run_command":
-            event["tool_name"] = "Bash"
-            command = args.get("CommandLine", args.get("command", ""))
-            if isinstance(args.get("Cwd"), str) and args["Cwd"]:
-                event["cwd"] = args["Cwd"]
-            ti = dict(args, command=command if isinstance(command, str) else "")
-            if (args.get("IsDaemon") is True or args.get("Blocking") is False
-                    or args.get("run_in_background") is True
-                    or (isinstance(event.get("tool_input"), dict) and event["tool_input"].get("run_in_background") is True)):
-                ti["run_in_background"] = True
-            event["tool_input"] = ti
-        elif raw_name in ("write_file", "write_to_file"):
-            target = args.get("Path", args.get("TargetFile", args.get("file_path", "")))
-            if not isinstance(target, str) or not target:
-                raise Unreadable("the Antigravity {} call names no file path, so the write cannot be read".format(raw_name))
-            event["tool_name"] = "Write"
-            event["tool_input"] = dict(args, file_path=target)
-        elif raw_name in ("edit_file", "replace_file_content", "multi_replace_file_content"):
-            target = args.get("Path", args.get("TargetFile", args.get("file_path", "")))
-            if not isinstance(target, str) or not target:
-                raise Unreadable("the Antigravity {} call names no file path, so the write cannot be read".format(raw_name))
-            event["tool_name"] = "Edit"
-            event["tool_input"] = dict(args, file_path=target)
-        elif raw_name == "apply_patch":
-            event["tool_name"] = "apply_patch"
-            event["tool_input"] = dict(args, command=args.get("command", args.get("patchText", args.get("patch", ""))))
-        elif raw_name in ("read_file", "view_file"):
-            target = args.get("Path", args.get("AbsolutePath", args.get("TargetFile", args.get("file_path", ""))))
-            event["tool_name"] = "Read"
-            event["tool_input"] = dict(args, file_path=target if isinstance(target, str) else "")
-    if action == "post" and isinstance(event.get("error"), str) and event["error"].strip():
-        event["hook_event_name"] = "PostToolUseFailure"
-    return event
-
-
-def run(argv):
+def run(argv, deadline=None):
     host = None
     original = list(argv)
+    if deadline is None:
+        deadline = watchdog.WATCHDOG_DEADLINE
     all_hooks = os.environ.get("LL_ALL_HOOKS") == "1"
     clean_argv = [argv[0]]
     i = 1
@@ -507,7 +430,10 @@ def run(argv):
     if isinstance(decoded, dict):
         if all_hooks and action in ("prompt", "tool", "post", "stop", "start", "end"):
             after = []
-            reply = with_notice(runtime.run_lifecycle(action, decoded, host=host, after=after), legacy)
+            reply = with_notice(
+                runtime.run_lifecycle(action, decoded, host=host, after=after, deadline=deadline),
+                legacy,
+            )
             if reply:
                 print(json.dumps(reply))
                 sys.stdout.flush()
@@ -533,66 +459,15 @@ def run(argv):
     if len(argv) == 2 and argv[1] not in ("prompt", "tool", "post", "stop"):
         return 0
     import gate
-    return gate.main(argv, text, root)
+    return gate.main(argv, text, root, deadline=deadline)
 
 
-LIMITS = {"prompt": 8, "tool": 8, "post": 17, "stop": 27, "start": 8, "end": 8}  # seconds: under hooks.json's limits
-WATCHDOG_DEADLINE = None
-
-
-def limit(event_name, limits=None, default=15):
-    """Watchdog seconds for this hook. The test runner sets LUCID_LAB_TEST_HOOK_SCALE (a number of at
-    least 1) so a loaded test machine does not trip the limit; a real host session never sets it."""
-    table = LIMITS if limits is None else limits
-    try:
-        scale = max(1.0, float(os.environ.get("LUCID_LAB_TEST_HOOK_SCALE", "1")))
-    except ValueError:
-        scale = 1.0
-    base = table[event_name] if limits is None else table.get(event_name, default)
-    return int(math.ceil(base * scale))
-
-
-class Overrun(BaseException):  # not Exception: gate.py's best-effort handlers must not swallow it
-    """The hook used its time; main reports it through error_output so the host sees a reply, not a timeout."""
-
-
-def arm_watchdog(event_name, limits=None):
-    """Raise Overrun in the main thread shortly before the host would kill the hook. A hook that the host
-    kills reads as a failed hook on every call; this one answers (fails open unless on_error is deny)."""
-    global WATCHDOG_DEADLINE
-    import signal
-    table = LIMITS if limits is None else limits
-    if not hasattr(signal, "SIGALRM") or event_name not in table:
-        WATCHDOG_DEADLINE = None
-        return
-
-    seconds = limit(event_name, limits=table)
-    WATCHDOG_DEADLINE = time.monotonic() + seconds
-
-    def expire(signum, frame):
-        raise Overrun("the {} hook ran past {} s and was stopped".format(event_name, seconds))
-    signal.signal(signal.SIGALRM, expire)
-    signal.alarm(seconds)
-
-
-def disarm_watchdog():
-    """Cancel any active SIGALRM watchdog and clear its deadline."""
-    global WATCHDOG_DEADLINE
-    WATCHDOG_DEADLINE = None
-    try:
-        import signal
-        if hasattr(signal, "SIGALRM"):
-            return signal.alarm(0)
-    except Exception:
-        pass
-    return 0
-
-
-def remaining_seconds():
-    """Whole seconds remaining before the armed watchdog expires, or 0 if unarmed."""
-    if WATCHDOG_DEADLINE is None:
-        return 0
-    return max(1, int(math.ceil(WATCHDOG_DEADLINE - time.monotonic())))
+LIMITS = watchdog.DEFAULT_LIMITS
+limit = watchdog.limit
+Overrun = watchdog.Overrun
+arm_watchdog = watchdog.arm_watchdog
+disarm_watchdog = watchdog.disarm_watchdog
+remaining_seconds = watchdog.remaining_seconds
 
 
 def reexec_python312(script_path, argv, raw_text, require_output=False):

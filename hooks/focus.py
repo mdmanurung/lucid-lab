@@ -36,13 +36,24 @@ def _state_dir():
         sys.path.insert(0, here)
 
 
+def _legacy_session_name(session_id):
+    """Pre-unification SHA-1 stem, used read-only when no canonical SHA-256 focus record exists yet."""
+    safe = re.sub(r"[^A-Za-z0-9_-]", "_", session_id)
+    return safe if safe == session_id else safe + "-" + hashlib.sha1(session_id.encode("utf-8")).hexdigest()[:8]
+
+
 def session_name(session_id):
     """The state file's name for a host session; a missing or placeholder id is refused, never shared."""
     if not isinstance(session_id, str) or not session_id.strip() or session_id.strip() == "unknown":
         raise FocusError("lucid-lab: no focus change: this host sent no session id, and a focus belongs to "
                          "one session.")
-    safe = re.sub(r"[^A-Za-z0-9_-]", "_", session_id)
-    return safe if safe == session_id else safe + "-" + hashlib.sha1(session_id.encode("utf-8")).hexdigest()[:8]
+    _state_dir()
+    import stateio
+    return stateio.safe_session(session_id)
+
+
+def _legacy_record_path(root, session_id):
+    return os.path.join(root, ".lucid-lab", "focus", _legacy_session_name(session_id) + ".json")
 
 
 def record_path(root, session_id):
@@ -55,7 +66,11 @@ def read(root, session_id):
     import json
     path = record_path(root, session_id)
     if not os.path.isfile(path):
-        return None
+        legacy = _legacy_record_path(root, session_id)
+        if legacy != path and os.path.isfile(legacy):
+            path = legacy
+        else:
+            return None
     try:
         with open(path, encoding="utf-8") as handle:
             record = json.load(handle)
@@ -84,7 +99,7 @@ def roots_of(config):
     """The top folders the gate gates (`gated_paths` like `analysis/**`), by default analysis and nbs."""
     found = []
     for pattern in (config or {}).get("gated_paths") or []:
-        head = re.split(r"[*?\[]", pattern, 1)[0].strip("/").split("/")[0]
+        head = re.split(r"[*?\[]", pattern, maxsplit=1)[0].strip("/").split("/")[0]
         if head and re.fullmatch(PART, head) and head not in found:
             found.append(head)
     return found or ["analysis"]

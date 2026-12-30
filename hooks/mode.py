@@ -27,6 +27,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import stateio  # noqa: E402
+import watchdog  # noqa: E402
 
 SCHEMA = "lucid-lab.mode.v1"
 SCHEMA_VERSION = 1
@@ -38,7 +39,7 @@ HEX8 = re.compile(r"^[0-9a-f]{8}$", re.IGNORECASE)
 MODE_CMD = re.compile(r"^\s*mode\s+(explore|mindful|status|preview|harness)(?:\s+([^\n]+?))?\s*[.!]?\s*$", re.IGNORECASE)
 MODE_NEAR = re.compile(r"^\s*mode(?:\s+(?:--?\w+|explor\w*|mindf\w*|stat\w*|prev\w*|harn\w*|auto|off|on))?\s*[.!]?\s*$", re.IGNORECASE)
 SPAWNS_TAIL_BYTES = 512 * 1024
-GIT_TIMEOUT = 1.5
+GIT_TIMEOUT = 4.0
 MAX_PARENT_DEPTH = 3
 AIRLOCK_IGNORE_PREFIXES = (".lucid-lab/", ".lucid-lab-artifacts/", "_explore/", "exp/")
 
@@ -119,12 +120,7 @@ HOST_CAPABILITIES = {
 
 def safe_session(session_id):
     """Match gate.safe_session so session state filenames stay identical across modules."""
-    if not session_id:
-        return "unknown"
-    name = re.sub(r"[^A-Za-z0-9_-]", "_", str(session_id))
-    if name == session_id:
-        return name
-    return "{}-{}".format(name, hashlib.sha256(str(session_id).encode("utf-8")).hexdigest()[:8])
+    return stateio.safe_session(session_id)
 
 
 def _read_json(path, default=None):
@@ -436,7 +432,7 @@ def _new_episode_id():
     return "exp-{}-{}".format(time.strftime("%Y%m%d"), os.urandom(3).hex())
 
 
-def _git_output(root, *args):
+def _git_output(root, *args, deadline=None):
     try:
         proc = subprocess.run(
             ["git", "-C", root] + list(args),
@@ -444,7 +440,7 @@ def _git_output(root, *args):
             stderr=subprocess.DEVNULL,
             encoding="utf-8",
             errors="replace",
-            timeout=GIT_TIMEOUT,
+            timeout=watchdog.remaining(deadline, GIT_TIMEOUT),
             env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"),
         )
     except (OSError, subprocess.SubprocessError):
@@ -452,26 +448,26 @@ def _git_output(root, *args):
     return proc.stdout if proc.returncode == 0 else None
 
 
-def _git_head(root):
-    out = _git_output(root, "rev-parse", "HEAD")
+def _git_head(root, deadline=None):
+    out = _git_output(root, "rev-parse", "HEAD", deadline=deadline)
     return out.strip() if out and out.strip() else None
 
 
-def current_branch(cwd):
+def current_branch(cwd, deadline=None):
     """Return current git branch name for `cwd`, or None if detached/non-git."""
-    out = _git_output(cwd, "rev-parse", "--abbrev-ref", "HEAD")
+    out = _git_output(cwd, "rev-parse", "--abbrev-ref", "HEAD", deadline=deadline)
     if not out:
         return None
     branch = out.strip()
     return None if not branch or branch == "HEAD" else branch
 
 
-def reentry_airlock(root, prev_state):
+def reentry_airlock(root, prev_state, deadline=None):
     """Concise summary of workspace edits/commits accumulated during an explore episode on return to mindful."""
     if not root or not isinstance(prev_state, dict) or prev_state.get("mode") != "explore":
         return None
     dirty = []
-    porcelain = _git_output(root, "status", "--porcelain")
+    porcelain = _git_output(root, "status", "--porcelain", deadline=deadline)
     if porcelain:
         for line in porcelain.splitlines():
             if len(line) < 4:
@@ -481,7 +477,7 @@ def reentry_airlock(root, prev_state):
                 continue
             dirty.append(rel)
     base_head = prev_state.get("explore_base_head")
-    now_head = _git_head(root) if base_head else None
+    now_head = _git_head(root, deadline=deadline) if base_head else None
     head_moved = bool(base_head and now_head and base_head != now_head)
     if not dirty and not head_moved:
         return None
@@ -563,7 +559,7 @@ def _append_explore_log(root, record):
         pass
 
 
-def set_mode(root, target_mode, session_id=None, repo=False, plan_scope=None, safety_floor="standard", activated_by=None):
+def set_mode(root, target_mode, session_id=None, repo=False, plan_scope=None, safety_floor="standard", activated_by=None, deadline=None):
     """Write or clear mode state and return (new_state, prev_state)."""
     prev = resolve(root, session_id)
     if target_mode == "explore":
@@ -580,7 +576,7 @@ def set_mode(root, target_mode, session_id=None, repo=False, plan_scope=None, sa
             "episode_id": _new_episode_id(),
             "plan_scope": plan_scope,
             "safety_floor": safety_floor,
-            "explore_base_head": _git_head(root),
+            "explore_base_head": _git_head(root, deadline=deadline),
             "activated_at": now,
             "activated_by": activated_by or ("mode explore --repo" if repo else "mode explore"),
         }
@@ -869,7 +865,7 @@ def format_status(root, session_id=None, config=None, host=None):
     return "\n".join(lines)
 
 
-def apply_command(root, prompt, session_id=None, config=None, host=None):
+def apply_command(root, prompt, session_id=None, config=None, host=None, deadline=None):
     """Handle a typed `mode ...` command inside UserPromptSubmit / PreInvocation."""
     verb, opts, err = parse_command(prompt)
     if verb is None:
@@ -946,6 +942,7 @@ def apply_command(root, prompt, session_id=None, config=None, host=None):
             plan_scope=plan_scope,
             safety_floor=opts.get("safety_floor") or "standard",
             activated_by=prompt.strip(),
+            deadline=deadline,
         )
         scope_desc = (
             "this repository (all sessions without a session override)" if opts.get("repo")
@@ -978,7 +975,10 @@ def apply_command(root, prompt, session_id=None, config=None, host=None):
         }
 
     # verb == "mindful"
-    new_st, prev_st = set_mode(root, "mindful", session_id=session_id, repo=bool(opts.get("repo")), activated_by=prompt.strip())
+    new_st, prev_st = set_mode(
+        root, "mindful", session_id=session_id, repo=bool(opts.get("repo")),
+        activated_by=prompt.strip(), deadline=deadline,
+    )
     if new_st["mode"] == "explore":
         msg = (
             "lucid-lab {}: repo-wide explore is still active (no session ID to scope a per-session override). "
@@ -988,7 +988,7 @@ def apply_command(root, prompt, session_id=None, config=None, host=None):
             "systemMessage": msg,
             "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": msg},
         }
-    airlock = reentry_airlock(root, prev_st)
+    airlock = reentry_airlock(root, prev_st, deadline=deadline)
     msg = "lucid-lab {}: mindful harness active. Gated runs require an approved plan again.".format(badge(new_st, config))
     if not opts.get("repo") and prev_st.get("source") in ("repo", "legacy_off"):
         msg += " (Session override only; other sessions remain in repo-wide explore until `mode mindful --repo`.)"

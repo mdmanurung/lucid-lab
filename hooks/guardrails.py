@@ -1619,6 +1619,54 @@ def _find_transcript_record(records, step_idx):
     return None
 
 
+_WF_HEADER_RE = re.compile(r"^\s*#\s*workflow\s*:\s*([A-Za-z0-9_.-]+)\s*$", re.IGNORECASE | re.MULTILINE)
+
+
+def _derive_workflow_hint(args, cwd, models_doc):
+    """Derive a dotted workflow key (matching `models_doc["workflows"]`) from `run_workflow` args.
+
+    Precedence:
+      1. Explicit `args.get("Workflow")` (e.g. `"arena.harvester"`)
+      2. `# workflow: <key>` comment header in inline `Script` or `ScriptPath` file (first 20 lines)
+      3. `Path(ScriptPath).stem` matched against keys or prefixes in `models_doc["workflows"]`
+    Returns None when no structured key can be derived (never passes a raw filesystem path).
+    """
+    explicit = args.get("Workflow")
+    if isinstance(explicit, str) and explicit.strip():
+        return explicit.strip()
+
+    head_text = None
+    if isinstance(args.get("Script"), str) and args["Script"].strip():
+        head_text = "\n".join(args["Script"].splitlines()[:20])
+    elif isinstance(args.get("ScriptPath"), str) and args["ScriptPath"].strip():
+        script_path = args["ScriptPath"]
+        resolved = script_path if os.path.isabs(script_path) else os.path.join(cwd, script_path)
+        if os.path.isfile(resolved) and not os.path.islink(resolved):
+            try:
+                with open(resolved, encoding="utf-8", errors="replace") as handle:
+                    head_text = "".join(handle.readline() for _ in range(20))
+            except OSError:
+                head_text = None
+    if head_text:
+        m = _WF_HEADER_RE.search(head_text)
+        if m:
+            return m.group(1)
+
+    script_path = args.get("ScriptPath")
+    if isinstance(script_path, str) and script_path.strip():
+        stem = os.path.splitext(os.path.basename(script_path.strip()))[0]
+        workflows = models_doc.get("workflows") if isinstance(models_doc, dict) and isinstance(models_doc.get("workflows"), dict) else {}
+        if stem:
+            for cand in (stem, stem.replace("-", "_"), stem.replace("_", "."), stem.replace("-", ".")):
+                if cand in workflows:
+                    return cand
+            prefixes = {k.split(".", 1)[0] for k in workflows if "." in k}
+            for cand in (stem, stem.replace("-", "_")):
+                if cand in prefixes:
+                    return cand
+    return None
+
+
 def _record_spawn(payload, gate_root, records):
     call = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
     tool_name = call.get("name") or ""
@@ -1658,7 +1706,8 @@ def _record_spawn(payload, gate_root, records):
 
     models_doc, _err = model_tier.load_models_doc(gate_root)
     role_hint = args.get("name") if tool_name == "swarm" else None
-    wf_hint = args.get("ScriptPath") if tool_name == "run_workflow" else None
+    wf_cwd = payload.get("cwd") or gate_root
+    wf_hint = _derive_workflow_hint(args, wf_cwd, models_doc) if tool_name == "run_workflow" else None
     tier, tier_source = model_tier.resolve_tier(models_doc, role=role_hint, workflow=wf_hint)
 
     plan_hash = None

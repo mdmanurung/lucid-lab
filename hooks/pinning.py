@@ -19,6 +19,7 @@ if _HERE not in sys.path:
 
 from plantable import covered_scripts, plan_rows
 from shellwords import repo_relative
+import watchdog
 
 MAX_FOLDER_FILES = 5000
 MAX_SNAPSHOT = 256 * 1024  # bytes; a larger script is pinned, but a change shows hashes only
@@ -44,7 +45,7 @@ def _g(name, default=None):
     return getattr(mod, name)
 
 
-def hash_budget(config, most=None, *, tool_hash_seconds=None):
+def hash_budget(config, most=None, *, tool_hash_seconds=None, deadline=None):
     """Bytes this hook call may still read to hash files, and when it must stop: `pin_seconds`, or `most`
     seconds when that is shorter. Hooks time out at 10-30 s, and data often sits on a network filesystem."""
     if most is None and tool_hash_seconds is not None:
@@ -52,6 +53,7 @@ def hash_budget(config, most=None, *, tool_hash_seconds=None):
     seconds = float(config["pin_seconds"])
     if most is not None:
         seconds = min(seconds, most)
+    seconds = watchdog.remaining(deadline, seconds)
     return {"bytes": float(config["pin_hash_mb"]) * 1024 * 1024, "deadline": time.time() + seconds}
 
 
@@ -216,7 +218,7 @@ def unread_lines(root, text):
     return lines
 
 
-def pin_inputs(root, text, config, *, fingerprint_fn=None):
+def pin_inputs(root, text, config, *, fingerprint_fn=None, deadline=None):
     """Return (pins, outside). pins maps repo paths to fingerprints; it is None
     when the plan has no `Inputs:` line. A word without a slash counts only if
     it names an existing file, so prose on the line is skipped. What read_inputs
@@ -224,7 +226,7 @@ def pin_inputs(root, text, config, *, fingerprint_fn=None):
     words = _g("read_inputs")(text, root)[0]
     if words is None:
         return None, []
-    budget = hash_budget(config)
+    budget = hash_budget(config, deadline=deadline)
     fp = fingerprint_fn or _g("fingerprint", fingerprint)
     pins, outside = {}, []
     for word in words:
@@ -309,9 +311,9 @@ def keep_snapshot(root, rel, pin):
         os.replace(tmp, target)
 
 
-def pin_scripts(root, text, config, *, fingerprint_fn=None):
+def pin_scripts(root, text, config, *, fingerprint_fn=None, deadline=None):
     """Fingerprint (and snapshot) each existing script the plan covers."""
-    budget = hash_budget(config)
+    budget = hash_budget(config, deadline=deadline)
     fp = fingerprint_fn or _g("fingerprint", fingerprint)
     pins = {}
     for rel in covered_scripts(root, text, config):
@@ -486,13 +488,13 @@ def repin_scripts(root, repins, budget, session_id, commit=True, *, fingerprint_
     return notes
 
 
-def script_lines(root, scripts, config):
+def script_lines(root, scripts, config, *, deadline=None):
     """The approval card's script section: what is pinned and what changed since a plan approved it."""
-    pinned, changed, diff = script_state(root, scripts, config)
+    pinned, changed, diff = script_state(root, scripts, config, deadline=deadline)
     return pinned + changed + diff
 
 
-def script_state(root, scripts, config, *, fingerprint_fn=None):
+def script_state(root, scripts, config, *, fingerprint_fn=None, deadline=None):
     """(pinned lines, changed summary, diff lines) of the scripts section."""
     approvals = _g("active_approvals")(root, config)
     read_script_pins = _g("read_script_pins")
@@ -502,7 +504,7 @@ def script_state(root, scripts, config, *, fingerprint_fn=None):
     for record in approvals or []:  # scripts pinned at a first run, still on disk
         for rel in read_script_pins(root, record["hash"]):
             if rel not in now_all and os.path.isfile(os.path.join(root, rel)):
-                now_all[rel] = fp(os.path.join(root, rel), hash_budget(config))
+                now_all[rel] = fp(os.path.join(root, rel), hash_budget(config, deadline=deadline))
     if not now_all:
         return [], [], []
     lines = (["  Scripts pinned"] + bullets("{} ({})".format(rel, method(pin))
