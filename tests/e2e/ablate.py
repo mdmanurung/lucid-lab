@@ -29,9 +29,9 @@ ABLATIONS = [
     ("A-4", "verify", "return value if value.is_finite() else None", "return value", "V-31"),
     ("A-5", "verify", 'report.add("block", "{} failed: {}".format(who, one["reason"]))',
      '(lambda *a: None)("block", "{} failed: {}".format(who, one["reason"]))', "V-02c"),
-    ("A-6", "gate", '"pins_checked": (launch_match == "matched" and bool(records) and not explore',
-     '"pins_checked": (bool(records) and not explore', "F-02"),
-    ("A-7", "gate", 'cells = lambda row: tuple(comparison_text(cell) for cell in row["cells"])',
+    ("A-6", "gate", '"pins_checked": (launch_match == "matched" and bool(records) and not is_explore_run',
+     '"pins_checked": (bool(records) and not is_explore_run', "F-02"),
+    ("A-7", "cards", 'cells = lambda row: tuple(comparison_text(cell) for cell in row["cells"])',
      'cells = lambda row: tuple(clean(cell) for cell in row["cells"])', "F-03"),
     ("A-8", "verify", 'report.add("gap", "{}: {} not checked: resolving citations needs',
      '(lambda *a: None)("gap", "{}: {} not checked: resolving citations needs', "V-33"),
@@ -39,11 +39,11 @@ ABLATIONS = [
     # (A-14), the explore grant (A-15), on_error (A-16), and the unresolved-operand rule (A-17)
     ("A-9", "gate", '    if writes_state(command, root, event.get("cwd") or root) or shell_patch_writes_state(\n',
      '    if False and writes_state(command, root, event.get("cwd") or root) or shell_patch_writes_state(\n', "G-04"),
-    ("A-10", "gate", "    if head in SHELLS and any(SHELL_C.match(t) for t in args):\n", "    if False:\n", "G-09"),
-    ("A-11", "gate", '    if head == "git":\n        return git_wipes_state(args, ancestor)\n',
+    ("A-10", "shell_writes", "    if head in SHELLS and any(SHELL_C.match(t) for t in args):\n", "    if False:\n", "G-09"),
+    ("A-11", "shell_writes", '    if head == "git":\n        return git_wipes_state(args, ancestor)\n',
      '    if False:\n        return git_wipes_state(args, ancestor)\n', "G-10"),
-    ("A-12", "gate", 'APPROVE = re.compile(r"^\\s*approve(?:', 'APPROVE = re.compile(r".*approve(?:', "G-11"),
-    ("A-13", "gate", '(\\d{1,4}))?\\s*[.!]?\\s*$", re.IGNORECASE)', '(\\d{1,4}))?\\s*[.!]?.*$", re.IGNORECASE)',
+    ("A-12", "prompt_router", 'APPROVE = re.compile(r"^\\s*approve(?:', 'APPROVE = re.compile(r".*approve(?:', "G-11"),
+    ("A-13", "prompt_router", '(\\d{1,4}))?\\s*[.!]?\\s*$", re.IGNORECASE)', '(\\d{1,4}))?\\s*[.!]?.*$", re.IGNORECASE)',
      "G-11"),
     ("A-14", "gate", '(session_id is None or bool(session_id) and record.get("session_id") == session_id)',
      "True", "G-12"),
@@ -69,7 +69,7 @@ def patched(tmp, target, old, new):
         entry = path
     else:
         shutil.copytree(os.path.dirname(harness.GATE_RUN), os.path.join(tmp, "hooks"), ignore=shutil.ignore_patterns("__pycache__"))
-        path = os.path.join(tmp, "hooks", "gate_run.py" if target == "gate_run" else "gate.py")
+        path = os.path.join(tmp, "hooks", target + ".py")
         entry = os.path.join(tmp, "hooks", os.path.basename(harness.GATE_RUN))
     with open(path, encoding="utf-8") as handle:
         text = handle.read()
