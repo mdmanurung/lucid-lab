@@ -316,20 +316,6 @@ _STATIC_MANAGED_SCRIPT_RELPATHS = frozenset(
         "upsert_table_row.py",
         "validate_review_report.py",
         "validate_structure.py",
-        "knowledge_map/__main__.py",
-        "knowledge_map/build_graph.py",
-        "knowledge_map/build_vault.py",
-        "knowledge_map/cli.py",
-        "knowledge_map/concept_labeler.py",
-        "knowledge_map/concept_registry.py",
-        "knowledge_map/extract_entries.py",
-        "knowledge_map/extract_logs.py",
-        "knowledge_map/graph_model.py",
-        "knowledge_map/link_entries.py",
-        "knowledge_map/link_logs.py",
-        "knowledge_map/propose_concepts.py",
-        "knowledge_map/propose_model.py",
-        "knowledge_map/render_views.py",
     }
 )
 

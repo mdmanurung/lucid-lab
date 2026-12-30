@@ -99,7 +99,7 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: |
-          pip install pytest pytest-xdist pyyaml pandas jsonschema h5py scikit-learn playwright "scitexlintr>=0.2"
+          pip install pytest pytest-xdist pyyaml pandas jsonschema h5py playwright "scitexlintr>=0.2"
           python -m playwright install --with-deps chromium
           sudo apt-get install -y poppler-utils
       - name: Validate shared skill frontmatter and Codex metadata
@@ -159,10 +159,7 @@ jobs:
           test -f hooks/codex.json
           test -x hooks/mycelium-codex-dispatch.sh
       - name: Python tests
-        run: pytest -q -n auto --dist worksteal skills/core/scripts --ignore=skills/core/scripts/knowledge_map
-      - name: Knowledge-map tests (flat imports, so their own run)
-        if: ${{ !cancelled() }}  # reported even when an earlier test step fails
-        run: pytest -q skills/core/scripts/knowledge_map
+        run: pytest -q -n auto --dist worksteal skills/core/scripts
       - name: Hook tests
         if: ${{ !cancelled() }}
         run: |
@@ -203,7 +200,7 @@ jobs:
       - name: Install full release-gate dependencies (tag)
         if: ${{ startsWith(github.ref, 'refs/tags/v') }}
         run: |
-          pip install --quiet h5py pytest pytest-xdist pyyaml pandas jsonschema scikit-learn playwright "scitexlintr>=0.2" -r docs/requirements.txt
+          pip install --quiet h5py pytest pytest-xdist pyyaml pandas jsonschema playwright "scitexlintr>=0.2" -r docs/requirements.txt
           python -m playwright install --with-deps chromium
           sudo apt-get install -y poppler-utils
       - name: Full release gate (tag)

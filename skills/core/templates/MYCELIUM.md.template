@@ -27,12 +27,10 @@ the installed bundle path changes.
 ### Core (auto-installed)
 
 - **robust-analysis** — Defensive execution practices: strict error handling, data validation checks, parameter sensitivity sweeps, null hypothesis testing, adversarial self-challenge. See `.living/conventions/robust-analysis/analysis-conventions.md` for the entry point.
-- **report-generator** — Structured LaTeX PDF report generation. See `.living/conventions/report-generator/analysis-conventions.md` for the workflow.
-- **idea-generator** — Persona-based creative ideation for new analysis directions. See `.living/conventions/idea-generator/analysis-conventions.md` for the entry point.
 
 ### Domain (opt-in)
 
-No domain conventions installed yet. Install with mycelium's `install-convention` mode (e.g., "install bioinformatics conventions").
+No domain conventions installed yet. Install with mycelium's `install-convention` mode (e.g., "install report-generator conventions" or "install bioinformatics conventions").
 
 ## Repository Structure
 
@@ -50,9 +48,7 @@ No domain conventions installed yet. Install with mycelium's `install-convention
     ├── conventions.md              — Repo-specific overrides
     ├── conventions/                — Installed convention packs
     │   ├── ACTIVE_CONVENTIONS.yaml
-    │   ├── robust-analysis/
-    │   ├── report-generator/
-    │   └── idea-generator/
+    │   └── robust-analysis/
     ├── generated-conventions/      — Conventions crystallized from learnings
     ├── log/                        — Append-only event log
     │   └── LOG_REGISTRY.md

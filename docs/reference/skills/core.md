@@ -10,7 +10,7 @@ Invoke with `/lucid-lab:core [mode]` (Claude Code, OpenCode, Antigravity) or `$l
 
 | Mode | Purpose | Notes |
 |---|---|---|
-| `living-init` | Scaffold `.living/`, `MYCELIUM.md`, `CLAUDE.md`, `AGENTS.md`, manifests, core convention packs (`robust-analysis`, `report-generator`, `idea-generator`), linter/workflow config, and `.living/claims.json` | Also answers to `init`; asks before writing `.claude/settings.local.json` hooks. |
+| `living-init` | Scaffold `.living/`, `MYCELIUM.md`, `CLAUDE.md`, `AGENTS.md`, manifests, core convention pack (`robust-analysis`; `report-generator` is opt-in), linter/workflow config, and `.living/claims.json` | Also answers to `init`; asks before writing `.claude/settings.local.json` hooks. |
 | `install-convention` | Copy a domain pack from `network/conventions/` into `.living/conventions/` and register it in `ACTIVE_CONVENTIONS.yaml` | Never hand-edit `ACTIVE_CONVENTIONS.yaml`. |
 | `crystallize` | Surface recurring patterns (3+ entries) from `.living/learnings.md` and `.living/decisions.md` and draft local conventions | Uses `detect_recurrence.py`. |
 | `crystallize-findings` | Extract empirical findings from `.living/log/`, gate via `.living/claims.json`, and update `.living/findings/FINDINGS_REGISTRY.md` | Never crystallizes `open` or `retracted` claims. |

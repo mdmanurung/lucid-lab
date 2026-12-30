@@ -6,7 +6,6 @@ import re
 import subprocess
 import sys
 import time
-import types
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -19,12 +18,6 @@ import yaml
 HOOKS_DIR = Path(__file__).resolve().parent.parent / "hooks"
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 PLUGIN_HOOKS_DIR = PLUGIN_ROOT / "hooks"
-KNOWLEDGE_MAP_DIR = Path(__file__).resolve().parent / "knowledge_map"
-if str(KNOWLEDGE_MAP_DIR) not in sys.path:
-    sys.path.insert(0, str(KNOWLEDGE_MAP_DIR))
-
-from concept_labeler import llm_label
-from propose_model import ClusterSummary
 
 pytestmark = pytest.mark.platform
 
@@ -407,41 +400,6 @@ def test_codex_cli_can_drive_optional_index_summary(monkeypatch):
     assert command[:2] == ["/usr/local/bin/codex", "exec"]
     assert "--ephemeral" in command
     assert "read-only" in command
-
-
-def test_codex_cli_can_drive_optional_concept_labeling():
-    summary = ClusterSummary(
-        cluster_id=1,
-        entry_ids=["e-00001"],
-        size=1,
-        families=["learnings"],
-        projects=["demo"],
-        rep_titles=["Prompt caching"],
-        rep_bodies=["Cache stable prefixes."],
-        tfidf_terms=["cache", "prompt"],
-    )
-    seen = {}
-
-    def fake_run(command, **kwargs):
-        seen["command"] = command
-        return types.SimpleNamespace(
-            returncode=0,
-            stdout=json.dumps(
-                {
-                    "slug": "prompt-caching",
-                    "label": "Prompt Caching",
-                    "definition": "Caching stable prompt prefixes.",
-                    "keywords": ["cache", "prompt", "prefix"],
-                    "aliases": [],
-                }
-            ),
-            stderr="",
-        )
-
-    result = llm_label(summary, claude_bin="/usr/local/bin/codex", run=fake_run)
-    assert result is not None
-    assert result.slug == "prompt-caching"
-    assert seen["command"][:2] == ["/usr/local/bin/codex", "exec"]
 
 
 def test_init_uses_plugin_bundled_codex_hooks_and_agent_guidance(tmp_path, capsys):
@@ -2141,7 +2099,6 @@ def test_codex_post_tool_use_ignores_mycelium_structure_validator(tmp_path):
         "upsert_table_row.py",
         "crystallize_findings.py",
         "extract_data_lineage.py",
-        "knowledge_map/cli.py",
     ],
 )
 def test_codex_post_tool_use_ignores_mycelium_control_plane_utilities(

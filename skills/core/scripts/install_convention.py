@@ -82,7 +82,7 @@ def copy_convention(network_dir: Path, name: str, target_dir: Path):
         print(f"  Updating existing installation at {dest}")
         shutil.rmtree(dest)
 
-    shutil.copytree(source, dest)
+    shutil.copytree(source, dest, ignore=shutil.ignore_patterns("html-example"))
 
     copied = [f for f in sorted(dest.rglob("*")) if f.is_file()]
     print(f"  Copied {len(copied)} files to {dest}")

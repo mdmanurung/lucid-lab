@@ -18,19 +18,18 @@ Detailed step-by-step protocols for `/lucid-lab:core` modes. Resolve `skills/` a
 1. Check if repo already has `.living/` directory.
 2. **New repo**: Run full scaffold using `skills/core/scripts/init_repo.py`.
 3. **Existing repo**: Run in restructure mode — audit current structure, propose migration plan, ask user to confirm before proceeding.
-4. **Auto-install core convention packs**: Scan `network/conventions/*/CONVENTION_PACK.yaml` for packs with `core: true` and install each using `skills/core/scripts/install_convention.py` (`robust-analysis`, `report-generator`, `idea-generator`).
+4. **Auto-install core convention packs**: Scan `network/conventions/*/CONVENTION_PACK.yaml` for packs with `core: true` and install each using `skills/core/scripts/install_convention.py` (`robust-analysis`).
 4a. **Scientific linters (ask, recommend yes)**: `scilintr` (Python/CRAN) and `scitexlintr`. Record answer with `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/setup_linters.py enable` or `disable` (writes `.living/linters.json`). Check versions with `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/check_linter_versions.py scilintr "scitexlintr>=0.2"`.
 4b. **Workflow tool (ask)**: Snakemake, DVC, or neither. Run `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/setup_workflow.py status` (exit 0 = already chosen; exit 2 = choose via `choose snakemake|dvc|none`, writing `.living/workflow.json`). See `skills/core/references/workflow-guide.md`.
 4c. **Claim ledger (ask in plain text, strongly recommend yes)**: If `.living/claims.json` does not exist, strongly recommend initializing it with `<skill-dir>/../../hooks/llpy <skill-dir>/scripts/claim_ledger.py init --repo <project-root>` (see `skills/core/references/claim-ledger.md`). Log opt-out in `.living/decisions.md` if declined.
-5. **Set up skillpacks directory**: Create `skillpacks/` with `.gitignore` and `README.md` for external reference repos (`scientific-agent-skills`, `bioSkills`, `Autonomous-Science`).
-6. Ask which **domain** conventions to install from `network/conventions/` (`bioinformatics`, `image-analysis`, `skill-bridge`, `manuscript-reproducibility`).
-7. Generate canonical `MYCELIUM.md` guidance plus `CLAUDE.md` and `AGENTS.md` adapters using `skills/core/scripts/init_repo.py`.
-8. Generate `ENVIRONMENTS_INSTALLATIONS.md` and top-level manifests (`ANALYSIS_MANIFEST.md`, `DATA_MANIFEST.md`, `ALGORITHM_MANIFEST.md`, `REFERENCE_MANIFEST.md`).
-9. Initialize `.living/` (`decisions.md`, `learnings.md`, `conventions.md`, `log/LOG_REGISTRY.md`, `outputs/knowledge-transfers/`).
-10. **Bootstrap knowledge system**: If `~/.mycelium/knowledge/` does not exist, run `skills/core/scripts/init_knowledge.py`, then `skills/core/scripts/generate_index.py --summary-heuristic`.
-11. Create `todo/` with `TODO_REGISTRY.md` and `TODO_ITEM_TEMPLATE.md` (from `skills/core/templates/TODO_ITEM_TEMPLATE.md`).
-12. Run `skills/core/scripts/validate_structure.py` to confirm everything is valid.
-13. **Codex only**: After any plugin install or upgrade, remind the user to review and trust the bundled plugin hooks in Codex desktop app (Settings -> Hooks) and restart Codex.
+5. Ask which **opt-in / domain** conventions to install from `network/conventions/` (`report-generator`, `bioinformatics`, `image-analysis`, `manuscript-reproducibility`).
+6. Generate canonical `MYCELIUM.md` guidance plus `CLAUDE.md` and `AGENTS.md` adapters using `skills/core/scripts/init_repo.py`.
+7. Generate `ENVIRONMENTS_INSTALLATIONS.md` and top-level manifests (`ANALYSIS_MANIFEST.md`, `DATA_MANIFEST.md`, `ALGORITHM_MANIFEST.md`, `REFERENCE_MANIFEST.md`).
+8. Initialize `.living/` (`decisions.md`, `learnings.md`, `conventions.md`, `log/LOG_REGISTRY.md`, `outputs/knowledge-transfers/`).
+9. **Bootstrap knowledge system**: If `~/.mycelium/knowledge/` does not exist, run `skills/core/scripts/init_knowledge.py`, then `skills/core/scripts/generate_index.py --summary-heuristic`.
+10. Create `todo/` with `TODO_REGISTRY.md` and `TODO_ITEM_TEMPLATE.md` (from `skills/core/templates/TODO_ITEM_TEMPLATE.md`).
+11. Run `skills/core/scripts/validate_structure.py` to confirm everything is valid.
+12. **Codex only**: After any plugin install or upgrade, remind the user to review and trust the bundled plugin hooks in Codex desktop app (Settings -> Hooks) and restart Codex.
 
 **References**: `skills/core/references/folder-structure.md`, `skills/core/references/environment-setup.md`.
 

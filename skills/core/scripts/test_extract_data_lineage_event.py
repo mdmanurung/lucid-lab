@@ -459,7 +459,6 @@ def test_every_bundled_core_helper_is_excluded_from_detection(tmp_path: Path) ->
         "crystallize_findings.py",
         "extract_data_lineage.py",
         "extract_data_lineage_event.py",
-        "knowledge_map/cli.py",
     ],
 )
 def test_issue_69_omitted_helpers_are_excluded(tmp_path: Path, helper: str) -> None:
@@ -490,7 +489,6 @@ def test_relative_managed_helper_after_cd_is_excluded(tmp_path: Path) -> None:
         # PR #70): a path shape alone is not trusted identity.
         "skills/core/scripts/crystallize_findings.py",
         "skills/core/scripts/recall_lessons.py",
-        "skills/core/scripts/knowledge_map/cli.py",
     ],
 )
 def test_same_named_user_script_elsewhere_is_still_analysis(

@@ -307,18 +307,13 @@ def test_flat_legacy_transaction_is_never_adopted_by_the_cli(home):
     assert not (state / "mycelium-read-access.log").exists()
 
 
-@pytest.mark.parametrize("module", ["generate_index", "concept_labeler"])
-def test_cli_host_never_launches_an_external_agent_cli(monkeypatch, module):
+def test_cli_host_never_launches_an_external_agent_cli(monkeypatch):
     import importlib
-    monkeypatch.syspath_prepend(str(Path(__file__).with_name("knowledge_map")))
     monkeypatch.setenv("MYCELIUM_HOOK_HOST", ag.CLI_HOST)
     monkeypatch.setenv("MYCELIUM_AGENT_CLI", "claude")
-    mod = importlib.import_module(module)
-    if module == "generate_index":
-        with pytest.raises(FileNotFoundError, match="Antigravity"):
-            mod._agent_cli_command()
-    else:
-        assert mod._resolve_agent_cli() is None
+    mod = importlib.import_module("generate_index")
+    with pytest.raises(FileNotFoundError, match="Antigravity"):
+        mod._agent_cli_command()
 
 
 # ---- Real shared hooks end to end: observation, lineage, Stop-time recovery -----------------------

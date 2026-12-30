@@ -432,6 +432,5 @@ The absorbed Mycelium living layer lives directly under `skills/core/`, `skills/
 The `Living layer tests` job in CI runs its tests. To run the Python ones by hand, use an environment with `pytest pytest-xdist pyyaml pandas jsonschema h5py`:
 
 ```bash
-python3 -m pytest skills/core/scripts --ignore=skills/core/scripts/knowledge_map -q -n 8
-python3 -m pytest skills/core/scripts/knowledge_map -q   # also needs numpy and scikit-learn
+python3 -m pytest skills/core/scripts -q -n 8
 ```

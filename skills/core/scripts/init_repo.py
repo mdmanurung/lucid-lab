@@ -45,7 +45,6 @@ MANAGED_INIT_DIRECTORIES = (
     "data/processed",
     "data/metadata",
     "reference_material",
-    "skillpacks",
     "todo",
 )
 
@@ -65,8 +64,6 @@ MANAGED_INIT_FILES = (
     "reference_material/REFERENCE_MANIFEST.md",
     "todo/TODO_REGISTRY.md",
     "todo/TODO_ITEM_TEMPLATE.md",
-    "skillpacks/.gitignore",
-    "skillpacks/README.md",
     "ENVIRONMENTS_INSTALLATIONS.md",
     "MYCELIUM.md",
     "CLAUDE.md",
@@ -90,7 +87,7 @@ def parse_args():
     parser.add_argument(
         "--restructure",
         action="store_true",
-        help="Restructure an existing repo instead of creating from scratch",
+        help="Audit an existing repo and print read-only manual git mv commands (makes no changes)",
     )
     return parser.parse_args()
 
@@ -608,66 +605,6 @@ def create_living_layer(target_dir: Path):
         print("  Created: .living/conventions/ACTIVE_CONVENTIONS.yaml")
 
 
-def create_skillpacks(target_dir: Path):
-    """Create the skillpacks/ directory with .gitignore and README.
-
-    Skill packs are external git repos cloned into skillpacks/ for use by
-    the skill-bridge convention. They are NOT installed as agent skill packs —
-    they sit inert on disk and are read on demand by convention-routed workflows.
-    """
-    skillpacks_dir = ensure_safe_project_directory(
-        target_dir, "skillpacks", create=True
-    )
-
-    gitignore_path = skillpacks_dir / ".gitignore"
-    if _write_text_if_missing(
-        gitignore_path,
-        "# Skill pack repos are cloned here but NOT tracked by this project's git.\n"
-        "# They are their own git repos and should be updated independently.\n"
-        "#\n"
-        "# To set up:\n"
-        "#   cd skillpacks/\n"
-        "#   git clone https://github.com/K-Dense-AI/scientific-agent-skills.git\n"
-        "#   git clone https://github.com/GPTomics/bioSkills.git\n"
-        "#   git clone https://github.com/arjunrajlaboratory/Autonomous-Science.git\n"
-        "#\n"
-        "# These repos are inert reference libraries. Do NOT install them as\n"
-        "# agent skill packs. The skill-bridge convention reads specific files\n"
-        "# from them on demand.\n\n"
-        "*\n"
-        "!.gitignore\n"
-        "!README.md\n",
-    ):
-        print("  Created: skillpacks/.gitignore")
-
-    readme_path = skillpacks_dir / "README.md"
-    if _write_text_if_missing(
-        readme_path,
-        "# Skill Packs\n\n"
-        "External skill repositories cloned here for use by the `skill-bridge` convention pack. "
-        "These are **inert reference libraries** — never installed as agent skill packs.\n\n"
-        "## Setup\n\n"
-        "```bash\n"
-        "cd skillpacks/\n"
-        "git clone https://github.com/K-Dense-AI/scientific-agent-skills.git\n"
-        "git clone https://github.com/GPTomics/bioSkills.git\n"
-        "git clone https://github.com/arjunrajlaboratory/Autonomous-Science.git\n"
-        "```\n\n"
-        "## Updating\n\n"
-        "```bash\n"
-        "cd skillpacks/scientific-agent-skills && git pull\n"
-        "cd ../bioSkills && git pull\n"
-        "cd ../Autonomous-Science && git pull\n"
-        "```\n\n"
-        "## How These Are Used\n\n"
-        "The `skill-bridge` convention pack (in `.living/conventions/skill-bridge/` or "
-        "`network/conventions/skill-bridge/`) routes analysis workflows to specific "
-        "SKILL.md files within these repos. The agent reads one file at a time "
-        "(~150-200 lines per analysis step), never loading the full repos into context.\n",
-    ):
-        print("  Created: skillpacks/README.md")
-
-
 def find_network_conventions_dir() -> Path | None:
     """Locate the network/conventions/ directory relative to this script."""
     candidates = [
@@ -736,7 +673,7 @@ def install_core_convention_packs(target_dir: Path):
         dest = conventions_dir / pack_name
         if dest.exists():
             shutil.rmtree(dest)
-        shutil.copytree(source, dest)
+        shutil.copytree(source, dest, ignore=shutil.ignore_patterns("html-example"))
         copied = [f for f in sorted(dest.rglob("*")) if f.is_file()]
         print(f"  Installed {pack_name} ({len(copied)} files)")
 
@@ -1599,6 +1536,32 @@ def audit_existing_structure(target_dir: Path) -> dict:
     return plan
 
 
+def format_restructure_commands(plan: dict) -> list[str]:
+    """Return read-only manual mkdir and git mv commands for a restructure plan."""
+    moves: list[tuple[str, str]] = []
+    for bucket in ("data_raw", "data_processed", "data_metadata", "reference_material"):
+        moves.extend(plan.get(bucket, ()))
+    for group, files in sorted(plan.get("analysis", {}).items()):
+        for src in files:
+            moves.append((src, f"analysis/{group}/{Path(src).name}"))
+    for group, files in sorted(plan.get("algorithms", {}).items()):
+        for src in files:
+            moves.append((src, f"algorithms/{group}/{Path(src).name}"))
+    if not moves:
+        return []
+    dirs: list[str] = []
+    seen_dirs: set[str] = set()
+    for _, dest in moves:
+        parent = Path(dest).parent.as_posix()
+        if parent and parent != "." and parent not in seen_dirs:
+            seen_dirs.add(parent)
+            dirs.append(parent)
+    commands = [f"mkdir -p {' '.join(shlex.quote(d) for d in dirs)}"] if dirs else []
+    for src, dest in moves:
+        commands.append(f"git mv {shlex.quote(src)} {shlex.quote(dest)}")
+    return commands
+
+
 def main():
     args = parse_args()
     target_dir = args.target_dir.resolve()
@@ -1607,19 +1570,29 @@ def main():
     print("=" * 50)
 
     if args.restructure:
-        print("\nMode: Restructure existing repository")
+        print("\nMode: Restructure audit (read-only — no files will be moved)")
         plan = audit_existing_structure(target_dir)
         print(
-            f"\nRestructure plan: {plan['total_moves']} files to move, {len(plan['unclassified'])} unclassified."
+            f"\nRestructure audit: {plan['total_moves']} files suggested to move, "
+            f"{len(plan['unclassified'])} unclassified."
         )
-        print("\nRestructure mode requires user confirmation before proceeding.")
-        print("TODO: Implement interactive restructure workflow")
+        commands = format_restructure_commands(plan)
+        if commands:
+            print("\nSuggested manual commands (review before running):")
+            for cmd in commands:
+                print(f"  {cmd}")
+        else:
+            print("\nNo file moves needed.")
+        print(
+            "\nNo files were modified. Run any desired commands manually, "
+            "then re-run init_repo.py if needed."
+        )
         return
 
     if check_existing_structure(target_dir):
         print("\nThis repo already has a mycelium structure.")
         print(
-            "Use --restructure to audit and update, or remove .living/ to start fresh."
+            "Use --restructure for a read-only restructure audit, or remove .living/ to start fresh."
         )
         sys.exit(1)
 
@@ -1645,9 +1618,6 @@ def main():
 
     print("\nInstalling core convention packs...")
     install_core_convention_packs(target_dir)
-
-    print("\nSetting up skillpacks directory...")
-    create_skillpacks(target_dir)
 
     print("\nInstalling Claude Code hooks...")
     install_claude_hooks(target_dir)

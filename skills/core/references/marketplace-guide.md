@@ -6,8 +6,8 @@ How convention packs work and how to use them.
 
 Convention packs are collections of conventions, templates, and checklists that layer on top of mycelium's core references. They are reference material consumed by mycelium's action skills (`/lucid-lab:analyze`, `/lucid-lab:report`, `/lucid-lab:ideas`). There are two types:
 
-- **Core packs** (`core: true` in `CONVENTION_PACK.yaml`): Auto-installed during `mycelium init`. These provide batteries-included practices every analysis repo should have. Currently: `robust-analysis` (defensive execution, validation, sensitivity sweeps), `report-generator` (structured LaTeX PDF reports), and `idea-generator` (persona-based creative ideation).
-- **Domain packs**: Opt-in specializations for specific fields (e.g., bioinformatics, image analysis). Installed manually via the `install-convention` mode.
+- **Core packs** (`core: true` in `CONVENTION_PACK.yaml`): Auto-installed during `mycelium init`. These provide batteries-included practices every analysis repo should have. Currently: `robust-analysis` (defensive execution, validation, sensitivity sweeps).
+- **Opt-in / domain packs** (`core: false`): Specializations for report generation or specific fields (e.g., `report-generator`, `bioinformatics`, `image-analysis`). Installed manually via the `install-convention` mode.
 
 A convention pack typically includes:
 - **Analysis conventions**: How analyses in this domain are structured (hub file with progressive disclosure)
@@ -32,18 +32,12 @@ network/conventions/
 │   ├── adversarial-probing.md
 │   ├── qc-checklist.md
 │   └── templates/
-├── report-generator/          # core — LaTeX PDF report generation
+├── report-generator/          # opt-in — LaTeX PDF & HTML report generation
 │   ├── CONVENTION_PACK.yaml
 │   ├── analysis-conventions.md
 │   ├── qc-checklist.md
 │   ├── references/
 │   └── assets/
-├── idea-generator/            # core — persona-based ideation
-│   ├── CONVENTION_PACK.yaml
-│   ├── analysis-conventions.md
-│   ├── execution-protocol.md
-│   ├── persona-catalog.md
-│   └── idea-template.md
 ├── bioinformatics/            # domain — genomics workflows
 │   ├── CONVENTION_PACK.yaml
 │   ├── analysis-conventions.md
@@ -69,20 +63,11 @@ Core packs are installed automatically during `mycelium init`. After initializat
 ```
 .living/conventions/
 ├── ACTIVE_CONVENTIONS.yaml
-├── robust-analysis/
-│   ├── analysis-conventions.md    # Start here — links to detail files
-│   ├── strict-execution-rules.md
-│   ├── validation-checks.md
-│   └── ...
-├── report-generator/
-│   ├── analysis-conventions.md    # Start here — workflow and section guide
-│   ├── references/
-│   └── assets/
-└── idea-generator/
-    ├── analysis-conventions.md    # Start here — ideation approach
-    ├── execution-protocol.md
-    ├── persona-catalog.md
-    └── idea-template.md
+└── robust-analysis/
+    ├── analysis-conventions.md    # Start here — links to detail files
+    ├── strict-execution-rules.md
+    ├── validation-checks.md
+    └── ...
 ```
 
 ### Domain packs (manual)
@@ -100,8 +85,7 @@ After installing a domain pack:
 .living/conventions/
 ├── ACTIVE_CONVENTIONS.yaml
 ├── robust-analysis/           # core (auto-installed)
-├── report-generator/          # core (auto-installed)
-├── idea-generator/            # core (auto-installed)
+├── report-generator/          # opt-in (manually installed)
 └── bioinformatics/            # domain (manually installed)
     ├── analysis-conventions.md
     ├── statistical-conventions.md
@@ -150,12 +134,7 @@ You can install multiple convention packs. If they conflict (rare), the conventi
   core: true
 - name: report-generator
   path: .living/conventions/report-generator/
-  installed: 2024-03-10
-  core: true
-- name: idea-generator
-  path: .living/conventions/idea-generator/
-  installed: 2024-03-10
-  core: true
+  installed: 2024-03-12
 - name: bioinformatics
   path: .living/conventions/bioinformatics/
   installed: 2024-03-15

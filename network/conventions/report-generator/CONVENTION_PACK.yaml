@@ -1,7 +1,7 @@
 ---
 name: report-generator
 version: 0.5.2
-core: true
+core: false
 description: >
   Structured report generation for computational analyses, as a LaTeX PDF or as
   one self-contained HTML file holding the report and a 10-20 slide companion
@@ -31,5 +31,5 @@ dependencies:
     # The HTML format needs >= 0.2.0 (check with `scitexlintr --version`).
     install: 'pip install "scitexlintr>=0.2"'
     install_from_source: 'pip install "scitexlintr @ git+https://github.com/arjunrajlaboratory/scilintr.git@scitexlintr-v0.2.0#subdirectory=tex/scitexlintr"'
-tags: [report, latex, pdf, html, slides, writing, core]
+tags: [report, latex, pdf, html, slides, writing]
 ---
