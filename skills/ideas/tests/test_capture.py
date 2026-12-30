@@ -1,7 +1,9 @@
 """Capture concurrency and recoverability; real Mycelium updater is qualified separately."""
 
+import hashlib
 import json
 import os
+from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -10,6 +12,7 @@ import unittest
 
 PLUGIN = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 SCRIPT = os.path.join(PLUGIN, "skills", "ideas", "scripts", "capture.py")
+REAL_HELPER = os.path.join(PLUGIN, "skills", "core", "scripts", "upsert_table_row.py")
 
 
 class CaptureTest(unittest.TestCase):
@@ -94,6 +97,96 @@ class CaptureTest(unittest.TestCase):
         result = self.run_capture()
         self.assertEqual(result.returncode, 1)
         self.assertIn(".capture-bad.json", result.stderr.decode())
+
+    def test_success_unlinks_note_and_places_lock_outside_todo(self):
+        result = self.run_capture()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        todo = os.path.join(self.root, "todo")
+        entries = sorted(os.listdir(todo))
+        self.assertEqual(entries, ["TODO_REGISTRY.md", "same-title-for-two-ideas-verbatim-content.md"])
+        todo_real = os.path.join(os.path.realpath(self.root), "todo")
+        digest = hashlib.sha256(todo_real.encode("utf-8")).hexdigest()[:16]
+        lock_file = os.path.join(os.path.realpath(tempfile.gettempdir()), "ll-capture-{}.lock".format(digest))
+        self.assertTrue(os.path.isfile(lock_file))
+        self.addCleanup(lambda p=lock_file: os.path.exists(p) and os.unlink(p))
+
+    def test_lucid_lab_root_uses_lucid_lab_lock_and_no_todo_mycelium(self):
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
+        result = self.run_capture(helper=REAL_HELPER)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(self.root, ".lucid-lab", "locks", "ideas-capture.lock")))
+        self.assertTrue(os.path.isdir(os.path.join(self.root, ".mycelium", "locks")))
+        todo = os.path.join(self.root, "todo")
+        self.assertEqual(sorted(os.listdir(todo)), ["TODO_REGISTRY.md", "same-title-for-two-ideas-verbatim-content.md"])
+
+    def test_plain_root_cleans_transient_todo_mycelium_but_preserves_existing(self):
+        result = self.run_capture(helper=REAL_HELPER)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        todo = os.path.join(self.root, "todo")
+        self.assertEqual(sorted(os.listdir(todo)), ["TODO_REGISTRY.md", "same-title-for-two-ideas-verbatim-content.md"])
+        # Control: pre-existing todo/.mycelium is preserved.
+        marker = os.path.join(todo, ".mycelium", "keep")
+        os.makedirs(os.path.dirname(marker))
+        with open(marker, "w") as handle:
+            handle.write("preserve\n")
+        result = self.run_capture(helper=REAL_HELPER)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(os.path.isfile(marker))
+
+    def test_failed_helper_surfaces_truncated_stderr_and_stdout(self):
+        bad_err = os.path.join(self.root, "bad_err.py")
+        with open(bad_err, "w") as handle:
+            handle.write("import sys\nsys.stderr.write('BOOM:' + 'x' * 400 + 'TAIL_END')\nsys.exit(7)\n")
+        result = self.run_capture(helper=bad_err)
+        self.assertEqual(result.returncode, 1)
+        err_text = result.stderr.decode()
+        self.assertIn("exit 7", err_text)
+        self.assertIn("BOOM:", err_text)
+        self.assertNotIn("TAIL_END", err_text)
+        todo = os.path.join(self.root, "todo")
+        notes = [n for n in os.listdir(todo) if n.startswith(".capture-") and n.endswith(".json")]
+        self.assertEqual(len(notes), 1)
+        # Also recover cleans up the retained note once helper succeeds.
+        self.assertEqual(self.run_capture(recover=True).returncode, 0)
+        self.assertEqual([n for n in os.listdir(todo) if n.endswith(".json")], [])
+        # Stdout-only failure is surfaced too.
+        bad_out = os.path.join(self.root, "bad_out.py")
+        with open(bad_out, "w") as handle:
+            handle.write("import sys\nprint('STDOUT_FAILURE_DETAIL')\nsys.exit(3)\n")
+        result = self.run_capture(helper=bad_out)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("STDOUT_FAILURE_DETAIL", result.stderr.decode())
+
+    def test_stdin_without_plugin_root_exits_cleanly(self):
+        clean_env = {k: v for k, v in os.environ.items()
+                     if k not in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT")}
+        with open(SCRIPT, "rb") as source:
+            result = subprocess.run([sys.executable, "-", "--root", self.root, "--text-file", self.idea],
+                                    stdin=source, env=clean_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(result.returncode, 1)
+        err = result.stderr.decode()
+        self.assertIn("--plugin-root", err)
+        self.assertIn("hooks/ll ideas", err)
+        self.assertNotIn("ModuleNotFoundError", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_mycelium_locks_recognizes_lucid_lab_coordination_root(self):
+        scripts_dir = os.path.join(PLUGIN, "skills", "core", "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import mycelium_locks
+        proj = Path(self.root) / "proj"
+        (proj / ".lucid-lab").mkdir(parents=True)
+        target = proj / "todo" / "TODO_REGISTRY.md"
+        self.assertEqual(mycelium_locks.coordination_root_for(target), Path(os.path.abspath(proj)))
+        # Symlinked .lucid-lab is ignored.
+        outside = Path(self.root) / "outside"
+        outside.mkdir()
+        linked_proj = Path(self.root) / "linked"
+        linked_proj.mkdir()
+        (linked_proj / ".lucid-lab").symlink_to(outside, target_is_directory=True)
+        linked_target = linked_proj / "todo" / "TODO_REGISTRY.md"
+        self.assertEqual(mycelium_locks.coordination_root_for(linked_target), Path(os.path.abspath(linked_target.parent)))
 
 
 if __name__ == "__main__":

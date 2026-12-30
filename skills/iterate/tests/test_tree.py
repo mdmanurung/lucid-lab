@@ -392,6 +392,24 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(self.call("run", "a", "--exit", "0")[0], 0)
         self.assertEqual(self.call("answer", "a", "--outcome", "better", "--summary", "s")[0], 0)
 
+    def test_run_with_receipt_and_exit_emits_explicit_override_notice(self):
+        self.receipts(1, "unknown")
+        self.root()
+        self.call("add", "a", "--parent", "base")
+        self.call("add", "b", "--parent", "base")
+        self.call("add", "c", "--parent", "base")
+        code, text = self.call("run", "a", "--receipt", "1", "--exit", "0")
+        self.assertEqual(code, 0)
+        self.assertIn("note: --exit 0 ignored because --receipt 1 governs (receipt exit_status=1).", text)
+        self.assertEqual(tree.load(self.analysis)["nodes"]["a"]["state"], "failed")
+        code, text = self.call("run", "b", "--receipt", "2", "--exit", "0")
+        self.assertEqual(code, 0)
+        self.assertIn("note: --exit 0 ignored because --receipt 2 governs (receipt exit_status=unknown).", text)
+        self.assertEqual(tree.load(self.analysis)["nodes"]["b"]["state"], "unknown")
+        # Control: passing only --receipt or only --exit prints no override notice.
+        self.assertNotIn("ignored because", self.call("run", "c", "--receipt", "1")[1])
+        self.assertNotIn("ignored because", self.call("run", "c", "--exit", "0")[1])
+
 
 if __name__ == "__main__":
     unittest.main()

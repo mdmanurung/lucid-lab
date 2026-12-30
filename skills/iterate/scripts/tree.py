@@ -545,7 +545,7 @@ def get_node(args, tree):
 
 
 def method_refusal(args, tree):
-    """In method mode a run or an answer needs a frozen evaluator that still matches its hashes."""
+    """In method mode a run, answer or arena needs a frozen evaluator that still matches its hashes."""
     if not is_method(tree["plan"]):
         return ""
     if tree["evaluator"] is None:
@@ -574,16 +574,22 @@ def cmd_run(args):
     event = {"ev": "run", "node": args.slug, "commit": args.commit or git_head(args.analysis),
              "run_id": args.run_id, "receipt": args.receipt, "exit": args.exit,
              "readout_value": args.readout_value, "log": args.log}
-    if args.receipt is not None and receipt_line(args.analysis, args.receipt) is None:
-        root = gate_root(args.analysis)
-        where = os.path.join(root, RECEIPTS) if root else "no .lucid-lab/gate.json in {} or any folder above it".format(
-            os.path.abspath(args.analysis))
-        return fail("receipt line {} not found: {}".format(args.receipt, where))
+    receipt_rec = None
+    if args.receipt is not None:
+        receipt_rec = receipt_line(args.analysis, args.receipt)
+        if receipt_rec is None:
+            root = gate_root(args.analysis)
+            where = os.path.join(root, RECEIPTS) if root else "no .lucid-lab/gate.json in {} or any folder above it".format(
+                os.path.abspath(args.analysis))
+            return fail("receipt line {} not found: {}".format(args.receipt, where))
     status = run_status(args.analysis, event)
     event["seen_status"] = status
     if args.receipt is not None:
-        event["receipt_exit_status"] = str(receipt_line(args.analysis, args.receipt).get("exit_status"))
+        event["receipt_exit_status"] = str(receipt_rec.get("exit_status"))
     append(args.analysis, event)
+    if args.receipt is not None and args.exit is not None:
+        print("note: --exit {} ignored because --receipt {} governs (receipt exit_status={}).".format(
+            args.exit, args.receipt, event["receipt_exit_status"]))
     print("run recorded for {}: {}".format(args.slug, status))
     if status == "unknown":
         print("The exit status is unknown (a receipt with no integer exit status, as for a background or compound "
@@ -752,6 +758,9 @@ def cmd_arena(args):
         return code
     if not is_method(tree["plan"]):
         return fail("arena is for method mode (root added with --mode method)", 3)
+    blocked = method_refusal(args, tree)
+    if blocked:
+        return fail(blocked, 3)
     if not tree["plan"].get("rubric") or tree["rubric_seq"] is None:
         return fail("no rubric is recorded on the root. Fix it before the runs. " + ASK, 3)
     names = list(dict.fromkeys(args.slugs))
@@ -767,6 +776,10 @@ def cmd_arena(args):
     if early:
         return fail("the rubric was set after the runs of {}. A rubric fixed after the runs judges nothing."
                     .format(", ".join(early)), 3)
+    unrun = [node["id"] for node in nodes if not any(run["status"] == "ok" for run in node["runs"])]
+    if unrun:
+        return fail("cannot record arena: {} {} no successful run (status ok). Run every candidate before judging."
+                    .format(", ".join(unrun), "has" if len(unrun) == 1 else "have"), 3)
     append(args.analysis, {"ev": "arena", "nodes": names, "winner": args.winner, "note": args.note or ""})
     print("arena recorded: {} won over {}".format(args.winner, ", ".join(n for n in names if n != args.winner)))
     return 0

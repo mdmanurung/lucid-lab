@@ -347,6 +347,49 @@ class MethodTest(unittest.TestCase):
             with open(path, "w") as handle:
                 handle.writelines(kept)
 
+    def test_arena_refuses_unfrozen_or_drifted_evaluator(self):
+        self.root(rubric="auc then cost")
+        self.call("add", "a", "--parent", "base")
+        self.call("add", "b", "--parent", "base")
+        code, text = self.call("arena", "a", "b", "--winner", "a")
+        self.assertEqual(code, 3)
+        self.assertIn("not frozen", text)
+        self.assertFalse([e for e in self.raw_events() if e["ev"] == "arena"])
+        self.freeze()
+        self.call("run", "a", "--exit", "0")
+        self.call("run", "b", "--exit", "0")
+        self.write("bench/score.py", "print('auc 0.99')\n")
+        code, text = self.call("arena", "a", "b", "--winner", "a")
+        self.assertEqual(code, 3)
+        self.assertIn("changed", text)
+        self.assertFalse([e for e in self.raw_events() if e["ev"] == "arena"])
+
+    def test_arena_refuses_candidates_without_an_ok_run(self):
+        state = os.path.join(self.tmp, ".lucid-lab")
+        os.makedirs(state, exist_ok=True)
+        with open(os.path.join(state, "gate.json"), "w") as handle:
+            handle.write("{}")
+        with open(os.path.join(state, "receipts.jsonl"), "w") as handle:
+            handle.write('{"exit_status": "unknown"}\n')
+        self.root(rubric="auc then cost")
+        self.freeze()
+        self.call("add", "a", "--parent", "base")
+        self.call("add", "b", "--parent", "base")
+        code, text = self.call("arena", "a", "b", "--winner", "a")
+        self.assertEqual(code, 3)
+        self.assertIn("a, b", text)
+        self.assertIn("no successful run", text)
+        self.call("run", "a", "--exit", "0")
+        self.call("run", "b", "--exit", "1")
+        code, text = self.call("arena", "a", "b", "--winner", "a")
+        self.assertEqual(code, 3)
+        self.assertIn("b has no successful run", text)
+        self.call("run", "b", "--receipt", "1")
+        self.assertEqual(self.call("arena", "a", "b", "--winner", "a")[0], 3)
+        self.assertFalse([e for e in self.raw_events() if e["ev"] == "arena"])
+        self.call("run", "b", "--exit", "0")
+        self.assertEqual(self.call("arena", "a", "b", "--winner", "a")[0], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,9 +6,11 @@ Use --recover instead of --text-file to retry pending captures, never plain-edit
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -30,7 +32,16 @@ def load(note):
         raise ValueError("unreadable recovery record {} ({}); inspect it, then fix or remove it".format(note, error))
 
 
-def publish(todo, note, runtime, helper, write):
+def lock_path_for(root_real, todo):
+    """Place capture lock under <root>/.lucid-lab/locks/ when present, else tempdir keyed by todo path."""
+    lucid = os.path.join(root_real, ".lucid-lab")
+    if os.path.isdir(lucid) and not os.path.islink(lucid):
+        return os.path.join(lucid, "locks", "ideas-capture.lock")
+    digest = hashlib.sha256(todo.encode("utf-8")).hexdigest()[:16]
+    return os.path.join(os.path.realpath(tempfile.gettempdir()), "ll-capture-{}.lock".format(digest))
+
+
+def publish(todo, note, runtime, helper, write=None):
     record = load(note)
     name = record["file"]
     if not re.fullmatch(r"[a-z0-9-]+\.md", name):
@@ -50,9 +61,21 @@ def publish(todo, note, runtime, helper, write):
     result = subprocess.run([runtime, helper, registry, record["key"], record["row"], "--key-column", "7"],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
     if result.returncode:
-        raise ValueError("registry publication failed; idea and recovery record retained: " + note)
-    record["published"] = True
-    write(note, record)
+        err = (result.stderr or b"").decode("utf-8", errors="replace").strip()
+        out = (result.stdout or b"").decode("utf-8", errors="replace").strip()
+        detail = err or out
+        if err and out and out not in err:
+            detail = err + " | " + out
+        detail = " ".join(detail.split())[:300]
+        msg = "registry publication failed (exit {}); idea and recovery record retained: {}".format(
+            result.returncode, note)
+        if detail:
+            msg += " ({})".format(detail)
+        raise ValueError(msg)
+    try:
+        os.unlink(note)
+    except FileNotFoundError:
+        pass
     return name
 
 
@@ -85,17 +108,31 @@ def main(argv):
                 args.plugin_root = os.environ[key]
                 break
         else:
-            args.plugin_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+            here = globals().get("__file__")
+            if isinstance(here, str) and os.path.isfile(here):
+                args.plugin_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(here)))))
+            else:
+                print("capture: --plugin-root is required when running from stdin without "
+                      "LL_PLUGIN_ROOT / CLAUDE_PLUGIN_ROOT / PLUGIN_ROOT (or run via hooks/ll ideas)",
+                      file=sys.stderr)
+                return 1
+    hooks_dir = os.path.join(args.plugin_root, "hooks")
+    if not os.path.isfile(os.path.join(hooks_dir, "stateio.py")):
+        print("capture: invalid --plugin-root {!r} (missing hooks/stateio.py); pass --plugin-root <plugin> or run via hooks/ll ideas".format(
+            args.plugin_root), file=sys.stderr)
+        return 1
     if not args.helper:
         args.helper = os.path.join(args.plugin_root, "skills", "core", "scripts", "upsert_table_row.py")
-    sys.path.insert(0, os.path.join(args.plugin_root, "hooks"))
+    if hooks_dir not in sys.path:
+        sys.path.insert(0, hooks_dir)
     from stateio import atomic, locked, write, command
-    todo = os.path.join(os.path.realpath(args.root), "todo")
+    root_real = os.path.realpath(args.root)
+    todo = os.path.join(root_real, "todo")
     try:
         if os.path.realpath(todo) != todo:
             raise ValueError("symlinked todo directory refused")
         os.makedirs(todo, exist_ok=True)
-        with locked(os.path.join(todo, ".capture.lock")):
+        with locked(lock_path_for(root_real, todo)):
             if args.recover:
                 notes = []
                 for name in sorted(os.listdir(todo)):
@@ -132,8 +169,14 @@ def main(argv):
                 os.close(fd)
                 write(note, {"file": name, "text": text, "key": key, "row": row, "published": False})
                 notes = [note]
-            for note in notes:
-                print("Parked: todo/" + publish(todo, note, args.python, args.helper, write))
+            todo_mycelium = os.path.join(todo, ".mycelium")
+            had_mycelium = os.path.lexists(todo_mycelium)
+            try:
+                for note in notes:
+                    print("Parked: todo/" + publish(todo, note, args.python, args.helper, write))
+            finally:
+                if not had_mycelium and os.path.isdir(todo_mycelium) and not os.path.islink(todo_mycelium):
+                    shutil.rmtree(todo_mycelium, ignore_errors=True)
         return 0
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         print("capture: " + str(error), file=sys.stderr)

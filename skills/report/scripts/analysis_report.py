@@ -30,11 +30,49 @@ SNAKEFILE = re.compile(r"Snakefile(\.(?!(?:bak|orig|old)$)\w+)?|.+\.smk")
 
 THEMES = ("report.scss", "report-dark.scss")  # Quarto theme from DESIGN.md; report.qmd names both
 STEP = re.compile(r"^(\d{2})_([A-Za-z0-9][A-Za-z0-9_-]*)\.(R|py|ipynb|qmd|marimo\.py)$")
+STEP_DIR_SEG = re.compile(r"^\d{2}[a-z]?_.+$")
 LANG = {"R": "r", "py": "python", "ipynb": "python", "marimo.py": "python", "qmd": "r"}  # ponytail: a qmd step in a mixed folder is quoted as r; sniff its chunk if python qmd steps mix in
 
 
 ap = None  # hooks/analysis_paths.py, loaded by load_paths from --templates
 lucid_coder_root = None  # report/scripts/lucid_coder.root, loaded by load_paths
+
+
+def resolve_templates(given):
+    """Locate new-analysis/templates: explicit --templates, else plugin root env vars, else relative to __file__."""
+    if given:
+        return given
+    for key in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+        root = os.environ.get(key)
+        if root:
+            return os.path.join(root, "skills", "new-analysis", "templates")
+    here = globals().get("__file__")
+    if isinstance(here, str) and os.path.isfile(here):
+        return os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(here)), "..", "..", "new-analysis", "templates"))
+    return None
+
+
+def _item_step_segments(path):
+    """Directory segments beneath outputs/ for a destination-relative path."""
+    parts = path.replace("\\", "/").split("/")
+    if len(parts) >= 3 and parts[0] == "outputs":
+        return parts[1:-1]
+    return []
+
+
+def by_step(items, step, steps=()):
+    """Items belonging to `step`: match step folders (`outputs/<stem>/...` or `<stem>` segment under `outputs/`)
+    first, falling back to `basename.startswith(num + "_")` only for items not inside another step's folder."""
+    stem, num = step["stem"], step["num"]
+    other_stems = {s["stem"] for s in steps if s["stem"] != stem}
+    matched = []
+    for item in items:
+        segs = _item_step_segments(item)
+        if stem in segs:
+            matched.append(item)
+        elif not any(seg in other_stems or STEP_DIR_SEG.match(seg) for seg in segs) and os.path.basename(item).startswith(num + "_"):
+            matched.append(item)
+    return matched
 
 
 def load_paths(templates):
@@ -256,6 +294,26 @@ def verify_record_lines(dest, doc, dest_rel=None):
             rows = [r for r in handle.read().splitlines()[1:] if r.strip() and r.split("\t")[1:2] != ["start"]]
         lines.append("info: decision log logs/decisions.tsv has {} decision row(s). List them in Methods, each with its "
                      "plan row; do not report a choice the log does not show.".format(len(rows)))
+        explore_rows, drift_rows, improvised_rows = 0, 0, 0
+        for row in rows:
+            cols = row.split("\t")
+            plan_row = cols[6].strip().lower() if len(cols) > 6 else ""
+            source = cols[7].strip().lower() if len(cols) > 7 else ""
+            if plan_row.startswith("explore:") or source.startswith("explore:") or source in ("explore-pilot", "explore-fork"):
+                explore_rows += 1
+            if plan_row == "drift" or source.startswith("drift:"):
+                drift_rows += 1
+            if plan_row == "improvised" or re.search(r"(?:^|:)improvised(?::|$)", source):
+                improvised_rows += 1
+        if explore_rows:
+            lines.append("WARNING: logs/decisions.tsv has {} unpromoted `explore:*` row(s) — NOT REPORTABLE "
+                         "until promoted into an approved plan (`hooks/ll verify promote` + `grill`).".format(explore_rows))
+        if drift_rows:
+            lines.append("WARNING: logs/decisions.tsv has {} `drift:*` row(s) — explicit sign-off required "
+                         "before reporting; disclose any deviation from the approved plan.".format(drift_rows))
+        if improvised_rows:
+            lines.append("info: logs/decisions.tsv has {} `improvised:*` row(s) — list these adaptive/recovery "
+                         "choices in Methods with their evidence.".format(improvised_rows))
     text = ""
     if doc:
         with open(os.path.join(dest, doc), encoding="utf-8", errors="replace") as handle:
@@ -308,7 +366,8 @@ def learned_rules(steps, cwd):
 def main(argv):
     parser = argparse.ArgumentParser(prog="analysis_report")
     parser.add_argument("--dest", required=True, help="the analysis folder")
-    parser.add_argument("--templates", required=True, help="new-analysis's templates/ (holds report.qmd)")
+    parser.add_argument("--templates", default=None,
+                        help="new-analysis's templates/ (holds report.qmd); defaults from plugin root or script path")
     parser.add_argument("--overwrite", action="store_true", help="replace an existing reports/<name>.qmd")
     parser.add_argument("--outputs-row", action="store_true",
                         help="after a render: add reports/<name>.html to the doc's Outputs table, update reports/README.md")
@@ -320,12 +379,17 @@ def main(argv):
     if not os.path.isdir(dest):
         print("refused: {} is not a folder".format(args.dest))
         return 1
-    template = os.path.join(args.templates, "report.qmd")
+    templates = resolve_templates(args.templates)
+    if not templates:
+        print("refused: --templates is required when running from stdin without LL_PLUGIN_ROOT / "
+              "CLAUDE_PLUGIN_ROOT / PLUGIN_ROOT (or run via hooks/ll report)")
+        return 1
+    template = os.path.join(templates, "report.qmd")
     if not os.path.isfile(template):
-        print("refused: no report.qmd under " + args.templates)
+        print("refused: no report.qmd under " + templates)
         return 1
     name = os.path.basename(dest)
-    load_paths(args.templates)
+    load_paths(templates)
     if args.outputs_row:
         run, _ = ap.current_run(dest, "outputs")
         for line in outputs_row(dest, name, run_label(run) or "none", args.date or datetime.date.today().isoformat()):
@@ -340,7 +404,6 @@ def main(argv):
                   for f in sorted(os.listdir(dest))
                   if SNAKEFILE.fullmatch(f) and os.path.isfile(os.path.join(dest, f))]
     outputs = scan_outputs(dest)
-    by_step = lambda items, num: [i for i in items if os.path.basename(i).startswith(num + "_")]
 
     inventory = {"name": name, "folder": dest_rel, "doc": doc, "steps": [s["path"] for s in steps],
                  "snakefiles": snakefiles, "outputs": outputs}
@@ -368,8 +431,8 @@ def main(argv):
         print("kept: {}/{} exists; pass --overwrite to replace it".format(dest_rel, report_rel))
         return 0
     missing = outputs["source_data_missing"]
-    results = [results_tab(s, by_step(outputs["figures"], s["num"]), by_step(outputs["reports"], s["num"]), missing)
-               for s in steps if by_step(outputs["figures"], s["num"]) or by_step(outputs["reports"], s["num"])] or [
+    results = [results_tab(s, by_step(outputs["figures"], s, steps), by_step(outputs["reports"], s, steps), missing)
+               for s in steps if by_step(outputs["figures"], s, steps) or by_step(outputs["reports"], s, steps)] or [
         results_tab(s, [], []) for s in steps]
     text = ap.fill(ap.read(template), {
         "NAME": name, "DOC": doc or "README.md", "DEST": dest_rel, "MERMAID": mermaid(snakefiles, steps),
@@ -381,7 +444,7 @@ def main(argv):
         print("refused: unresolved placeholder in the template")
         return 1
     # The template's theme files sit beside the report; an existing copy is the user's and is kept.
-    themes = [t for t in THEMES if os.path.isfile(os.path.join(args.templates, t))
+    themes = [t for t in THEMES if os.path.isfile(os.path.join(templates, t))
               and not os.path.exists(os.path.join(dest, "reports", t))]
     if args.dry_run:
         print("would write {}/{}".format(dest_rel, report_rel))
@@ -394,7 +457,7 @@ def main(argv):
     print("wrote {}/{}".format(dest_rel, report_rel))
     for theme in themes:
         with open(os.path.join(dest, "reports", theme), "w", encoding="utf-8") as handle:
-            handle.write(ap.read(os.path.join(args.templates, theme)))
+            handle.write(ap.read(os.path.join(templates, theme)))
         print("wrote {}/reports/{}".format(dest_rel, theme))
     return 0
 

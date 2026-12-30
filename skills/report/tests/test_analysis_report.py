@@ -382,6 +382,118 @@ class StepsLayoutTest(unittest.TestCase):
             with mock.patch.dict(os.environ, env):
                 self.assertNotIn("lucid-coder learned rules", self.run_script("--dry-run"))
 
+    def test_templates_default_from_ll_report_file_and_env(self):
+        plugin_root = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+        ll = os.path.join(plugin_root, "hooks", "ll")
+        clean_env = {k: v for k, v in os.environ.items()
+                     if k not in ("LL_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT")}
+        # 1. hooks/ll report succeeds without --templates.
+        proc = subprocess.run(["/bin/sh", ll, "report", "--dest=nbs/demo", "--dry-run"],
+                              cwd=self.root, env=clean_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              universal_newlines=True)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(json.loads(proc.stdout[:proc.stdout.rindex("}") + 1])["name"], "demo")
+        # 2. Direct script invocation resolves templates from __file__ without env vars.
+        proc = subprocess.run([sys.executable, SCRIPT, "--dest=nbs/demo", "--dry-run"],
+                              cwd=self.root, env=clean_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              universal_newlines=True)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        # 3. Stdin invocation resolves templates from LL_PLUGIN_ROOT without --templates.
+        env_with_root = dict(clean_env, LL_PLUGIN_ROOT=plugin_root)
+        with open(SCRIPT) as source:
+            proc = subprocess.run([sys.executable, "-", "--dest=nbs/demo", "--dry-run"],
+                                  stdin=source, cwd=self.root, env=env_with_root,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        # 4. Stdin without --templates and without plugin-root env vars refuses cleanly (exit 1).
+        with open(SCRIPT) as source:
+            proc = subprocess.run([sys.executable, "-", "--dest=nbs/demo", "--dry-run"],
+                                  stdin=source, cwd=self.root, env=clean_env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("--templates", proc.stdout)
+        self.assertIn("hooks/ll report", proc.stdout)
+
+    def test_by_step_attaches_step_folder_figures_without_sibling_cross_bleed(self):
+        os.remove(os.path.join(self.dest, "code", "02_show.qmd"))
+        shutil.rmtree(os.path.join(self.dest, "outputs", "02_show"))
+        write(os.path.join(self.dest, "code", "02_fit.py"), "2\n")
+        write(os.path.join(self.dest, "code", "02_qc.py"), "2\n")
+        outputs = os.path.join(self.dest, "outputs")
+        write(os.path.join(outputs, "02_fit", "figures", "volcano.png"))
+        write(os.path.join(outputs, "02_fit", "figures", "02_fit_roc.png"))
+        write(os.path.join(outputs, "02_fit", "REPORT.md"), "# fit\n")
+        write(os.path.join(outputs, "02_qc", "figures", "02_qc_hist.png"))
+        write(os.path.join(outputs, "02_qc", "figures", "qc_dist.png"))
+        self.run_script()
+        report = self.read("reports", "demo.qmd")
+        results_section = report.split("## Results", 1)[1].split("## Open items", 1)[0]
+        fit_tab = results_section.split("### 02 fit", 1)[1].split("### 02 qc", 1)[0]
+        qc_tab = results_section.split("### 02 qc", 1)[1]
+        self.assertIn("outputs/02_fit/figures/volcano.png", fit_tab)
+        self.assertIn("outputs/02_fit/figures/02_fit_roc.png", fit_tab)
+        self.assertIn("outputs/02_fit/REPORT.md", fit_tab)
+        self.assertNotIn("02_qc_hist.png", fit_tab)
+        self.assertNotIn("qc_dist.png", fit_tab)
+        self.assertIn("outputs/02_qc/figures/02_qc_hist.png", qc_tab)
+        self.assertIn("outputs/02_qc/figures/qc_dist.png", qc_tab)
+        self.assertNotIn("volcano.png", qc_tab)
+        self.assertNotIn("02_fit_roc.png", qc_tab)
+        # Also verify nested <stem> segment under outputs/ and flat/run fallback directly.
+        sys.path.insert(0, os.path.dirname(SCRIPT))
+        import analysis_report
+        step_fit = {"num": "02", "stem": "02_fit"}
+        step_qc = {"num": "02", "stem": "02_qc"}
+        items = [
+            "outputs/02_fit/figures/volcano.png",
+            "outputs/run_1/02_fit/figures/nested.png",
+            "outputs/02_qc/figures/02_qc_hist.png",
+            "outputs/run_1/figures/02_shared.png",
+            "outputs/02_flat.png",
+        ]
+        self.assertEqual(
+            analysis_report.by_step(items, step_fit, [step_fit, step_qc]),
+            [
+                "outputs/02_fit/figures/volcano.png",
+                "outputs/run_1/02_fit/figures/nested.png",
+                "outputs/run_1/figures/02_shared.png",
+                "outputs/02_flat.png",
+            ],
+        )
+        self.assertEqual(
+            analysis_report.by_step(items, step_qc, [step_fit, step_qc]),
+            [
+                "outputs/02_qc/figures/02_qc_hist.png",
+                "outputs/run_1/figures/02_shared.png",
+                "outputs/02_flat.png",
+            ],
+        )
+
+    def test_decision_log_warns_on_explore_and_drift_and_notes_improvised(self):
+        write(os.path.join(self.dest, "logs", "decisions.tsv"),
+              "ts\tphase\tdecision\twhy\tevidence\tresult\tplan_row\tsource\n"
+              "t\tstart\t\t\t\t\t\t\n"
+              "t\tfit\tdrop donor 4\tw\tx\tran\t1\tuser\n"
+              "t\tfit\ttry ridge\tw\tx\tran\texplore:ep-01\texplore-pilot\n"
+              "t\tfit\tchange prior\tw\tx\tran\t2\tdrift:agreement\n"
+              "t\tfit\tuse lbfgs\tw\tx\tran\t3\timprovised:recovery\n"
+              "t\tfit\tfallback cov\tw\tx\tran\tdrift\tdrift:improvised:recovery\n")
+        out = self.run_script("--dry-run")
+        # JSON inventory prefix remains parseable.
+        self.assertIn("outputs", json.loads(out[:out.rindex("}") + 1]))
+        self.assertIn("info: decision log logs/decisions.tsv has 5 decision row(s).", out)
+        self.assertIn("WARNING: logs/decisions.tsv has 1 unpromoted `explore:*` row(s) — NOT REPORTABLE", out)
+        self.assertIn("WARNING: logs/decisions.tsv has 2 `drift:*` row(s) — explicit sign-off required", out)
+        self.assertIn("info: logs/decisions.tsv has 2 `improvised:*` row(s)", out)
+        # Control: clean Mindful log emits no warnings or improvised notice.
+        write(os.path.join(self.dest, "logs", "decisions.tsv"),
+              "ts\tphase\tdecision\twhy\tevidence\tresult\tplan_row\tsource\n"
+              "t\tfit\tdrop donor 4\tw\tx\tran\t1\tuser\n")
+        clean_out = self.run_script("--dry-run")
+        self.assertIn("info: decision log logs/decisions.tsv has 1 decision row(s).", clean_out)
+        self.assertNotIn("WARNING:", clean_out)
+        self.assertNotIn("improvised:*", clean_out)
+
 
 class SkillTextTest(unittest.TestCase):
     """The agent text and the fixture agree with the plot-first and r-0002 rules."""

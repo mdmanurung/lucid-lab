@@ -84,6 +84,13 @@ def coordination_root_for(target: Path) -> Path:
             if not stat.S_ISDIR(metadata.st_mode) or stat.S_ISLNK(metadata.st_mode):
                 raise LockError(f"unsafe .living directory: {living}")
             return candidate
+        lucid = candidate / ".lucid-lab"
+        try:
+            lucid_meta = lucid.lstat()
+        except FileNotFoundError:
+            lucid_meta = None
+        if lucid_meta is not None and stat.S_ISDIR(lucid_meta.st_mode) and not stat.S_ISLNK(lucid_meta.st_mode):
+            return candidate
         if (candidate / ".git").exists():
             return candidate
     return target.parent
