@@ -1,0 +1,6 @@
+interface:
+  display_name: "Lucid Lab Explore"
+  short_description: "Route ungated explore goals to empirical pilot tests, prototypes, hillclimbing, or blinded arenas"
+  default_prompt: "Use $lucid-lab:explore while in mode explore to run empirical pilot tests and finish the exploratory goal, logging every decision and improvisation for feedback at the end."
+policy:
+  allow_implicit_invocation: true

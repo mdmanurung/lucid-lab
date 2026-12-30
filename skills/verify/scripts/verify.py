@@ -3264,12 +3264,19 @@ def decision_log(root, analysis_dir, plan, report, approved_at=None):
     for entry in entries:
         where = "decision log line {} (`{}`)".format(entry["line"], cut(entry["decision"], 60))
         key = entry["plan_row"].strip()
+        src = entry["source"].strip()
         if key in unusable:
             report.add("gap", "{}: plan row `{}` cannot be matched ({}).".format(where, key, unusable[key]))
         elif not key or key not in rows:
             report.add("block", "{}: no plan row{} - a run decision the approved plan did not list; an unplanned "
                                 "impactful choice stops the run for the researcher's answer.".format(
                                     where, " `{}`".format(key) if key else ""))
+        elif re.match(r"^drift:", src, re.I):
+            report.add("gap", "{}: recorded agreement drift ({}) against plan row {} — confirm explicitly before reporting.".format(
+                where, cut(src, 40), key))
+        elif re.match(r"^improvised:", src, re.I):
+            report.add("info", "{}: runtime improvisation recorded ({}) within plan row {} — review at handback.".format(
+                where, cut(src, 40), key))
         elif re.match(r"^default", rows[key].get("source", ""), re.I):
             report.add("info", "{}: linked to plan row {}, a `default:` row. Check it is not an impactful choice, "
                                "which is never a default.".format(where, key))
@@ -5781,6 +5788,139 @@ def diff_plans(root, old, new):
     return "\n".join(lines) + "\n"
 
 
+def promote(root, episode_id=None, analysis_dir=None):
+    """Aggregate an `explore` episode into an anti-laundering Promotion Brief (read-only).
+
+    Collects explore receipts, spawns, decision-log rows (pilots, improvisations, agreement drifts),
+    and experiment-tree nodes so `mode mindful` -> `/lucid-lab:grill` preserves the exploration denominator.
+    """
+    config = load_config(root)
+    receipts = [r for r in read_jsonl(gate.state_path(root, "receipts.jsonl"))
+                if is_run(root, r, config["gated_commands"]) and r.get("explore")]
+    ep_target = None if (not episode_id or episode_id == "latest") else str(episode_id).strip()
+    if ep_target is None:
+        dated = [r.get("episode_id") for r in receipts if isinstance(r.get("episode_id"), str) and r.get("episode_id")]
+        ep_target = dated[-1] if dated else None
+    matched_receipts = [
+        r for r in receipts
+        if (ep_target and r.get("episode_id") == ep_target) or (ep_target is None)
+    ]
+
+    spawns = [
+        s for s in read_jsonl(gate.state_path(root, "spawns.jsonl"))
+        if isinstance(s, dict) and s.get("mode") == "explore"
+        and (ep_target is None or s.get("episode_id") == ep_target)
+    ]
+
+    all_paths = []
+    for r in matched_receipts:
+        for p in ran_paths(root, r):
+            if p not in all_paths:
+                all_paths.append(p)
+    resolved_analysis = analysis_dir or guess_analysis_dir(all_paths)
+
+    dec_rows = []
+    dec_path = os.path.join(root, resolved_analysis, DECISION_LOG) if resolved_analysis else None
+    if dec_path and os.path.isfile(dec_path):
+        lines = read_text(dec_path).splitlines()
+        if lines and tuple(lines[0].split("\t")) == DECISION_COLUMNS:
+            for number, line in enumerate(lines[1:], 2):
+                cells = line.split("\t")
+                if len(cells) != len(DECISION_COLUMNS):
+                    continue
+                row = dict(zip(DECISION_COLUMNS, cells), line=number)
+                if row["phase"] == "start":
+                    continue
+                pr = row["plan_row"].strip()
+                src = row["source"].strip()
+                if ep_target:
+                    if pr == "explore:" + ep_target or (
+                        pr.startswith("explore:") and not matched_receipts
+                    ) or (
+                        (src.lower().startswith(("explore", "improvised:", "drift:", "pilot:"))
+                         and matched_receipts
+                         and (decision_time(row["ts"]) or 0) >= int(min(r.get("ts", 0) for r in matched_receipts)) - 60)
+                    ):
+                        dec_rows.append(row)
+                elif pr.startswith("explore:") or src.lower().startswith(("explore", "improvised:", "drift:", "pilot:")):
+                    dec_rows.append(row)
+
+    pilot_rows = [d for d in dec_rows if "pilot" in d["source"].lower() or "pilot" in d["phase"].lower()]
+    improvised_rows = [d for d in dec_rows if d["source"].lower().startswith("improvised:")]
+    drift_rows = [d for d in dec_rows if d["source"].lower().startswith("drift:")]
+    failed_runs = sum(1 for r in matched_receipts
+                      if isinstance(r.get("exit_status"), int) and not isinstance(r.get("exit_status"), bool)
+                      and r["exit_status"] != 0)
+    unique_scripts = sorted({
+        (r.get("script") or {}).get("path") or (r.get("paths") or [r.get("command")])[0]
+        for r in matched_receipts if (r.get("script") or {}).get("path") or r.get("paths") or r.get("command")
+    })
+    unlogged_runs = len(matched_receipts) if (matched_receipts and not dec_rows) else 0
+
+    return {
+        "episode_id": ep_target or "untagged",
+        "analysis_dir": resolved_analysis,
+        "denominator": {
+            "explore_runs": len(matched_receipts),
+            "unique_scripts": len(unique_scripts),
+            "failed_runs": failed_runs,
+            "explore_spawns": len(spawns),
+            "decision_rows": len(dec_rows),
+            "pilot_experiments": len(pilot_rows),
+            "improvisations": len(improvised_rows),
+            "agreement_drifts": len(drift_rows),
+            "unlogged_runs": unlogged_runs,
+        },
+        "scripts": unique_scripts,
+        "decisions": dec_rows,
+        "pilots": pilot_rows,
+        "improvisations": improvised_rows,
+        "drifts": drift_rows,
+    }
+
+
+def render_promote(data):
+    d = data["denominator"]
+    ep = data["episode_id"]
+    lines = [
+        "# Promotion Brief: explore episode `{}`".format(ep),
+        "",
+        "Analysis: `{}`".format(data["analysis_dir"] or "(unknown — pass --analysis-dir)"),
+        "",
+        "## Exploration Denominator (preserve on promotion — no silent p-hacking)",
+        "- Explore runs: {} across {} unique script(s) ({} failed)".format(
+            d["explore_runs"], d["unique_scripts"], d["failed_runs"]),
+        "- Explore spawns: {}".format(d["explore_spawns"]),
+        "- Decision rows: {} (pilots: {}, improvisations: {}, agreement drifts: {})".format(
+            d["decision_rows"], d["pilot_experiments"], d["improvisations"], d["agreement_drifts"]),
+    ]
+    if d["unlogged_runs"]:
+        lines.append("- GAP: {} explore run(s) have no matching row in `logs/decisions.tsv`; "
+                     "reconcile choices before promoting.".format(d["unlogged_runs"]))
+    if data["scripts"]:
+        lines += ["", "## Scripts touched during explore"] + ["- `{}`".format(s) for s in data["scripts"][:15]]
+    if data["decisions"]:
+        lines += ["", "## Candidate `[from explore:{}]*` decisions & pilots".format(ep)]
+        for row in data["decisions"][:20]:
+            lines.append("- [{}] **{}** — {} (evidence: `{}`; result: `{}`; source: `{}`)".format(
+                row["phase"], row["decision"], row["why"], row["evidence"] or "none",
+                row["result"] or "open", row["source"]))
+    if data["improvisations"] or data["drifts"]:
+        lines += ["", "## Improvisations & Agreement Drifts (explicit sign-off required)"]
+        for row in data["drifts"] + data["improvisations"]:
+            lines.append("- `{}` [{}] {} — {}".format(row["source"], row["phase"], row["decision"], row["why"]))
+    lines += [
+        "",
+        "## Next steps (anti-laundering promotion)",
+        "1. Type `mode mindful` (inspect the Re-Entry Airlock diff if files changed).",
+        "2. Run `/lucid-lab:grill` referencing episode `{}`: mark each discovered threshold/branch "
+        "`[from explore:{}]*` and explicitly select **Exploratory / hypothesis-generating** (carrying the "
+        "denominator above) OR **Confirmatory** on an untouched held-out / orthogonal dataset.".format(ep, ep),
+        "3. Approve the clean plan (`approve`) and re-run into fresh non-`_explore/` outputs, then run `verify`.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 # ---------------------------------------------------------------- multiplicity
 
 def multiplicity(root, digest):
@@ -6629,7 +6769,7 @@ def main(argv):
                         help="reproduce: the time one command run may take (default 10)")
     parser.add_argument("action", choices=["list", "report", "write", "close", "stale", "status", "diff", "explore",
                                            "multiplicity", "runs", "refs", "disclose", "exercise", "crate", "reproduce",
-                                           "knobs", "manuscript"])
+                                           "knobs", "manuscript", "promote"])
     parser.add_argument("hash", nargs="?")
     parser.add_argument("new_hash", nargs="?")
     parser.add_argument("more", nargs="*", help="knobs: further script paths")
@@ -6716,6 +6856,10 @@ def main(argv):
             EXPLORE_DAYS, "" if args.all else "; no session ID found, so every session is shown")
         runs = explore_runs(root, session, args.hash_mb, args.seconds)
         sys.stdout.write(json.dumps(runs, indent=1) + "\n" if args.json else render_explore(runs, scope))
+        return 0
+    if args.action == "promote":
+        data = promote(root, episode_id=args.hash, analysis_dir=args.analysis_dir)
+        sys.stdout.write(json.dumps(data, indent=1) + "\n" if args.json else render_promote(data))
         return 0
     if args.action == "list":
         sys.stdout.write(list_plans(root))

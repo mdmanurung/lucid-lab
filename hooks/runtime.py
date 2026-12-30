@@ -550,6 +550,9 @@ def _dispatch(action, raw_event, host, after=None):
         steps.append(("companions", lambda: companions.handle_event("start", norm, gate_root)))
     if gate_root and action in ("prompt", "tool", "post", "stop"):
         steps.append(("gate", lambda: gate.handle_event(action, norm, gate_root)))
+        if action == "tool":
+            import harness
+            steps.append(("harness", lambda: harness.check_write_scope(gate_root, norm)))
         if action in ("tool", "stop"):
             steps.append(("loop guard", lambda: loop_guard.handle_event(action, norm, gate_root, after)))
         steps.append(("companions", lambda: companions.handle_event(action, norm, gate_root, after)))

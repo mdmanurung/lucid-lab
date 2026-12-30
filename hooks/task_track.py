@@ -38,7 +38,7 @@ CONTROL_PROMPT = re.compile(
     r"^\s*(?:approve(?:\s+(?:plan|amendment|freeze|resume))?(?:\s+[0-9a-f]{8})?(?:\s+\d{1,4})?|"
     r"(?:allow|stop)\s+explore(?:\s+[0-9a-f]{8})?|"
     r"explore\s+(?:on|off)(?:\s+[0-9a-f]{8})?|"
-    r"mode\s+(?:explore|mindful|status)(?:\s+[^\n]+)?|"
+    r"mode\s+(?:explore|mindful|status|preview)(?:\s+[^\n]+)?|"
     r"(?:gate|hints)\s+(?:on|off)|"
     r"freeze(?:\s+[0-9a-f]{8})?|"
     r"card\s+[0-9a-f]{8}(?:\s+(?:full|checks|diff))?|"

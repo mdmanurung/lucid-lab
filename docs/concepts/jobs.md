@@ -35,7 +35,7 @@ Daily work starts from four primary entry verbs; the other 19 skills remain avai
 
 ## Skills
 
-All 23 skills, one row each. "control-only" means the skill is part of the mechanism and serves no job by itself.
+All 24 skills, one row each. "control-only" means the skill is part of the mechanism and serves no job by itself.
 
 | Skill | Job | What it shows or does |
 |---|---|---|
@@ -44,6 +44,7 @@ All 23 skills, one row each. "control-only" means the skill is part of the mecha
 | `data-contract-check` | Decide | Checks a plan's data assumptions against the sample table, read-only. |
 | `decision-status` | Decide, Leave a record | Resolves which past `.living/decisions.md` entry binds, maintains `GLOSSARY.md`/`ITERATIONS.md`, and drafts cited pre-plan research notes. |
 | `iterate` | Decide, Check | Runs experiment trees on one fixed command, package check loops (`check_summary.py`), or external search engines (`--mode method` adds frozen evaluator). |
+| `explore` | Decide, Learn | Routes ungated `mode explore` goals to empirical pilot tests, throwaway prototypes, hillclimbing, or blinded arenas, logging every decision and improvisation for end-of-run feedback. |
 | `verify` | Check, Leave a record | Opens with five summary rows, audits manuscripts (`verify manuscript`), and writes provenance (`PROVENANCE.md`, `disclose`, `crate`). |
 | `track-changes` | Check, Stay oriented | Shows what changed against the approved plan (`--explain <item_id>`). |
 | `check-first` | Check, Decide | Writes known-answer checks before code, prototypes on toy datasets, and enforces plot-first evidence for conclusions. |

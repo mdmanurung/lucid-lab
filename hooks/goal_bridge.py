@@ -411,27 +411,41 @@ def check_tool(payload, gate_root, cid):
 
 
 def post_tool(payload, gate_root, cid):
-    """Bind `owner = cid` when `ll goal start` ran without an explicit session id."""
+    """Bind `owner = cid` on `ll goal start` and arm configured `between_steps` Mindful breakpoints."""
     if not gate_root or not cid:
-        return
+        return None
     call = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
     if call.get("name") != "run_command":
-        return
+        return None
     args = call.get("args") if isinstance(call.get("args"), dict) else {}
     cmd = args.get("CommandLine") or ""
-    if not GOAL_START_RE.search(cmd):
-        return
-    pending_file = goal_path(gate_root, "pending")
-    pending = gate.read_json(pending_file, None)
-    if isinstance(pending, dict) and pending.get("mode") == MODE_GATED:
-        pending["owner"] = cid
-        if pending.get("state") == "pending_owner":
-            pending["state"] = "active"
-        save_goal(gate_root, cid, pending)
-        try:
-            os.remove(pending_file)
-        except OSError:
-            pass
+    if GOAL_START_RE.search(cmd):
+        pending_file = goal_path(gate_root, "pending")
+        pending = gate.read_json(pending_file, None)
+        if isinstance(pending, dict) and pending.get("mode") == MODE_GATED:
+            pending["owner"] = cid
+            if pending.get("state") == "pending_owner":
+                pending["state"] = "active"
+            save_goal(gate_root, cid, pending)
+            try:
+                os.remove(pending_file)
+            except OSError:
+                pass
+        return None
+    import harness
+    step_hit = harness.matching_breakpoint(gate_root, cmd)
+    if step_hit:
+        h_doc, _err = harness.load_harness(gate_root)
+        if h_doc.get("enforcement") == "shadow":
+            return "[lucid-lab harness shadow] would pause at step breakpoint `{}`.".format(step_hit)
+        pause_at_gate(
+            gate_root,
+            cid,
+            "STEP_BREAKPOINT:{}".format(step_hit),
+            label="paused after step {}".format(step_hit),
+        )
+        return "lucid-lab harness: paused at step breakpoint `{}` for inspection/feedback before continuing.".format(step_hit)
+    return None
 
 
 def suppress_task_track_stop(gate_root, cid):

@@ -32,6 +32,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import gate  # noqa: E402
+import harness  # noqa: E402
 import loop_guard  # noqa: E402
 import mode as mode_mod  # noqa: E402
 import model_tier  # noqa: E402
@@ -925,6 +926,22 @@ def handle_event(action, payload, gate_root, state=None, records=None):
 
     if result["decision"] != "deny":
         overwrite, model_err = _maybe_route_swarm_model(tool_name, args, gate_root)
+        routed_model = (overwrite or {}).get("model")
+        if not ungated and tool_name in ("swarm", "invoke_subagent"):
+            h_dec, h_overwrite, shadow_notes = harness.check_spawn_envelope(
+                tool_name, args, gate_root, session_id, routed_model=routed_model
+            )
+            if h_dec:
+                result = merge_decisions(result, h_dec)
+                if result["decision"] == "deny":
+                    return result
+            if h_overwrite:
+                overwrite = dict(overwrite or {}, **h_overwrite)
+            if shadow_notes and isinstance(state, dict):
+                queued = state.setdefault("queued_notices", [])
+                if isinstance(queued, list):
+                    for sn in shadow_notes:
+                        queued.append({"system": sn, "user_markdown": sn})
         if overwrite:
             result["overwrite"] = overwrite
         if model_err and isinstance(state, dict):

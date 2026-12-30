@@ -18,21 +18,27 @@ Path: `<analysis>/logs/decisions.tsv`, committed with the analysis. A step folde
 
 ## Rules
 
-- Log every impactful choice (see the grill skill) and every fork the run took, at the time it happens. Do not log every action.
+- Log every impactful choice (see the grill skill), empirical pilot test, runtime improvisation, and departure from a prior agreement at the time it happens. Never decide or drift silently. Do not log routine no-choice actions.
+- When unexpected issues happen mid-run, prioritize finishing cleanly: improvise where safe, record the improvisation with `--improvised` (or `--drift-from <prior_ref>` if departing from a previous agreement), and explicitly raise every recorded decision and improvisation at the end for user feedback.
+- Under `mode explore`, log exploratory decisions and pilot experiments with `--mode explore --episode <episode_id>` (adding `--pilot` and `--figure <path>` where applicable); `ll verify promote <episode_id>` aggregates the full exploration denominator and surfaces every improvisation and drift on graduation to `mode mindful`.
 - The log is one file kept across runs. `verify` judges only rows whose `ts` is at or after the plan's approval; earlier rows are counted and left alone, and a `ts` that is not ISO 8601 UTC is a gap.
 - Append only. A wrong row gets a later row that supersedes it. Never edit or delete a row.
 - Write a `start` row when a run begins, so a reader sees where one run ends and the next starts.
-- A choice with no approved plan row is an unplanned impactful choice. Do not log it: stop and ask the researcher. `verify` blocks on a row whose `plan_row` is empty or unknown.
+- In `mindful` mode, a choice with no approved plan row is an unplanned impactful choice (`verify` blocks on a row whose `plan_row` is empty or unknown; `drift:` rows surface as a `gap` and `improvised:` rows surface as `info` for explicit review).
 - A row linked to a `default:` row is flagged as info. An impactful choice is never a default.
 - At the end of the run, read the log against what actually ran (the receipts, the outputs). Add superseding rows for what it misses. Fix the log, not the story.
 
 ## Append a row
 
 ```bash
-<skill-dir>/../../hooks/llpy - <analysis>/logs/decisions.tsv PHASE DECISION WHY EVIDENCE RESULT PLAN_ROW SOURCE < <skill-dir>/../verify/scripts/decision_log.py
+# Mindful mode (approved plan row required)
+<skill-dir>/../../hooks/ll decide [--improvised] [--drift-from REF] [--figure PATH] <analysis>/logs/decisions.tsv PHASE DECISION WHY EVIDENCE RESULT PLAN_ROW SOURCE
+
+# Explore mode (empirical pilots, forks, and improvisations)
+<skill-dir>/../../hooks/ll decide --mode explore --episode <episode_id> [--pilot] [--improvised] [--drift-from REF] [--figure PATH] <analysis>/logs/decisions.tsv PHASE DECISION WHY EVIDENCE RESULT
 ```
 
-It writes the header once, stamps the time (UTC), flattens tabs and newlines, and refuses a decision row with no plan row. A negative number stays as written.
+The stdin form (`hooks/llpy - ... < decision_log.py`) still works identically. It writes the header once, stamps UTC time, flattens tabs and newlines, quotes leading spreadsheet-formula characters (`=`, `+`, `@`, non-numeric `-`), and keeps negative numbers intact.
 
 ## What it does not show
 

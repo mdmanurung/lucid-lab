@@ -32,6 +32,7 @@
 
 | Type | What it does |
 |---|---|
+| `/lucid-lab:explore` | Route ungated auto/explore goals to pilot experiments, throwaway prototypes, hillclimbing, or blinded arenas. |
 | `/lucid-lab:iterate` | Run a tree of experiments on one fixed command, one git branch per node, until a stop rule you chose is met. |
 | `/lucid-lab:check-first` | Write invariants/known-answer checks before analysis code, prototype on a synthetic toy dataset, and enforce plot-first evidence for conclusions. |
 | `/lucid-lab:analyze` | Run computational analysis using registered datasets, project conventions, and validation checks. |

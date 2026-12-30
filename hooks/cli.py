@@ -28,6 +28,7 @@ COMMANDS = {
     "handoff": ("Manage handoff-resume marker or stage cold-reader test", "hooks/resume_run.py"),
     "goal": ("Manage gated /goal execution contracts", "hooks/goal_bridge.py"),
     "mode": ("Inspect active lucid-lab mode (mindful or explore) and host capabilities", "hooks/mode.py"),
+    "decide": ("Append an impactful decision, pilot test, improvisation, or drift row to logs/decisions.tsv", "skills/verify/scripts/decision_log.py"),
     "ideas": ("Capture or manage ideas in todo/TODO_REGISTRY.md", "skills/ideas/scripts/capture.py"),
     "review-packet": ("Prepare, preview, or verify a plan-review packet", "skills/plan-review/scripts/review_packet.py"),
     "diagnose": ("Diff output tables or inspect directory structure", "skills/diagnose-result/scripts/diff_tables.py"),

@@ -631,7 +631,9 @@ def dispatch_event(event_name, payload):
             queue_notice(state, system_text=add_ctx or sys_msg, user_md=sys_msg if gate_root else None)
         if gate_root:
             if not ungated:
-                goal_bridge.post_tool(enriched, gate_root, cid)
+                bp_note = goal_bridge.post_tool(enriched, gate_root, cid)
+                if bp_note:
+                    queue_notice(state, system_text=bp_note, user_md=bp_note)
             guardrails.handle_event("post", enriched, gate_root, records=records)
         if has_mycelium:
             forward_mycelium_hook(

@@ -35,8 +35,8 @@ MODE_DIR = "mode"
 VALID_MODES = ("mindful", "explore")
 VALID_FLOORS = ("standard", "unsafe")
 HEX8 = re.compile(r"^[0-9a-f]{8}$", re.IGNORECASE)
-MODE_CMD = re.compile(r"^\s*mode\s+(explore|mindful|status)(?:\s+([^\n]+?))?\s*[.!]?\s*$", re.IGNORECASE)
-MODE_NEAR = re.compile(r"^\s*mode(?:\s+(?:--?\w+|explor\w*|mindf\w*|stat\w*|auto|off|on))?\s*[.!]?\s*$", re.IGNORECASE)
+MODE_CMD = re.compile(r"^\s*mode\s+(explore|mindful|status|preview)(?:\s+([^\n]+?))?\s*[.!]?\s*$", re.IGNORECASE)
+MODE_NEAR = re.compile(r"^\s*mode(?:\s+(?:--?\w+|explor\w*|mindf\w*|stat\w*|prev\w*|auto|off|on))?\s*[.!]?\s*$", re.IGNORECASE)
 SPAWNS_TAIL_BYTES = 512 * 1024
 GIT_TIMEOUT = 1.5
 MAX_PARENT_DEPTH = 3
@@ -470,9 +470,9 @@ def parse_command(prompt):
     raw_args = (match.group(2) or "").strip()
     tokens = raw_args.split() if raw_args else []
 
-    if verb == "status":
+    if verb in ("status", "preview"):
         if tokens:
-            return verb, {}, "lucid-lab: `mode status` takes no arguments."
+            return verb, {}, "lucid-lab: `mode {}` takes no arguments.".format(verb)
         return verb, {}, None
 
     if verb == "mindful":
@@ -592,6 +592,9 @@ def apply_command(root, prompt, session_id=None, config=None, host=None):
         }
     if verb == "status":
         return {"decision": "block", "reason": format_status(root, session_id, config=config, host=host)}
+    if verb == "preview":
+        import harness
+        return {"decision": "block", "reason": harness.format_preview(root, session_id, config=config, host=host)}
 
     if verb == "explore":
         plan_scope = None
@@ -629,9 +632,18 @@ def apply_command(root, prompt, session_id=None, config=None, host=None):
             "editing swarms and `exp/*` resets are ungated. Safety floor: {}. "
             "Runs are silently logged as NOT REPORTABLE. Type `mode mindful` to return."
         ).format(badge(new_st, config), scope_desc, floor_desc)
+        agent_ctx = (
+            msg
+            + "\nExplore contract: (1) Run fast pilot experiments/tests for empirical evidence whenever existing knowledge "
+            "cannot definitively settle a choice; (2) record every impactful decision, pilot result, improvisation, or "
+            "departure from prior agreements via `hooks/ll decide --mode explore --episode {}` (add `--pilot`, "
+            "`--improvised`, or `--drift-from <ref>` as appropriate; never drift silently); (3) prioritize finishing the "
+            "task end-to-end, then surface all recorded decisions and improvisations at the end for user feedback. "
+            "Use `/lucid-lab:explore` to auto-route prototype, hillclimb, arena, or open-ended campaigns."
+        ).format(new_st.get("episode_id") or "session")
         return {
             "systemMessage": msg,
-            "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": msg},
+            "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": agent_ctx},
         }
 
     # verb == "mindful"
@@ -640,9 +652,16 @@ def apply_command(root, prompt, session_id=None, config=None, host=None):
     msg = "lucid-lab {}: mindful harness active. Gated runs require an approved plan again.".format(badge(new_st, config))
     if airlock:
         msg += "\n" + airlock
+    agent_ctx = (
+        msg
+        + "\nMindful contract: never make impactful decisions or drift from prior agreements silently; record impactful "
+        "choices, runtime improvisations (`--improvised`), or departures (`--drift-from <ref>`) via `hooks/ll decide`; "
+        "prioritize finishing within the approved plan and surface every recorded decision and improvisation at the end "
+        "for feedback."
+    )
     return {
         "systemMessage": msg,
-        "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": msg},
+        "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": agent_ctx},
     }
 
 
@@ -656,7 +675,7 @@ def main(argv=None):
     parsed = parser.parse_args(argv)
 
     action = (parsed.action or "status").lower()
-    if action != "status":
+    if action not in ("status", "preview"):
         sys.stderr.write(
             "lucid-lab mode: switching modes from a shell command is refused (consent integrity). "
             "Type `mode explore` or `mode mindful` directly in chat.\n"
@@ -670,8 +689,14 @@ def main(argv=None):
     st = resolve(root, sid, cwd)
     host_name, caps = host_capabilities(parsed.host)
     if parsed.json:
-        out = dict(st, schema=SCHEMA, schema_version=SCHEMA_VERSION, host=host_name, capabilities=caps)
+        import harness
+        h_doc, _h_err = harness.load_harness(root)
+        out = dict(st, schema=SCHEMA, schema_version=SCHEMA_VERSION, host=host_name, capabilities=caps, harness=h_doc)
         print(json.dumps(out, indent=2, sort_keys=True))
+    elif action == "preview":
+        import harness
+        cfg = _read_json(os.path.join(root, STATE_DIR, "gate.json"), {})
+        print(harness.format_preview(root, sid, config=cfg if isinstance(cfg, dict) else None, host=parsed.host))
     else:
         cfg = _read_json(os.path.join(root, STATE_DIR, "gate.json"), {})
         print(format_status(root, sid, config=cfg if isinstance(cfg, dict) else None, host=parsed.host))

@@ -71,6 +71,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `mode explore --unsafe` | Enter session-scoped `explore` mode without the 2-rule catastrophic fuse (keeps `.lucid-lab/` approval-forgery wall). |
 | `mode mindful` | Return to gated `mindful` harness mode and run the Re-Entry Airlock check. |
 | `mode status` | Show the deterministic active mode, scope, safety floor, and host-enforced capabilities. |
+| `mode preview` | Show the deterministic Mindful flight-plan preview (profile, write scope, spawn caps, breakpoints, model routing). |
 | `allow explore`, `explore on` | Allow exploratory runs (prefixed `LUCID_LAB_EXPLORE=1`) for this session. |
 | `allow explore <hash>`, `explore on <hash>` | The same, limited to that plan's analysis paths. |
 | `stop explore`, `explore off` | End the explore permission. |
@@ -84,7 +85,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 ### (d) Verify actions
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: `skills/verify/scripts/verify.py`, the `choices` of the `action` argument. The script has 16 actions.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: `skills/verify/scripts/verify.py`, the `choices` of the `action` argument. The script has 17 actions.
 
 | Action |
 |---|
@@ -104,6 +105,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `reproduce` |
 | `knobs` |
 | `manuscript` |
+| `promote` |
 
 ### (e) Entry arguments of the hooks
 
@@ -130,7 +132,7 @@ The old names `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are still rea
 
 ### (g) Skill names
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 23.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: the folders under `skills/`. There are 24.
 
 | Skill |
 |---|
@@ -141,6 +143,7 @@ The old names `MYCELIUM_EXTRA_PYTHON` and `MYCELIUM_EXTRA_EXPLORE` are still rea
 | `data-contract-check` |
 | `decision-status` |
 | `diagnose-result` |
+| `explore` |
 | `goal-run` |
 | `grill` |
 | `handoff` |

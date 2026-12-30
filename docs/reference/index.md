@@ -21,6 +21,7 @@ Every skill is a slash command in Claude Code, OpenCode and Antigravity (`/lucid
 | [handoff](skills/handoff.md) | Write `HANDOFF.md` and arm the next session to resume | `HANDOFF.md`, `.lucid-lab/resume.json` |
 | [harden](skills/harden.md) | Reflect on a stretch and ship a learning's check as a test | a test file and `.living/learnings.md` |
 | [iterate](skills/iterate.md) | Run a tree of experiments, package check loop, or engine search | `plans/tree.jsonl`, `exp/<slug>` git branches |
+| [explore](skills/explore.md) | Route ungated `mode explore` goals to empirical pilot tests, prototypes, hillclimbing, or blinded arenas | `_explore/`, `exp/<slug>`, `logs/decisions.tsv` |
 | [where](skills/where.md) | Show an analysis orientation card, focus folder, skills router, or re-pitch | `.lucid-lab/now/`, `.lucid-lab/focus/` |
 | [check-first](skills/check-first.md) | Write known-answer checks before code, prototype on toys, enforce plot-first evidence | a check file or prototype |
 | [diagnose-result](skills/diagnose-result.md) | Find why a result looks wrong, diff tables, or audit folder structure | tagged debug files in a scratch folder, removed after |
@@ -77,6 +78,7 @@ skills/ideas
 skills/handoff
 skills/harden
 skills/iterate
+skills/explore
 skills/where
 skills/check-first
 skills/diagnose-result
