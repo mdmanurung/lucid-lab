@@ -1200,10 +1200,13 @@ class GateTest(unittest.TestCase):
 
     def test_handed_off_plan_is_approved_where_it_is_shown_again(self):
         # the handoff skill's own commands find the stored plan and print it unchanged
-        with open(os.path.join(os.path.dirname(GATE), "..", "skills", "handoff", "SKILL.md"), encoding="utf-8") as f:
+        handoff_dir = os.path.abspath(os.path.join(os.path.dirname(GATE), "..", "skills", "handoff"))
+        with open(os.path.join(handoff_dir, "SKILL.md"), encoding="utf-8") as f:
             skill = f.read()
         find = skill.split("```bash\n", 1)[1].split("```", 1)[0].replace("\n  ", "\n").strip()
         show = skill.split("Print it with:\n  `", 1)[1].split("`", 1)[0]
+        find = find.replace("<skill-dir>", handoff_dir)
+        show = show.replace("<skill-dir>", handoff_dir)
         text = "> Question: why\n\n" + PLAN
         old = self.hook("stop", {"last_assistant_message": text})["systemMessage"].split("approve plan ")[1][:8]
         self.hook("stop", {"last_assistant_message": PLAN})  # another plan, stored later
