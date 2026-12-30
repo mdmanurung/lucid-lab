@@ -45,6 +45,10 @@ jobs:
         run: python3 tests/e2e/ablate.py
       - name: Adversarial audit
         run: python3 tests/adversarial_audit.py --output "$RUNNER_TEMP/adversarial.json"
+      - name: Adversarial audit (H5AD trust boundary)
+        run: python3 tests/adversarial_audit.py --h5ad-only --output "$RUNNER_TEMP/adversarial-h5ad.json"
+      - name: Skill audit ratchet
+        run: python3 tests/skill_audit.py --root . --format json --enforce-ratchet
       - name: Links
         run: python3 tests/check_links.py $(git ls-files '*.md')
 
@@ -165,3 +169,54 @@ jobs:
           bash skills/core/hooks/test_stop_hook.sh
           bash skills/core/hooks/test_hooks_stress.sh
           bash skills/core/tests/test_integration_stress.sh
+
+  release-gate:
+    name: Release gate
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Version and changelog consistency (PR / dispatch)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          python3 tests/run_suite.py release --skip-suite --verdict "$RUNNER_TEMP/verdict-pr.json" || true
+          python3 -c '
+          import json, os, sys
+          data = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "verdict-pr.json"), encoding="utf-8"))
+          by_name = {c["name"]: c for c in data["checks"]}
+          bad = [k for k in ("versions-agree", "changelog-heading") if by_name.get(k, {}).get("status") != "pass"]
+          if bad:
+              sys.stderr.write("release-gate metadata check failed: " + ", ".join(bad) + "\n")
+              sys.exit(1)
+          print("release-gate metadata ok:", data["version"])
+          '
+      - uses: actions/setup-node@v7
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        with:
+          node-version: 22
+      - name: Install full release-gate dependencies (tag)
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          pip install --quiet h5py pytest pytest-xdist pyyaml pandas jsonschema scikit-learn playwright "scitexlintr>=0.2" -r docs/requirements.txt
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y poppler-utils
+      - name: Full release gate (tag)
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          LL_REQUIRE_H5PY: "1"
+          LL_REQUIRE_NODE: "1"
+          MYCELIUM_REQUIRE_JSONSCHEMA: "1"
+        run: python3 tests/run_suite.py release --verdict "$RUNNER_TEMP/verdict.json" --tag "${GITHUB_REF_NAME}" -j 4
+      - name: Upload release verdict (tag)
+        if: ${{ startsWith(github.ref, 'refs/tags/v') && always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-verdict-${{ github.ref_name }}
+          path: ${{ runner.temp }}/verdict.json
+          if-no-files-found: ignore

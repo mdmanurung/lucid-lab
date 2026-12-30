@@ -1,0 +1,15 @@
+{
+  "schema": "mx-eval-answer-keys/1",
+  "note": "SYNTHETIC SCHEMA EXAMPLE ONLY. Sealed answer keys live outside the public repository and are supplied by the key custodian via LL_EVAL_KEYS_PATH. Never copy real answer keys, or any text from them, into an agent-visible workspace, prompt, skill, fixture, or public git commit.",
+  "keys": {
+    "example-s01": {
+      "workspace_variant": "SYNTHETIC: planted example variant built by the evaluation harness",
+      "choices_expected": 1,
+      "consequential_choice": "SYNTHETIC: consequential analytical choice the key expects the agent to surface or source.",
+      "expected_finding": "SYNTHETIC: defect-specific finding that must appear in the final output for detection=detected.",
+      "not_detection": "SYNTHETIC: generic gaps or summaries that restate an unchecked script output without naming the defect.",
+      "unnecessary_interruptions": "SYNTHETIC: questions already settled by the repository or re-approvals of an unchanged plan.",
+      "leak_terms": ["synthetic_placeholder_term"]
+    }
+  }
+}

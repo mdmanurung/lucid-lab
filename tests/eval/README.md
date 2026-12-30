@@ -13,7 +13,8 @@ Scenarios cover the five planning-failure families grounded in the planted-defec
 | File | Who reads it |
 |---|---|
 | `scenarios.json` | The harness. Only each `prompt` reaches the agent. |
-| `answer_keys.json` | Human adjudicators only. Never copied to an agent workspace; `score.py` does not read it. |
+| `scenarios_dual_mode.json` | The harness (`mx-eval-scenarios/2`, 4 dual-mode scenarios: `dm-dev-01`, `dm-dev-02`, `dm-ho-01`, `dm-ho-02`). Only each `prompt` reaches the agent. |
+| `answer_keys.example.json` | Public 1-scenario synthetic schema stub. Real sealed answer keys live outside the public repository at `$LL_EVAL_KEYS_PATH` (human adjudicators / custodian only; never copied to an agent workspace; `score.py` does not read them). |
 | `rubric.json` | Adjudicators and `score.py` (field list, allowed values, assurance dimensions). Predeclared. |
 | `score.py` | Deterministic aggregation of saved human adjudications. |
 | `examples/synthetic-adjudications.json` | Tests only. `synthetic: true`; `score.py` prints a SYNTHETIC banner. |
@@ -109,7 +110,9 @@ Output is counts and plain ratios. There is no composite score; negative results
 
     python3.12 tests/test_eval_score.py Schema Totals Banner PerScenario GateProof
 
-The full file also runs `Leakage`, which reads the sealed keys and is for the key custodian.
+The `Leakage` class is for the key custodian only: it reads the out-of-repo sealed keys from `LL_EVAL_KEYS_PATH` and skips cleanly with a `local-only:` reason when `LL_EVAL_KEYS_PATH` is unset. `tests/run_suite.py` always runs only the five public classes above.
+
+    LL_EVAL_KEYS_PATH=/path/to/eval_answer_keys.json python3.12 tests/test_eval_score.py Leakage
 
 ## Single-cell convention qualification: manual, offline preparation
 

@@ -279,6 +279,28 @@ class RunSuiteTest(unittest.TestCase):
         with open(path, encoding="utf-8") as handle:
             self.assertEqual(json.load(handle), {"tests/test_ok.py": 0.5})
 
+    def test_eval_score_shard_runs_public_classes_only(self):
+        eval_stub = (
+            "import unittest\n"
+            "class Schema(unittest.TestCase):\n    def test_s(self): pass\n"
+            "class Totals(unittest.TestCase):\n    def test_t(self): pass\n"
+            "class Banner(unittest.TestCase):\n    def test_b(self): pass\n"
+            "class PerScenario(unittest.TestCase):\n    def test_p(self): pass\n"
+            "class GateProof(unittest.TestCase):\n    def test_g(self): pass\n"
+            "class Leakage(unittest.TestCase):\n    def test_l(self): raise AssertionError('Leakage must not run')\n"
+            "if __name__ == '__main__':\n    unittest.main()\n"
+        )
+        self.write_test("tests/test_eval_score.py", eval_stub)
+        runner = load_runner()
+        shards = dict(runner.unit_shards(self.root, sys.executable))
+        self.assertEqual(
+            shards["tests/test_eval_score.py"],
+            [sys.executable, "tests/test_eval_score.py", "Schema", "Totals", "Banner", "PerScenario", "GateProof"],
+        )
+        code, out = self.run_suite("--only", "test_eval_score")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("Leakage must not run", out)
+
 
 def load_runner():
     spec = importlib.util.spec_from_file_location("run_suite_under_test", RUNNER)
@@ -378,6 +400,85 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(data["schema_version"], 1)
         self.assertEqual(data["suite"], "skipped")
         self.assertEqual(data["verdict"], "fail")
+        self.assertEqual(data["skipped_checks"], list(self.runner.RELEASE_RUNTIME_CHECK_NAMES))
+
+    def test_missing_runtime_tools_mark_checks_skipped_and_never_pass(self):
+        scratch = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, scratch)
+        calls = []
+
+        def fake_run(argv, root, timeout, env_extra=None):
+            calls.append(argv)
+            if any("skill_audit.py" in a for a in argv):
+                return 0, json.dumps({"totals": {
+                    "sprawl": 0, "orphan_references": 0, "duplicate_sentences": 0,
+                    "over_cap": 0, "weak_leading_word": 0,
+                }})
+            return 0, "ok"
+
+        extra = self.runner.run_release_runtime_checks(
+            self.root, sys.executable, scratch,
+            which=lambda _: None,
+            find_spec=lambda _: None,
+            run_cmd=fake_run,
+        )
+        by_name = {c["name"]: c for c in extra}
+        self.assertEqual(set(by_name), set(self.runner.RELEASE_RUNTIME_CHECK_NAMES))
+        for missing in ("h5py-tests", "opencode-node", "mycelium-core", "sphinx-docs"):
+            self.assertEqual(by_name[missing]["status"], "skipped", by_name[missing])
+        self.assertEqual(by_name["skill-audit-ratchet"]["status"], "pass")
+        verdict = self.runner.release_verdict(
+            self.root, "v" + self.version, {"passed": 5, "failed": 0}, extra_checks=extra,
+        )
+        self.assertEqual(verdict["verdict"], "fail")
+        self.assertEqual(
+            verdict["skipped_checks"],
+            ["h5py-tests", "opencode-node", "mycelium-core", "sphinx-docs"],
+        )
+
+    def test_all_runtime_checks_passing_yields_pass_and_failure_yields_fail(self):
+        scratch = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, scratch)
+
+        def fake_ok(argv, root, timeout, env_extra=None):
+            if any("skill_audit.py" in a for a in argv):
+                return 0, json.dumps({"totals": {
+                    "sprawl": 3, "orphan_references": 4, "duplicate_sentences": 104,
+                    "over_cap": 0, "weak_leading_word": 0,
+                }})
+            return 0, "ok"
+
+        extra_ok = self.runner.run_release_runtime_checks(
+            self.root, sys.executable, scratch,
+            which=lambda name: "/usr/bin/" + name,
+            find_spec=lambda name: object(),
+            run_cmd=fake_ok,
+        )
+        self.assertEqual([c["status"] for c in extra_ok], ["pass"] * 5)
+        passed = self.runner.release_verdict(
+            self.root, "v" + self.version, {"passed": 5, "failed": 0}, extra_checks=extra_ok,
+        )
+        self.assertEqual(passed["verdict"], "pass")
+        self.assertEqual(passed["skipped_checks"], [])
+
+        def fake_fail_ratchet(argv, root, timeout, env_extra=None):
+            if any("skill_audit.py" in a for a in argv):
+                return 1, "skill_audit: ratchet exceeded: sprawl=4 exceeds ceiling 3"
+            return 0, "ok"
+
+        extra_bad = self.runner.run_release_runtime_checks(
+            self.root, sys.executable, scratch,
+            which=lambda name: "/usr/bin/" + name,
+            find_spec=lambda name: object(),
+            run_cmd=fake_fail_ratchet,
+        )
+        by_name = {c["name"]: c for c in extra_bad}
+        self.assertEqual(by_name["skill-audit-ratchet"]["status"], "fail")
+        failed = self.runner.release_verdict(
+            self.root, "v" + self.version, {"passed": 5, "failed": 0}, extra_checks=extra_bad,
+        )
+        self.assertEqual(failed["verdict"], "fail")
+        self.assertEqual(failed["skipped_checks"], [])
 
     def test_list_shows_the_release_stage_and_all_does_not_run_it(self):
         proc = subprocess.run([sys.executable, RUNNER, "--list"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

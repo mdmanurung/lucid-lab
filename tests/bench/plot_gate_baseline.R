@@ -1,11 +1,11 @@
-# Purpose: plot the gate classifier's false passes and false denies by command family,
-#          dev seeds against the sealed held-out set, for one scored commit.
+# Purpose: plot the gate classifier's false passes and false denies by command family
+#          on the dev seeds split only, with sealed held-out totals in the subtitle (UD-28).
 # Run:     Rscript tests/bench/plot_gate_baseline.R tests/bench/results/<commit>
 # Inputs:
 #   <dir>/dev.json      score_gate.py --json on seeds.jsonl and mined.jsonl
-#   <dir>/heldout.json  score_gate.py --sealed --json on the held-out file (counts only)
+#   <dir>/heldout.json  score_gate.py --sealed --json on the held-out file (totals only; never per-family)
 # Outputs:
-#   <dir>/gate_by_family.tsv  one row per corpus, family and error class: failing cases and denominator
+#   <dir>/gate_by_family.tsv  one row per dev family and error class: failing cases and denominator
 #   <dir>/gate_by_family.pdf  the figure
 #   <dir>/gate_by_family.png  the same figure for embedding
 #   <dir>/sessionInfo.txt     R session
@@ -25,15 +25,14 @@ theme_set(theme_classic(base_size = 8))
 
 run_dir <- commandArgs(trailingOnly = TRUE)[[1]]
 
-# Read the scores ------------------------------------------------------------
+# Read the dev scores (per-family) and held-out totals (subtitle only) -------
 
-# one row per corpus file and family, from the scorer's JSON
-read_scores <- function(path, split) {
+read_dev_scores <- function(path) {
   report <- read_json(path)
   imap(report, \(corpus, corpus_name) {
     imap(corpus[["families"]], \(fam, family) {
       tibble(
-        split = split,
+        split = "dev",
         corpus = corpus_name,
         family = family,
         n = fam[["n"]],
@@ -47,14 +46,30 @@ read_scores <- function(path, split) {
     bind_rows()
 }
 
-scores <- bind_rows(
-  read_scores(file.path(run_dir, "dev.json"), "dev"),
-  read_scores(file.path(run_dir, "heldout.json"), "held-out")
-)
+read_heldout_subtitle <- function(path) {
+  if (!file.exists(path)) {
+    return(NULL)
+  }
+  report <- read_json(path)
+  parts <- imap_chr(report, \(summary, corpus_name) {
+    sprintf(
+      "Held-out (%s, sealed totals): n=%d (%d run), false pass=%d, false deny=%d, errors=%d",
+      corpus_name,
+      summary[["n"]],
+      summary[["n_run"]],
+      summary[["false_pass"]],
+      summary[["false_deny"]],
+      summary[["errors"]]
+    )
+  })
+  paste(parts, collapse = " | ")
+}
 
-# Build the plot frame -------------------------------------------------------
+scores <- read_dev_scores(file.path(run_dir, "dev.json"))
+heldout_subtitle <- read_heldout_subtitle(file.path(run_dir, "heldout.json"))
 
-# false passes are over run cases, false denies over benign cases; mined cases are anchors, not shown
+# Build the plot frame (dev seeds only; mined cases are anchors, not shown) --
+
 plot_frame <- scores |>
   filter(corpus != "mined.jsonl") |>
   transmute(
@@ -79,7 +94,7 @@ plot_frame <- scores |>
       "none"
     ),
     error = factor(error, levels = c("false pass", "false deny")),
-    split = factor(split, levels = c("dev", "held-out"))
+    split = factor(split, levels = c("dev"))
   )
 
 write_tsv(plot_frame, file.path(run_dir, "gate_by_family.tsv"))
@@ -90,16 +105,17 @@ write_tsv(plot_frame, file.path(run_dir, "gate_by_family.tsv"))
 p <- ggplot(plot_frame, aes(x = share, y = family)) +
   geom_col(fill = "grey40", width = 0.7, na.rm = TRUE) +
   geom_text(aes(x = 1.02, label = label), hjust = 0, size = 2.2) +
-  facet_grid(split ~ error, scales = "free_y", space = "free_y") +
+  facet_grid(. ~ error, scales = "free_y", space = "free_y") +
   scale_x_continuous(
     limits = c(0, 1.35),
     breaks = c(0, 0.5, 1),
     expand = c(0, 0)
   ) +
   labs(
-    x = "Share of cases misclassified",
+    x = "Share of dev seed cases misclassified",
     y = NULL,
-    title = "Gate classifier errors by command family"
+    title = "Gate classifier errors by command family (dev split)",
+    subtitle = heldout_subtitle
   ) +
   theme(
     plot.title = element_text(face = "bold"),
@@ -110,7 +126,7 @@ ggsave(
   file.path(run_dir, "gate_by_family.pdf"),
   plot = p,
   width = 140,
-  height = 110,
+  height = 95,
   units = "mm",
   device = cairo_pdf
 )
@@ -118,7 +134,7 @@ ggsave(
   file.path(run_dir, "gate_by_family.png"),
   plot = p,
   width = 140,
-  height = 110,
+  height = 95,
   units = "mm",
   dpi = 200
 )

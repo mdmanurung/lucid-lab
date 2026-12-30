@@ -15,8 +15,10 @@ A case with a non-empty `expect` is a run case (`n_run`); the rest are benign.
 Per case, a false pass is an expected target the classifier did not return, and a
 false deny is a returned target that was not expected. Files are scored separately
 and never pooled. `--sealed` prints totals only (no ids, no commands, no per-family
-counts) for a held-out file the implementer must not read; each sealed look appends one line
-to tests/bench/results/heldout_looks.log.
+counts) for a held-out file the implementer must not read. Any path naming a held-out
+file or lying outside `tests/bench/gate_corpus/` is treated as held-out: unsealed
+scoring is refused (exit 2) and every held-out or sealed invocation appends a line
+with `sealed=true|false` to `tests/bench/results/heldout_looks.log`.
 
 The classifier runs in a fixed scratch layout (LAYOUT below) with the gate's
 default settings. No model is called and no hook is run as a process.
@@ -26,11 +28,14 @@ import argparse
 import datetime
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DEV_CORPUS_DIR = os.path.join(ROOT, "tests", "bench", "gate_corpus")
+HELDOUT_RE = re.compile(r"held[-_]?out", re.I)
 
 # The scratch repository every case runs in. Changing it changes every score.
 LAYOUT = (
@@ -138,21 +143,60 @@ def summarise(rows):
     }
 
 
+def _is_heldout(path, dev_dir=None):
+    """True when `path` mentions held-out or resolves outside the dev gate_corpus folder."""
+    raw = os.path.abspath(path)
+    real = os.path.realpath(raw)
+    if HELDOUT_RE.search(raw) or HELDOUT_RE.search(real):
+        return True
+    base = os.path.realpath(os.path.abspath(dev_dir if dev_dir is not None else DEV_CORPUS_DIR))
+    try:
+        return os.path.commonpath([real, base]) != base
+    except ValueError:
+        return True
+
+
+def _append_looks_log(looks_log, hooks_dir, name, sealed, summary=None):
+    parent = os.path.dirname(os.path.abspath(looks_log))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    ts = datetime.datetime.now().isoformat(timespec="seconds")
+    sealed_tag = "sealed=true" if sealed else "sealed=false"
+    if summary is None:
+        detail = "{} refused=unsealed_heldout".format(sealed_tag)
+    else:
+        detail = "{} n={n} false_pass={false_pass} false_deny={false_deny}".format(sealed_tag, **summary)
+    with open(looks_log, "a", encoding="utf-8") as log:
+        log.write("{}\t{}\t{}\t{}\n".format(ts, os.path.abspath(hooks_dir), name, detail))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("corpus", nargs="+")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--sealed", action="store_true", help="totals only: no ids, no commands, no per-family counts, for a held-out file")
     parser.add_argument("--looks-log", default=os.path.join(ROOT, "tests", "bench", "results", "heldout_looks.log"),
-                        help="where a sealed look is recorded")
+                        help="where a sealed or held-out look is recorded")
     parser.add_argument("--hooks", default=os.path.join(ROOT, "hooks"), help="the hooks folder to score")
     args = parser.parse_args(argv)
+
+    heldout_paths = [path for path in args.corpus if _is_heldout(path)]
+    if heldout_paths and not args.sealed:
+        for path in heldout_paths:
+            _append_looks_log(args.looks_log, args.hooks, os.path.basename(path), sealed=False, summary=None)
+        sys.stderr.write(
+            "score_gate: refusing unsealed scoring of held-out path(s): {} (pass --sealed)\n".format(
+                ", ".join(heldout_paths)
+            )
+        )
+        sys.exit(2)
 
     gate = load_gate(os.path.abspath(args.hooks))
     config = dict(gate.DEFAULTS, _notices=[])
     root = build_layout()
     try:
         report = {}
+        scored = []
         for path in args.corpus:
             rows = score_file(gate, path, root, config)
             summary = summarise(rows)
@@ -160,15 +204,16 @@ def main(argv=None):
                 del summary["families"]
             else:
                 summary["failures"] = [r for r in rows if r["false_pass"] or r["false_deny"] or r["error"]]
-            report[os.path.basename(path)] = summary
+            name = os.path.basename(path)
+            report[name] = summary
+            scored.append((path, name, summary))
     finally:
         shutil.rmtree(root)
 
-    if args.sealed:  # every look at a held-out file is on record (roadmap 19, card: baseline and end of round only)
-        with open(args.looks_log, "a", encoding="utf-8") as log:
-            for name, summary in report.items():
-                log.write("{}\t{}\t{}\tn={n} false_pass={false_pass} false_deny={false_deny}\n".format(
-                    datetime.datetime.now().isoformat(timespec="seconds"), os.path.abspath(args.hooks), name, **summary))
+    # Every sealed or held-out look is on record (roadmap 19, card: baseline and end of round only).
+    for path, name, summary in scored:
+        if args.sealed or _is_heldout(path):
+            _append_looks_log(args.looks_log, args.hooks, name, sealed=args.sealed, summary=summary)
 
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))

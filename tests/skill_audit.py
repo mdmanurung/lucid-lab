@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Read-only style audit of a plugin's skills (advisory; exit 0 always).
+"""Read-only style audit of a plugin's skills (advisory by default; --enforce-ratchet exits 1 on regressions).
 
-Run: <skill-dir>/../../hooks/llpy - [--root DIR] [--format table|json|both] < <this file>
+Run: <skill-dir>/../../hooks/llpy - [--root DIR] [--format table|json|both] [--enforce-ratchet] < <this file>
 Reads <root>/skills/*/SKILL.md and each skill's references/ folder. Writes nothing.
-Exit 0 always, 2 when the root or its skills folder is unusable.
+Exit 0 in advisory mode (or when all ratchet ceilings hold), 1 when --enforce-ratchet
+detects a metric above its ceiling, 2 when arguments or the skills folder are unusable.
 """
 import json
 import re
@@ -23,6 +24,22 @@ CRITERION = re.compile(
 # A numbered list under one of these headings is a format or a set of kinds, not a sequence of steps.
 NOT_STEPS = re.compile(r"format|types?\b|kinds?\b|options|families|rules|columns|fields|parts|what you get", re.I)
 DUP_MIN_WORDS = 8
+# Wave 2 baseline ratchet ceilings (tighten sprawl/orphans/dups in Wave 3).
+# orphan_references=4 reflects 2 in core + 2 in analyze orphaned by rc.2 (2e569797).
+RATCHET_DEFAULTS = {
+    "over_cap": 0,
+    "weak_leading_word": 0,
+    "sprawl": 3,
+    "orphan_references": 4,
+    "duplicate_sentences": 104,
+}
+RATCHET_FLAGS = {
+    "--max-over-cap": "over_cap",
+    "--max-weak-lead": "weak_leading_word",
+    "--max-sprawl": "sprawl",
+    "--max-orphans": "orphan_references",
+    "--max-dups": "duplicate_sentences",
+}
 
 
 def usage_error(message):
@@ -30,23 +47,55 @@ def usage_error(message):
     sys.exit(2)
 
 
+def _parse_nonneg_int(flag, raw):
+    try:
+        value = int(raw)
+    except ValueError:
+        usage_error(f"{flag} takes a non-negative integer; got {raw}")
+    if value < 0:
+        usage_error(f"{flag} takes a non-negative integer; got {raw}")
+    return value
+
+
 def parse_args(argv):
     root, fmt = Path("."), "both"
+    enforce = False
+    ceilings = dict(RATCHET_DEFAULTS)
+    usage = (
+        "usage: skill_audit.py [--root DIR] [--format table|json|both] "
+        "[--enforce-ratchet] [--max-sprawl N] [--max-orphans N] [--max-dups N] "
+        "[--max-over-cap N] [--max-weak-lead N]"
+    )
     args = list(argv)
     while args:
         arg = args.pop(0)
         if arg in ("-h", "--help"):
-            print("usage: skill_audit.py [--root DIR] [--format table|json|both]")
+            print(usage)
             sys.exit(0)
         if arg == "--root" and args:
             root = Path(args.pop(0))
         elif arg == "--format" and args:
             fmt = args.pop(0)
+        elif arg == "--enforce-ratchet":
+            enforce = True
+        elif arg in RATCHET_FLAGS and args:
+            ceilings[RATCHET_FLAGS[arg]] = _parse_nonneg_int(arg, args.pop(0))
         else:
-            usage_error("usage: [--root DIR] [--format table|json|both]; got " + arg)
+            usage_error(usage + "; got " + arg)
     if fmt not in ("table", "json", "both"):
         usage_error("--format takes table, json or both")
-    return root, fmt
+    return root, fmt, enforce, ceilings
+
+
+def ratchet_violations(totals, ceilings):
+    """Return list of human-readable messages for every metric exceeding its ceiling."""
+    violations = []
+    for key in ("over_cap", "weak_leading_word", "sprawl", "orphan_references", "duplicate_sentences"):
+        actual = totals[key]
+        limit = ceilings[key]
+        if actual > limit:
+            violations.append(f"{key}={actual} exceeds ceiling {limit}")
+    return violations
 
 
 def split_frontmatter(text):
@@ -238,7 +287,7 @@ def render_table(report):
 
 
 def main():
-    root, fmt = parse_args(sys.argv[1:])
+    root, fmt, enforce, ceilings = parse_args(sys.argv[1:])
     skills_root = root / "skills" if (root / "skills").is_dir() else root
     if not skills_root.is_dir():
         usage_error("not a directory: " + str(root))
@@ -272,6 +321,11 @@ def main():
         print("\nJSON:")
     if fmt in ("json", "both"):
         print(json.dumps(report, indent=2))
+    if enforce:
+        violations = ratchet_violations(report["totals"], ceilings)
+        if violations:
+            print("skill_audit: ratchet exceeded: " + "; ".join(violations), file=sys.stderr)
+            sys.exit(1)
 
 
 if __name__ == "__main__":

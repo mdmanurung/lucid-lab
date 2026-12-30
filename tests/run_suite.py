@@ -55,6 +55,7 @@ import argparse  # noqa: E402
 import concurrent.futures  # noqa: E402
 import fnmatch  # noqa: E402
 import glob  # noqa: E402
+import importlib.util  # noqa: E402
 import json  # noqa: E402
 import os  # noqa: E402
 import re  # noqa: E402
@@ -95,6 +96,14 @@ SLOW_INTEGRATION_FILES = frozenset((
     "skills/verify/tests/test_crate.py",
 ))
 NON_UNIT_SHARDS = frozenset(("ablate", "audit", "links", "gate-diff", "gate-diff-self-check"))
+PUBLIC_EVAL_SCORE_CLASSES = ("Schema", "Totals", "Banner", "PerScenario", "GateProof")
+RELEASE_RUNTIME_CHECK_NAMES = (
+    "h5py-tests",
+    "opencode-node",
+    "mycelium-core",
+    "skill-audit-ratchet",
+    "sphinx-docs",
+)
 GATE_DIFF_BASE = "267d9e244d1f50abef2d024c9632c50df1911823"
 STAGES = ("unit", "ablate", "audit", "links", "gate-diff")
 _DISCOVER_CODE = (
@@ -179,6 +188,10 @@ def unit_shards(root, python, exclude=()):
     excluded = set(exclude)
     for rel in test_files(root):
         if rel in excluded:
+            continue
+        if rel == "tests/test_eval_score.py":
+            # Default runs and CI execute only the five public classes, never touching custodian Leakage keys.
+            shards.append((rel, [python, rel] + list(PUBLIC_EVAL_SCORE_CLASSES)))
             continue
         if rel in SPLIT_FILES:
             by_class = discover_test_methods(root, rel, python)
@@ -349,9 +362,168 @@ def release_checks(root, tag=None):
     return version, tag, checks
 
 
-def release_verdict(root, tag, suite):
+def _run_release_cmd(argv, root, timeout, env_extra=None):
+    """Run one release check subprocess; return (returncode_or_None_on_oserror, combined_output)."""
+    env = dict(os.environ)
+    env.setdefault("LUCID_LAB_TEST_HOOK_SCALE", "3")
+    if env_extra:
+        env.update(env_extra)
+    try:
+        proc = subprocess.run(
+            argv, cwd=root, env=env, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout,
+        )
+        return proc.returncode, proc.stdout.decode("utf-8", "replace")
+    except OSError as exc:
+        return None, str(exc)
+    except subprocess.TimeoutExpired as exc:
+        out = (exc.stdout or b"").decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        return -1, out + "\nTIMEOUT after %ds" % timeout
+
+
+def _tail_line(output):
+    lines = [line.strip() for line in (output or "").splitlines() if line.strip()]
+    return lines[-1][:200] if lines else "no output"
+
+
+def run_release_runtime_checks(root, python, scratch, timeout=1800, *, which=None, find_spec=None, run_cmd=None):
+    """Run the five explicit release-gate runtime checks; missing tools yield status='skipped' (never silent pass)."""
+    which = which or shutil.which
+    find_spec = find_spec or importlib.util.find_spec
+    run_cmd = run_cmd or _run_release_cmd
+    checks = []
+
+    # 1. h5py-tests
+    if find_spec("h5py") is None:
+        checks.append({"name": "h5py-tests", "status": "skipped", "detail": "h5py not installed"})
+    else:
+        steps = (
+            ("H5adTest/H5adLayerTest",
+             [python, "skills/data-contract-check/tests/test_data_contract_check.py", "-v", "H5adTest", "H5adLayerTest"],
+             {"LL_REQUIRE_H5PY": "1"}),
+            ("adversarial_audit --h5ad-only",
+             [python, "tests/adversarial_audit.py", "--h5ad-only", "--output", os.path.join(scratch, "adversarial-h5ad.json")],
+             None),
+        )
+        failure = None
+        for label, argv, env_extra in steps:
+            code, out = run_cmd(argv, root, timeout, env_extra)
+            if code != 0 or (label == "H5adTest/H5adLayerTest" and "h5py is not installed" in out):
+                failure = "%s failed (exit %s): %s" % (label, code, _tail_line(out))
+                break
+        checks.append({
+            "name": "h5py-tests",
+            "status": "fail" if failure else "pass",
+            "detail": failure or "H5adTest/H5adLayerTest and adversarial_audit --h5ad-only passed",
+        })
+
+    # 2. opencode-node
+    node_bin = which("node")
+    if not node_bin:
+        checks.append({"name": "opencode-node", "status": "skipped", "detail": "node not installed"})
+    else:
+        steps = (
+            ("opencode/tests/gate.test.js", [node_bin, "--test", "opencode/tests/gate.test.js"], {"LUCID_LAB_PYTHON": python}),
+            ("test_track_changes.py", [python, "skills/track-changes/tests/test_track_changes.py"], {"LL_REQUIRE_NODE": "1"}),
+            ("test_journal.py", [python, "skills/track-changes/tests/test_journal.py"], {"LL_REQUIRE_NODE": "1"}),
+        )
+        status, detail = "pass", "opencode gate.test.js and node-backed report viewer tests passed"
+        for label, argv, env_extra in steps:
+            code, out = run_cmd(argv, root, timeout, env_extra)
+            if code is None:
+                status, detail = "skipped", "%s unavailable: %s" % (label, _tail_line(out))
+                break
+            if code != 0:
+                status, detail = "fail", "%s failed (exit %s): %s" % (label, code, _tail_line(out))
+                break
+        checks.append({"name": "opencode-node", "status": status, "detail": detail})
+
+    # 3. mycelium-core (ignore knowledge_map while present until Wave 3 removes it)
+    pytest_cmd = None
+    if find_spec("pytest") is not None:
+        pytest_cmd = [python, "-m", "pytest", "-q"]
+        if find_spec("xdist") is not None:
+            pytest_cmd += ["-n", "auto", "--dist", "worksteal"]
+    else:
+        pytest_bin = which("pytest")
+        if pytest_bin:
+            pytest_cmd = [pytest_bin, "-q"]
+    bash_bin = which("bash")
+    if not pytest_cmd:
+        checks.append({"name": "mycelium-core", "status": "skipped", "detail": "pytest not installed"})
+    elif not bash_bin:
+        checks.append({"name": "mycelium-core", "status": "skipped", "detail": "bash not installed"})
+    else:
+        pytest_argv = list(pytest_cmd) + ["skills/core/scripts"]
+        if os.path.isdir(os.path.join(root, "skills", "core", "scripts", "knowledge_map")):
+            pytest_argv.append("--ignore=skills/core/scripts/knowledge_map")
+        steps = (
+            ("pytest skills/core/scripts", pytest_argv, None),
+            ("test_stop_hook.sh", [bash_bin, "skills/core/hooks/test_stop_hook.sh"], None),
+            ("test_hooks_stress.sh", [bash_bin, "skills/core/hooks/test_hooks_stress.sh"], None),
+            ("test_integration_stress.sh", [bash_bin, "skills/core/tests/test_integration_stress.sh"], None),
+        )
+        status, detail = "pass", "mycelium-core pytest and shell hook suites passed"
+        for label, argv, env_extra in steps:
+            code, out = run_cmd(argv, root, timeout, env_extra)
+            if code is None:
+                status, detail = "skipped", "%s unavailable: %s" % (label, _tail_line(out))
+                break
+            if code != 0:
+                status, detail = "fail", "%s failed (exit %s): %s" % (label, code, _tail_line(out))
+                break
+        checks.append({"name": "mycelium-core", "status": status, "detail": detail})
+
+    # 4. skill-audit-ratchet
+    code, out = run_cmd(
+        [python, "tests/skill_audit.py", "--root", root, "--format", "json", "--enforce-ratchet"],
+        root, timeout, None,
+    )
+    if code == 0:
+        detail = "skill_audit ratchet passed"
+        try:
+            totals = json.loads(out)["totals"]
+            detail = "sprawl=%d orphans=%d dups=%d over_cap=%d weak_lead=%d" % (
+                totals["sprawl"], totals["orphan_references"], totals["duplicate_sentences"],
+                totals["over_cap"], totals["weak_leading_word"],
+            )
+        except (ValueError, KeyError, TypeError):
+            pass
+        checks.append({"name": "skill-audit-ratchet", "status": "pass", "detail": detail})
+    else:
+        checks.append({
+            "name": "skill-audit-ratchet",
+            "status": "fail",
+            "detail": "skill_audit --enforce-ratchet failed (exit %s): %s" % (code, _tail_line(out)),
+        })
+
+    # 5. sphinx-docs
+    sphinx_cmd = [python, "-m", "sphinx"] if find_spec("sphinx") is not None else (
+        [which("sphinx-build")] if which("sphinx-build") else None
+    )
+    if not sphinx_cmd:
+        checks.append({"name": "sphinx-docs", "status": "skipped", "detail": "sphinx-build not installed"})
+    else:
+        code, out = run_cmd(
+            sphinx_cmd + ["-b", "html", "-W", "--keep-going", "-c", "docs", ".", os.path.join(scratch, "sphinx-html")],
+            root, timeout, None,
+        )
+        if code is None:
+            checks.append({"name": "sphinx-docs", "status": "skipped", "detail": "sphinx-build unavailable: %s" % _tail_line(out)})
+        elif code == 0:
+            checks.append({"name": "sphinx-docs", "status": "pass", "detail": "sphinx html build (-W) passed"})
+        else:
+            checks.append({"name": "sphinx-docs", "status": "fail", "detail": "sphinx build failed (exit %s): %s" % (code, _tail_line(out))})
+
+    return checks
+
+
+def release_verdict(root, tag, suite, extra_checks=None):
     """The verdict dict. `suite` is {"passed": n, "failed": n} or the string "skipped"."""
     version, tag, checks = release_checks(root, tag)
+    if extra_checks:
+        checks = list(checks) + list(extra_checks)
+    skipped_checks = [check["name"] for check in checks if check["status"] == "skipped"]
     suite_ok = isinstance(suite, dict) and suite["failed"] == 0 and suite["passed"] > 0
     passed = suite_ok and all(check["status"] == "pass" for check in checks)
     return {
@@ -362,6 +534,7 @@ def release_verdict(root, tag, suite):
         "version": version,
         "tag": tag,
         "checks": checks,
+        "skipped_checks": skipped_checks,
         "suite": suite,
         "verdict": "pass" if passed else "fail",
     }
@@ -455,15 +628,23 @@ def main(argv=None):
 
         if args.command == "release":
             suite = "skipped"
-            if not args.skip_suite:
+            if args.skip_suite:
+                extra_checks = [
+                    {"name": name, "status": "skipped", "detail": "skipped (--skip-suite)"}
+                    for name in RELEASE_RUNTIME_CHECK_NAMES
+                ]
+            else:
                 results, failed = execute(shards, root, args.jobs, args.timeout, live_names=live_names)
                 suite = {"passed": len(results) - len(failed), "failed": len(failed)}
-            verdict = release_verdict(root, args.tag, suite)
+                extra_checks = run_release_runtime_checks(root, sys.executable, scratch, timeout=args.timeout)
+            verdict = release_verdict(root, args.tag, suite, extra_checks=extra_checks)
             with open(args.verdict, "w", encoding="utf-8") as handle:
                 json.dump(verdict, handle, indent=1)
                 handle.write("\n")
             for check in verdict["checks"]:
-                print("%-18s %-12s %s" % (check["name"], check["status"], check["detail"]))
+                print("%-20s %-12s %s" % (check["name"], check["status"], check["detail"]))
+            if verdict["skipped_checks"]:
+                print("skipped checks: " + ", ".join(verdict["skipped_checks"]))
             print("release verdict: %s (written to %s)" % (verdict["verdict"], args.verdict))
             return 0 if verdict["verdict"] == "pass" else 1
 

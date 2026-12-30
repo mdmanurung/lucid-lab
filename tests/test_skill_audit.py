@@ -169,6 +169,42 @@ class SkillAuditTest(unittest.TestCase):
                                     stdin=script, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_enforce_ratchet_exits_1_when_any_ceiling_exceeded(self):
+        # Default advisory mode exits 0 on the same fixture with violations.
+        advisory = run(self.tmp.name, "--format", "json")
+        self.assertEqual(advisory.returncode, 0, advisory.stderr)
+        # Enforced mode fails when over_cap/weak_leading_word exceed 0 (and stdout stays valid JSON).
+        result = run(self.tmp.name, "--format", "json", "--enforce-ratchet")
+        self.assertEqual(result.returncode, 1)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["totals"]["over_cap"], 1)
+        self.assertIn("over_cap=1 exceeds ceiling 0", result.stderr)
+        self.assertIn("weak_leading_word=1 exceeds ceiling 0", result.stderr)
+        # Each individual ceiling flag can fail the ratchet on its own.
+        tight = run(
+            self.tmp.name, "--format", "json", "--enforce-ratchet",
+            "--max-over-cap", "1", "--max-weak-lead", "1",
+            "--max-sprawl", "0", "--max-orphans", "0", "--max-dups", "0",
+        )
+        self.assertEqual(tight.returncode, 1)
+        self.assertIn("sprawl=1 exceeds ceiling 0", tight.stderr)
+        self.assertIn("orphan_references=1 exceeds ceiling 0", tight.stderr)
+        self.assertIn("duplicate_sentences=1 exceeds ceiling 0", tight.stderr)
+
+    def test_enforce_ratchet_exits_0_when_within_ceilings(self):
+        passing = run(
+            self.tmp.name, "--format", "json", "--enforce-ratchet",
+            "--max-over-cap", "1", "--max-weak-lead", "1",
+            "--max-sprawl", "1", "--max-orphans", "1", "--max-dups", "1",
+        )
+        self.assertEqual(passing.returncode, 0, passing.stderr)
+        self.assertEqual(passing.stderr, "")
+        self.assertEqual(json.loads(passing.stdout)["totals"]["skills"], 2)
+
+    def test_enforce_ratchet_rejects_bad_ceiling_values(self):
+        for extra in (("--max-sprawl", "-1"), ("--max-orphans", "abc"), ("--max-dups",)):
+            self.assertEqual(run(self.tmp.name, "--enforce-ratchet", *extra).returncode, 2, extra)
+
 
 if __name__ == "__main__":
     unittest.main()

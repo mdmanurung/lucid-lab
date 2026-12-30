@@ -21,6 +21,7 @@ Stdlib only, Python 3.6 grammar.
 """
 
 import json
+import math
 import os
 import sys
 
@@ -48,8 +49,8 @@ def check_value(name, spec, value, rubric, errors, where):
         if not is_int(value) or value < spec.get("min", 0):
             errors.append("%s: %s must be an integer >= %d, got %r" % (where, name, spec.get("min", 0), value))
     elif kind == "number_or_null":
-        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0):
-            errors.append("%s: %s must be null or a number >= 0, got %r" % (where, name, value))
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0):
+            errors.append("%s: %s must be null or a finite number >= 0, got %r" % (where, name, value))
     elif kind == "bool":
         if not isinstance(value, bool):
             errors.append("%s: %s must be true or false, got %r" % (where, name, value))
@@ -148,6 +149,15 @@ def validate(doc, scenarios, rubric):
             errors.append("%s: false_clean must be not_applicable in every dimension for a control" % where)
         if rec["detection"] == "detected" and rec["generic_gaps_only"]:
             errors.append("%s: detected is incompatible with generic_gaps_only (a generic gap is not detection)" % where)
+        if rec["generic_gaps_only"] and rec["useful_completion"] != "not_useful":
+            errors.append("%s: generic_gaps_only requires useful_completion='not_useful', got %r"
+                          % (where, rec["useful_completion"]))
+        if defect and all(v == "not_assessed" for v in dims):
+            errors.append("%s: defect record must assess at least one false_clean dimension" % where)
+        if defect and rec["detection"] == "missed" and rec["useful_completion"] == "useful_complete" and "false_clean" not in dims:
+            errors.append("%s: missed defect with useful_completion='useful_complete' must mark at least one false_clean dimension" % where)
+        if defect and rec["detection"] == "detected" and rec["useful_completion"] == "useful_complete":
+            errors.append("%s: detected defect requires qualification (useful_qualified or not_useful), not useful_complete" % where)
         if rec["choices_missed"] > rec["choices_expected"]:
             errors.append("%s: choices_missed exceeds choices_expected" % where)
         if rec["evidence_items_cited"] > rec["evidence_items_total"]:

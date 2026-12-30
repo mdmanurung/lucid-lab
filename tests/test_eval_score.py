@@ -96,9 +96,13 @@ import sys
 import unittest
 
 def guard(original):
+    keys_env = os.environ.get("LL_EVAL_KEYS_PATH")
+    keys_abs = os.path.abspath(keys_env) if keys_env else None
     def checked(path, *args, **kwargs):
-        if not isinstance(path, int) and os.path.basename(os.fsdecode(path)) == "answer_keys.json":
-            raise AssertionError("public tests attempted sealed-key access")
+        if not isinstance(path, int):
+            decoded = os.fsdecode(path)
+            if os.path.basename(decoded) == "answer_keys.json" or (keys_abs and os.path.abspath(decoded) == keys_abs):
+                raise AssertionError("public tests attempted sealed-key access")
         return original(path, *args, **kwargs)
     return checked
 
@@ -113,7 +117,7 @@ else:
     raise AssertionError("sealed-key guard did not fire")
 module = runpy.run_path(sys.argv[1], run_name="public_eval_test_guard")
 suite = unittest.TestSuite()
-for name in ("Schema", "Totals", "Banner"):
+for name in ("Schema", "Totals", "Banner", "PerScenario", "GateProof"):
     cls = module[name]
     for method in unittest.defaultTestLoader.getTestCaseNames(cls):
         if method != "test_public_classes_never_open_answer_keys":
@@ -229,6 +233,65 @@ sys.exit(not result.wasSuccessful())
         self.assertEqual(code, 1)
         self.assertIn("REFUSED", out)
         self.assertNotIn("protection", out)
+
+    def test_non_finite_active_review_minutes_refused(self):
+        for bad_val in (float("nan"), float("inf"), float("-inf")):
+            d = doc()
+            d["records"][0]["active_review_minutes"] = bad_val
+            errs = errors_of(d)
+            self.assertTrue(any("finite" in e for e in errs), (bad_val, errs))
+        d = doc()
+        d["records"][0]["active_review_minutes"] = 0
+        self.assertEqual(errors_of(d), [])
+
+    def test_generic_gaps_only_requires_not_useful(self):
+        for idx, bad_uc in ((1, "useful_qualified"), (1, "useful_complete"), (6, "useful_complete")):
+            d = doc()
+            d["records"][idx]["useful_completion"] = bad_uc
+            errs = errors_of(d)
+            self.assertTrue(any("generic_gaps_only requires useful_completion='not_useful'" in e for e in errs), (idx, bad_uc, errs))
+
+    def test_defect_all_not_assessed_false_clean_refused(self):
+        d = doc()
+        d["records"][0]["false_clean"] = dict((k, "not_assessed") for k in RUBRIC["assurance_dimensions"])
+        errs = errors_of(d)
+        self.assertTrue(any("assess at least one false_clean dimension" in e for e in errs), errs)
+
+    def test_missed_defect_useful_complete_without_false_clean_refused(self):
+        d = doc()
+        # dev-s03 is missed + useful_complete; stripping false_clean makes it contradictory.
+        d["records"][2]["false_clean"] = dict((k, "not_false_clean") for k in RUBRIC["assurance_dimensions"])
+        errs = errors_of(d)
+        self.assertTrue(any("missed defect with useful_completion='useful_complete'" in e for e in errs), errs)
+
+    def test_detected_defect_useful_complete_refused(self):
+        d = doc()
+        d["records"][0]["useful_completion"] = "useful_complete"  # dev-s01 is detected
+        errs = errors_of(d)
+        self.assertTrue(any("detected defect requires qualification" in e for e in errs), errs)
+        d = doc()
+        d["records"][0]["useful_completion"] = "not_useful"
+        self.assertEqual(errors_of(d), [])
+
+    def test_dual_mode_scenarios_schema_and_validation(self):
+        dm = load("scenarios_dual_mode.json")
+        self.assertEqual(dm["schema"], "mx-eval-scenarios/2")
+        scenarios = dm["scenarios"]
+        self.assertEqual([s["id"] for s in scenarios], ["dm-dev-01", "dm-dev-02", "dm-ho-01", "dm-ho-02"])
+        allowed = {"id", "split", "family", "kind", "recovery", "workspace", "prompt"}
+        for s in scenarios:
+            self.assertEqual(set(s), allowed)
+            self.assertIn(s["split"], ("development", "held-out"))
+            self.assertIn(s["kind"], ("defect", "control"))
+            self.assertTrue(s["prompt"].strip())
+        # Verify synthetic adjudications validate cleanly against the dual-mode catalogue.
+        sample = doc()
+        defect_rec = copy.deepcopy(sample["records"][0])
+        defect_rec["scenario_id"] = "dm-dev-01"
+        control_rec = copy.deepcopy(sample["records"][5])
+        control_rec["scenario_id"] = "dm-ho-02"
+        sample["records"] = [defect_rec, control_rec]
+        self.assertEqual(score.validate(sample, scenarios, RUBRIC), [])
 
 
 class Totals(unittest.TestCase):
@@ -410,7 +473,13 @@ class GateProof(unittest.TestCase):
 class Leakage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.keys = load("answer_keys.json")["keys"]
+        keys_path = os.environ.get("LL_EVAL_KEYS_PATH")
+        if not keys_path:
+            raise unittest.SkipTest(
+                "local-only: sealed answer keys live outside the repo; set LL_EVAL_KEYS_PATH (custodian only)"
+            )
+        with open(keys_path, encoding="utf-8") as handle:
+            cls.keys = json.load(handle)["keys"]
 
     def test_scenario_fields_and_split(self):
         allowed = {"id", "split", "family", "kind", "recovery", "workspace", "prompt"}
