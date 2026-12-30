@@ -5159,7 +5159,7 @@ def prompt_commands(event, root, config):
         if mode_module().MODE_NEAR.match(prompt) and len(prompt.split()) <= 4:
             message = ("lucid-lab: `{}` did not parse as a mode command, so nothing changed. Use `mode explore`, "
                        "`mode explore <8-hex>`, `mode explore --repo`, `mode explore --unsafe`, `mode mindful`, "
-                       "or `mode status`.".format(clean(prompt.strip(), 40)))
+                       "`mode status`, or `mode preview`.".format(clean(prompt.strip(), 40)))
             return {"systemMessage": message,
                     "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}
         near = NEAR_COMMAND.match(prompt)

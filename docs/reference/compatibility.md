@@ -62,6 +62,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `approve plan <hash>` | Approve an older waiting plan card by hash. |
 | `approve amendment <hash>` | Approve an amendment card. |
 | `approve freeze <hash>` | Approve a freeze card: the pins become the scripts you reviewed. |
+| `approve resume <hash>` | Re-bind this session to an existing approved plan by hash. |
 | `approve <number>` | Answer the comprehension question when `checkpoint_steps` is set. |
 | `card <hash>` | Show the full card. Add `checks` or `diff` for one part. |
 | `freeze <hash>` | Show the freeze card: scripts changed since approval, with diffs. |
@@ -85,7 +86,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 
 ### (d) Verify actions
 
-1.x status: not decided (TODO-UD-62-SURFACES). Source: `skills/verify/scripts/verify.py`, the `choices` of the `action` argument. The script has 17 actions.
+1.x status: not decided (TODO-UD-62-SURFACES). Source: `skills/verify/scripts/verify.py`, the `choices` of the `action` argument. The script has 18 actions.
 
 | Action |
 |---|
@@ -106,6 +107,7 @@ Each table below is headed "1.x status: not decided (TODO-UD-62-SURFACES)". It l
 | `knobs` |
 | `manuscript` |
 | `promote` |
+| `close` |
 
 ### (e) Entry arguments of the hooks
 

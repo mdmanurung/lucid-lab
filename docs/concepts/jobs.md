@@ -24,12 +24,12 @@ Release reviews record each function's job beside its score on the seven promise
 
 ## The four primary entry verbs
 
-Daily work starts from four primary entry verbs; the other 19 skills remain available as aliases and specialists when needed (`where --skills` lists all 23):
+Daily work starts from four primary entry verbs; the other 20 skills remain available as aliases and specialists when needed (`where --skills` lists all 24):
 
 | Verb | Command | Role | Specialist skills |
 |---|---|---|---|
 | Plan | `/lucid-lab:grill` | Plan & source every consequential choice (gate on or off) | `plan-review`, `data-contract-check`, `decision-status`, `new-analysis` |
-| Run | `/lucid-lab:analyze` | Run approved analysis work with conventions and lint | `check-first`, `iterate`, `diagnose-result`, `goal-run`, `ingest` |
+| Run | `/lucid-lab:analyze` | Run approved analysis work with conventions and lint | `explore`, `check-first`, `iterate`, `diagnose-result`, `goal-run`, `ingest` |
 | Verify | `/lucid-lab:verify` | Check receipts, outputs, and manuscripts; write provenance | `track-changes`, `review`, `codex-review`, `report` |
 | Orient | `where` / `/lucid-lab:where` | Orient, switch focus, and pick a specialist skill | `handoff`, `ideas`, `harden`, `transfer`, `core`, `init` |
 
