@@ -71,6 +71,11 @@ if [[ ! -d "$REPO_ROOT/.living" ]]; then
   [[ "$BATCH" == 1 ]] && batch_fail "repository has no .living opt-in" 70
   exit 0
 fi
+HOST_SESSION_ID=$(mycelium_json_get_optional_string 'session_id' INPUT) \
+  || HOST_SESSION_ID=""
+if mycelium_is_lucid_ungated "$REPO_ROOT" "$SESSION_CWD" "${HOST_SESSION_ID:-}"; then
+  exit 0
+fi
 
 if [[ "$BATCH" == 1 ]]; then
   # Validate and bind the whole batch before any activity or lifecycle write.

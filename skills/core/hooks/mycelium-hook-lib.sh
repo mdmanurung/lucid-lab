@@ -2288,6 +2288,37 @@ mycelium_session_repo_root() {
   git rev-parse --show-toplevel 2>/dev/null || true
 }
 
+# mycelium_is_lucid_ungated REPO_ROOT SESSION_CWD [HOST_SESSION_ID]:
+# Return 0 when Lucid Lab's dual-mode state is ungated (`mode explore` or
+# legacy `gate off`) for this repository/session so Mycelium lifecycle hooks
+# stay silent. Fast-path O(1) bash stat returns 1 without starting Python
+# unless `.lucid-lab/mode`, `.lucid-lab/off.json`, or a worktree `.git`
+# pointer file is present.
+mycelium_is_lucid_ungated() {
+  local repo_root="${1:-}"
+  local session_cwd="${2:-}"
+  local sid="${3:-}"
+  [[ -n "$repo_root" ]] || return 1
+  if [[ ! -d "$repo_root/.lucid-lab/mode" \
+    && ! -f "$repo_root/.lucid-lab/off.json" \
+    && ! -f "$repo_root/.git" ]]; then
+    return 1
+  fi
+  local hooks_dir="$MYCELIUM__HOOKS_DIR/../../../hooks"
+  if [[ ! -f "$hooks_dir/mode.py" && -n "${MYCELIUM_PLUGIN_ROOT:-}" ]]; then
+    hooks_dir="$MYCELIUM_PLUGIN_ROOT/hooks"
+  fi
+  [[ -f "$hooks_dir/mode.py" ]] || return 1
+  local res=""
+  res=$("$MYCELIUM__PYTHON" -I -S -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import mode
+print("1" if mode.is_ungated(sys.argv[2], sys.argv[3] or None, sys.argv[4] or None) else "0")
+' "$hooks_dir" "$repo_root" "$sid" "$session_cwd" 2>/dev/null) || return 1
+  [[ "$res" == "1" ]]
+}
+
 # mycelium_json_get PATH [VAR]: print a scalar field of the payload held in
 # variable VAR, or read from stdin when VAR is omitted.
 mycelium_json_get() {

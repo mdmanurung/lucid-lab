@@ -33,13 +33,17 @@ if [[ ! -x "$SCRIPT" ]]; then
 fi
 
 INPUT=$(cat)
-# Line 1 is the session cwd. The rest is the payload with any Codex shell tool
-# renamed to Bash, the only name the shared hooks know; empty when unchanged.
+# Line 1 is the session cwd, line 2 is session_id (or thread_id), line 3 is the
+# rewritten payload (only when a Codex shell tool was renamed to Bash), and the
+# sentinel line prevents command substitution from stripping trailing blanks.
 PARSED=$(printf '%s' "$INPUT" | sh "$ROOT/hooks/llpy" --hook -c '
 import json, os, shlex, sys
 try:
     value = json.load(sys.stdin)
-    print(value.get("cwd") or "")
+    cwd = value.get("cwd")
+    print(cwd.replace("\r", "").replace("\n", "") if isinstance(cwd, str) else "")
+    sid = value.get("session_id") or value.get("thread_id") or ""
+    print(sid.replace("\r", "").replace("\n", "") if isinstance(sid, str) else "")
     if value.get("tool_name") in ("exec_command", "shell_command", "shell"):
         value["tool_name"] = "Bash"
         # The shared hooks read tool_input.command, a string: map `cmd` and argv lists, as runtime.py does.
@@ -55,12 +59,22 @@ try:
                     command = " ".join(shlex.quote(word) for word in words)
             value["tool_input"] = dict(data, command=command)
         print(json.dumps(value))
+    print("__MYCELIUM_PARSE_END__")
 except Exception:
     pass
 ' 2>/dev/null || true)
-SESSION_CWD=${PARSED%%$'\n'*}
-if [[ "$PARSED" == *$'\n'* ]]; then
-  INPUT=${PARSED#*$'\n'}
+SESSION_CWD=""
+SESSION_ID=""
+REWRITTEN=""
+if [[ -n "$PARSED" ]]; then
+  {
+    IFS= read -r SESSION_CWD || true
+    IFS= read -r SESSION_ID || true
+    IFS= read -r REWRITTEN || true
+  } <<< "$PARSED"
+fi
+if [[ -n "$REWRITTEN" && "$REWRITTEN" != "__MYCELIUM_PARSE_END__" ]]; then
+  INPUT="$REWRITTEN"
 fi
 if [[ -z "$SESSION_CWD" || ! -d "$SESSION_CWD" ]]; then
   SESSION_CWD=$(pwd)
@@ -80,6 +94,20 @@ if [[ -n "$REPO_ROOT" && -L "$REPO_ROOT/.living" && -d "$REPO_ROOT/.living" \
 fi
 if [[ -z "$REPO_ROOT" || -L "$REPO_ROOT/.living" || ! -d "$REPO_ROOT/.living" ]]; then
   exit 0
+fi
+
+# Stay silent under Lucid Lab ungated mode (`mode explore` or legacy `gate off`).
+# Fast-stat guard skips Python completely when no mode/off/worktree marker exists.
+if [[ -d "$REPO_ROOT/.lucid-lab/mode" || -f "$REPO_ROOT/.lucid-lab/off.json" || -f "$REPO_ROOT/.git" ]]; then
+  UNGATED=$(sh "$ROOT/hooks/llpy" --hook -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import mode
+print("1" if mode.is_ungated(sys.argv[2], sys.argv[3] or None, sys.argv[4] or None) else "0")
+' "$ROOT/hooks" "$REPO_ROOT" "$SESSION_ID" "$SESSION_CWD" 2>/dev/null || true)
+  if [[ "$UNGATED" == "1" ]]; then
+    exit 0
+  fi
 fi
 
 export MYCELIUM_HOOK_HOST=codex

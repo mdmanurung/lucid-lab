@@ -43,6 +43,10 @@ MYCELIUM_POST_TOOL_EVENT_KIND=read
   if [[ -z "$REPO_ROOT" ]]; then
     exit 0
   fi
+  HOST_SESSION_ID=$(mycelium_json_get_optional_string 'session_id' INPUT) || HOST_SESSION_ID=""
+  if mycelium_is_lucid_ungated "$REPO_ROOT" "$SESSION_CWD" "${HOST_SESSION_ID:-}"; then
+    exit 0
+  fi
   mycelium_prepare_locked_post_tool_state "$REPO_ROOT" "$INPUT" || exit 0
   trap mycelium_release_session_lock EXIT
 

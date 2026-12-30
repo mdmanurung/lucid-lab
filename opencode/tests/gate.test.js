@@ -287,7 +287,8 @@ test("an open focus line reaches the prompt even beside a hint", () => {
   assert.equal(__test__.promptMessage(hint), hint.systemMessage + "\n" + focus)
   assert.equal(__test__.promptMessage({ hookSpecificOutput: { additionalContext: focus } }), focus)  // no hint: the context itself
   assert.equal(__test__.promptMessage({ systemMessage: "plain" }), "plain")
-  assert.equal(__test__.promptMessage({ systemMessage: "m", hookSpecificOutput: { additionalContext: "no focus here" } }), "m")
+  assert.equal(__test__.promptMessage({ systemMessage: "m", hookSpecificOutput: { additionalContext: "m" } }), "m")
+  assert.equal(__test__.promptMessage({ systemMessage: "m", hookSpecificOutput: { additionalContext: "no focus here" } }), "m\nno focus here")
 })
 
 test("skill commands come from both skills folders", () => {
@@ -616,4 +617,85 @@ test("on_error deny is read from preset strict, a named repository, and a pre-re
   assert.equal(onErrorDeny(outside, { filePath: join(strict, "analysis", "a.py") }), true)
   assert.equal(onErrorDeny(outside, { command: "ls" }), false)
   assert.equal(onErrorDeny(config(mkdtempSync(join(tmpdir(), "mx-old-")), { on_error: "deny" }, ".mycelium-extra")), true)
+})
+
+test("promptMessage preserves additionalContext alongside systemMessage on mode explore/mindful", async (t) => {
+  const banner = "lucid-lab [EXPLORE (session) · ungated · NOT REPORTABLE · floor=2-rule fuse]: free exploration enabled."
+  const contract = "Explore contract: record impactful decisions via `hooks/ll decide`."
+  const expReply = {
+    systemMessage: banner,
+    hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: banner + "\n" + contract },
+  }
+  const combined = __test__.promptMessage(expReply)
+  assert.equal(combined, banner + "\n" + contract)
+  assert.equal(combined.split(banner).length, 2, "banner must not be duplicated")
+  assert.equal(__test__.promptMessage({ systemMessage: banner, hookSpecificOutput: { additionalContext: banner } }), banner)
+
+  if (!PYTHON) return t.skip("needs python3.12+")
+  const repo = gatedRepo()
+  const { ctx, handlers } = fakeCtx(repo)
+  await plugin.setup(ctx)
+
+  const expPrompt = { text: "mode explore" }
+  await handlers.prompt[0]({ prompt: expPrompt, sessionID: "s-mode" })
+  assert.match(expPrompt.text, /EXPLORE \(session\)/)
+  assert.match(expPrompt.text, /Explore contract:/)
+  assert.match(expPrompt.text, /hooks\/ll decide/)
+  assert.equal(expPrompt.text.split("free exploration enabled").length, 2)
+
+  const mindPrompt = { text: "mode mindful" }
+  await handlers.prompt[0]({ prompt: mindPrompt, sessionID: "s-mode" })
+  assert.match(mindPrompt.text, /MINDFUL/)
+  assert.match(mindPrompt.text, /Mindful contract:/)
+  assert.match(mindPrompt.text, /hooks\/ll decide/)
+})
+
+test("opencode spawns gate_run.py --all so harness write_scope denies out-of-plan edits", async (t) => {
+  if (!PYTHON) return t.skip("needs python3.12+")
+  const repo = gatedRepo()
+  const demo = join(repo, "analysis", "demo", "code", "01_prep.py")
+  const other = join(repo, "analysis", "other", "code", "99_other.py")
+  mkdirSync(dirname(demo), { recursive: true })
+  mkdirSync(dirname(other), { recursive: true })
+  writeFileSync(demo, "print('prep')\n")
+  writeFileSync(other, "print('other')\n")
+  writeFileSync(join(repo, ".lucid-lab", "harness.json"),
+    JSON.stringify({ autonomy: "airlock", profile: "airlock", enforcement: "enforce" }))
+
+  const plan = "## Plan\n| 1 | run `analysis/demo/code/01_prep.py` | repo | check |\n\nPlan status: READY"
+  const notice = await __test__.runGate(PATHS, "stop",
+    { last_assistant_message: plan, cwd: repo, session_id: "s-ws" }, 30000)
+  const hash = notice.systemMessage.split("approve plan ")[1].slice(0, 8)
+  await __test__.runGate(PATHS, "prompt", { prompt: "approve plan " + hash, cwd: repo, session_id: "s-ws" }, 10000)
+
+  const { ctx, handlers } = fakeCtx(repo)
+  await plugin.setup(ctx)
+  await assert.rejects(
+    handlers.before[0]({ tool: "edit", sessionID: "s-ws", id: "e-out", input: { filePath: other } }),
+    /write_scope|harness/)
+  await handlers.before[0]({ tool: "edit", sessionID: "s-ws", id: "e-in", input: { filePath: demo } })
+})
+
+test("opencode enforces 2-rule data/raw fuse during mode explore", async (t) => {
+  if (!PYTHON) return t.skip("needs python3.12+")
+  const repo = gatedRepo()
+  const rawFile = join(repo, "data", "raw", "counts.csv")
+  const procFile = join(repo, "data", "processed", "norm.csv")
+  mkdirSync(dirname(rawFile), { recursive: true })
+  mkdirSync(dirname(procFile), { recursive: true })
+  writeFileSync(rawFile, "a,b\n1,2\n")
+  writeFileSync(procFile, "a,b\n1,2\n")
+
+  const { ctx, handlers } = fakeCtx(repo)
+  await plugin.setup(ctx)
+  await handlers.prompt[0]({ prompt: { text: "mode explore" }, sessionID: "s-fuse" })
+
+  await assert.rejects(
+    handlers.before[0]({ tool: "shell", sessionID: "s-fuse", id: "f1",
+      input: { command: "rm -f data/raw/counts.csv" } }),
+    /data\/raw|safety fuse|lucid-lab/i)
+  await handlers.before[0]({ tool: "shell", sessionID: "s-fuse", id: "f2",
+    input: { command: "cat data/raw/counts.csv" } })
+  await handlers.before[0]({ tool: "write", sessionID: "s-fuse", id: "f3",
+    input: { filePath: procFile, content: "a,b\n3,4\n" } })
 })

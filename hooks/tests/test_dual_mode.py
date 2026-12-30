@@ -149,8 +149,14 @@ class DualModeTest(unittest.TestCase):
         self.assertEqual(mode.resolve(self.root, "sess-new")["mode"], "explore")
         self.assertEqual(mode.resolve(self.root, "sess-new")["source"], "repo")
 
-        # `mode mindful` clears repo override cleanly.
+        # `mode mindful` (no --repo) overrides only this session and preserves repo.json for others.
         self.prompt("mode mindful")
+        self.assertEqual(mode.resolve(self.root, self.sid)["mode"], "mindful")
+        self.assertEqual(mode.resolve(self.root, "sess-new")["mode"], "explore")
+        self.assertEqual(mode.resolve(self.root, "sess-new")["source"], "repo")
+
+        # `mode mindful --repo` clears repo override cleanly.
+        self.prompt("mode mindful --repo")
         self.assertEqual(mode.resolve(self.root, "sess-new")["mode"], "mindful")
 
         # Scoped detour (`mode explore <8-hex>`) requires active approved plan.
@@ -508,6 +514,147 @@ class DualModeTest(unittest.TestCase):
             "/goal tests pass",
         ):
             self.assertIsNotNone(task_track.CONTROL_PROMPT.match(cmd), cmd)
+
+    def test_mode_mindful_overrides_parent_and_worktree_without_clobbering_repo_json(self):
+        env = self.init_git()
+        parent_id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+        child_main = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+        child_wt = "cccccccc-cccc-cccc-cccc-cccccccccccc"
+
+        # Parent enters session explore and spawns two children.
+        self.prompt("mode explore", sid=parent_id)
+        for idx, cid in enumerate((child_main, child_wt), start=1):
+            guardrails.handle_event(
+                "post",
+                self.ag_tool("swarm", {"action": "add", "name": "w{}".format(idx), "workspace": "share"}, sid=parent_id, step_idx=idx),
+                self.root,
+                records=[{"step_index": idx, "status": "DONE", "content": "spawned " + cid}],
+            )
+
+        # Create a git worktree sharing the main repo as _common_root.
+        wt_parent = tempfile.mkdtemp(prefix="ll-wt-mindful-")
+        self.addCleanup(shutil.rmtree, wt_parent, True)
+        wt = os.path.join(wt_parent, "wt1")
+        subprocess.run(["git", "-C", self.root, "worktree", "add", "-q", "-b", "exp/wt-mindful", wt], check=True, env=env)
+        os.makedirs(os.path.join(wt, ".lucid-lab"), exist_ok=True)
+        with open(os.path.join(wt, ".lucid-lab", "gate.json"), "w", encoding="utf-8") as handle:
+            handle.write("{}")
+
+        # Both children initially inherit explore from parent_id.
+        self.assertEqual(mode.resolve(self.root, child_main)["mode"], "explore")
+        self.assertEqual(mode.resolve(self.root, child_main)["source"], "parent_session")
+        self.assertEqual(mode.resolve(wt, child_wt)["mode"], "explore")
+        self.assertEqual(mode.resolve(wt, child_wt)["source"], "parent_session")
+
+        # Child in main repo runs `mode mindful` -> explicit session override, parent stays explore.
+        self.prompt("mode mindful", sid=child_main)
+        st_child_main = mode.resolve(self.root, child_main)
+        self.assertEqual(st_child_main["mode"], "mindful")
+        self.assertEqual(st_child_main["source"], "session")
+        self.assertEqual(st_child_main["scope"], "session")
+        with open(mode.session_mode_path(self.root, child_main), encoding="utf-8") as handle:
+            raw_child = json.load(handle)
+        self.assertEqual(raw_child["mode"], "mindful")
+        self.assertEqual(raw_child["scope"], "session")
+        self.assertEqual(mode.resolve(self.root, parent_id)["mode"], "explore")
+
+        # Child in worktree runs `mode mindful` -> explicit worktree session override, parent stays explore.
+        gate.handle_event("prompt", {"cwd": wt, "session_id": child_wt, "prompt": "mode mindful"}, wt)
+        st_child_wt = mode.resolve(wt, child_wt)
+        self.assertEqual(st_child_wt["mode"], "mindful")
+        self.assertEqual(st_child_wt["source"], "session")
+        self.assertEqual(mode.resolve(self.root, parent_id)["mode"], "explore")
+
+        # Session A sets repo-wide explore; Session B runs `mode mindful` (no --repo) -> repo.json intact!
+        self.prompt("mode explore --repo", sid="sess-a")
+        self.assertTrue(os.path.isfile(mode.repo_mode_path(self.root)))
+        self.prompt("mode mindful", sid="sess-b")
+        self.assertTrue(os.path.isfile(mode.repo_mode_path(self.root)))
+        self.assertEqual(mode.resolve(self.root, "sess-b")["mode"], "mindful")
+        self.assertEqual(mode.resolve(self.root, "sess-b")["source"], "session")
+        self.assertEqual(mode.resolve(self.root, "sess-c")["mode"], "explore")
+        self.assertEqual(mode.resolve(self.root, "sess-c")["source"], "repo")
+
+        # Without session_id, `mode mindful` (no --repo) advises `mode mindful --repo` without clobbering repo.json.
+        no_sid_rep = mode.apply_command(self.root, "mode mindful", session_id=None)
+        self.assertIn("mode mindful --repo", no_sid_rep["systemMessage"])
+        self.assertTrue(os.path.isfile(mode.repo_mode_path(self.root)))
+
+        # Worktree `mode mindful --repo` overrides main repo's repo.json (and parent inheritance) inside wt.
+        wt_child2 = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+        guardrails.handle_event(
+            "post",
+            self.ag_tool("swarm", {"action": "add", "name": "w3", "workspace": "share"}, sid=parent_id, step_idx=3),
+            self.root,
+            records=[{"step_index": 3, "status": "DONE", "content": "spawned " + wt_child2}],
+        )
+        mode.set_mode(wt, "mindful", session_id=wt_child2, repo=True)
+        self.assertEqual(mode.resolve(wt, "sess-fresh")["mode"], "mindful")
+        self.assertEqual(mode.resolve(wt, wt_child2)["mode"], "mindful")
+        # Main repo's repo.json is still untouched by the worktree override.
+        self.assertEqual(mode.resolve(self.root, "sess-c")["mode"], "explore")
+
+        # Session A runs `mode mindful --repo` in main repo -> removes repo.json.
+        self.prompt("mode mindful --repo", sid="sess-a")
+        self.assertFalse(os.path.isfile(mode.repo_mode_path(self.root)))
+        self.assertEqual(mode.resolve(self.root, "sess-c")["mode"], "mindful")
+
+        # Corrupt JSON in session mode file fails closed to mindful (even if repo.json is explore) with notice.
+        self.prompt("mode explore --repo", sid="sess-a")
+        corrupt_sid = "sess-corrupt"
+        with open(mode.session_mode_path(self.root, corrupt_sid), "w", encoding="utf-8") as handle:
+            handle.write("{bad")
+        st_bad_sess = mode.resolve(self.root, corrupt_sid)
+        self.assertEqual(st_bad_sess["mode"], "mindful")
+        self.assertEqual(st_bad_sess["source"], "corrupt_session")
+        self.assertTrue(st_bad_sess.get("warning"))
+        self.assertIn("corrupt", st_bad_sess["warning"].lower())
+        status_bad_sess = mode.format_status(self.root, corrupt_sid, host="claude")
+        self.assertIn("warning:", status_bad_sess)
+        self.assertIn("corrupt", status_bad_sess.lower())
+
+        # Corrupt JSON in repo.json fails closed to mindful (even if off.json exists) with notice.
+        os.remove(mode.session_mode_path(self.root, corrupt_sid))
+        self.write(".lucid-lab/off.json", "{}\n")
+        with open(mode.repo_mode_path(self.root), "w", encoding="utf-8") as handle:
+            handle.write("{bad")
+        st_bad_repo = mode.resolve(self.root, corrupt_sid)
+        self.assertEqual(st_bad_repo["mode"], "mindful")
+        self.assertEqual(st_bad_repo["source"], "corrupt_repo")
+        self.assertTrue(st_bad_repo.get("warning"))
+        status_bad_repo = mode.format_status(self.root, corrupt_sid, host="claude")
+        self.assertIn("warning:", status_bad_repo)
+        self.assertIn("repo.json", status_bad_repo)
+
+    def test_pre_init_mode_status_preview_and_capabilities(self):
+        plain = os.path.realpath(tempfile.mkdtemp(prefix="ll-pre-init-"))
+        self.addCleanup(shutil.rmtree, plain, True)
+
+        # Pre-init `mode status` and `mode preview` work read-only with zero disk writes.
+        st_text = mode.format_status(plain, self.sid, host="claude")
+        self.assertIn("not initialized (run /lucid-lab:init)", st_text)
+        st_rep = mode.apply_command(plain, "mode status", session_id=self.sid, host="claude")
+        self.assertEqual(st_rep["decision"], "block")
+        self.assertIn("not initialized (run /lucid-lab:init)", st_rep["reason"])
+        prev_rep = mode.apply_command(plain, "mode preview", session_id=self.sid, host="opencode")
+        self.assertEqual(prev_rep["decision"], "block")
+        self.assertIn("not initialized (run /lucid-lab:init)", prev_rep["reason"])
+
+        # Pre-init mode switches refuse cleanly without creating `.lucid-lab/`.
+        sw_rep = mode.apply_command(plain, "mode explore", session_id=self.sid, host="claude")
+        self.assertEqual(sw_rep["decision"], "block")
+        self.assertIn("/lucid-lab:init", sw_rep["reason"])
+        self.assertFalse(os.path.exists(os.path.join(plain, ".lucid-lab")))
+
+        # Error hint for `mode mindful` mentions `mode mindful --repo`.
+        _verb, _opts, err = mode.parse_command("mode mindful --bogus")
+        self.assertIn("mode mindful --repo", err)
+
+        # Claude, Codex, and OpenCode report both `safety fuse` and `step breakpoints` enforced.
+        for host_name in ("claude", "codex", "opencode"):
+            enforced = mode.HOST_CAPABILITIES[host_name]["enforced"]
+            self.assertIn("safety fuse", enforced, host_name)
+            self.assertIn("step breakpoints", enforced, host_name)
 
 
 if __name__ == "__main__":

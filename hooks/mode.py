@@ -45,22 +45,22 @@ AIRLOCK_IGNORE_PREFIXES = (".lucid-lab/", ".lucid-lab-artifacts/", "_explore/", 
 HOST_CAPABILITIES = {
     "antigravity": {
         "hooks": "full",
-        "enforced": ["plan gate", "state wall", "safety fuse", "swarm/subagent guardrails", "model routing", "goal bridge"],
+        "enforced": ["plan gate", "state wall", "safety fuse", "step breakpoints", "swarm/subagent guardrails", "model routing", "goal bridge"],
         "prompt_only": [],
     },
     "claude": {
         "hooks": "standard",
-        "enforced": ["plan gate", "state wall", "loop guard", "companions", "task tracker"],
+        "enforced": ["plan gate", "state wall", "safety fuse", "step breakpoints", "loop guard", "companions", "task tracker"],
         "prompt_only": ["swarm/subagent guardrails", "model routing", "goal bridge"],
     },
     "codex": {
         "hooks": "standard",
-        "enforced": ["plan gate", "state wall", "loop guard", "companions"],
+        "enforced": ["plan gate", "state wall", "safety fuse", "step breakpoints", "loop guard", "companions"],
         "prompt_only": ["exit status (unknown)", "swarm/subagent guardrails", "model routing", "task tracker"],
     },
     "opencode": {
         "hooks": "standard",
-        "enforced": ["plan gate", "state wall", "loop guard", "companions", "timeout on_error"],
+        "enforced": ["plan gate", "state wall", "safety fuse", "step breakpoints", "loop guard", "companions", "timeout on_error"],
         "prompt_only": ["SessionStart banner", "swarm/subagent guardrails", "model routing", "task tracker"],
     },
 }
@@ -83,6 +83,20 @@ def _read_json(path, default=None):
         return data
     except (OSError, ValueError):
         return default
+
+
+def _read_json_checked(path):
+    """Return (data, error_or_none) for a JSON file."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle), None
+    except (OSError, ValueError) as exc:
+        return None, str(exc)
+
+
+def _is_initialized(root):
+    """True when `.lucid-lab/gate.json` exists in `root` or its worktree common root (zero disk writes)."""
+    return any(os.path.isfile(os.path.join(base, STATE_DIR, "gate.json")) for base in _candidate_roots(root))
 
 
 def _mode_dir(root):
@@ -192,7 +206,7 @@ def _parent_session_id(base_root, session_id):
     return None
 
 
-def _normalize_record(rec, source, scope_default="session", inherited_from=None, legacy_prefix_required=False):
+def _normalize_record(rec, source, scope_default="session", inherited_from=None, legacy_prefix_required=False, warning=None):
     mode = rec.get("mode") if isinstance(rec, dict) and rec.get("mode") in VALID_MODES else "mindful"
     floor = rec.get("safety_floor") if isinstance(rec, dict) and rec.get("safety_floor") in VALID_FLOORS else "standard"
     plan_scope = rec.get("plan_scope") if isinstance(rec, dict) and isinstance(rec.get("plan_scope"), dict) else None
@@ -210,6 +224,7 @@ def _normalize_record(rec, source, scope_default="session", inherited_from=None,
         "activated_at": rec.get("activated_at") if isinstance(rec, dict) else None,
         "inherited_from": inherited_from,
         "legacy_prefix_required": bool(legacy_prefix_required),
+        "warning": warning,
     }
 
 
@@ -226,7 +241,18 @@ def default_state(session_id=None):
         "activated_at": None,
         "inherited_from": None,
         "legacy_prefix_required": False,
+        "warning": None,
     }
+
+
+def _corrupt_state(session_id, scope, source, path, detail):
+    st = default_state(session_id)
+    st["scope"] = scope
+    st["source"] = source
+    st["warning"] = "corrupt mode file ({}): {}; failing closed to mindful".format(
+        os.path.basename(path), detail
+    )
+    return st
 
 
 def resolve(root, session_id=None, cwd=None):
@@ -239,20 +265,25 @@ def resolve(root, session_id=None, cwd=None):
       4. Legacy `.lucid-lab/off.json` (`source="legacy_off"`)
       5. Legacy `.lucid-lab/explore-grants/<safe_session>.json` (`source="legacy_explore"`, keeps prefix rule)
       6. Default `mindful`
+
+    Corrupt JSON in a session or repo mode file fails closed immediately to `mindful` with a diagnostic warning.
     """
     if not root:
         return default_state(session_id)
 
     roots = _candidate_roots(root)
 
-    # 1. Explicit session mode file.
+    # 1. Explicit session mode file (`root` wins over worktree `_common_root`).
     if session_id:
         for base in roots:
             spath = session_mode_path(base, session_id)
             if os.path.isfile(spath):
-                rec = _read_json(spath)
-                if isinstance(rec, dict) and rec.get("mode") in VALID_MODES:
-                    return _normalize_record(rec, source="session", scope_default="session")
+                rec, err = _read_json_checked(spath)
+                if err is not None:
+                    return _corrupt_state(session_id, "session", "corrupt_session", spath, err)
+                if not isinstance(rec, dict) or rec.get("mode") not in VALID_MODES:
+                    return _corrupt_state(session_id, "session", "corrupt_session", spath, "invalid mode record")
+                return _normalize_record(rec, source="session", scope_default="session")
 
     # 2. Child-session inheritance from parent explore session via spawns.jsonl.
     if session_id:
@@ -268,19 +299,22 @@ def resolve(root, session_id=None, cwd=None):
                 seen.add(parent.lower())
                 ppath = session_mode_path(base, parent)
                 if os.path.isfile(ppath):
-                    rec = _read_json(ppath)
-                    if isinstance(rec, dict) and rec.get("mode") == "explore":
+                    rec, err = _read_json_checked(ppath)
+                    if err is None and isinstance(rec, dict) and rec.get("mode") == "explore":
                         return _normalize_record(rec, source="parent_session", scope_default="session", inherited_from=parent)
                     break
                 cur = parent
 
-    # 3. Repo-wide mode override.
+    # 3. Repo-wide mode override (`root` wins over worktree `_common_root`).
     for base in roots:
         rpath = repo_mode_path(base)
         if os.path.isfile(rpath):
-            rec = _read_json(rpath)
-            if isinstance(rec, dict) and rec.get("mode") in VALID_MODES:
-                return _normalize_record(rec, source="repo", scope_default="repo")
+            rec, err = _read_json_checked(rpath)
+            if err is not None:
+                return _corrupt_state(session_id, "repo", "corrupt_repo", rpath, err)
+            if not isinstance(rec, dict) or rec.get("mode") not in VALID_MODES:
+                return _corrupt_state(session_id, "repo", "corrupt_repo", rpath, "invalid mode record")
+            return _normalize_record(rec, source="repo", scope_default="repo")
 
     # 4. Legacy off.json (`gate off`).
     for base in roots:
@@ -297,6 +331,7 @@ def resolve(root, session_id=None, cwd=None):
                 "activated_at": None,
                 "inherited_from": None,
                 "legacy_prefix_required": False,
+                "warning": None,
             }
 
     # 5. Legacy explore-grants/<session>.json (`allow explore`).
@@ -320,6 +355,7 @@ def resolve(root, session_id=None, cwd=None):
                     "activated_at": grant.get("granted_at") if isinstance(grant, dict) else None,
                     "inherited_from": None,
                     "legacy_prefix_required": True,
+                    "warning": None,
                 }
 
     return default_state(session_id)
@@ -421,6 +457,35 @@ def _remove_if_exists(path):
     return False
 
 
+def _clear_session_files(root, session_id):
+    if not session_id:
+        return
+    _remove_if_exists(session_mode_path(root, session_id))
+    _remove_if_exists(os.path.join(root, STATE_DIR, "explore-grants", safe_session(session_id) + ".json"))
+    goal_file = os.path.join(root, STATE_DIR, "goal", safe_session(session_id) + ".json")
+    goal_rec = _read_json(goal_file)
+    if isinstance(goal_rec, dict) and goal_rec.get("mode") != "gated":
+        _remove_if_exists(goal_file)
+
+
+def _write_mindful_override(root, target_path, scope, session_id=None, activated_by=None):
+    record = {
+        "schema": SCHEMA,
+        "schema_version": SCHEMA_VERSION,
+        "mode": "mindful",
+        "scope": scope,
+        "session_id": None if scope == "repo" else session_id,
+        "episode_id": None,
+        "plan_scope": None,
+        "safety_floor": "standard",
+        "explore_base_head": None,
+        "activated_at": time.time(),
+        "activated_by": activated_by or ("mode mindful --repo" if scope == "repo" else "mode mindful"),
+    }
+    os.makedirs(_mode_dir(root), exist_ok=True)
+    stateio.atomic(target_path, json.dumps(record, indent=2, sort_keys=True) + "\n")
+
+
 def set_mode(root, target_mode, session_id=None, repo=False, plan_scope=None, safety_floor="standard", activated_by=None):
     """Write or clear mode state and return (new_state, prev_state)."""
     prev = resolve(root, session_id)
@@ -446,16 +511,44 @@ def set_mode(root, target_mode, session_id=None, repo=False, plan_scope=None, sa
         stateio.atomic(target_path, json.dumps(record, indent=2, sort_keys=True) + "\n")
         return resolve(root, session_id), prev
 
-    # target_mode == "mindful": clear session/repo explore overrides and legacy pauses cleanly.
-    if session_id:
-        _remove_if_exists(session_mode_path(root, session_id))
-        _remove_if_exists(os.path.join(root, STATE_DIR, "explore-grants", safe_session(session_id) + ".json"))
-        goal_file = os.path.join(root, STATE_DIR, "goal", safe_session(session_id) + ".json")
-        goal_rec = _read_json(goal_file)
-        if isinstance(goal_rec, dict) and goal_rec.get("mode") != "gated":
-            _remove_if_exists(goal_file)
+    # target_mode == "mindful":
+    # - repo=False: protect concurrent sessions by NEVER unlinking repo.json or off.json;
+    #   remove only session files, then write an explicit session "mindful" override if
+    #   parent inheritance, worktree `_common_root`, repo.json, or off.json still forces explore.
+    # - repo=True: unlink repo.json, off.json, and session files; if `_common_root` or parent
+    #   inheritance still forces explore, write explicit repo (and if needed session) "mindful" override.
+    if not repo:
+        _clear_session_files(root, session_id)
+        after = resolve(root, session_id)
+        if after["mode"] == "explore" and session_id:
+            _write_mindful_override(
+                root,
+                session_mode_path(root, session_id),
+                "session",
+                session_id=session_id,
+                activated_by=activated_by,
+            )
+        return resolve(root, session_id), prev
+
     _remove_if_exists(repo_mode_path(root))
     _remove_if_exists(os.path.join(root, STATE_DIR, "off.json"))
+    _clear_session_files(root, session_id)
+    after = resolve(root, session_id)
+    if after["mode"] == "explore":
+        _write_mindful_override(
+            root,
+            repo_mode_path(root),
+            "repo",
+            activated_by=activated_by,
+        )
+        if session_id and resolve(root, session_id)["mode"] == "explore":
+            _write_mindful_override(
+                root,
+                session_mode_path(root, session_id),
+                "session",
+                session_id=session_id,
+                activated_by=activated_by,
+            )
     return resolve(root, session_id), prev
 
 
@@ -478,7 +571,10 @@ def parse_command(prompt):
     if verb == "mindful":
         unknown = [t for t in tokens if t.lower() not in ("--repo",)]
         if unknown:
-            return verb, {}, "lucid-lab: unknown option for `mode mindful`: {}. Use `mode mindful`.".format(" ".join(unknown))
+            return verb, {}, (
+                "lucid-lab: unknown option for `mode mindful`: {}. "
+                "Use `mode mindful` or `mode mindful --repo`."
+            ).format(" ".join(unknown))
         return verb, {"repo": any(t.lower() == "--repo" for t in tokens)}, None
 
     # verb == "explore"
@@ -507,7 +603,7 @@ def host_capabilities(host=None):
         return key, HOST_CAPABILITIES[key]
     return key or "generic", {
         "hooks": "standard",
-        "enforced": ["plan gate", "state wall", "loop guard", "companions"],
+        "enforced": ["plan gate", "state wall", "safety fuse", "step breakpoints", "loop guard", "companions"],
         "prompt_only": ["swarm/subagent guardrails", "model routing"],
     }
 
@@ -546,11 +642,27 @@ def session_banner(root, session_id=None, config=None, host=None):
     return "lucid-lab {}".format(badge(st, config))
 
 
+def _format_preview_readonly(root, session_id=None, config=None, host=None):
+    import harness
+    text = harness.format_preview(root, session_id, config=config, host=host)
+    if not _is_initialized(root) and "not initialized" not in text:
+        lines = text.splitlines()
+        if lines:
+            lines.insert(1, "  gate:           not initialized (run /lucid-lab:init)")
+            text = "\n".join(lines)
+    return text
+
+
 def format_status(root, session_id=None, config=None, host=None):
     st = resolve(root, session_id)
     host_name, caps = host_capabilities(host)
+    initialized = _is_initialized(root)
     lines = [
         "lucid-lab mode: {}".format(badge(st, config)),
+    ]
+    if not initialized:
+        lines.append("  gate:          not initialized (run /lucid-lab:init)")
+    lines.extend([
         "  mode:          {}".format(st["mode"]),
         "  scope:         {} (source: {})".format(st["scope"], st["source"]),
         "  safety floor:  {}".format(
@@ -559,7 +671,9 @@ def format_status(root, session_id=None, config=None, host=None):
             if st["mode"] == "explore"
             else "full mindful guardrails"
         ),
-    ]
+    ])
+    if st.get("warning"):
+        lines.append("  warning:       {}".format(st["warning"]))
     if st.get("episode_id"):
         lines.append("  episode:       {}".format(st["episode_id"]))
     if st.get("plan_scope"):
@@ -573,8 +687,10 @@ def format_status(root, session_id=None, config=None, host=None):
         ", ".join(caps["enforced"]),
         "; prompt-only [{}]".format(", ".join(caps["prompt_only"])) if caps["prompt_only"] else "",
     ))
-    if st["mode"] == "explore":
-        lines.append("  next:          type `mode mindful` to return to gated mode.")
+    if not initialized:
+        lines.append("  next:          run `/lucid-lab:init` to enable the gate and mode switches.")
+    elif st["mode"] == "explore":
+        lines.append("  next:          type `mode mindful` (or `mode mindful --repo`) to return to gated mode.")
     else:
         lines.append("  switch:        type `mode explore` (session), `mode explore <hash>` (detour), or `mode explore --repo`.")
     return "\n".join(lines)
@@ -593,8 +709,16 @@ def apply_command(root, prompt, session_id=None, config=None, host=None):
     if verb == "status":
         return {"decision": "block", "reason": format_status(root, session_id, config=config, host=host)}
     if verb == "preview":
-        import harness
-        return {"decision": "block", "reason": harness.format_preview(root, session_id, config=config, host=host)}
+        return {"decision": "block", "reason": _format_preview_readonly(root, session_id, config=config, host=host)}
+
+    if not _is_initialized(root):
+        return {
+            "decision": "block",
+            "reason": (
+                "lucid-lab: gate is not initialized in this repository (no .lucid-lab/gate.json). "
+                "Run `/lucid-lab:init` before switching modes (`mode status` and `mode preview` work read-only)."
+            ),
+        }
 
     if verb == "explore":
         plan_scope = None
@@ -648,8 +772,19 @@ def apply_command(root, prompt, session_id=None, config=None, host=None):
 
     # verb == "mindful"
     new_st, prev_st = set_mode(root, "mindful", session_id=session_id, repo=bool(opts.get("repo")), activated_by=prompt.strip())
+    if new_st["mode"] == "explore":
+        msg = (
+            "lucid-lab {}: repo-wide explore is still active (no session ID to scope a per-session override). "
+            "Type `mode mindful --repo` to return the whole repository to mindful mode."
+        ).format(badge(new_st, config))
+        return {
+            "systemMessage": msg,
+            "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": msg},
+        }
     airlock = reentry_airlock(root, prev_st)
     msg = "lucid-lab {}: mindful harness active. Gated runs require an approved plan again.".format(badge(new_st, config))
+    if not opts.get("repo") and prev_st.get("source") in ("repo", "legacy_off"):
+        msg += " (Session override only; other sessions remain in repo-wide explore until `mode mindful --repo`.)"
     if airlock:
         msg += "\n" + airlock
     agent_ctx = (
@@ -691,12 +826,19 @@ def main(argv=None):
     if parsed.json:
         import harness
         h_doc, _h_err = harness.load_harness(root)
-        out = dict(st, schema=SCHEMA, schema_version=SCHEMA_VERSION, host=host_name, capabilities=caps, harness=h_doc)
+        out = dict(
+            st,
+            schema=SCHEMA,
+            schema_version=SCHEMA_VERSION,
+            initialized=_is_initialized(root),
+            host=host_name,
+            capabilities=caps,
+            harness=h_doc,
+        )
         print(json.dumps(out, indent=2, sort_keys=True))
     elif action == "preview":
-        import harness
         cfg = _read_json(os.path.join(root, STATE_DIR, "gate.json"), {})
-        print(harness.format_preview(root, sid, config=cfg if isinstance(cfg, dict) else None, host=parsed.host))
+        print(_format_preview_readonly(root, sid, config=cfg if isinstance(cfg, dict) else None, host=parsed.host))
     else:
         cfg = _read_json(os.path.join(root, STATE_DIR, "gate.json"), {})
         print(format_status(root, sid, config=cfg if isinstance(cfg, dict) else None, host=parsed.host))

@@ -62,6 +62,10 @@ MYCELIUM_POST_TOOL_EVENT_KIND=lineage
   # other trackers). Bail unless the repo has .living/ (mycelium-enabled).
   REPO_ROOT=$(git -C "$SESSION_CWD" rev-parse --show-toplevel 2>/dev/null || echo "")
   if [[ -z "$REPO_ROOT" ]] || [[ ! -d "$REPO_ROOT/.living" ]]; then exit 0; fi
+  HOST_SESSION_ID=$(mycelium_json_get_optional_string 'session_id' INPUT) || HOST_SESSION_ID=""
+  if mycelium_is_lucid_ungated "$REPO_ROOT" "$SESSION_CWD" "${HOST_SESSION_ID:-}"; then
+    exit 0
+  fi
 
   AGENT_ID=$(mycelium_json_get 'agent_id' INPUT)
   AGENT_TYPE=$(mycelium_json_get 'agent_type' INPUT)

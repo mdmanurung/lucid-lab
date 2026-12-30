@@ -341,6 +341,40 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(self.hook("stop"), {})
         self.assertFalse(os.path.isdir(os.path.join(self.root, "todo")))
 
+    def test_native_explore_silences_prompt_post_stop_and_end(self):
+        self.put(".lucid-lab/gate.json", "{}\n")
+        self.put(
+            ".lucid-lab/mode/s1.json",
+            json.dumps({
+                "schema": "lucid-lab.mode.v1",
+                "schema_version": 1,
+                "mode": "explore",
+                "scope": "session",
+                "session_id": "s1",
+            }),
+        )
+
+        # Prompt, PostToolUse (Write + Bash), Stop, SessionStart, and SessionEnd are all silent in native explore.
+        self.assertEqual(self.say("refactor the analysis pipeline completely"), {})
+        self.assertEqual(self.say("note: exploratory scratch note should not write labbook"), {})
+        self.assertEqual(self.edit("src/a.py", "x = 1\n"), {})
+        self.assertEqual(self.ran("pytest -q"), {})
+        self.assertEqual(self.hook("stop"), {})
+        self.assertEqual(self.hook("start"), {})
+        self.assertEqual(self.hook("end"), {})
+        self.assertEqual(self.tasks(), [])
+        self.assertFalse(os.path.isdir(os.path.join(self.root, "todo")))
+        self.assertFalse(os.path.isdir(os.path.join(self.root, "labbook")))
+
+        # PreToolUse write protection for `.lucid-lab/tasks/` stays active even during `mode explore`.
+        deny_log = self.hook("pre", tool_name="Write", tool_input={"file_path": ".lucid-lab/tasks/a.log.jsonl"})
+        self.assertEqual(deny_log["hookSpecificOutput"]["permissionDecision"], "deny")
+
+        # Switching back to `mode mindful` does NOT block Stop on orphaned explore edits.
+        os.remove(os.path.join(self.root, ".lucid-lab", "mode", "s1.json"))
+        self.assertEqual(self.hook("stop"), {})
+        self.assertEqual(self.tasks(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

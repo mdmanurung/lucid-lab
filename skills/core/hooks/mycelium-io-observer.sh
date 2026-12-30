@@ -25,11 +25,15 @@ source "$HERE/mycelium-hook-lib.sh" 2>/dev/null || exit 0
 {
   INPUT=$(cat)
   [[ -n "$INPUT" ]] || exit 0
-  mycelium_payload_preload INPUT 'get:cwd'
+  mycelium_payload_preload INPUT 'get:cwd' 'opt:session_id'
   SESSION_CWD=$(mycelium_json_get 'cwd' INPUT)
   if [[ -z "$SESSION_CWD" || ! -d "$SESSION_CWD" ]]; then exit 0; fi
   REPO_ROOT=$(git -C "$SESSION_CWD" rev-parse --show-toplevel 2>/dev/null || echo "")
   if [[ -z "$REPO_ROOT" || -L "$REPO_ROOT/.living" || ! -d "$REPO_ROOT/.living" ]]; then
+    exit 0
+  fi
+  HOST_SESSION_ID=$(mycelium_json_get_optional_string 'session_id' INPUT) || HOST_SESSION_ID=""
+  if mycelium_is_lucid_ungated "$REPO_ROOT" "$SESSION_CWD" "${HOST_SESSION_ID:-}"; then
     exit 0
   fi
   SHARED=$(mycelium__checked_shared_state_dir "$REPO_ROOT") || exit 0

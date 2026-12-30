@@ -65,6 +65,9 @@ REPO_ROOT=$(mycelium_session_repo_root "$SESSION_CWD" "$HOST_SESSION_ID")
 if [[ -z "$REPO_ROOT" ]]; then
   exit 0
 fi
+if mycelium_is_lucid_ungated "$REPO_ROOT" "$SESSION_CWD" "${HOST_SESSION_ID:-}"; then
+  exit 0
+fi
 # The detector above already proved this command is analysis, so a live host
 # session whose earlier turn's Stop closed its transaction reopens it.
 mycelium_prepare_locked_post_tool_state "$REPO_ROOT" "$INPUT" reopen || exit 0

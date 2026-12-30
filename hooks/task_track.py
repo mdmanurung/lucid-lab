@@ -556,6 +556,44 @@ def weekly(root):
 
 # ---------------------------------------------------------------- events
 
+def _in_native_explore(root, event):
+    """True when the session/repo is in native `mode explore` (silences tracker prompts/logging/stops)."""
+    if not isinstance(event, dict):
+        return False
+    cwd = event.get("cwd") or root
+    gate_root = None
+    try:
+        import runtime
+        gate_root = runtime.find_gate_root(cwd, event)
+    except Exception:
+        gate_root = None
+    if not gate_root and cwd:
+        cur = os.path.abspath(cwd)
+        while True:
+            if (
+                os.path.isfile(os.path.join(cur, ".lucid-lab", "gate.json"))
+                or os.path.isdir(os.path.join(cur, ".lucid-lab", "mode"))
+            ):
+                gate_root = cur
+                break
+            parent = os.path.dirname(cur)
+            if parent == cur:
+                break
+            cur = parent
+    gate_root = gate_root or root
+    if not gate_root:
+        return False
+    import mode as mode_mod
+    sid = event.get("session_id")
+    if not sid:
+        try:
+            import runtime
+            sid = runtime.resolve_session_id(event, env={})
+        except Exception:
+            sid = None
+    return bool(mode_mod.is_native_explore(gate_root, sid, cwd))
+
+
 def context(event_name, text):
     return {"hookSpecificOutput": {"hookEventName": event_name, "additionalContext": text}}
 
@@ -573,7 +611,7 @@ def on_prompt(root, event):
         if os.path.exists(off):
             os.remove(off)
         return {"systemMessage": "lucid-lab: task tracker on."}
-    if os.path.exists(off) or not prompt or prompt.startswith("<") or CONTROL_PROMPT.match(prompt):
+    if os.path.exists(off) or _in_native_explore(root, event) or not prompt or prompt.startswith("<") or CONTROL_PROMPT.match(prompt):
         return None
     note = NOTE.match(prompt)
     if note:
@@ -648,6 +686,8 @@ def on_pre(root, event):
 
 
 def on_post(root, event):
+    if _in_native_explore(root, event):
+        return None
     session, name = event.get("session_id"), event.get("tool_name")
     data = event.get("tool_input") or {}
     hook = event.get("hook_event_name") or "PostToolUse"
@@ -702,8 +742,7 @@ def on_post(root, event):
 
 
 def on_stop(root, event):
-    import mode as mode_mod
-    if mode_mod.is_native_explore(root, event.get("session_id"), event.get("cwd")):
+    if _in_native_explore(root, event):
         return None
     state = session_state(root, event.get("session_id"))
     slug = state.get("task")
@@ -733,6 +772,8 @@ def on_stop(root, event):
 
 
 def on_start(root, event):
+    if _in_native_explore(root, event):
+        return None
     if not os.path.isdir(state_path(root)):
         return None
     lines = []
@@ -757,6 +798,8 @@ def on_start(root, event):
 
 
 def on_end(root, event):
+    if _in_native_explore(root, event):
+        return None
     slug = session_state(root, event.get("session_id")).get("task")
     if slug and os.path.isfile(task_path(root, slug)):
         notebook_entry(root, slug, refresh(root, slug))

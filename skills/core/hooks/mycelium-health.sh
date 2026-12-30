@@ -56,6 +56,9 @@ REPO_ROOT=$(cd "$CWD" && git rev-parse --show-toplevel 2>/dev/null || echo "")
 if [ -z "$REPO_ROOT" ]; then
   exit 0  # Not in a git repo
 fi
+if mycelium_is_lucid_ungated "$REPO_ROOT" "$CWD" "${HOST_SESSION_ID:-}"; then
+  exit 0
+fi
 
 # Generated guidance runs `$(cat .mycelium/plugin-root)`. Initialization writes
 # that machine-local pointer in the checkout it ran in, so a linked worktree

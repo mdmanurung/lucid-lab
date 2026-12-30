@@ -35,6 +35,9 @@ if [[ -z "$SESSION_CWD" ]] || [[ ! -d "$SESSION_CWD" ]]; then exit 0; fi
 # worktree, not the nested repository (issue #144).
 REPO_ROOT=$(mycelium_session_repo_root "$SESSION_CWD" "$HOST_SESSION_ID")
 if [[ -z "$REPO_ROOT" ]] || [[ ! -d "$REPO_ROOT/.living" ]]; then exit 0; fi
+if mycelium_is_lucid_ungated "$REPO_ROOT" "$SESSION_CWD" "${HOST_SESSION_ID:-}"; then
+  exit 0
+fi
 # One state call resolves and authorizes the transaction and reads its marker.
 # A dead marker read (op 4) reads as an invalid marker, as the old helper's
 # crash did; the session ID then falls back below.

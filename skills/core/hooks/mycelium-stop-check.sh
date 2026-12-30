@@ -41,6 +41,9 @@ REPO_ROOT=$(mycelium_session_repo_root "$PAYLOAD_CWD" "$HOST_SESSION_ID")
 if [ -z "$REPO_ROOT" ]; then
   exit 0
 fi
+if mycelium_is_lucid_ungated "$REPO_ROOT" "$SESSION_CWD" "${HOST_SESSION_ID:-}"; then
+  exit 0
+fi
 # Claude Code runs no foreground tool call past the end of its turn, so this
 # session's calls that never got a Post (denied or interrupted) are closed in
 # the observation journal now; left open, they would mark every later call

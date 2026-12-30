@@ -96,13 +96,23 @@ function hookOutput(reply) {
   return (reply && reply.hookSpecificOutput) || {}
 }
 
-// What OpenCode appends to a prompt: the gate's user-facing message, else its agent context. When the reply
-// carries both (a hint plus an open focus), the focus line travels in the context only, so it is added here.
+// What OpenCode appends to a prompt: the gate's user-facing message and agent context, deduped.
+// Preserves `additionalContext` alongside `systemMessage` (e.g. Explore/Mindful contracts and open
+// focus lines) while dropping redundant `lucid-lab hint:` lines already summarized in systemMessage.
 function promptMessage(reply) {
-  const context = hookOutput(reply).additionalContext
-  if (!reply.systemMessage) return context
-  const focus = typeof context === "string" ? context.split("\n").find((line) => line.startsWith("lucid-lab focus:")) : null
-  return focus && !String(reply.systemMessage).includes(focus) ? reply.systemMessage + "\n" + focus : reply.systemMessage
+  const sys = reply && typeof reply.systemMessage === "string" ? reply.systemMessage : ""
+  const ctx = typeof hookOutput(reply).additionalContext === "string" ? hookOutput(reply).additionalContext : ""
+  if (!sys) return ctx || undefined
+  if (!ctx || sys === ctx || sys.includes(ctx)) return sys
+  if (ctx.startsWith(sys + "\n")) return ctx
+  const isHint = sys.startsWith("lucid-lab hint:")
+  const seen = new Set(sys.split("\n"))
+  const extra = ctx.split("\n").filter((line) => {
+    if (!line || seen.has(line)) return false
+    if (isHint && line.startsWith("lucid-lab hint:")) return false
+    return true
+  })
+  return extra.length ? sys + "\n" + extra.join("\n") : sys
 }
 
 // The folders a call reaches: its cwd, a leading `cd X`, and the paths it names (gate_run.event_root).
