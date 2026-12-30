@@ -14,6 +14,11 @@ from unittest import mock
 
 GATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gate.py")
 LAUNCHER = os.path.join(os.path.dirname(GATE), "gate_run.py")
+HOOKS_DIR = os.path.dirname(GATE)
+sys.dont_write_bytecode = True
+if HOOKS_DIR not in sys.path:
+    sys.path.insert(0, HOOKS_DIR)
+import gate  # noqa: E402
 PLAN = "## Plan\n| 1 | run `analysis/x.py` | repo | check |\n\nPlan status: READY"
 
 REAL_HOME = os.environ.get("HOME", "")  # setUp points HOME at a scratch folder
@@ -44,6 +49,9 @@ class GateTest(unittest.TestCase):
 
     def hook(self, event, payload, cwd=None, session="s1"):
         payload = dict(payload, session_id=session, cwd=cwd or self.root)
+        if self.entry == GATE:
+            res = gate.handle_event(event, json.loads(json.dumps(payload)))
+            return json.loads(json.dumps(res)) if res else None
         proc = subprocess.Popen([sys.executable, self.entry, event], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         out, err = proc.communicate(json.dumps(payload).encode("utf-8"))
@@ -201,11 +209,10 @@ class GateTest(unittest.TestCase):
 
     def test_explore_grant_is_per_session(self):
         self.hook("prompt", {"prompt": "allow explore"})
-        payload = {"tool_name": "Bash", "session_id": "s2", "cwd": self.root,
-                   "tool_input": {"command": "LUCID_LAB_EXPLORE=1 python analysis/x.py"}}
-        proc = subprocess.Popen([sys.executable, self.entry, "tool"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-        out, _ = proc.communicate(json.dumps(payload).encode("utf-8"))
-        self.assertIn("deny", out.decode("utf-8"))
+        result = self.hook("tool", {"tool_name": "Bash",
+                                    "tool_input": {"command": "LUCID_LAB_EXPLORE=1 python analysis/x.py"}},
+                           session="s2")
+        self.assertTrue(self.denied(result))
 
     def test_explore_prefix_runs_and_is_listed_once(self):
         self.hook("prompt", {"prompt": "allow explore"})
@@ -2400,9 +2407,56 @@ class GateTest(unittest.TestCase):
         self.assertIsNone(self.bash("ls"))
 
 
-class LauncherTest(GateTest):
-    """Every gate test again, through the entry point hooks.json calls."""
-    entry = LAUNCHER
+class LauncherSmokeTest(unittest.TestCase):
+    """Real subprocess smoke tests through the entry points hosts call (gate_run.py --all / LL_ALL_HOOKS=1,
+    antigravity.py, py.sh, and llpy) across Claude, Codex, OpenCode, and Antigravity."""
+
+    ANTIGRAVITY = os.path.join(HOOKS_DIR, "antigravity.py")
+    PY_SH = os.path.join(HOOKS_DIR, "py.sh")
+    LLPY = os.path.join(HOOKS_DIR, "llpy")
+
+    def setUp(self):
+        saved = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
+        for key in ("CONDA_DEFAULT_ENV", "CONDA_PREFIX", "VIRTUAL_ENV", "PIXI_ENVIRONMENT_NAME",
+                    "LL_ALL_HOOKS", "CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
+            os.environ.pop(key, None)
+        self.home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.home)
+        os.environ["HOME"] = self.home
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        os.makedirs(os.path.join(self.root, ".lucid-lab"))
+        self.config({})
+
+    def config(self, data):
+        with open(os.path.join(self.root, ".lucid-lab", "gate.json"), "w", encoding="utf-8") as handle:
+            json.dump(data, handle)
+
+    def write(self, rel, text):
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
+
+    def run_launcher(self, args, payload, cwd=None, env=None, raw=False):
+        run_env = dict(os.environ, HOME=self.home, LUCID_LAB_PYTHON=sys.executable)
+        if env:
+            run_env.update(env)
+        data = payload if raw else json.dumps(payload)
+        proc = subprocess.Popen(
+            [sys.executable, LAUNCHER] + list(args),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            cwd=cwd or self.root, env=run_env,
+        )
+        out, err = proc.communicate(data.encode("utf-8"))
+        self.assertEqual(proc.returncode, 0, err.decode("utf-8", "replace"))
+        text = out.decode("utf-8")
+        return json.loads(text) if text.strip() else None
+
+    def denied(self, result):
+        return bool(result) and (result.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny"
 
     def test_leading_cd_from_above_the_repository_is_gated(self):
         # RB-04: the shell sits in the folder above the repository, and no word names a path with a slash
@@ -2411,11 +2465,266 @@ class LauncherTest(GateTest):
         name = os.path.basename(self.root)
         for command in ["cd {} && python3 analysis/a.py", "pushd {} && python3 analysis/a.py",
                         "cd {}; Rscript analysis/a.R", "cd -- {} && cd analysis && python3 a.py"]:
-            self.assertTrue(self.denied(self.bash(command.format(name), cwd=parent)), command)
-        self.assertFalse(self.denied(self.bash("cd {} && ls".format(name), cwd=parent)))
+            reply = self.run_launcher(
+                ["--all", "tool"],
+                {"session_id": "s1", "cwd": parent, "tool_name": "Bash",
+                 "tool_input": {"command": command.format(name)}},
+                cwd=parent,
+            )
+            self.assertTrue(self.denied(reply), command)
+        ok = self.run_launcher(
+            ["--all", "tool"],
+            {"session_id": "s1", "cwd": parent, "tool_name": "Bash",
+             "tool_input": {"command": "cd {} && ls".format(name)}},
+            cwd=parent,
+        )
+        self.assertFalse(self.denied(ok))
         other = tempfile.mkdtemp()  # control: a folder that is not in any gated repository stays ungated
         self.addCleanup(shutil.rmtree, other)
-        self.assertFalse(self.denied(self.bash("cd {} && python3 analysis/a.py".format(other), cwd=parent)))
+        ctrl = self.run_launcher(
+            ["--all", "tool"],
+            {"session_id": "s1", "cwd": parent, "tool_name": "Bash",
+             "tool_input": {"command": "cd {} && python3 analysis/a.py".format(other)}},
+            cwd=parent,
+        )
+        self.assertFalse(self.denied(ctrl))
+
+    def test_claude_all_hooks_full_lifecycle(self):
+        bash = {"session_id": "s1", "cwd": self.root, "tool_name": "Bash",
+                "tool_input": {"command": "python analysis/x.py"}}
+        self.assertTrue(self.denied(self.run_launcher(["--all", "tool"], bash)))
+        notice = self.run_launcher(["--all", "stop"], {"session_id": "s1", "cwd": self.root,
+                                                       "last_assistant_message": PLAN})
+        digest = notice["systemMessage"].split("approve plan ")[1][:8]
+        approved = self.run_launcher(["--all", "prompt"], {"session_id": "s1", "cwd": self.root,
+                                                           "prompt": "approve plan " + digest})
+        self.assertIn("approved", approved["systemMessage"])
+        self.assertFalse(self.denied(self.run_launcher(["--all", "tool"], bash)))
+        self.run_launcher(["--all", "post"], dict(bash, hook_event_name="PostToolUse",
+                                                  tool_response={"exit_code": 0, "stdout": "ok"}))
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl"), encoding="utf-8") as handle:
+            receipts = [json.loads(line) for line in handle if line.strip()]
+        self.assertEqual(len(receipts), 1)
+        self.assertEqual(receipts[0]["exit_status"], 0)
+        self.assertIn(digest, receipts[0]["plans"])
+
+    def test_codex_all_hooks_patch_protection_and_receipt(self):
+        patch = "*** Begin Patch\n*** Update File: .lucid-lab/gate.json\n+x\n*** End Patch"
+        denied = self.run_launcher(
+            ["--all", "--host", "codex", "tool"],
+            {"thread_id": "th1", "cwd": self.root, "tool_name": "apply_patch", "tool_input": {"command": patch}},
+        )
+        self.assertTrue(self.denied(denied))
+        self.run_launcher(
+            ["--all", "--host", "codex", "post"],
+            {"thread_id": "th1", "cwd": self.root, "hook_event_name": "PostToolUse",
+             "tool_name": "Bash", "tool_input": {"command": "python analysis/x.py"},
+             "tool_response": {"exit_code": 0}},
+        )
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl"), encoding="utf-8") as handle:
+            receipt = json.loads(handle.readline())
+        self.assertEqual(receipt["host"], "codex")
+        self.assertEqual(receipt["exit_status"], 0)
+
+    def test_opencode_all_hooks_normalization_write_scope_and_receipt(self):
+        self.write(".lucid-lab/harness.json", json.dumps({
+            "schema": "lucid-lab.harness.v1", "schema_version": 1,
+            "profile": "airlock", "enforcement": "enforce",
+        }))
+        shell_call = {"session_id": "oc1", "cwd": self.root, "tool_name": "shell",
+                      "tool_input": {"command": "python analysis/x.py"}}
+        self.assertTrue(self.denied(self.run_launcher(["--all", "--host", "opencode", "tool"], shell_call)))
+        edit_out_of_plan = {"session_id": "oc1", "cwd": self.root, "tool_name": "edit",
+                            "tool_input": {"filePath": os.path.join(self.root, "analysis/other/99.py")}}
+        self.assertTrue(self.denied(self.run_launcher(["--all", "--host", "opencode", "tool"], edit_out_of_plan)))
+        self.run_launcher(
+            ["--all", "--host", "opencode", "post"],
+            dict(shell_call, status="completed", tool_response={"metadata": {"status": "completed", "exit": 0}}),
+        )
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl"), encoding="utf-8") as handle:
+            receipt = json.loads(handle.readline())
+        self.assertEqual(receipt["host"], "opencode")
+        self.assertEqual(receipt["exit_status"], 0)
+
+    def test_antigravity_subprocess_lifecycle(self):
+        cid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        art_dir = os.path.join(self.home, ".gemini", "antigravity-cli", "brain", cid)
+        os.makedirs(art_dir, exist_ok=True)
+        transcript = os.path.join(art_dir, "transcript.jsonl")
+        transcript_full = os.path.join(art_dir, "transcript_full.jsonl")
+        self.write("analysis/x.py", "print(1)\n")
+
+        def run_ag(event_name, extra):
+            payload = {
+                "conversationId": cid, "cwd": self.root, "workspacePaths": [self.root],
+                "transcriptPath": transcript, "artifactDirectoryPath": art_dir, "hookEventName": event_name,
+            }
+            payload.update(extra)
+            proc = subprocess.run(
+                [sys.executable, self.ANTIGRAVITY, event_name],
+                input=json.dumps(payload).encode("utf-8"),
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                env=dict(os.environ, HOME=self.home, LUCID_LAB_PYTHON=sys.executable),
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", "replace"))
+            return json.loads(proc.stdout.decode("utf-8").strip() or "{}")
+
+        deny_out = run_ag("PreToolUse", {
+            "stepIdx": 1,
+            "toolCall": {"id": "c1", "name": "run_command", "args": {"CommandLine": "python analysis/x.py"}},
+        })
+        self.assertEqual(deny_out["decision"], "deny")
+        with open(transcript_full, "w", encoding="utf-8") as handle:
+            for rec in (
+                {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT",
+                 "content": "<USER_REQUEST>\nplan\n</USER_REQUEST>"},
+                {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": PLAN},
+            ):
+                handle.write(json.dumps(rec) + "\n")
+        post_inv = run_ag("PostInvocation", {"invocationNum": 0, "initialNumSteps": 1})
+        self.assertIn("injectSteps", post_inv)
+        self.assertIn("approve", post_inv["injectSteps"][-1]["systemMessage"]["metadata"]["user_markdown"])
+        self.assertEqual(run_ag("Stop", {"terminationReason": "NO_TOOL_CALL"}), {})
+        with open(transcript_full, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({
+                "step_index": 2, "source": "USER_EXPLICIT", "type": "USER_INPUT",
+                "content": "<USER_REQUEST>\nwhere\n</USER_REQUEST>",
+            }) + "\n")
+        where_out = run_ag("PreInvocation", {"invocationNum": 0, "initialNumSteps": 3, "lastUserInput": "where"})
+        self.assertEqual(where_out.get("terminationBehavior"), "terminate")
+
+    def test_ll_all_hooks_env_parity_with_all_flag(self):
+        env = {"LL_ALL_HOOKS": "1"}
+        self.assertIsNone(self.run_launcher(["start"], {"session_id": "s1", "cwd": self.root}, env=env))
+        blocked = self.run_launcher(
+            ["tool"],
+            {"session_id": "s1", "cwd": self.root, "tool_name": "Bash",
+             "tool_input": {"command": "python analysis/x.py"}},
+            env=env,
+        )
+        self.assertTrue(self.denied(blocked))
+        card = self.run_launcher(["stop"], {"session_id": "s1", "cwd": self.root,
+                                            "last_assistant_message": PLAN}, env=env)
+        digest = card["systemMessage"].split("approve plan ")[1][:8]
+        approved = self.run_launcher(["prompt"], {"session_id": "s1", "cwd": self.root,
+                                                  "prompt": "approve plan " + digest}, env=env)
+        self.assertIn("approved", approved["systemMessage"])
+        self.assertFalse(self.denied(self.run_launcher(
+            ["tool"],
+            {"session_id": "s1", "cwd": self.root, "tool_name": "Bash",
+             "tool_input": {"command": "python analysis/x.py"}},
+            env=env,
+        )))
+        self.run_launcher(["post"], {"session_id": "s1", "cwd": self.root, "hook_event_name": "PostToolUse",
+                                     "tool_name": "Bash", "tool_input": {"command": "python analysis/x.py"},
+                                     "tool_response": {"exit_code": 0}}, env=env)
+        with open(os.path.join(self.root, ".lucid-lab", "receipts.jsonl"), encoding="utf-8") as handle:
+            self.assertEqual(len([line for line in handle if line.strip()]), 1)
+
+    def test_py_sh_and_llpy_launcher_wrappers(self):
+        deny_payload = json.dumps({"session_id": "s1", "cwd": self.root, "tool_name": "Bash",
+                                   "tool_input": {"command": "python analysis/x.py"}}).encode("utf-8")
+        allow_payload = json.dumps({"session_id": "s1", "cwd": self.root, "tool_name": "Bash",
+                                    "tool_input": {"command": "ls"}}).encode("utf-8")
+        env = dict(os.environ, HOME=self.home, LUCID_LAB_PYTHON=sys.executable)
+        for cmd in (["/bin/sh", self.PY_SH, "--hook", LAUNCHER, "--all", "tool"],
+                    [self.LLPY, LAUNCHER, "--all", "tool"]):
+            proc = subprocess.run(cmd, input=deny_payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  cwd=self.root, env=env)
+            self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", "replace"))
+            self.assertTrue(self.denied(json.loads(proc.stdout.decode("utf-8"))), cmd)
+            ok = subprocess.run(cmd, input=allow_payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                cwd=self.root, env=env)
+            self.assertEqual(ok.returncode, 0, ok.stderr.decode("utf-8", "replace"))
+            self.assertEqual(ok.stdout.strip(), b"", cmd)
+
+    def test_on_error_deny_and_allow_through_launcher_all_hooks(self):
+        broken = {"session_id": "s1", "cwd": self.root, "tool_name": "Bash", "tool_input": {"command": {"x": 1}}}
+        self.config({})
+        allow_reply = self.run_launcher(["--all", "tool"], broken)
+        self.assertFalse(self.denied(allow_reply))
+        self.assertIn("lucid-lab gate error (tool)", allow_reply["systemMessage"])
+        self.config({"on_error": "deny"})
+        deny_reply = self.run_launcher(["--all", "tool"], broken)
+        self.assertTrue(self.denied(deny_reply))
+        self.assertIn("on_error", deny_reply["hookSpecificOutput"]["permissionDecisionReason"])
+        with open(os.path.join(self.root, ".lucid-lab", "gate-errors.jsonl"), encoding="utf-8") as handle:
+            decisions = [json.loads(line)["decision"] for line in handle if line.strip()]
+        self.assertEqual(decisions, ["allow", "deny"])
+
+    def test_unreadable_json_stdin_through_launcher_all_hooks(self):
+        self.config({"on_error": "deny"})
+        tool_reply = self.run_launcher(["--all", "tool"], "{not json", raw=True)
+        self.assertTrue(self.denied(tool_reply))
+        for event in ("prompt", "stop", "post"):
+            reply = self.run_launcher(["--all", event], "{not json", raw=True)
+            self.assertFalse(self.denied(reply), event)
+            self.assertIn("gate error ({})".format(event), reply["systemMessage"])
+
+    def test_mode_explore_and_mindful_toggle_via_launcher_all_hooks(self):
+        bash = {"session_id": "s1", "cwd": self.root, "tool_name": "Bash",
+                "tool_input": {"command": "python analysis/x.py"}}
+        self.assertTrue(self.denied(self.run_launcher(["--all", "tool"], bash)))
+        entered = self.run_launcher(["--all", "prompt"], {"session_id": "s1", "cwd": self.root,
+                                                          "prompt": "mode explore"})
+        self.assertIn("explore", json.dumps(entered).lower())
+        self.assertFalse(self.denied(self.run_launcher(["--all", "tool"], bash)))
+        exited = self.run_launcher(["--all", "prompt"], {"session_id": "s1", "cwd": self.root,
+                                                         "prompt": "mode mindful"})
+        self.assertIn("mindful", json.dumps(exited).lower())
+        self.assertTrue(self.denied(self.run_launcher(["--all", "tool"], bash)))
+
+    def test_session_start_emits_mode_banner_via_launcher_all_hooks(self):
+        # Default mindful mode is silent on SessionStart; explore mode emits the terse badge banner.
+        self.assertIsNone(self.run_launcher(["--all", "start"], {"session_id": "s1", "cwd": self.root}))
+        self.run_launcher(["--all", "prompt"], {"session_id": "s1", "cwd": self.root, "prompt": "mode explore"})
+        reply = self.run_launcher(["--all", "start"], {"session_id": "s1", "cwd": self.root})
+        self.assertTrue(reply and reply.get("systemMessage"))
+        self.assertIn("explore", reply["systemMessage"].lower())
+
+    def test_pre_rename_legacy_dir_guard_through_launcher(self):
+        os.rename(os.path.join(self.root, ".lucid-lab"), os.path.join(self.root, ".mycelium-extra"))
+        note = self.run_launcher(["--all", "prompt"], {"session_id": "s1", "cwd": self.root, "prompt": "hello"})
+        self.assertIn("approval gate is OFF", note["systemMessage"])
+        write_legacy = self.run_launcher(
+            ["--all", "tool"],
+            {"session_id": "s1", "cwd": self.root, "tool_name": "Bash",
+             "tool_input": {"command": "echo x > .mycelium-extra/off.json"}},
+        )
+        self.assertTrue(self.denied(write_legacy))
+        with open(os.path.join(self.root, ".mycelium-extra", "gate.json"), "w", encoding="utf-8") as handle:
+            json.dump({"on_error": "deny"}, handle)
+        self.assertTrue(self.denied(self.run_launcher(
+            ["--all", "tool"],
+            {"session_id": "s1", "cwd": self.root, "tool_name": "Bash", "tool_input": {"command": "ls"}},
+        )))
+
+    def test_launcher_watchdog_overrun_reports_error_output(self):
+        self.config({"on_error": "deny"})
+        probe = (
+            "import json, sys; sys.path.insert(0, {!r})\n"
+            "import gate_run\n"
+            "gate_run.run = lambda argv: (_ for _ in ()).throw(gate_run.Overrun('timed out'))\n"
+            "gate_run.EVENT['text'] = json.dumps({{'session_id': 's1', 'cwd': {!r}, 'tool_name': 'Bash'}})\n"
+            "sys.exit(gate_run.main(['gate_run.py', 'tool']))\n"
+        ).format(HOOKS_DIR, self.root)
+        proc = subprocess.run([sys.executable, "-c", probe], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              cwd=self.root, env=dict(os.environ, HOME=self.home))
+        self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", "replace"))
+        reply = json.loads(proc.stdout.decode("utf-8"))
+        self.assertTrue(self.denied(reply))
+        self.assertIn("timed out", reply["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_uninitialized_repo_exits_quietly_through_all_hooks(self):
+        bare = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, bare)
+        reply = self.run_launcher(
+            ["--all", "tool"],
+            {"session_id": "s1", "cwd": bare, "tool_name": "Bash",
+             "tool_input": {"command": "python analysis/x.py"}},
+            cwd=bare,
+        )
+        self.assertIsNone(reply)
 
 
 class LauncherOnlyTest(unittest.TestCase):

@@ -173,6 +173,112 @@ class RunSuiteTest(unittest.TestCase):
                 pass
         self.assertFalse(alive, "the sleep grandchild survived the timeout")
 
+    def write_test(self, rel, text):
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_dynamic_setattr_methods_are_discovered_and_chunked(self):
+        marker_dir = os.path.join(self.root, "ran")
+        os.makedirs(marker_dir, exist_ok=True)
+        e2e_like = (
+            "import os, unittest\n"
+            "class Defects(unittest.TestCase):\n"
+            "    pass\n"
+            "def _make(i):\n"
+            "    def test(self):\n"
+            "        with open(os.path.join(%r, 'm%%02d' %% i), 'w') as h:\n"
+            "            h.write('ok')\n"
+            "    return test\n"
+            "for _i in range(16):\n"
+            "    setattr(Defects, 'test_D_%%02d' %% _i, _make(_i))\n"
+            "class Other(unittest.TestCase):\n"
+            "    def test_other(self):\n"
+            "        self.assertTrue(True)\n"
+            "if __name__ == '__main__':\n"
+            "    unittest.main()\n"
+        ) % marker_dir
+        self.write_test("tests/test_end_to_end.py", e2e_like)
+        code, out = self.run_suite("--list")
+        self.assertEqual(code, 0, out)
+        for idx in range(1, 9):
+            self.assertIn("tests/test_end_to_end.py::Defects[%d/8]" % idx, out)
+        self.assertIn("tests/test_end_to_end.py::Other", out)
+        code, out = self.run_suite("--only", "test_end_to_end.py::Defects")
+        self.assertEqual(code, 0, out)
+        self.assertIn("8 shards, 8 passed, 0 failed", out)
+        self.assertEqual(sorted(os.listdir(marker_dir)), ["m%02d" % i for i in range(16)])
+
+    def test_broken_split_file_falls_back_to_single_shard_and_fails(self):
+        self.write_test("tests/test_end_to_end.py", "raise RuntimeError('import-boom')\n")
+        code, out = self.run_suite("--list")
+        self.assertEqual(code, 0, out)
+        self.assertIn("tests/test_end_to_end.py", out)
+        self.assertNotIn("test_end_to_end.py::", out)
+        code, out = self.run_suite("--only", "test_end_to_end.py")
+        self.assertEqual(code, 1, out)
+        self.assertIn("import-boom", out)
+
+    def test_fast_flag_skips_slow_integration_files_and_rejects_release(self):
+        self.write_test("tests/test_end_to_end.py", PASSING)
+        self.write_test("hooks/tests/test_focus.py", PASSING)
+        self.write_test("skills/track-changes/tests/test_journal.py", PASSING)
+        proc = subprocess.run(
+            [sys.executable, RUNNER, "--root", self.root, "--fast", "--list"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ, LC_ALL="C"),
+        )
+        out = proc.stdout.decode("utf-8", "replace")
+        self.assertEqual(proc.returncode, 0, out)
+        self.assertIn("tests/test_ok.py", out)
+        self.assertIn("hooks/tests/test_gate.py::FirstTest", out)
+        for skipped in ("test_end_to_end.py", "test_focus.py", "test_journal.py"):
+            self.assertNotIn(skipped, out)
+        proc_stage = subprocess.run(
+            [sys.executable, RUNNER, "--root", self.root, "--stage", "fast", "--list"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ, LC_ALL="C"),
+        )
+        self.assertEqual(proc_stage.returncode, 0)
+        self.assertEqual(proc_stage.stdout.decode("utf-8", "replace"), out)
+        bad = subprocess.run(
+            [sys.executable, RUNNER, "release", "--verdict", os.path.join(self.root, "v.json"), "--fast"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("--fast", bad.stdout.decode("utf-8", "replace"))
+
+    def test_unfiltered_run_prunes_stale_timing_keys_only_when_unfiltered(self):
+        path = os.path.join(self.root, "tests", ".suite_timings.json")
+        seed = {
+            "tests/test_ok.py": 1.0,
+            "tests/test_fail.py": 99.0,
+            "tests/test_deleted_old.py": 42.0,
+            "hooks/tests/test_gate.py::RemovedClass": 12.0,
+            "ablate": 15.0,
+        }
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(seed, handle)
+        # Filtered --only run must not prune anything.
+        self.run_suite("--only", "test_ok")
+        with open(path, encoding="utf-8") as handle:
+            after_only = json.load(handle)
+        self.assertIn("tests/test_deleted_old.py", after_only)
+        self.assertIn("hooks/tests/test_gate.py::RemovedClass", after_only)
+        # Unfiltered --stage unit prunes stale unit keys, keeps live failed shard and non-unit stage keys.
+        self.run_suite()
+        with open(path, encoding="utf-8") as handle:
+            after_unit = json.load(handle)
+        self.assertNotIn("tests/test_deleted_old.py", after_unit)
+        self.assertNotIn("hooks/tests/test_gate.py::RemovedClass", after_unit)
+        self.assertEqual(after_unit["ablate"], 15.0)
+        self.assertEqual(after_unit["tests/test_fail.py"], 99.0)
+        self.assertIn("tests/test_ok.py", after_unit)
+        # Direct write_timings with live_names prunes everything outside live_names.
+        runner = load_runner()
+        runner.write_timings(self.root, {"tests/test_ok.py": 0.5}, live_names={"tests/test_ok.py"})
+        with open(path, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle), {"tests/test_ok.py": 0.5})
+
 
 def load_runner():
     spec = importlib.util.spec_from_file_location("run_suite_under_test", RUNNER)

@@ -16,6 +16,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(HERE, "..", "gate.py")
 LAUNCHER = os.path.join(HERE, "..", "gate_run.py")
+sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(HERE, ".."))
 import gate  # noqa: E402
 
@@ -44,6 +45,9 @@ class ScanFixTest(unittest.TestCase):
 
     def hook(self, event, payload, cwd=None, session="s1"):
         payload = dict(payload, session_id=session, cwd=cwd or self.root)
+        if self.entry == GATE:
+            res = gate.handle_event(event, json.loads(json.dumps(payload)))
+            return json.loads(json.dumps(res)) if res else None
         proc = subprocess.Popen([sys.executable, self.entry, event], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         out, err = proc.communicate(json.dumps(payload).encode("utf-8"))

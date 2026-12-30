@@ -5,8 +5,10 @@ receipt format the gate actually writes.
 """
 
 import base64
+import contextlib
 import glob
 import hashlib
+import io
 import json
 import os
 import pickle
@@ -31,12 +33,38 @@ import gate  # noqa: E402
 
 FIT = "analysis/a/scripts/01_fit.py"
 DECISION_HEADER = "ts\tphase\tdecision\twhy\tevidence\tresult\tplan_row\tsource\n"
+_VERIFY_MOD = None
+
+
+def _get_verify():
+    """Return a single cached verify module whose load_gate() is idempotent so active mocks are never clobbered."""
+    global _VERIFY_MOD
+    if _VERIFY_MOD is None:
+        mod = gate.load_verify()
+        mod.load_gate(PLUGIN)
+        orig_load_gate = mod.load_gate
+
+        def _idempotent_load_gate(plugin_root):
+            if mod.gate is not None and mod.PLUGIN_ROOT == os.path.abspath(plugin_root):
+                return
+            orig_load_gate(plugin_root)
+
+        mod.load_gate = _idempotent_load_gate
+        _VERIFY_MOD = mod
+    return _VERIFY_MOD
 
 
 def hermetic(test):
     """Hide the host's env variables and ~/.conda from the gate and verify for one test."""
     saved = dict(os.environ)
-    test.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
+
+    def _restore_env():
+        os.environ.clear()
+        os.environ.update(saved)
+        if hasattr(time, "tzset"):
+            time.tzset()
+
+    test.addCleanup(_restore_env)
     for key in gate.HOOK_ENV + ("CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
         os.environ.pop(key, None)
     home = tempfile.mkdtemp()
@@ -57,7 +85,7 @@ def plan(*rows, outputs="analysis/a/outputs/", inputs=None):
 
 class VerifyTest(unittest.TestCase):
     def test_write_lint_deadline_covers_both_languages_and_waiver_passes(self):
-        verify = gate.load_verify()
+        verify = _get_verify()
         report = verify.Report()
         result = {"findings": [], "waivers": [(FIT, 1, "waiver")], "output": []}
         clock, limits = [100.0], []
@@ -111,11 +139,8 @@ class VerifyTest(unittest.TestCase):
 
     def hook(self, event, payload):
         payload = dict(payload, session_id="s1", cwd=self.root)
-        proc = subprocess.Popen([sys.executable, GATE, event], stdin=subprocess.PIPE,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        out, err = proc.communicate(json.dumps(payload).encode("utf-8"))
-        self.assertEqual(proc.returncode, 0, err)
-        return json.loads(out.decode("utf-8")) if out.strip() else None
+        res = gate.handle_event(event, json.loads(json.dumps(payload)))
+        return json.loads(json.dumps(res)) if res else None
 
     def approve(self, text):
         notice = self.hook("stop", {"last_assistant_message": text})["systemMessage"]
@@ -151,19 +176,77 @@ class VerifyTest(unittest.TestCase):
             return json.loads(handle.readlines()[-1])
 
     def verify(self, *args, **kwargs):
-        with open(SCRIPT) as source:
-            proc = subprocess.Popen([sys.executable, "-", "--plugin-root", PLUGIN, "--repo", self.root,
-                                     "--sacct", kwargs.get("sacct", self.sacct),
-                                     "--scilintr", kwargs.get("scilintr", self.scilintr),
-                                     "--rscript", kwargs.get("rscript", self.rscript)] + list(args),
-                                    stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                    cwd=self.root)
-            out, err = proc.communicate()
+        verify_mod = _get_verify()
+        argv = ["--plugin-root", PLUGIN, "--repo", self.root,
+                "--sacct", kwargs.get("sacct", self.sacct),
+                "--scilintr", kwargs.get("scilintr", self.scilintr),
+                "--rscript", kwargs.get("rscript", self.rscript)] + list(args)
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        saved_cwd = os.getcwd()
+        saved_tz = os.environ.get("TZ")
+        code = 0
+        try:
+            os.chdir(self.root)
+            if hasattr(time, "tzset"):
+                time.tzset()
+            verify_mod.SHOW_ZONE = False
+            with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                try:
+                    ret = verify_mod.main(argv)
+                    code = 0 if ret is None else int(ret)
+                except SystemExit as exc:
+                    if exc.code in (None, 0):
+                        code = 0
+                    elif isinstance(exc.code, int) and not isinstance(exc.code, bool):
+                        code = exc.code
+                    else:
+                        err_buf.write(str(exc.code) + "\n")
+                        code = 1
+        finally:
+            verify_mod.SHOW_ZONE = False
+            os.chdir(saved_cwd)
+            if saved_tz is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = saved_tz
+            if hasattr(time, "tzset"):
+                time.tzset()
         if kwargs.get("fails"):
-            self.assertNotEqual(proc.returncode, 0)
-            return err.decode("utf-8")
-        self.assertEqual(proc.returncode, 0, err.decode("utf-8"))
-        return out.decode("utf-8")
+            self.assertNotEqual(code, 0)
+            return err_buf.getvalue()
+        self.assertEqual(code, 0, err_buf.getvalue())
+        return out_buf.getvalue()
+
+    def test_verify_cli_stdin_and_ll_entrypoint_subprocess(self):
+        digest = self.approve(plan("run `{}`".format(FIT)))
+        self.run_cmd("python " + FIT)
+        llpy = os.path.join(PLUGIN, "hooks", "llpy")
+        ll = os.path.join(PLUGIN, "hooks", "ll")
+        env = dict(os.environ, LUCID_LAB_PYTHON=sys.executable)
+        with open(SCRIPT, "rb") as source:
+            proc = subprocess.run(
+                [llpy, "-", "--plugin-root", PLUGIN, "--repo", self.root,
+                 "--sacct", self.sacct, "--scilintr", self.scilintr, "--rscript", self.rscript,
+                 "report", digest],
+                stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=self.root, env=env,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", "replace"))
+        out = proc.stdout.decode("utf-8")
+        self.assertIn("| `{}` | ran".format(FIT), out)
+        with open(SCRIPT, "rb") as source:
+            bad = subprocess.run(
+                [llpy, "-", "--plugin-root", PLUGIN, "--repo", self.root, "report", "deadbeef"],
+                stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=self.root, env=env,
+            )
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("no approved plan", bad.stderr.decode("utf-8", "replace"))
+        ll_proc = subprocess.run(
+            [ll, "verify", "status", "--repo", self.root],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=self.root, env=env,
+        )
+        self.assertEqual(ll_proc.returncode, 0, ll_proc.stderr.decode("utf-8", "replace"))
+        self.assertIn(digest, ll_proc.stdout.decode("utf-8"))
 
     def test_plan_naming_scripts_by_absolute_and_relative_path(self):
         second = "analysis/a/scripts/02_plot.py"
@@ -918,7 +1001,7 @@ class VerifyTest(unittest.TestCase):
         self.assertIn("job 4243 (state not attributable)", out)
 
     def test_invalid_external_timestamps_do_not_crash_verification(self):
-        verify = gate.load_verify()
+        verify = _get_verify()
         for stamp in ["2026-02-30T10:00:00Z", "2026-10-16T99:00:00Z", 42]:
             with self.subTest(stamp=stamp):
                 self.assertIsNone(verify.parse_iso(stamp))
@@ -1049,7 +1132,7 @@ class VerifyTest(unittest.TestCase):
         self.assertNotIn("Step 1, choice", out)  # the overwritten row is not silently compared
 
     def test_diff_reads_id_headers_in_any_column_and_rows_without_one(self):
-        verify = gate.load_verify()
+        verify = _get_verify()
         table = "| Step | {} | Choice |\n|---|---|---|\n| run a | 7 | x |\n| run b | 8 | y |\n"
         for header in ("ID", "id", "No.", "no", "#"):
             rows, unusable, columns = verify.plan_rows(table.format(header))
@@ -2115,6 +2198,7 @@ sys.exit(1 if hits else 0)
     def test_claim_from_an_explore_output_blocks(self):
         digest, receipt = self.claims_run("- 1.235 | outputs/de.tsv log2fc IL7R")
         self.hook("prompt", {"prompt": "allow explore"})
+        time.sleep(0.02)  # keep explore["ts"] > receipt["ts"] + 0.01 even with in-process hooks
         explore = self.run_cmd("LUCID_LAB_EXPLORE=1 python " + FIT)
         mtime = explore["ts"] + 4.99  # past the planned run's 5 s tolerance, within the explore run's
         self.assertGreater(mtime, receipt["ts"] + 5)
@@ -4426,7 +4510,7 @@ class DecisionTraceTest(unittest.TestCase):
         self.assertEqual(keys, {
             "hash", "approved_at", "start", "session_id", "instance", "scope", "analysis_dir", "git", "git_repo", "runs", "scripts",
             "folders", "commands", "inputs", "outputs", "outputs_named", "outputs_unread", "findings", "lint", "envs", "rule_envs", "claims",
-            "citations", "recovery", "validation", "validation_binding", "status", "plan", "plan_intact", "receipts",
+            "citations", "recovery", "validation", "validation_binding", "validation_recipe", "status", "plan", "plan_intact", "receipts",
             "qualification", "rerun", "evidence", "decisions", "explain"})
         # Calling the trace must not perturb what the plain report and --json print, byte for byte.
         self.trace(digest)
@@ -4507,7 +4591,7 @@ class CitationsAndDisclosureTest(unittest.TestCase):
         raise error
 
     def test_resolved_mismatch_unresolved_failed_and_no_identifier(self):
-        verify = gate.load_verify()
+        verify = _get_verify()
         path = self.write(self.DOC, self.REFERENCES)
         report = verify.Report()
         with mock.patch.object(verify, "CITATION_DELAY", 0), \
@@ -4531,7 +4615,7 @@ class CitationsAndDisclosureTest(unittest.TestCase):
         self.assertIn("the service has no record of it (HTTP 404)", report.findings[2][1])
 
     def test_offline_citations_never_touch_the_network_and_stay_gaps(self):
-        verify = gate.load_verify()
+        verify = _get_verify()
         path = self.write(self.DOC, self.REFERENCES)
         report = verify.Report()
         with mock.patch("urllib.request.urlopen", side_effect=AssertionError("offline made a request")):
@@ -4548,7 +4632,7 @@ class CitationsAndDisclosureTest(unittest.TestCase):
         return self.write(self.DOC, "## References\n\n" + "\n".join(lines) + "\n")
 
     def test_a_bad_citation_past_the_listing_cap_still_blocks_or_gaps(self):
-        verify = gate.load_verify()
+        verify = _get_verify()
         self.assertEqual(verify.CITATIONS_SHOWN, 40)
 
         def open_(request, timeout=None):
@@ -4569,7 +4653,7 @@ class CitationsAndDisclosureTest(unittest.TestCase):
             self.assertEqual(sum(1 for lv, _ in report.findings if lv == "info" and "resolved to" in _), 40)
 
     def test_offline_citations_past_the_listing_cap_are_each_a_gap(self):
-        verify = gate.load_verify()
+        verify = _get_verify()
         report = verify.Report()
         with mock.patch("urllib.request.urlopen", side_effect=AssertionError("offline made a request")):
             verify.check_citations(self.root, None, [], [self.many("last")], report, resolve=False)
@@ -4577,7 +4661,7 @@ class CitationsAndDisclosureTest(unittest.TestCase):
         self.assertEqual(report.status(), "CONFORMS_WITH_GAPS")
 
     def test_a_contact_address_goes_only_where_the_user_configured_one(self):
-        verify = gate.load_verify()
+        verify = _get_verify()
         url, headers = verify.citation_request("doi", "10.1/x", "me@example.org")
         self.assertEqual(url, "https://api.crossref.org/works/10.1/x?mailto=me%40example.org")
         self.assertIn("me@example.org", headers["User-Agent"])

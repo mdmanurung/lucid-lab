@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Run the whole test suite in parallel, longest shard first.
 
-Run: python3.12 tests/run_suite.py [--stage S] [--only PATTERN] [-j N] [--list]
+Run: python3.12 tests/run_suite.py [--stage S | --fast] [--only PATTERN] [-j N] [--list]
      python3.12 tests/run_suite.py release --verdict PATH [--tag vX.Y.Z]
 
 It finds the same files as CI (.github/workflows/ci.yml), runs each file as its own
-shard, and splits the two slowest files (hooks/tests/test_gate.py and
-skills/verify/tests/test_verify.py) into one shard per TestCase class. Shards run
-side by side. Stage `unit` is the test files; the other stages are the ablations,
-the adversarial audit, the link check and the gate diff against the pinned base.
-Each shard prints one line with its seconds. Failed shards print the tail of their
-output, then one summary line. Exit code 0 means every shard passed, 1 means not.
+shard, and splits the slowest files (hooks/tests/test_gate.py,
+skills/verify/tests/test_verify.py and tests/test_end_to_end.py) dynamically into
+TestCase classes or round-robin method chunks. Shards run side by side. Stage `unit`
+is the test files; `--fast` (or `--stage fast`) skips the heavy >20s integration
+files for a <60s TDD loop; the other stages are the ablations, the adversarial audit,
+the link check and the gate diff against the pinned base. Each shard prints one line
+with its seconds. Failed shards print the tail of their output, then one summary line.
+Exit code 0 means every shard passed, 1 means not.
 
 The `release` stage is not part of `all`. It runs stage `all`, checks that the five
 manifests, CITATION.cff and the newest CHANGELOG heading agree on one version and that
@@ -50,7 +52,6 @@ if sys.version_info < MIN_PYTHON:
     relaunch_under_newer_python()
 
 import argparse  # noqa: E402
-import ast  # noqa: E402
 import concurrent.futures  # noqa: E402
 import fnmatch  # noqa: E402
 import glob  # noqa: E402
@@ -67,10 +68,57 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # CI's discovery globs, in CI's order.
 TEST_GLOBS = ("hooks/tests/test_*.py", "skills/*/tests/test_*.py", "tests/test_*.py")
-# Files that split into one shard per TestCase class (each runs `python FILE ClassName`).
-SPLIT_FILES = ("hooks/tests/test_gate.py", "skills/verify/tests/test_verify.py")
+# Files split dynamically via unittest.defaultTestLoader into per-class or method-chunked shards.
+SPLIT_FILES = (
+    "hooks/tests/test_gate.py",
+    "skills/verify/tests/test_verify.py",
+    "tests/test_end_to_end.py",
+)
+# Classes partitioned round-robin into k balanced method buckets (`ClassName.test_method ...`).
+CHUNK_CLASSES = {
+    "tests/test_end_to_end.py::Defects": 8,
+    "skills/verify/tests/test_verify.py::VerifyTest": 4,
+}
+# Heavy >20s E2E/browser/Mycelium/fixture files skipped by `--fast` / `--stage fast`.
+SLOW_INTEGRATION_FILES = frozenset((
+    "tests/test_end_to_end.py",
+    "skills/track-changes/tests/test_journal.py",
+    "skills/track-changes/tests/test_track_changes.py",
+    "tests/test_mycelium_integration.py",
+    "tests/test_manuscript_native_grader.py",
+    "tests/test_compat_fixtures.py",
+    "hooks/tests/test_focus.py",
+    "hooks/tests/test_loop_guard.py",
+    "skills/data-contract-check/tests/test_data_contract_check.py",
+    "skills/verify/tests/test_audit_fixes.py",
+    "tests/test_manuscript_verify_e2e.py",
+    "skills/verify/tests/test_crate.py",
+))
+NON_UNIT_SHARDS = frozenset(("ablate", "audit", "links", "gate-diff", "gate-diff-self-check"))
 GATE_DIFF_BASE = "267d9e244d1f50abef2d024c9632c50df1911823"
 STAGES = ("unit", "ablate", "audit", "links", "gate-diff")
+_DISCOVER_CODE = (
+    "import importlib.util, json, os, sys, unittest\n"
+    "path = os.path.abspath(sys.argv[1])\n"
+    "sys.path.insert(0, os.path.dirname(path))\n"
+    "spec = importlib.util.spec_from_file_location('_ll_discover_mod', path)\n"
+    "mod = importlib.util.module_from_spec(spec)\n"
+    "spec.loader.exec_module(mod)\n"
+    "suite = unittest.defaultTestLoader.loadTestsFromModule(mod)\n"
+    "by_class = {}\n"
+    "def walk(node):\n"
+    "    if isinstance(node, unittest.TestSuite):\n"
+    "        for child in node:\n"
+    "            walk(child)\n"
+    "    else:\n"
+    "        name = type(node).__name__\n"
+    "        method = getattr(node, '_testMethodName', None)\n"
+    "        if name == 'ModuleImportFailure' or not method:\n"
+    "            raise RuntimeError('discovery failed for %s: %s' % (path, name))\n"
+    "        by_class.setdefault(name, []).append(method)\n"
+    "walk(suite)\n"
+    "print(json.dumps({cls: sorted(methods) for cls, methods in by_class.items()}))\n"
+)
 MANIFEST_VERSIONS = (
     (".claude-plugin/plugin.json", ("version",)),
     (".codex-plugin/plugin.json", ("version",)),
@@ -90,45 +138,64 @@ def test_files(root):
     return [os.path.relpath(path, root).replace(os.sep, "/") for path in found]
 
 
-def test_classes(path):
-    """Names of the classes in a file that derive from unittest.TestCase and hold tests."""
-    with open(path, encoding="utf-8") as handle:
-        tree = ast.parse(handle.read(), path)
-    classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
+def discover_test_methods(root, rel, python):
+    """Discover {ClassName: [sorted test method names]} via unittest.defaultTestLoader in an isolated process.
 
-    def base_names(node):
-        for base in node.bases:
-            if isinstance(base, ast.Attribute):
-                yield base.attr
-            elif isinstance(base, ast.Name):
-                yield base.id
-
-    def is_testcase(name, seen=()):
-        if name == "TestCase":
-            return True
-        if name not in classes or name in seen:
-            return False
-        return any(is_testcase(base, seen + (name,)) for base in base_names(classes[name]))
-
-    def has_tests(name, seen=()):
-        if name not in classes or name in seen:
-            return False
-        own = any(
-            isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test")
-            for item in classes[name].body
+    Returns {} if the file fails to import or contains no tests, so callers fall back to `[python, rel]`
+    and broken files always fail visibly rather than disappearing.
+    """
+    path = os.path.join(root, rel)
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    try:
+        proc = subprocess.run(
+            [python, "-c", _DISCOVER_CODE, path],
+            cwd=root, env=env, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30,
         )
-        return own or any(has_tests(base, seen + (name,)) for base in base_names(classes[name]))
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    if proc.returncode != 0:
+        return {}
+    try:
+        raw = proc.stdout.decode("utf-8", "replace").strip()
+        if not raw:
+            return {}
+        data = json.loads(raw.splitlines()[-1])
+        if not isinstance(data, dict):
+            return {}
+        found = {}
+        for cls, methods in data.items():
+            if isinstance(cls, str) and isinstance(methods, list):
+                names = sorted(m for m in methods if isinstance(m, str) and m)
+                if names:
+                    found[cls] = names
+        return found
+    except (ValueError, TypeError):
+        return {}
 
-    return [name for name in classes if is_testcase(name) and has_tests(name)]
 
-
-def unit_shards(root, python):
+def unit_shards(root, python, exclude=()):
     shards = []
+    excluded = set(exclude)
     for rel in test_files(root):
+        if rel in excluded:
+            continue
         if rel in SPLIT_FILES:
-            names = test_classes(os.path.join(root, rel))
-            if names:
-                shards += [(rel + "::" + name, [python, rel, name]) for name in names]
+            by_class = discover_test_methods(root, rel, python)
+            if by_class:
+                for cls, methods in sorted(by_class.items()):
+                    key = rel + "::" + cls
+                    chunks = CHUNK_CLASSES.get(key, 1)
+                    if chunks > 1 and len(methods) > 1:
+                        k = min(chunks, len(methods))
+                        for idx in range(k):
+                            bucket = methods[idx::k]
+                            shards.append((
+                                "%s[%d/%d]" % (key, idx + 1, k),
+                                [python, rel] + ["%s.%s" % (cls, m) for m in bucket],
+                            ))
+                    else:
+                        shards.append((key, [python, rel, cls]))
                 continue
         shards.append((rel, [python, rel]))
     return shards
@@ -151,6 +218,8 @@ def stage_shards(stage, root, python, scratch):
 
     if stage == "unit":
         return unit_shards(root, python)
+    if stage == "fast":
+        return unit_shards(root, python, exclude=SLOW_INTEGRATION_FILES)
     if stage == "ablate" and present("tests/e2e/ablate.py"):
         return [("ablate", [python, "tests/e2e/ablate.py"])]
     if stage == "audit" and present("tests/adversarial_audit.py"):
@@ -176,9 +245,12 @@ def read_timings(root):
         return {}
 
 
-def write_timings(root, seen):
+def write_timings(root, seen, live_names=None):
     path = os.path.join(root, TIMINGS)
     merged = read_timings(root)
+    if live_names is not None:
+        live = set(live_names)
+        merged = {key: value for key, value in merged.items() if key in live}
     merged.update(seen)
     try:
         with open(path + ".tmp", "w", encoding="utf-8") as handle:
@@ -295,7 +367,7 @@ def release_verdict(root, tag, suite):
     }
 
 
-def execute(shards, root, jobs, timeout):
+def execute(shards, root, jobs, timeout, live_names=None):
     """Run the shards side by side, print the report, and return (results, failed)."""
     start = time.time()
     results = []
@@ -313,7 +385,8 @@ def execute(shards, root, jobs, timeout):
         tail = result["output"].rstrip("\n").splitlines()[-TAIL_LINES:]
         print("\n--- %s (exit %s), last %d lines ---" % (result["name"], result["code"], len(tail)))
         print("\n".join(tail))
-    write_timings(root, {r["name"]: round(r["seconds"], 2) for r in results if r["code"] == 0})  # a crash is not a real duration
+    write_timings(root, {r["name"]: round(r["seconds"], 2) for r in results if r["code"] == 0},
+                  live_names=live_names)  # a crash is not a real duration
     print("\n%d shards, %d passed, %d failed, %.1fs wall (-j %d)" % (
         len(results), len(results) - len(failed), len(failed), time.time() - start, jobs))
     return results, failed
@@ -327,7 +400,9 @@ def main(argv=None):
     parser.add_argument("--tag", help="release: the tag to check (default: the tag on HEAD)")
     parser.add_argument("--skip-suite", action="store_true",
                         help="release: skip the suite; the verdict then says suite skipped and cannot pass")
-    parser.add_argument("--stage", choices=STAGES + ("all",), default="all")
+    parser.add_argument("--stage", choices=STAGES + ("all", "fast"), default=None)
+    parser.add_argument("--fast", action="store_true",
+                        help="shorthand for --stage fast (skip heavy >20s E2E/browser/Mycelium integration files)")
     parser.add_argument("--only", action="append", default=[], metavar="PATTERN",
                         help="keep shards whose name contains PATTERN (or matches it as a glob); repeatable")
     parser.add_argument("--list", action="store_true", help="print the shards and stop")
@@ -336,17 +411,29 @@ def main(argv=None):
     parser.add_argument("--root", default=REPO, help="repo root (the tests use a temporary one)")
     args = parser.parse_args(argv)
     root = os.path.abspath(args.root)
-    if args.command == "release" and not args.verdict:
-        parser.error("release needs --verdict PATH")
+    if args.fast and args.stage not in (None, "fast"):
+        parser.error("--fast cannot be combined with --stage " + args.stage)
+    stage_name = "fast" if args.fast else (args.stage or "all")
+    if args.command == "release":
+        if not args.verdict:
+            parser.error("release needs --verdict PATH")
+        if args.fast or stage_name == "fast":
+            parser.error("release runs the whole suite, so --fast / --stage fast is not allowed")
+        if args.only:
+            parser.error("release runs the whole suite, so --only is not allowed")
 
     scratch = tempfile.mkdtemp(prefix="run_suite_")
     try:
-        stages = STAGES if args.stage == "all" or args.command == "release" else (args.stage,)
+        stages = STAGES if stage_name == "all" or args.command == "release" else (stage_name,)
         shards = []
         for stage in stages:
             shards += stage_shards(stage, root, sys.executable, scratch)
-        if args.command == "release" and args.only:
-            parser.error("release runs the whole suite, so --only is not allowed")
+        live_names = None
+        if not args.only:
+            if stage_name == "all" or args.command == "release":
+                live_names = {name for name, _ in shards}
+            elif stage_name == "unit":
+                live_names = {name for name, _ in shards} | NON_UNIT_SHARDS
         if args.only:
             shards = [
                 shard for shard in shards
@@ -369,7 +456,7 @@ def main(argv=None):
         if args.command == "release":
             suite = "skipped"
             if not args.skip_suite:
-                results, failed = execute(shards, root, args.jobs, args.timeout)
+                results, failed = execute(shards, root, args.jobs, args.timeout, live_names=live_names)
                 suite = {"passed": len(results) - len(failed), "failed": len(failed)}
             verdict = release_verdict(root, args.tag, suite)
             with open(args.verdict, "w", encoding="utf-8") as handle:
@@ -380,7 +467,7 @@ def main(argv=None):
             print("release verdict: %s (written to %s)" % (verdict["verdict"], args.verdict))
             return 0 if verdict["verdict"] == "pass" else 1
 
-        results, failed = execute(shards, root, args.jobs, args.timeout)
+        results, failed = execute(shards, root, args.jobs, args.timeout, live_names=live_names)
         return 1 if failed else 0
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
