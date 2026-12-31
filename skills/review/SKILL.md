@@ -60,7 +60,7 @@ Skip if pure refactor with no data-flow/doc change or `--no-tripwires`. Otherwis
 
 ### Step 6 — Post-action logging
 
-If the review surfaced a recurring pattern, append a learning to `.living/learnings.md` using `skills/core/templates/learning-entry.md` (deriving `mitigation_type` by its rule).
+If the review surfaced a recurring pattern, append a learning to `.living/learnings.md` using `skills/core/templates/learning-entry.md` (`mitigation_type`: `structural | convention | ambient-awareness`). Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.
 
 ## What this skill is NOT for
 

@@ -148,8 +148,8 @@ def test_post_action_hook_dictates_the_parser_heading_level() -> None:
 
 
 def test_transfer_skill_dictates_the_parser_heading_level() -> None:
-    """The transfer skill appends to learnings.md automatically."""
-    text = (REPO_ROOT / "skills" / "transfer" / "SKILL.md").read_text(encoding="utf-8")
+    """The transfer mode appends to learnings.md after confirmation."""
+    text = (CORE / "references" / "transfer.md").read_text(encoding="utf-8")
     assert re.search(r"^### \[YYYY-MM-DD\] \[Short Learning Title\]$", text, re.M)
     assert not re.search(r"^## \[YYYY-MM-DD\]", text, re.M)
 

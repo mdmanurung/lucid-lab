@@ -100,7 +100,7 @@ Rules:
 - `Assumed, not run` lists what the next session must not treat as verified: a belief from memory, a command not run, a path not opened. Write `none` when there is nothing.
 - Each open item carries `lean (not a decision): …`, the agent's leaning in one line. The user has not approved it. The next session must not read it as a decision or act on it without asking.
 - Locked decisions and dead ends earn their space: they stop the next session re-asking or re-trying. Keep the reason with each.
-- In a Mycelium repository (`.living/` exists), `HANDOFF.md` is the concise next-session resume brief while `.mycelium/last-session.md` is Mycelium's chronological session log: link to `.mycelium/last-session.md` and to `.living/decisions.md` or `learnings.md` entries by heading instead of copying them. Never write to Mycelium's files from this skill.
+- In a Mycelium repository (`.living/` exists), `HANDOFF.md` is the concise next-session resume brief while `.mycelium/last-session.md` is Mycelium's chronological session history: link to `.mycelium/last-session.md` and to `.living/decisions.md` or `learnings.md` entries by heading instead of copying them. Never write to Mycelium's files from this skill.
 - A pending plan is never summarised: point to its stored copy, or, when there is none, paste the whole brief under `## Pending plan (verbatim)`. That section does not count toward the line limit. With a pending plan, the next action is to re-present it.
 - Suggested skills names only skills that fit the next action; the next session invokes them itself. Omit the section when none apply.
 

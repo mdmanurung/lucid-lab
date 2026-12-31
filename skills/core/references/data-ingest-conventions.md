@@ -57,7 +57,7 @@ Add a new entry using `skills/core/templates/dataset-manifest-entry.yaml` (both 
 ### 6. Log decisions, learnings, and validate structure
 
 - Append ingestion choices (excluded records, format conversions, encoding fixes) to `.living/decisions.md`.
-- Append unexpected gotchas to `.living/learnings.md` using `skills/core/templates/learning-entry.md` (deriving `mitigation_type` by its rule).
+- Append unexpected gotchas to `.living/learnings.md` using `skills/core/templates/learning-entry.md`. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.
 - Run the post-action protocol (see `/lucid-lab:core`) and validate repository structure:
 
 ```bash

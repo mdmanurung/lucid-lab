@@ -137,7 +137,7 @@ def test_template_is_the_single_statement_of_the_mitigation_lifecycle() -> None:
     assert "re-derive its type" in guide
     # Steps that add a convention re-derive the cited learnings' type: pinned
     # by test_every_instruction_that_writes_a_learning_or_convention_applies_the_rule.
-    transfer = _flat(PLUGIN_ROOT / "skills" / "transfer" / "SKILL.md")
+    transfer = _flat(PLUGIN_ROOT / "skills" / "core" / "references" / "transfer.md")
     assert "see the transitions" not in transfer
 
 
@@ -154,7 +154,7 @@ def test_every_learning_format_names_every_template_field() -> None:
     sources = {
         "post-action hook": (PLUGIN_ROOT / "skills" / "core" / "hooks" / "mycelium-post-action.sh").read_text(),
         "init_repo learnings.md header": _init_learnings_header(),
-        "transfer skill": (PLUGIN_ROOT / "skills" / "transfer" / "SKILL.md").read_text(),
+        "transfer skill": (PLUGIN_ROOT / "skills" / "core" / "references" / "transfer.md").read_text(),
     }
     for name, text in sources.items():
         missing = [f for f in _template_fields() if f not in text]
@@ -191,7 +191,7 @@ def test_structural_means_any_shipped_check_not_only_a_test() -> None:
 
 def test_transfer_length_rule_fits_the_full_entry_format() -> None:
     # Heading + five fields + two mitigation fields + source: is nine lines.
-    transfer = _flat(PLUGIN_ROOT / "skills" / "transfer" / "SKILL.md")
+    transfer = _flat(PLUGIN_ROOT / "skills" / "core" / "references" / "transfer.md")
     assert "5-8 lines" not in transfer
 
 

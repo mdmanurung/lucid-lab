@@ -57,5 +57,5 @@ Start a new analysis or continue an existing one, routing to the appropriate con
    - Update `analysis/ANALYSIS_MANIFEST.md`
    - Update the analysis documentation file
    - Log decisions to `.living/decisions.md`
-   - Log learnings to `.living/learnings.md` using `skills/core/templates/learning-entry.md` (deriving `mitigation_type` by its rule).
+   - Log learnings to `.living/learnings.md` using `skills/core/templates/learning-entry.md`. Derive `mitigation_type` by the rule in `skills/core/templates/learning-entry.md`: `structural` if a shipped test, assertion, type constraint, frozenset, or schema validation enforces it; otherwise `convention` if a `.living/conventions.md` entry covers it; otherwise `ambient-awareness`.
    - Run `<skill-dir>/../../hooks/llpy <skill-dir>/../core/scripts/validate_structure.py`

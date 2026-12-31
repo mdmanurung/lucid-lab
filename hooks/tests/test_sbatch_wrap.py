@@ -142,10 +142,10 @@ class SbatchWrapUnitTests(unittest.TestCase):
         mock_sbatch = os.path.join(bin_dir.name, "mock_sbatch.py")
         mock_sacct = os.path.join(bin_dir.name, "mock_sacct.py")
         with open(mock_sbatch, "w", encoding="utf-8") as fh:
-            fh.write("#!/usr/bin/env python3.12\nprint('Submitted batch job 7777')\n")
+            fh.write(f"#!{sys.executable}\nprint('Submitted batch job 7777')\n")
         with open(mock_sacct, "w", encoding="utf-8") as fh:
             fh.write(
-                "#!/usr/bin/env python3.12\n"
+                f"#!{sys.executable}\n"
                 "print('7777_1|COMPLETED|0:0|2026-12-26T01:00:00|2026-12-26T01:05:00')\n"
                 "print('7777_2|FAILED|1:0|2026-12-26T01:00:00|2026-12-26T01:02:00')\n"
             )

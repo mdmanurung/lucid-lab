@@ -7,6 +7,17 @@ from validate_review_report import EXPECTED_CATEGORIES, validate_report
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 REVIEW_REFS = PLUGIN_ROOT / "skills" / "core" / "references" / "review"
+REVIEW_SKILL = PLUGIN_ROOT / "skills" / "review" / "SKILL.md"
+REVIEW_DISPATCH = PLUGIN_ROOT / "skills" / "review" / "references" / "dispatch-and-scoping.md"
+
+
+def _review_text() -> str:
+    """Combined review skill instructions (entry SKILL.md + dispatch/scoping reference)."""
+    return REVIEW_SKILL.read_text() + "\n" + REVIEW_DISPATCH.read_text()
+
+
+def _review_flat() -> str:
+    return " ".join(_review_text().split())
 
 
 def _report(total: str = "| **Total** | **1** | **1** | **2** |") -> str:
@@ -252,7 +263,7 @@ def test_report_templates_list_exactly_the_validated_categories() -> None:
 
 
 def test_every_dispatched_specialist_has_a_checklist_file() -> None:
-    skill = (PLUGIN_ROOT / "skills" / "review" / "SKILL.md").read_text()
+    skill = _review_text()
     row_re = re.compile(
         r"^\|\s*\d+\s*\|\s*\*\*([a-z-]+)\*\*\s*\|\s*"
         r"`skills/core/references/review/([a-z-]+\.md)`\s*\|",
@@ -275,7 +286,7 @@ def _flat(path: Path) -> str:
 def test_results_and_claims_is_exempt_from_the_diff_only_rules() -> None:
     readme = _flat(REVIEW_REFS / "README.md")
     checklist = _flat(REVIEW_REFS / "results-and-claims.md")
-    skill = _flat(PLUGIN_ROOT / "skills" / "review" / "SKILL.md")
+    skill = _review_flat()
 
     assert "The `results-and-claims` specialist is exempt" in readme
     assert "its own read-only recomputations are evidence" in readme
@@ -295,7 +306,7 @@ def test_results_and_claims_is_exempt_from_the_diff_only_rules() -> None:
 
 
 def test_review_skill_documents_scoped_and_tier_options() -> None:
-    skill = _flat(PLUGIN_ROOT / "skills" / "review" / "SKILL.md")
+    skill = _review_flat()
     synthesis = _flat(REVIEW_REFS / "synthesis.md")
 
     for option in ("--focus", "--cleared", "--all-frontier", "--no-tripwires"):
@@ -309,12 +320,13 @@ def test_review_instructions_name_no_versioned_model_ids() -> None:
     versioned = re.compile(
         r"\b(?:claude|gpt|gemini|o\d)-[a-z0-9.-]*\d", re.IGNORECASE
     )
-    for path in [PLUGIN_ROOT / "skills" / "review" / "SKILL.md", *REVIEW_REFS.glob("*.md")]:
+    review_local_refs = sorted((PLUGIN_ROOT / "skills" / "review" / "references").glob("*.md"))
+    for path in [REVIEW_SKILL, *review_local_refs, *REVIEW_REFS.glob("*.md")]:
         assert not versioned.search(path.read_text()), path
 
 
 def test_review_specialists_share_a_context_pack_and_effort_budget() -> None:
-    skill = _flat(PLUGIN_ROOT / "skills" / "review" / "SKILL.md")
+    skill = _review_flat()
     readme = _flat(REVIEW_REFS / "README.md")
     claims = _flat(REVIEW_REFS / "results-and-claims.md")
 
@@ -352,8 +364,8 @@ def test_review_validator_resolves_from_active_skill_bundle_not_stale_pointer() 
 
 
 def test_split_results_and_claims_partitions_shared_documents() -> None:
-    skill_raw = (PLUGIN_ROOT / "skills" / "review" / "SKILL.md").read_text()
-    skill = " ".join(skill_raw.split())
+    skill_raw = REVIEW_DISPATCH.read_text()
+    skill = _review_flat()
     claims_raw = (REVIEW_REFS / "results-and-claims.md").read_text()
     claims = " ".join(claims_raw.split())
     synthesis = _flat(REVIEW_REFS / "synthesis.md")
@@ -409,8 +421,8 @@ def test_split_results_and_claims_partitions_shared_documents() -> None:
 
 
 def test_review_context_pack_specifies_runtime_and_table_headers() -> None:
-    skill_raw = (PLUGIN_ROOT / "skills" / "review" / "SKILL.md").read_text()
-    skill = " ".join(skill_raw.split())
+    skill_raw = REVIEW_DISPATCH.read_text()
+    skill = _review_flat()
     readme = _flat(REVIEW_REFS / "README.md")
     claims = _flat(REVIEW_REFS / "results-and-claims.md")
 
