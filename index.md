@@ -6,8 +6,9 @@ git repository:
 
 - **Mindful harness (`mode mindful`)** — turns a research question into a sourced, numbered plan
   (`grill`), pauses covered execution behind a one-screen approval card (`approve`), records
-  deterministic receipts, and compares what ran against what you approved (`verify`), with
-  configurable autonomy (`mode harness default|supervised|airlock`).
+  deterministic receipts, and compares what ran against what you approved (`verify`) across
+  [4-layer validation](docs/validation-recipes.md), with configurable autonomy
+  (`mode harness default|supervised|airlock`).
 - **Explore mode (`mode explore`)** — runs ungated empirical pilot tests, throwaway prototypes,
   hillclimbing, and blinded arenas (`/lucid-lab:explore`) protected by a 2-rule catastrophic safety
   fuse, keeping exploratory outputs apart from reportable work until explicitly promoted
@@ -15,7 +16,7 @@ git repository:
 
 Lucid Lab also ships an optional `.living/` project-memory and scientific review layer absorbed and
 adapted from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) (0.11.0, MIT). Every
-unchecked item is reported as a gap, never as a pass; whether researchers decide better or faster
+unchecked item is reported as a gap, never as a pass. Whether researchers decide better or faster
 with it was not tested.
 
 :::{figure} docs/figures/overview.svg
