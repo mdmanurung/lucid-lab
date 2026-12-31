@@ -97,5 +97,4 @@ guides/second-model-review
 guides/harden-against-repeats
 guides/with-mycelium-or-plain-repo
 guides/develop-a-package
-examples/index
 ```

@@ -1,62 +1,85 @@
 # Lucid Lab
 
-**Use an LLM for analysis without handing it your judgement.**
+`Lucid Lab` is a standalone plugin for Claude Code, Codex, OpenCode, and Antigravity that keeps
+computational analysis decisions with the researcher. It provides two operating modes across any
+git repository:
 
-Lucid Lab is a standalone plugin for Claude Code, Codex, OpenCode, and Antigravity that keeps computational analysis decisions with the researcher. Before a run it shows each consequential choice with its source. After a run it compares what ran against the approved plan and shows any unchecked item as a gap. Whether researchers decide better or faster with it was not tested.
+- **Mindful harness (`mode mindful`)** — turns a research question into a sourced, numbered plan
+  (`grill`), pauses covered execution behind a one-screen approval card (`approve`), records
+  deterministic receipts, and compares what ran against what you approved (`verify`), with
+  configurable autonomy (`mode harness default|supervised|airlock`).
+- **Explore mode (`mode explore`)** — runs ungated empirical pilot tests, throwaway prototypes,
+  hillclimbing, and blinded arenas (`/lucid-lab:explore`) protected by a 2-rule catastrophic safety
+  fuse, keeping exploratory outputs apart from reportable work until explicitly promoted
+  (`verify promote`).
 
-It works in any git repository out of the box and includes an optional `.living/` project-memory and scientific review layer absorbed and adapted from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) (0.11.0, MIT).
+Lucid Lab also ships an optional `.living/` project-memory and scientific review layer absorbed and
+adapted from [Mycelium](https://github.com/arjunrajlaboratory/mycelium) (0.11.0, MIT). Every
+unchecked item is reported as a gap, never as a pass; whether researchers decide better or faster
+with it was not tested.
 
-![A researcher states a question, an agent proposes a sourced plan, the researcher approves, covered work leaves records, and verification compares the records with the plan.](docs/figures/overview.svg)
+:::{figure} docs/figures/overview.svg
+:align: center
+:alt: A researcher states a question, an agent proposes a sourced plan, the researcher approves, covered work leaves records, and verification compares the records with the plan.
+:class: ll-hero-figure
+:::
 
-## Five core terms
+::::{grid} 1 2 3 3
+:gutter: 2
 
-| Word | Means |
-|---|---|
-| gate | A hook that checks each command the agent tries and denies a covered run that no approved plan names. |
-| plan | A numbered table of steps, each choice marked with who made it (`user`, `repo:`, or `default:`). |
-| card | A one-screen summary of the plan, shown for you to approve. Its 8-character **hash** names it. |
-| receipt | A record the gate writes for each covered run: command, input fingerprints, exit status, and outputs. |
-| gap | Something nobody could check. Shown as a gap, never as a pass. |
+:::{grid-item-card} Installation {octicon}`plug;1em;`
+:link: docs/installation
+:link-type: doc
 
-## Start simple, add depth as needed
+New to *Lucid Lab*? Install on Claude Code, Codex, OpenCode, or Antigravity and check Python 3.12+ requirements.
+:::
 
-| If you want to… | Start here |
-|---|---|
-| Install and run one planned, approved, verified analysis in 10 minutes | [Quickstart](docs/start/first-plan.md) (and [Installation](docs/installation.md) for host details) |
-| Understand each step of the core loop | [Plan](docs/plan.md) · [Approve](docs/approve.md) · [Verify](docs/verify.md) · [Hand off](docs/handoff.md) · [Walkthrough](docs/walkthrough.md) |
-| Adopt features incrementally (plain repo, `.living/` memory, or R/Python packages) | [Usage tiers & guides](docs/usage.md) · [Develop a package](docs/guides/develop-a-package.md) |
-| Structure scientific validation from implementation through reproducibility | [Validation recipes (4-layer L1–L4)](docs/validation-recipes.md) |
-| Look up typed commands, all 22 skills, or gate internals | [Commands & reference](docs/commands.md) · [All 22 skills](docs/concepts/jobs.md) |
+:::{grid-item-card} Tutorials {octicon}`play;1em;`
+:link: docs/tutorials/index
+:link-type: doc
+
+Follow the 10-minute quickstart, the simulated vaccine-cohort walkthrough, and 11 real-project episodes.
+:::
+
+:::{grid-item-card} User guide {octicon}`info;1em;`
+:link: docs/user_guide/index
+:link-type: doc
+
+Learn the four-step loop, dual mode (`explore` vs `mindful`), 4-layer validation, and task guides.
+:::
+
+:::{grid-item-card} Reference {octicon}`book;1em;`
+:link: docs/commands
+:link-type: doc
+
+Look up every typed command, all 20 skills, `gate.json` settings, schemas, and host compatibility.
+:::
+
+:::{grid-item-card} Developer {octicon}`code;1em;`
+:link: docs/developer/index
+:link-type: doc
+
+Run the test suite, gate-diff oracle, cross-host checks, and inspect architectural decisions.
+:::
+
+:::{grid-item-card} GitHub {octicon}`mark-github;1em;`
+:link: https://github.com/mdmanurung/lucid-lab
+
+Found a bug or want to contribute? Browse the source code, issues, and release notes on GitHub.
+:::
+::::
 
 ```{toctree}
-:hidden:
-:caption: Get started
-:maxdepth: 1
+:hidden: true
+:maxdepth: 2
+:titlesonly: true
 
-Quickstart <docs/start/first-plan>
-Installation <docs/installation>
-Why it works this way <docs/why>
-```
-
-```{toctree}
-:hidden:
-:caption: The loop
-:maxdepth: 1
-
-1. Plan <docs/plan>
-2. Approve <docs/approve>
-3. Verify <docs/verify>
-4. Hand off <docs/handoff>
-Walkthrough <docs/walkthrough>
-```
-
-```{toctree}
-:hidden:
-:caption: Go deeper
-:maxdepth: 1
-
-Guides & usage tiers <docs/usage>
-Concepts & limits <docs/concepts/jobs>
-Commands & reference <docs/commands>
+docs/installation
+docs/tutorials/index
+docs/user_guide/index
+docs/commands
+Developer <docs/developer/index>
+FAQ <docs/faq>
+Changelog <https://github.com/mdmanurung/lucid-lab/blob/main/CHANGELOG.md>
 GitHub <https://github.com/mdmanurung/lucid-lab>
 ```

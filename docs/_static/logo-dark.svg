@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 44" width="216" height="44" role="img" aria-label="Lucid Lab">
+  <g fill="none" fill-rule="evenodd">
+    <rect x="2" y="4" width="36" height="36" rx="9" fill="#64c3c8"/>
+    <path d="M12 14h16M12 22h11M12 30h16" stroke="#0e1216" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="28" cy="22" r="3" fill="#914a8c"/>
+    <text x="49" y="29" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="22" font-weight="700" letter-spacing="-0.02em" fill="#e3e9ed">Lucid Lab</text>
+  </g>
+</svg>

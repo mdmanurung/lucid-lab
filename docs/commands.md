@@ -1,6 +1,31 @@
 # Reference
 
-Every command you type and every skill, on one page. To learn the loop first, start with [Plan](plan.md). The [jobs page](concepts/jobs.md) groups the skills by what they are for.
+Every command you type and every skill, on one page. To learn the loop first, start with [Plan](plan.md) or the [User guide](user_guide/index.md). The [jobs page](concepts/jobs.md) groups all 20 skills by what they are for.
+
+::::{grid} 1 2 3 3
+:gutter: 2
+
+:::{grid-item-card} Skill overview {octicon}`apps;1em;`
+:link: /docs/skills
+:link-type: doc
+
+Four primary entry verbs, specialist prompts, and all 20 skills grouped by workflow stage.
+:::
+
+:::{grid-item-card} Full reference & schemas {octicon}`file-code;1em;`
+:link: /docs/reference/index
+:link-type: doc
+
+Per-skill reference pages, `gate.json` settings, state files, schemas, platform, and compatibility.
+:::
+
+:::{grid-item-card} Advanced features {octicon}`sliders;1em;`
+:link: /docs/advanced
+:link-type: doc
+
+Validation bindings, exact-execution blocks, approval instances, run limits, and decision trace.
+:::
+::::
 
 ## Typed commands
 
@@ -110,7 +135,4 @@ Each mark is an event the gate recorded in the walkthrough session: the card sho
 skills
 reference/index
 advanced
-decisions
-development
-Changelog <https://github.com/mdmanurung/lucid-lab/blob/main/CHANGELOG.md>
 ```
